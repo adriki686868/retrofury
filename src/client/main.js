@@ -11,7 +11,7 @@ import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
 import { createGlobe } from './globe.js';
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
-import { readInput, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
+import { readInput, isHeld, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
@@ -107,6 +107,7 @@ const smoke = createSmoke(scene);
 // ---------- État du jeu ----------
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
+let wasLookBack = false;
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
@@ -145,7 +146,7 @@ function setupRace() {
   camYaw = me.h; finishShownAt = 0; acc = 0; specIdx = 0;
   $('lap').textContent = `0/${R.laps}`;
   if (m === 'tt') { // chronos de référence bronze / argent / or
-    ttT = (tourEv && tourEv.targets) || ttTargets(track.def.id);
+    ttT = (tourEv && tourEv.targets) || ttTargets(track.def.id); ttGain = { xp: 0, cr: 0, laps: 0 };
     for (const row of document.querySelectorAll('#ttRef .tr')) row.querySelector('.t').textContent = fmt(ttT[+row.dataset.k]);
     ['b', 's', 'g'].forEach((c, k) => { document.querySelector(`#ttRef .mk.${c}`).style.left = (ttBar(ttT[k]) * 100).toFixed(1) + '%'; });
   }
@@ -200,8 +201,15 @@ function placeColor(p, n) {
 let placeTimer = 0;
 function showPlace(p, n) {
   const el = $('placeBanner');
-  el.innerHTML = `${p}<small>${p === 1 ? 'er' : 'e'}</small>`;
+  el.innerHTML = `${p}<small>${p === 1 ? 'er' : 'e'}</small>`; el.style.fontSize = '';
   el.style.color = placeColor(p, n);
+  el.classList.remove('show'); el.style.opacity = ''; void el.offsetWidth; el.classList.add('show');
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(() => { el.classList.remove('show'); el.style.opacity = '0'; }, 2300);
+}
+function showBanner(text, color) {
+  const el = $('placeBanner');
+  el.textContent = text; el.style.color = color; el.style.fontSize = 'min(13vh,120px)';
   el.classList.remove('show'); el.style.opacity = ''; void el.offsetWidth; el.classList.add('show');
   clearTimeout(placeTimer);
   placeTimer = setTimeout(() => { el.classList.remove('show'); el.style.opacity = '0'; }, 2300);
@@ -305,7 +313,7 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null;
-let ttT = [0, 0, 0];
+let ttT = [0, 0, 0], ttGain = { xp: 0, cr: 0, laps: 0 }; // gains du contre-la-montre, versés à la fin
 // Barre zoomée sur la fin du tour : les trois repères sont bien séparés
 const ttBar = (t) => { const lo = ttT[2] - (ttT[0] - ttT[2]) * 2, hi = ttT[0] + (ttT[0] - ttT[2]) * 0.25; return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); };
 function updateTTRef() {
@@ -720,13 +728,15 @@ function handleEvent(ev) {
       audio.sfx('best'); toast('Meilleur tour ! ' + fmt(ev.time));
     } else { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); }
     if (mode === 'tt') {
-      const g = lapRewards(isBest), r = prof.grant(g.xp, g.cr); renderProfile();
-      setTimeout(() => toast(r.levelUp ? `Niveau ${r.levelUp} atteint !` : `+${g.xp} XP · +${g.cr} crédits`), 1500);
+      const g = lapRewards(isBest); ttGain.xp += g.xp; ttGain.cr += g.cr; ttGain.laps++;
+      // Temps or réussi : le contre-la-montre se termine tout de suite
+      if (!me.finished && ev.time <= ttT[2]) { me.finished = true; me.finishTime = R.t; finishShownAt = R.t; audio.sfx('finish'); showBanner('Terminé', '#ffd23f'); }
     }
     ghostRec = [];
     if (mode === 'race' && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
   }
   if (ev.type === 'finish' && mode !== 'tt') showPlace(me.place, R.cars.length);
+  if (ev.type === 'finish' && mode === 'tt') showBanner('Terminé', '#ffd23f');
   if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online') finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
 }
 
@@ -915,11 +925,15 @@ function renderRace(dt) {
   const cx = pos.x - fx * back, cz = pos.z - fz * back;
   // Vue capot : caméra derrière le pare-brise, fixée à la voiture ; on voit le capot en bas de l'image.
   // (vu de l'intérieur, l'habitacle n'est pas dessiné : ses faces sont tournées vers l'extérieur)
-  if (hood) camera.position.set(pos.x + Math.sin(h) * md.hood[0], md.hood[1], pos.z + Math.cos(h) * md.hood[0]);
+  const lookBack = state === 'race' && view === me && isHeld('look'); // rétroviseur : vue arrière tant que la touche est tenue
+  if (lookBack) camera.position.set(pos.x + Math.sin(h) * 5.5, 2.6, pos.z + Math.cos(h) * 5.5);
+  else if (hood) camera.position.set(pos.x + Math.sin(h) * md.hood[0], md.hood[1], pos.z + Math.cos(h) * md.hood[0]);
+  else if (wasLookBack) { camera.position.set(cx, hgt, cz); wasLookBack = false; } // retour net à la vue normale
   else camera.position.lerp(tmpV.set(cx, hgt, cz), Math.min(1, dt * 12));
   if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake * 0.6; }
   if (me.boosting) camera.position.y += (Math.random() - 0.5) * 0.05;
-  if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, 0.75, pos.z + Math.cos(h) * 30);
+  if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
+  else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, 0.75, pos.z + Math.cos(h) * 30);
   else camera.lookAt(pos.x + fx * ahead, lookH, pos.z + fz * ahead);
   const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
   fov += (fovT - fov) * Math.min(1, dt * 4);
@@ -977,7 +991,7 @@ function revealResults({ title, stars, gain, unlocks, buttons }) {
   $('resUnlock').innerHTML = (unlocks || []).map((u) => `<div class="unl"${u.carId ? ' style="flex-basis:100%"' : ''}><b>${u.kind}</b><span>${u.name}</span>${u.carId ? `<canvas data-car="${u.carId}"></canvas>` : ''}</div>`).join('');
   $('resBtns').innerHTML = buttons.map((b, i) => `<button class="${i === 0 ? 'primary' : ''}" data-act="${b.act}"${b.id ? ` data-id="${b.id}"` : ''}>${b.label}</button>`).join('');
   const has = (id) => $(id).innerHTML.trim() !== '';
-  resPages = [['resTable']];
+  resPages = mode === 'tt' ? [] : [['resTable']]; // contre-la-montre : pas de classement
   if (has('champTable')) resPages.push(['champTable']);
   if (has('resStars')) resPages.push(['resStars']);
   resPages.push(['resGain', 'resUnlock', 'resBtns']);
@@ -1085,6 +1099,7 @@ function showResults() {
   if (R.rewarded) { setState('results'); return; } // déjà affiché
   R.rewarded = true;
   if (mode === 'race' || mode === 'elim') gain = rewardsForRace(R)[me.id];
+  if (mode === 'tt' && ttGain.xp) gain = { lines: [{ label: `Contre-la-montre : ${ttGain.laps} tour${ttGain.laps > 1 ? 's' : ''}`, xp: ttGain.xp, cr: ttGain.cr }], xp: ttGain.xp, cr: ttGain.cr };
   let starsPlace = me.place, last = true;
   if (champ) {
     for (const c of R.cars) { champ.pts[c.id] = (champ.pts[c.id] || 0) + (CHAMP_POINTS[c.place - 1] || 0); champ.names[c.id] = c.name; }
@@ -1112,7 +1127,7 @@ function showResults() {
   }
   const g = applyGain(gain);
   unlocks.unshift(...g.unlocks);
-  const title = mode === 'tt' ? (best ? `Meilleur tour : ${fmt(best)}` : 'Contre-la-montre')
+  const title = mode === 'tt' ? (best ? `Terminé · meilleur tour ${fmt(best)}` : 'Terminé')
     : champ && last ? (starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`)
     : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
   revealResults({ title, stars, gain: g.html, unlocks, buttons: withGarage(resultButtons({ last }), unlocks) });

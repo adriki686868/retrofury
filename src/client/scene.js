@@ -100,7 +100,7 @@ function buildCoast(scene, root, T, quality) {
     const c = new THREE.Color();
     for (let r = 0; r < rings.length; r++) for (let j = 0; j < B; j++) {
       const a = (j / B) * Math.PI * 2 - Math.PI, rr = rad[j] * rings[r][0] + extra[r] + (r > 3 ? (rand() - 0.5) * 6 : 0);
-      pos.push(cx + Math.cos(a) * rr, rings[r][1] + (r < 4 && r > 0 ? (rand() - 0.5) * 0.1 : 0), cz + Math.sin(a) * rr);
+      pos.push(cx + Math.cos(a) * rr, rings[r][1] + (r < 4 && r > 0 ? -0.06 - rand() * 0.06 : r === 0 ? -0.06 : 0), cz + Math.sin(a) * rr); // sol toujours sous la route
       c.setHex(rings[r][2]).offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05);
       col.push(c.r, c.g, c.b);
     }
@@ -209,7 +209,7 @@ function buildCoast(scene, root, T, quality) {
     }, false);
     // taches d'herbe plus sombre/claire au sol
     const pg = new THREE.CircleGeometry(6, 7); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.015, 0);
-    const patches = scatter(Math.round(260 * W * W * 0.75), -T.limit + T.half + 3, 6);
+    const patches = scatter(Math.round(260 * W * W * 0.75), Math.max(2, -T.limit + T.half + 22), 6); // taches assez loin pour ne jamais déborder sur la route
     instanced(pg, new THREE.MeshLambertMaterial({ flatShading: true }), patches, (o, [x, z], i, c) => {
       const s = 0.6 + ((i * 7) % 10) / 6; o.position.set(x, 0, z); o.scale.set(s * 1.4, 1, s); o.rotation.y = i;
       c.setHex([0x7fae3e, 0xa3c95a, 0x86b84a, 0xc4b45e][i % 4]);
@@ -226,7 +226,7 @@ function buildCoast(scene, root, T, quality) {
     c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
   });
   // Collines au centre de l'île
-  const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 40, 80);
+  const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80); // base des collines (rayon ≤ 63 m) jamais sur la route
   instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
     const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
     c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
@@ -304,7 +304,8 @@ export function buildRoad(T, theme = {}) {
   dg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   dg.computeVertexNormals();
   parts.push(dg);
-  const road = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // Décalage de profondeur : la route passe toujours devant le sol (sinon de l'herbe « perce » au loin).
+  const road = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   road.receiveShadow = true;
   group.add(road);
 
