@@ -57,6 +57,7 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .row select{min-height:40px;padding:6px 10px}
 .row input[type=range]{width:160px;accent-color:var(--cor)}
 .toggle{min-height:40px;padding:6px 14px;text-align:center;min-width:110px}
+.card.wide{width:min(760px,100%)}.scroll{overflow-x:auto}.bindt button{min-height:38px;padding:6px 10px;font-size:14px;width:100%;text-align:center;white-space:nowrap}.bindt button.wait{background:var(--teal);color:var(--plum)}.bindt th:nth-child(4){border-left:2px solid rgba(255,243,224,.2)}.bindt td:nth-child(4){border-left:2px solid rgba(255,243,224,.2)}
 .ctrl{font-size:14px;margin:14px 0 0}.ctrl td{padding:4px 6px}.ctrl td:last-child{text-align:left}.ctrl th{font-size:13px;text-align:left;padding:4px 6px;opacity:.8}
 kbd{font:700 13px "Chakra Petch";background:rgba(255,243,224,.15);border-radius:6px;padding:1px 7px;white-space:nowrap}
 table{width:100%;border-collapse:collapse;margin:6px 0 16px}
@@ -124,7 +125,15 @@ tr.me td{color:var(--sun);font-weight:700}
   <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
   <div class="row"><span>Musique</span><input type="range" id="oMus" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Effets</span><input type="range" id="oSfx" min="0" max="1" step="0.05"></div>
-  <div class="btns" style="margin-top:16px"><button class="primary" data-act="back">Retour</button></div>
+  <div class="btns" style="margin-top:16px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button><button class="primary" data-act="back">Retour</button></div>
+</div></div>
+
+<div class="panel" id="binds"><div class="card wide">
+  <h2>Commandes</h2>
+  <p class="sub" id="bindHint">Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.</p>
+  <div class="scroll"><table class="ctrl bindt" id="bindTable"></table></div>
+  <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
+  <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button><button class="primary" data-act="bindBack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="results"><div class="card">

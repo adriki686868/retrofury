@@ -1,68 +1,117 @@
-// Clavier (AZERTY ZQSD + flèches, QWERTY WASD via les codes physiques) et manette.
-// On lit event.code (position physique) ET event.key pour couvrir AZERTY comme QWERTY.
+// Entrées : clavier et manette, entièrement reconfigurables (2 touches par action et par appareil).
+// Les associations sont gardées dans settings.bindings.
 import { emptyInput } from '../shared/physics.js';
+import { settings, saveSettings } from './settings.js';
 
-const down = new Set();
-const pressed = new Set(); // touches « appuyées une fois » (caméra, pause…)
-
-const MAP = {
-  up: ['ArrowUp', 'z', 'w'], down: ['ArrowDown', 's'], left: ['ArrowLeft', 'q', 'a'], right: ['ArrowRight', 'd'],
-  drift: [' '], boost: ['Shift', 'e'],
+export const ACTIONS = [
+  ['up', 'Accélérer'], ['down', 'Freiner, marche arrière'], ['left', 'Tourner à gauche'], ['right', 'Tourner à droite'],
+  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['reset', 'Se replacer sur la piste'], ['pause', 'Pause'],
+];
+export const DEFAULT_BINDINGS = {
+  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], reset: ['r', null], pause: ['Escape', 'p'] },
+  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], reset: [8, null], pause: [9, null] },
 };
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'];
+const KEY_NAMES = { ' ': 'Espace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Shift: 'Maj', Escape: 'Échap', Control: 'Ctrl', Enter: 'Entrée', Tab: 'Tab', Backspace: 'Retour' };
+export const keyName = (k) => (k == null ? '—' : KEY_NAMES[k] || (k.length === 1 ? k.toUpperCase() : k));
+export const padName = (b) => (b == null ? '—' : PAD_NAMES[b] || 'Bouton ' + b);
+
+// Fusion avec les valeurs par défaut (réglages anciens ou incomplets)
+function loadBindings() {
+  const saved = settings.bindings || {};
+  const out = { kb: {}, pad: {} };
+  for (const dev of ['kb', 'pad']) for (const [a] of ACTIONS) {
+    const v = saved[dev] && saved[dev][a];
+    out[dev][a] = Array.isArray(v) && v.length === 2 ? v : [...DEFAULT_BINDINGS[dev][a]];
+  }
+  return out;
+}
+export let bindings = loadBindings();
+export function resetBindings() { bindings = JSON.parse(JSON.stringify(DEFAULT_BINDINGS)); settings.bindings = bindings; saveSettings(); }
+function setBinding(dev, action, slot, value) {
+  // une touche ne sert qu'à une action : on la retire ailleurs
+  for (const [a] of ACTIONS) bindings[dev][a] = bindings[dev][a].map((v) => (v === value ? null : v));
+  bindings[dev][action][slot] = value;
+  settings.bindings = bindings; saveSettings();
+}
+
+// ---------- Clavier ----------
+const down = new Set();
+const pressed = new Set();
 const norm = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+let capture = null; // { dev, action, slot, done }
 
 addEventListener('keydown', (e) => {
   const k = norm(e);
+  if (capture && capture.dev === 'kb') {
+    e.preventDefault(); e.stopPropagation();
+    if (k !== 'Escape') setBinding('kb', capture.action, capture.slot, k);
+    const done = capture.done; capture = null; done();
+    return;
+  }
   if (!down.has(k)) pressed.add(k);
   down.add(k);
-  if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
-});
+  if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) && document.activeElement?.tagName !== 'SELECT') e.preventDefault();
+}, true);
 addEventListener('keyup', (e) => down.delete(norm(e)));
 addEventListener('blur', () => down.clear());
 
-const any = (list) => list.some((k) => down.has(k));
+const kbHeld = (a) => bindings.kb[a].some((k) => k != null && down.has(k));
 
-let padPrev = {};
-export function consumePress(name) {
-  // name : 'camera' | 'pause' | 'reset'
-  const keys = { camera: ['c'], pause: ['Escape', 'p'], reset: ['r'] }[name];
-  let hit = false;
-  for (const k of keys) if (pressed.has(k)) { pressed.delete(k); hit = true; }
-  if (padState[name] && !padPrev[name]) hit = true;
-  return hit;
-}
-
-const padState = {};
+// ---------- Manette ----------
+let pad = null, padNow = [], padPrev = [];
 export let usingPad = false;
+function pollPad() {
+  padPrev = padNow;
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  pad = [...pads].find((p) => p && p.connected) || null;
+  padNow = pad ? pad.buttons.map((b) => b.value) : [];
+}
+const padVal = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : padNow[b] || 0)));
+const padHit = (a) => bindings.pad[a].some((b) => b != null && (padNow[b] || 0) > 0.5 && !((padPrev[b] || 0) > 0.5));
+
+/** À appeler une fois par image, avant toute lecture. */
+export function pollInputs() {
+  pollPad();
+  if (capture && capture.dev === 'pad' && pad) {
+    const b = padNow.findIndex((v, i) => v > 0.5 && !((padPrev[i] || 0) > 0.5));
+    if (b >= 0) {
+      setBinding('pad', capture.action, capture.slot, b);
+      const done = capture.done; capture = null; done();
+    }
+  }
+}
+export const isCapturing = () => !!capture;
+export function startCapture(dev, action, slot, done) { capture = { dev, action, slot, done }; }
+export function cancelCapture() { if (capture) { const d = capture.done; capture = null; d(); } }
+
+export function consumePress(action) {
+  if (capture) return false;
+  let hit = false;
+  for (const k of bindings.kb[action]) if (k != null && pressed.has(k)) { pressed.delete(k); hit = true; }
+  return hit || padHit(action);
+}
 
 export function readInput(autoDrift) {
   const inp = emptyInput();
-  inp.throttle = any(MAP.up) ? 1 : 0;
-  inp.brake = any(MAP.down) ? 1 : 0;
-  inp.steer = (any(MAP.left) ? 1 : 0) - (any(MAP.right) ? 1 : 0);
-  inp.drift = any(MAP.drift);
-  inp.boost = any(MAP.boost);
-
-  padPrev = { ...padState };
-  for (const k in padState) padState[k] = false;
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const p of pads) {
-    if (!p || !p.connected) continue;
-    const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0);
-    const ax = p.axes[0] || 0;
+  if (capture) return inp;
+  inp.throttle = kbHeld('up') ? 1 : 0;
+  inp.brake = kbHeld('down') ? 1 : 0;
+  inp.steer = (kbHeld('left') ? 1 : 0) - (kbHeld('right') ? 1 : 0);
+  inp.drift = kbHeld('drift');
+  inp.boost = kbHeld('boost');
+  if (pad) {
+    const ax = pad.axes[0] || 0;
     const st = Math.abs(ax) > 0.12 ? -Math.sign(ax) * ((Math.abs(ax) - 0.12) / 0.88) ** 1.4 : 0;
-    const rt = b(7), lt = b(6);
-    if (rt > 0.05 || lt > 0.05 || st !== 0) usingPad = true;
-    inp.throttle = Math.max(inp.throttle, rt, b(12) > 0.5 ? 1 : 0);
-    inp.brake = Math.max(inp.brake, lt, b(13) > 0.5 ? 1 : 0);
+    const thr = padVal('up'), brk = padVal('down');
+    if (thr > 0.05 || brk > 0.05 || st !== 0) usingPad = true;
+    inp.throttle = Math.max(inp.throttle, thr);
+    inp.brake = Math.max(inp.brake, brk);
     if (st !== 0) inp.steer = st;
-    if (b(14) > 0.5) inp.steer = 1; if (b(15) > 0.5) inp.steer = -1;
-    inp.drift = inp.drift || b(0) > 0.5 || b(5) > 0.5;
-    inp.boost = inp.boost || b(2) > 0.5 || b(1) > 0.5;
-    padState.camera = padState.camera || b(3) > 0.5;
-    padState.pause = padState.pause || b(9) > 0.5;
-    padState.reset = padState.reset || b(8) > 0.5;
-    break;
+    if (padVal('left') > 0.5) inp.steer = 1;
+    if (padVal('right') > 0.5) inp.steer = -1;
+    inp.drift = inp.drift || padVal('drift') > 0.5;
+    inp.boost = inp.boost || padVal('boost') > 0.5;
   }
   inp.autoDrift = autoDrift;
   return inp;
@@ -70,15 +119,13 @@ export function readInput(autoDrift) {
 
 export function clearPresses() { pressed.clear(); }
 
-// Navigation des menus à la manette : haut/bas (croix ou stick), A valider, B retour.
+// Navigation des menus à la manette : croix ou stick, A valider, B retour (fixes, non reconfigurables).
 let menuPrev = {}, menuHold = 0;
 export function readMenuPad(dt) {
   const out = { up: false, down: false, ok: false, back: false };
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const p = [...pads].find((x) => x && x.connected);
-  if (!p) return out;
-  const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
-  const ay = p.axes[1] || 0;
+  if (!pad || capture) { menuPrev = { ok: true, back: true }; return out; }
+  const b = (i) => (padNow[i] || 0) > 0.5;
+  const ay = pad.axes[1] || 0;
   const cur = { up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, ok: b(0), back: b(1) };
   menuHold = cur.up || cur.down ? menuHold + dt : 0;
   const repeat = menuHold > 0.4;

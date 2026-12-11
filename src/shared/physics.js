@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
-    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0,
+    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0,
     idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
@@ -37,7 +37,8 @@ export function stepCar(c, inp, T, dt = DT) {
   if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
     c.drifting = true; c.driftDir = Math.sign(c.steer);
   }
-  if (c.drifting && (!driftKey || vf < 9)) c.drifting = false;
+  if (c.drifting && (!driftKey || vf < 9)) { c.drifting = false; c.recover = k.driftRecover; }
+  c.recover = Math.max(0, c.recover - dt);
 
   // Braquage
   let eff = c.steer;
@@ -55,14 +56,6 @@ export function stepCar(c, inp, T, dt = DT) {
   vf = c.vx * fx + c.vz * fz;
   let vl = c.vx * rx + c.vz * rz;
 
-  // Adhérence latérale
-  const grip = c.drifting ? k.driftGrip : k.grip;
-  const keep = Math.exp(-grip * dt);
-  const lost = Math.abs(vl) * (1 - keep);
-  vl *= keep;
-  if (vf > 0) vf += lost * (c.drifting ? k.driftKeep : 0.25);
-  c.slip = Math.abs(vl);
-
   // Surface
   const q = queryTrack(T, c.x, c.z, c.idx);
   c.idx = q.idx; c.s = q.s; c.lat = q.lat;
@@ -72,8 +65,19 @@ export function stepCar(c, inp, T, dt = DT) {
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
   if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
 
-  // Moteur / freins
   let top = k.maxSpeed * (c.boosting ? k.boostMax : 1) * (c.offroad ? k.offroadMax : 1);
+
+  // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
+  // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
+  const r = c.recover / (k.driftRecover || 1);
+  const grip = c.drifting ? k.driftGrip : k.driftGrip + (k.grip - k.driftGrip) * (1 - r * r);
+  const keep = Math.exp(-grip * dt);
+  const lost = Math.abs(vl) * (1 - keep);
+  vl *= keep;
+  if (vf > 0 && vf < top) vf = Math.min(top, vf + lost * (c.drifting ? k.driftKeep : r > 0 ? k.driftExitKeep : 0.25));
+  c.slip = Math.abs(vl);
+
+  // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
     if (vf < top) vf += (k.accel * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
@@ -85,7 +89,7 @@ export function stepCar(c, inp, T, dt = DT) {
   }
   if (inp.throttle === 0 && inp.brake === 0) vf -= vf * 0.28 * dt + Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
   if (vf > top) vf -= (vf - top) * (c.offroad ? 1.6 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
-  if (c.drifting) vf -= vf * 0.05 * dt;
+  if (c.drifting) vf -= vf * k.driftDrag * dt;
 
   c.vx = fx * vf + rx * vl;
   c.vz = fz * vf + rz * vl;

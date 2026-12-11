@@ -8,7 +8,8 @@ import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
-import { readInput, consumePress, clearPresses, readMenuPad } from './input.js';
+import { readInput, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
+import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 
@@ -95,7 +96,7 @@ function startRace(m) {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts']) $(id).classList.remove('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds']) $(id).classList.remove('show');
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') $('pause').classList.add('show');
   if (s === 'results') $('results').classList.add('show');
@@ -120,6 +121,9 @@ document.addEventListener('click', (e) => {
   if (a === 'restart') startRace(mode);
   if (a === 'quit') { setState('menu'); clearRaceModels(); }
   if (a === 'opts') { optsFrom = state; for (const id of ['menu', 'pause']) $(id).classList.remove('show'); $('opts').classList.add('show'); syncOpts(); }
+  if (a === 'binds') { $('opts').classList.remove('show'); $('binds').classList.add('show'); renderBinds(); }
+  if (a === 'bindReset') { cancelCapture(); resetBindings(); renderBinds(); renderCtrl(); }
+  if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
 function clearRaceModels() { for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
@@ -138,20 +142,46 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 $('carstat').innerHTML = `<b style="grid-column:1/-1">${CARS.solstice.name} · ${CARS.solstice.style}</b>` +
   Object.entries(CARS.solstice.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
 
-// Tableau des commandes (menu principal et pause)
-const CONTROLS = [
-  ['Accélérer', 'Z / ↑', 'RT (gâchette droite)'],
-  ['Freiner, marche arrière', 'S / ↓', 'LT (gâchette gauche)'],
-  ['Tourner', 'Q D / ← →', 'Stick gauche ou croix'],
-  ['Drift', 'Espace', 'A ou RB'],
-  ['Boost (cristaux ramassés)', 'Maj / E', 'X ou B'],
-  ['Changer de caméra', 'C', 'Y'],
-  ['Se replacer sur la piste', 'R', 'Select / View'],
-  ['Pause', 'Échap', 'Start / Menu'],
-  ['Menus', 'Souris', 'Croix/stick, A valider, B retour'],
-];
-const ctrlHTML = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + CONTROLS.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
-$('ctrlMenu').innerHTML = ctrlHTML; $('ctrlPause').innerHTML = ctrlHTML;
+// Tableau des commandes (menu principal et pause), construit depuis les associations actuelles
+function renderCtrl() {
+  const B = inputMod.bindings;
+  const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
+  const rows = [
+    ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (cristaux ramassés)', 'boost'],
+    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Pause', 'pause'],
+  ].map(([label, a]) => [label, both(B.kb[a], keyName), both(B.pad[a], padName)]);
+  rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);
+  rows.push(['Menus', 'Souris', 'Croix/stick, A valider, B retour']);
+  const html = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + rows.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
+  $('ctrlMenu').innerHTML = html; $('ctrlPause').innerHTML = html;
+}
+renderCtrl();
+
+// Écran de modification des commandes
+function renderBinds(waiting) {
+  const B = inputMod.bindings;
+  const cell = (dev, a, i) => {
+    const w = waiting && waiting.dev === dev && waiting.a === a && waiting.i === i;
+    const v = B[dev][a][i];
+    return `<td><button class="${w ? 'wait' : ''}" data-bind="${dev}:${a}:${i}">${w ? 'Appuie…' : dev === 'kb' ? keyName(v) : padName(v)}</button></td>`;
+  };
+  $('bindTable').innerHTML = '<tr><th>Action</th><th>Clavier</th><th>Clavier 2</th><th>Manette</th><th>Manette 2</th></tr>' +
+    ACTIONS.map(([a, label]) => `<tr><td>${label}</td>${cell('kb', a, 0)}${cell('kb', a, 1)}${cell('pad', a, 0)}${cell('pad', a, 1)}</tr>`).join('');
+}
+$('bindTable').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-bind]');
+  if (!b || isCapturing()) return;
+  const [dev, a, i] = b.dataset.bind.split(':');
+  const slot = +i;
+  renderBinds({ dev, a, i: slot });
+  $('bindHint').textContent = dev === 'kb' ? 'Appuie sur une touche du clavier (Échap pour annuler).' : 'Appuie sur un bouton ou une gâchette de la manette.';
+  startCapture(dev, a, slot, () => {
+    renderBinds(); renderCtrl();
+    $('bindHint').textContent = 'Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.';
+    const again = $('bindTable').querySelector(`[data-bind="${dev}:${a}:${slot}"]`);
+    again && again.focus();
+  });
+});
 
 // ---------- Utilitaires HUD ----------
 const fmt = (t) => { if (!isFinite(t) || t < 0) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(3).padStart(6, '0')}`; };
@@ -223,6 +253,7 @@ function handleEvent(ev) {
 function frame() {
   requestAnimationFrame(frame);
   let dt = clock.getDelta();
+  pollInputs();
   if (dt > 0.1) dt = 0.1;
   time += dt;
   world.seaUniforms.uTime.value = time;
@@ -262,7 +293,8 @@ function frame() {
 
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
 function menuPad(dt) {
-  const panel = ['opts', 'results', 'pause', 'menu'].map($).find((el) => el.classList.contains('show'));
+  if (isCapturing()) return;
+  const panel = ['binds', 'opts', 'results', 'pause', 'menu'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   const items = [...panel.querySelectorAll('button, select, input')];
@@ -278,7 +310,7 @@ function menuPad(dt) {
     else el.click();
   } else if (m.ok && items.length) items[0].focus();
   if (m.back) {
-    const back = panel.querySelector('[data-act=back],[data-act=resume]');
+    const back = panel.querySelector('[data-act=bindBack],[data-act=back],[data-act=resume]');
     if (back) back.click();
   }
 }
