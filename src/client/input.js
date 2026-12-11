@@ -97,12 +97,15 @@ export function readInput(autoDrift) {
   if (capture) return inp;
   inp.throttle = kbHeld('up') ? 1 : 0;
   inp.brake = kbHeld('down') ? 1 : 0;
-  inp.steer = (kbHeld('left') ? 1 : 0) - (kbHeld('right') ? 1 : 0);
+  // Sensibilités (Réglages) : simple mise en forme des commandes, comme le ferait une manette
+  // réglable ; le serveur reçoit toujours une direction entre -1 et 1 (aucun avantage possible).
+  const sens = settings.steerSens ?? 1, dsens = settings.driftSens ?? 1, dz = settings.deadzone ?? 0.12;
+  inp.steer = ((kbHeld('left') ? 1 : 0) - (kbHeld('right') ? 1 : 0)) * Math.min(1, 0.55 + 0.45 * sens);
   inp.drift = kbHeld('drift');
   inp.boost = kbHeld('boost');
   if (pad) {
     const ax = pad.axes[0] || 0;
-    const st = Math.abs(ax) > 0.12 ? -Math.sign(ax) * ((Math.abs(ax) - 0.12) / 0.88) ** 1.4 : 0;
+    const st = Math.abs(ax) > dz ? -Math.sign(ax) * Math.min(1, ((Math.abs(ax) - dz) / (1 - dz)) ** (1.4 / sens)) : 0;
     const thr = padVal('up'), brk = padVal('down');
     if (thr > 0.05 || brk > 0.05 || st !== 0) usingPad = true;
     inp.throttle = Math.max(inp.throttle, thr);
@@ -113,6 +116,7 @@ export function readInput(autoDrift) {
     inp.drift = inp.drift || padVal('drift') > 0.5;
     inp.boost = inp.boost || padVal('boost') > 0.5;
   }
+  if (inp.drift) inp.steer = Math.max(-1, Math.min(1, inp.steer * dsens));
   inp.autoDrift = autoDrift;
   return inp;
 }

@@ -198,11 +198,14 @@ function syncOpts() {
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
+  $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
+  $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
 }
 $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.autoDrift; saveSettings(); syncOpts(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); });
+for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
@@ -554,7 +557,7 @@ function menuPad(dt) {
   if (m.ok && i >= 0) {
     const el = items[i];
     if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }
-    else if (el.tagName === 'INPUT') { el.value = (+el.value + 0.25 > 1.001 ? 0 : +el.value + 0.25); el.dispatchEvent(new Event('input')); }
+    else if (el.tagName === 'INPUT') { const lo = +el.min || 0, hi = +el.max || 1, st = (hi - lo) / 4; el.value = +el.value + st > hi + 1e-6 ? lo : +el.value + st; el.dispatchEvent(new Event('input')); }
     else el.click();
   } else if (m.ok && items.length) items[0].focus();
   if (m.back) {

@@ -158,6 +158,9 @@ tr.me td{color:var(--sun);font-weight:700}
   <div class="row"><span>Caméra</span><select id="oCam"><option value="0">Derrière</option><option value="1">Vue basse</option><option value="2">Capot</option></select></div>
   <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
   <div class="row"><span>Afficher les images/s</span><button class="toggle" id="oFps"></button></div>
+  <div class="row"><span>Sensibilité direction <b class="num" id="vSteer"></b></span><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"></div>
+  <div class="row"><span>Sensibilité drift <b class="num" id="vDrift"></b></span><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"></div>
+  <div class="row"><span>Zone morte du stick <b class="num" id="vDz"></b></span><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"></div>
   <div class="row"><span>Musique</span><input type="range" id="oMus" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Effets</span><input type="range" id="oSfx" min="0" max="1" step="0.05"></div>
   <div class="btns" style="margin-top:16px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button><button class="primary" data-act="back">Retour</button></div>
