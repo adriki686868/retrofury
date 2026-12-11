@@ -37,6 +37,12 @@ export function stepCar(c, inp, T, dt = DT) {
   if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
     c.drifting = true; c.driftDir = Math.sign(c.steer);
   }
+  // Changement de côté sans relâcher le drift : braquer franchement de l'autre côté
+  // pendant un court instant fait basculer le drift (enchaînement gauche/droite).
+  if (c.drifting && Math.sign(c.steer) === -c.driftDir && Math.abs(c.steer) > 0.55) {
+    c.flipT = (c.flipT || 0) + dt;
+    if (c.flipT > 0.1) { c.driftDir = -c.driftDir; c.flipT = 0; }
+  } else c.flipT = 0;
   if (c.drifting && (!driftKey || vf < 9)) {
     // Glisse de sortie proportionnelle à la vitesse : plus on va vite, plus elle dure
     c.drifting = false;
