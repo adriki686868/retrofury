@@ -105,6 +105,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #results .rv{opacity:0;animation:rvIn .5s ease-out forwards}
 #results.now .rv,#results.now .rv *{animation-delay:0s!important}
 @keyframes rvIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#results .pg-off{display:none!important}
+.resHint{text-align:center;opacity:.75;font-size:14px;margin:14px 0 18px;animation:hintBlink 1.6s ease-in-out infinite}.resHint.off{display:none}
+@keyframes hintBlink{50%{opacity:.35}}
 #resStars{text-align:center;margin:10px 0}#resStars:empty,#resUnlock:empty{display:none}
 #resStars .sr{font-size:44px;letter-spacing:6px}#resStars .sr span{display:inline-block;opacity:0;animation:starPop .45s cubic-bezier(.2,.9,.3,1.5) forwards}
 #resStars .sr .on{color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.7)}#resStars .sr .off{color:rgba(255,243,224,.22)}
@@ -283,6 +286,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="gain" id="resGain"></div>
   <div id="resUnlock"></div>
   <div class="btns" id="resBtns"></div>
+  <p class="resHint" id="resHint">Appuie sur une touche ou un bouton pour continuer ▸</p>
 </div></div>
 
 <script type="module" src="src/client/main.js"></script>

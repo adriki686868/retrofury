@@ -689,6 +689,7 @@ function menuPad(dt) {
   const panel = ['binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
+  if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down) nextResPage(); return; }
   const items = [...panel.querySelectorAll('button, select, input')].filter((el) => el.offsetParent !== null && !el.disabled);
   let i = items.indexOf(document.activeElement);
   if ((m.up || m.down) && items.length) {
@@ -852,37 +853,63 @@ function applyGain(g) {
     `<tr class="tot"><td>Total</td><td class="num"><b data-to="${g.xp}">0</b> XP</td><td class="num"><b data-to="${g.cr}">0</b> cr</td></tr></table>`;
   return { html, unlocks };
 }
-// Affiche l'écran de fin étape par étape : classement, étoiles, gains, déblocages, boutons
-let revealTimers = [];
+// Écran de fin en pages : classement, puis championnat, puis étoiles, puis gains + déblocages + boutons.
+// N'importe quelle touche, clic ou bouton de manette passe à la page suivante.
+let revealTimers = [], resPages = [], resPage = 0, resPageAt = 0, resStarsN = 0;
 function revealResults({ title, stars, gain, unlocks, buttons }) {
   revealTimers.forEach(clearTimeout); revealTimers = [];
   $('resTitle').textContent = title;
+  resStarsN = stars ? stars.n : 0;
   $('resStars').innerHTML = stars ? `<div class="sr">${[0, 1, 2].map((i) => `<span class="${i < stars.n ? 'on' : 'off'}">★</span>`).join('')}</div><div class="of">${stars.n} étoile${stars.n > 1 ? 's' : ''} sur 3${stars.note ? ' · ' + stars.note : ''}</div>` : '';
   $('resGain').innerHTML = gain || '';
   $('resUnlock').innerHTML = (unlocks || []).map((u) => `<div class="unl"><b>${u.kind}</b><span>${u.name}</span></div>`).join('');
   $('resBtns').innerHTML = buttons.map((b, i) => `<button class="${i === 0 ? 'primary' : ''}" data-act="${b.act}"${b.id ? ` data-id="${b.id}"` : ''}>${b.label}</button>`).join('');
-  const panel = $('results'); panel.classList.remove('now'); panel.querySelector('.card').scrollTop = 0;
-  let t = 0.1;
-  const step = (el, dur) => { if (!el.innerHTML.trim()) return; el.classList.remove('rv'); void el.offsetWidth; el.classList.add('rv'); el.style.animationDelay = t + 's'; t += dur; };
-  step($('resTable'), 0.6); step($('champTable'), 0.6);
-  if (stars) { step($('resStars'), 0.2); $('resStars').querySelectorAll('.sr span').forEach((sp, i) => { sp.style.animationDelay = (t + i * 0.35) + 's'; if (i < stars.n) revealTimers.push(setTimeout(() => audio.sfx('pickup'), (t + i * 0.35) * 1000)); }); t += 1.3; }
-  if (gain) { const t0 = t; step($('resGain'), 1.2); revealTimers.push(setTimeout(() => countUp(false), t0 * 1000)); }
-  const toBottom = () => { const c = $('results').querySelector('.card'); c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }); };
-  $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; revealTimers.push(setTimeout(() => { audio.sfx('best'); toBottom(); }, t * 1000)); t += 0.7; });
-  revealTimers.push(setTimeout(toBottom, t * 1000));
-  step($('resBtns'), 0);
+  const has = (id) => $(id).innerHTML.trim() !== '';
+  resPages = [['resTable']];
+  if (has('champTable')) resPages.push(['champTable']);
+  if (has('resStars')) resPages.push(['resStars']);
+  resPages.push(['resGain', 'resUnlock', 'resBtns']);
   setState('results');
+  showResPage(0);
+}
+function showResPage(n) {
+  revealTimers.forEach(clearTimeout); revealTimers = [];
+  resPage = n; resPageAt = performance.now();
+  const on = new Set(resPages[n]), last = n === resPages.length - 1;
+  for (const id of ['resTable', 'champTable', 'resStars', 'resGain', 'resUnlock', 'resBtns']) {
+    const el = $(id); el.classList.toggle('pg-off', !on.has(id));
+    el.classList.remove('rv'); if (on.has(id)) { void el.offsetWidth; el.classList.add('rv'); el.style.animationDelay = '0s'; }
+  }
+  $('resHint').classList.toggle('off', last);
+  $('results').querySelector('.card').scrollTop = 0;
+  if (on.has('resStars')) $('resStars').querySelectorAll('.sr span').forEach((sp, i) => {
+    sp.style.animation = 'none'; void sp.offsetWidth; sp.style.animation = ''; sp.style.animationDelay = (0.25 + i * 0.35) + 's';
+    if (i < resStarsN) revealTimers.push(setTimeout(() => audio.sfx('pickup'), (0.25 + i * 0.35) * 1000));
+  });
+  if (on.has('resGain')) {
+    let t = 0.2;
+    $('resGain').style.animationDelay = t + 's';
+    revealTimers.push(setTimeout(() => countUp(false), t * 1000)); t += 1.1;
+    $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; revealTimers.push(setTimeout(() => audio.sfx('best'), t * 1000)); t += 0.6; });
+    $('resBtns').style.animationDelay = t + 's';
+    revealTimers.push(setTimeout(() => { const b = $('resBtns').querySelector('button'); if (b) b.focus(); }, t * 1000));
+  }
+}
+// Passe à la page suivante (ignoré pendant 0,4 s pour éviter de sauter une page par accident)
+function nextResPage() {
+  if (state !== 'results' || resPage >= resPages.length - 1 || performance.now() - resPageAt < 400) return false;
+  showResPage(resPage + 1); audio.sfx('click'); return true;
 }
 function countUp(instant) {
   for (const b of $('resGain').querySelectorAll('b[data-to]')) {
     const to = +b.dataset.to, t0 = performance.now();
     if (instant) { b.textContent = to; continue; }
-    const tick = (now) => { const k = Math.min(1, (now - t0) / 900); b.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1 && !$('results').classList.contains('now')) requestAnimationFrame(tick); else if (k >= 1 || true) { if ($('results').classList.contains('now')) b.textContent = to; } };
+    const tick = (now) => { const k = Math.min(1, (now - t0) / 900); b.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
 }
-// Un clic sur l'écran de fin (hors bouton) affiche tout de suite la suite
-$('results').addEventListener('click', (e) => { if (e.target.closest('button')) return; $('results').classList.add('now'); revealTimers.forEach(clearTimeout); revealTimers = []; countUp(true); });
+$('results').addEventListener('click', (e) => { if (!e.target.closest('button')) nextResPage(); });
+window.addEventListener('keydown', (e) => { if (!e.repeat && state === 'results' && resPage < resPages.length - 1) { e.preventDefault(); nextResPage(); } }, true);
 
 // Épreuve suivante du Tour du monde (dans la région, puis la région d'après si elle est ouverte)
 function nextTourEvent(ev) {
@@ -915,7 +942,7 @@ function showResults() {
   let gain = null, champHtml = '', stars = null;
   const unlocks = [];
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
-  if (R.rewarded) { $('results').classList.add('now'); setState('results'); return; } // déjà affiché
+  if (R.rewarded) { setState('results'); return; } // déjà affiché
   R.rewarded = true;
   if (mode === 'race' || mode === 'elim') gain = rewardsForRace(R)[me.id];
   let starsPlace = me.place, last = true;
@@ -928,7 +955,7 @@ function showResults() {
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
     if (last && gain) {
       const bonus = [[400, 300], [250, 180], [150, 100]][starsPlace - 1];
-      if (bonus) gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}e`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] };
+      if (bonus) gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}${starsPlace === 1 ? 'er' : 'e'}`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] };
     }
   }
   $('champTable').innerHTML = champHtml;
