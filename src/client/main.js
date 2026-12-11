@@ -9,7 +9,9 @@ import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
-import { createGlobe } from './globe.js';
+// Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
+let createGlobe = null, globeP = null;
+const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
@@ -186,7 +188,7 @@ function setState(s) {
   if (s === 'menu') renderAcct();
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
-  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
+  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
   if (s === 'menu') $('menu').classList.add('show');
@@ -450,9 +452,10 @@ $('saveForm').addEventListener('submit', async (e) => {
 });
 function renderTour() {
   const T = tourStars();
-  if (!globe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
-  globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
-  globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
+  if (!createGlobe) { loadGlobe().then(() => { if (state !== 'tour') return; renderTour(); if (tourCountry) globe.focus(tourCountry, false); else globe.focus((REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]).country, false); }); }
+  if (!globe && createGlobe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
+  if (globe) globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
+  if (globe) globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
   $('tourSum').textContent = `★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
   $('tourLabels').innerHTML = REGIONS.map((r) => {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
@@ -489,6 +492,7 @@ function closeCountry() { tourCountry = null; renderTourPop(); $('tourLabels').c
 function placeTourLabels() {
   const w = innerWidth, h = innerHeight;
   for (const el of $('tourLabels').children) {
+    if (!globe) return;
     const p = globe.screenOf(el.dataset.c, w, h);
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
     el.classList.toggle('away', !p.visible);
@@ -1343,7 +1347,9 @@ Acc.restore().then((ok) => {
 setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
+// Préchargement discret du globe une fois le jeu prêt
+setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe()), 3000);
+if (location.hash === '#debug') window.__rf = { get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -1408,7 +1414,7 @@ const ago = (t) => { if (!t) return 'jamais vu'; const m = Math.round((Date.now(
 const seenReq = new Set();
 function updateFrBtn() {
   const inMenus = !['race', 'paused', 'results', 'welcome'].includes(state);
-  $('prof').style.display = inMenus ? 'flex' : 'none';
+  $('prof').style.display = inMenus && state !== 'tour' ? 'flex' : 'none'; // globe : son propre bandeau d'étoiles, pas de chevauchement avec le titre
   $('prof').style.left = $('backFab').style.display === 'block' ? '150px' : '18px';
   const on = Acc.isLoggedIn() && inMenus;
   $('frBtn').style.display = on ? 'block' : 'none';
