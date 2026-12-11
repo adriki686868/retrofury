@@ -174,8 +174,10 @@ function setupRace() {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc']) $(id).classList.remove('show');
-  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc') $(s).classList.add('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
+  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
+  if (s === 'saves') renderSaves();
+  if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
@@ -184,7 +186,7 @@ function setState(s) {
   if (s === 'menu') renderAcct();
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
-  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(prof.profile.tour, r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
+  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
   if (s === 'menu') $('menu').classList.add('show');
@@ -273,6 +275,7 @@ document.addEventListener('click', (e) => {
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
   if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); startMode(lvlFor); }
   if (a === 'lvlBack') setState('offline');
+  if (onlineGlobe && ['country', 'globeBack', 'ev', 'toOffline'].includes(a)) { globeAct(a, b); return; }
   if (a === 'country') openCountry(b.dataset.c);
   if (a === 'globeBack') closeCountry();
   if (a === 'ev') { const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
@@ -323,6 +326,11 @@ document.addEventListener('click', (e) => {
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('play');
+  if (a === 'saves') setState('saves');
+  if (a === 'savesBack') setState('mp');
+  if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
+  if (a === 'lGlobe' && net) openOnlineGlobe();
+  if (a === 'mpGlobe' && net) { if (isHost()) net.send({ t: 'lobby' }); openOnlineGlobe(); }
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
   if (a === 'toPlay') setState('play');
@@ -410,8 +418,38 @@ function regionState(T, r) {
   const cur = REGIONS.find((x) => regionOpen(T, x) && x.events.some((e) => !starsOf(T, e.id)));
   return cur === r ? 'current' : 'open';
 }
+// Tour du monde : étoiles de la sauvegarde de groupe quand on est sur le globe partagé, sinon les miennes
+let onlineGlobe = false, pendingSave = null;
+const tourStars = () => (onlineGlobe && lobby && lobby.save ? lobby.save.tour : prof.profile.tour);
+function openOnlineGlobe() {
+  onlineGlobe = true; tourCountry = null; setState('tour'); closeCountry();
+  if (isHost()) net.send({ t: 'view', c: null });
+}
+// Globe partagé : seul le chef agit ; les autres suivent sa vue
+function globeAct(a, b) {
+  if (!isHost()) { if (a === 'toOffline') { onlineGlobe = false; setState('lobby'); } else toast('Le chef du salon choisit l’épreuve'); return; }
+  if (a === 'country') { openCountry(b.dataset.c); net.send({ t: 'view', c: b.dataset.c }); }
+  if (a === 'globeBack') { closeCountry(); net.send({ t: 'view', c: null }); }
+  if (a === 'toOffline') { net.send({ t: 'view', c: false }); onlineGlobe = false; setState('lobby'); }
+  if (a === 'ev') { const ev = EVENTS[b.dataset.id]; if (ev) { net.send({ t: 'settings', mode: 'tour', tourEv: ev.id }); net.send({ t: 'start' }); } }
+}
+async function renderSaves() {
+  $('saveErr').textContent = ''; $('saveForm').style.display = Acc.account.user ? '' : 'none';
+  if (!Acc.account.user) { $('saveList').innerHTML = '<p class="sub">Connecte-toi à ton compte (menu principal) pour créer ou rejoindre une sauvegarde de groupe.</p>'; return; }
+  $('saveList').innerHTML = '<p class="sub">Chargement…</p>';
+  const r = await Acc.api('GET', '/api/saves');
+  if (r.err) { $('saveList').innerHTML = ''; $('saveErr').textContent = r.err; return; }
+  $('saveList').innerHTML = r.saves.length ? r.saves.map((sv) => `<button data-act="savePlay" data-id="${sv.id}"><b>${escapeHtml(sv.name)}</b> · ★ ${totalStars(sv.tour)} / ${REGIONS.length * 12}<small>${sv.members.map((m) => escapeHtml(m.name)).join(', ')}${sv.started ? '' : ' (pas encore commencée)'}</small></button>`).join('')
+    : '<p class="sub">Aucune sauvegarde pour l’instant. Crée la première ci-dessous.</p>';
+}
+$('saveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await Acc.api('POST', '/api/saves', { name: $('saveName').value });
+  if (r.err) { $('saveErr').textContent = r.err; return; }
+  $('saveName').value = ''; pendingSave = r.save.id; goOnline('');
+});
 function renderTour() {
-  const T = prof.profile.tour;
+  const T = tourStars();
   if (!globe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
   globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
   globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
@@ -428,7 +466,7 @@ function renderTourPop() {
   const pop = $('tourPop'), r = tourCountry && regionOf(tourCountry);
   pop.classList.toggle('hidden', !r);
   if (!r) return;
-  const T = prof.profile.tour, open = regionOpen(T, r);
+  const T = tourStars(), open = regionOpen(T, r);
   $('tpRegion').textContent = `Pays ${REGIONS.indexOf(r) + 1} sur ${REGIONS.length}`;
   $('tpName').textContent = r.name;
   const got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
@@ -627,7 +665,16 @@ function leaveOnline() {
 }
 function onNet(m) {
   if (m.t === 'err') { $('mpErr').textContent = m.msg; net && net.close(); net = null; return; }
-  if (m.t === 'welcome') { myId = m.id; $('mpErr').textContent = ''; net.send({ t: 'car', v: settings.car }); }
+  if (m.t === 'welcome') {
+    myId = m.id; $('mpErr').textContent = ''; net.send({ t: 'car', v: settings.car });
+    if (Acc.getToken()) net.send({ t: 'auth', tok: Acc.getToken() });
+    if (pendingSave) { net.send({ t: 'saveLoad', id: pendingSave }); pendingSave = null; }
+  }
+  if (m.t === 'note') { toast(m.msg); $('lInfo').textContent = m.msg; }
+  if (m.t === 'view' && !isHost()) {
+    if (m.c === false) { if (state === 'tour') { onlineGlobe = false; setState('lobby'); } }
+    else { if (state !== 'tour') { onlineGlobe = true; setState('tour'); } m.c ? openCountry(m.c) : closeCountry(); }
+  }
   if (m.t === 'lobby') {
     lobby = m; renderLobby();
     if (m.state === 'lobby' && state !== 'lobby') {
@@ -638,7 +685,7 @@ function onNet(m) {
   if (m.t === 'start') startOnlineRace(m);
   if (m.t === 'snap') { net.latestAt = performance.now() / 1000; if (R && R.traffic && m.tr) { m.tr.forEach((t, i) => { const o = R.traffic[i]; if (o) { o.x = t[0]; o.z = t[1]; o.h = t[2]; } }); (m.br || []).forEach((a, i) => { if (R.barrels[i]) R.barrels[i].alive = !!a; }); } }
   if (m.t === 'ev') for (const e of m.l) handleEvent(e);
-  if (m.t === 'results') showOnlineResults(m.res, m.champ);
+  if (m.t === 'results') { if (m.group && lobby && lobby.save) lobby.save.tour = m.group.tour; showOnlineResults(m.res, m.champ, m.group); }
 }
 const evLabel = (e) => `${MODE_NAMES[e.mode] || e.mode} · ${e.mode === 'champ' ? '4 circuits' : e.name}`;
 const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host);
@@ -675,6 +722,14 @@ function renderLobby() {
   $('lRaces').innerHTML = (LM === 'endur' ? [[15, '15'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [0, 'Tous les circuits']] : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
   $('lRaces').value = lobby.settings.races;
   $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
+  // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
+  const SV = lobby.save;
+  $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${REGIONS.length * 12}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
+    + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button></div>' : '<p class="sub">Le chef choisit l’épreuve sur le globe.</p>') : '';
+  if (SV) {
+    for (const el of $('lHost').querySelectorAll('.row')) if (!el.classList.contains('aiOpt') && !el.querySelector('#lAIon')) el.style.display = 'none';
+    $('lStart').style.display = 'none';
+  }
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
 }
@@ -698,7 +753,7 @@ function startOnlineRace(m) {
   setupRace();
   audio.initAudio(settings); audio.startMusic(2);
 }
-function showOnlineResults(res, ch = null) {
+function showOnlineResults(res, ch = null, group = null) {
   $('resTable').innerHTML = '<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>' + res.map((r) => {
     const tr = document.createElement('tr'); if (r.id === myId) tr.className = 'me';
     for (const v of [r.place, r.name + (r.ai ? ' (IA)' : ''), r.best ? fmt(r.best) : '', r.out ? 'éliminé' : r.finished ? fmt(r.time) : 'non classé']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
@@ -714,7 +769,7 @@ function showOnlineResults(res, ch = null) {
   let stars = null; const tourUnl = [];
   const OT = onlineTour && onlineTour.ev;
   if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
-    const n = eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best });
+    const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best });
     const r = prof.recordStars(OT.id, n);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
@@ -729,6 +784,7 @@ function showOnlineResults(res, ch = null) {
   const btns = [];
   if (ch && !ch.last) btns.push(host ? { act: 'mpNext', label: `Course suivante : ${TRACKS[ch.next]?.name || ''}` } : { act: 'toLobby', label: 'L’hôte lancera la course suivante' });
   if (host && (!ch || ch.last)) btns.unshift({ act: 'mpRematch', label: 'Revanche (mêmes réglages)' });
+  if (lobby && lobby.save && (!ch || ch.last)) btns.unshift(host ? { act: 'mpGlobe', label: 'Retour au globe (choisir la suite)' } : { act: 'toLobby', label: 'Salon : le chef choisit la suite' });
   btns.push({ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' });
   revealResults({
     title: ch && ch.last ? (myRank === 1 ? 'Champion !' : `${ch.endur ? 'Endurance' : 'Championnat'} : ${myRank}e`) : mine ? (mode === 'online' && R && R.mode === 'tt' ? `Meilleur tour : ${mine.place}e` : mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',

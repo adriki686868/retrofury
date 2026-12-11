@@ -71,3 +71,41 @@ test('Tour du monde en ligne : l’épreuve fixe mode, circuits et IA', async ()
   ({ room, sent } = setup({ mode: 'tour', tourEv: 'zzz.9' }));
   assert.equal(room.settings.tourEv, REGIONS[0].events[0].id);
 });
+
+test('sauvegarde de groupe : membres fixés, tous présents requis, étoiles communes', async () => {
+  const { Accounts } = await import('../server/accounts.js');
+  const { REGIONS } = await import('../src/shared/tour.js');
+  const kv = new Map();
+  const acc = new Accounts({ get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, structuredClone(v)); }, delete: async (k) => { kv.delete(k); } });
+  const reg = async (n) => (await acc.handle('POST', '/api/register', { name: n, password: 'motdepasse1' }, '', 'ip' + n)).body.token;
+  const tA = await reg('Adri'), tB = await reg('Lulu');
+  const sv = (await acc.handle('POST', '/api/saves', { name: 'Les potes' }, tA, 'x')).body.save;
+  assert.equal(sv.name, 'Les potes');
+  const sent = [];
+  const room = new Room('ABCDE', { send: (id, s) => sent.push([id, JSON.parse(s)]), close() {} }, { saves: { call: (m) => acc.internal(m) } });
+  room.join('p1', 'Adri', PROTOCOL_VERSION); room.join('p2', 'Lulu', PROTOCOL_VERSION);
+  msg(room, 'p1', { t: 'auth', tok: tA }); msg(room, 'p2', { t: 'auth', tok: tB });
+  msg(room, 'p1', { t: 'saveLoad', id: sv.id });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(room.save.id, sv.id); assert.equal(room.settings.mode, 'tour');
+  // pays pas encore ouvert : refusé
+  msg(room, 'p1', { t: 'settings', tourEv: REGIONS[3].events[0].id }); msg(room, 'p1', { t: 'start' });
+  assert.equal(room.state, 'lobby');
+  // 1re course : Adri et Lulu deviennent membres ; étoiles = meilleur des deux
+  msg(room, 'p1', { t: 'settings', tourEv: REGIONS[0].events[0].id, ai: 1 }); msg(room, 'p1', { t: 'start' });
+  assert.equal(room.state, 'racing');
+  for (const id of ['p1', 'p2']) { const c = room.race.cars.find((x) => x.id === id); c.isAI = true; c.brain = createBrain(0.97, 0); }
+  for (let i = 0; i < 60 * 400 && room.state === 'racing'; i++) room.tick();
+  const res = [...sent].reverse().find(([, m]) => m.t === 'results')[1];
+  assert.ok(res.group); assert.equal(res.group.ev, REGIONS[0].events[0].id);
+  await new Promise((r) => setTimeout(r, 20));
+  const stored = await acc.internal({ op: 'get', id: sv.id });
+  assert.equal(stored.members.length, 2); assert.equal(stored.tour[REGIONS[0].events[0].id] || 0, res.group.n);
+  const listB = (await acc.handle('GET', '/api/saves', {}, tB, 'x')).body.saves;
+  assert.equal(listB.length, 1); assert.deepEqual(listB[0].members.map((m) => m.name).sort(), ['Adri', 'Lulu']);
+  // Lulu absente : départ refusé
+  msg(room, 'p1', { t: 'lobby' }); room.leave('p2');
+  sent.length = 0; msg(room, 'p1', { t: 'start' });
+  assert.equal(room.state, 'lobby');
+  assert.match(sent.find(([, m]) => m.t === 'note')[1].msg, /Lulu/);
+});

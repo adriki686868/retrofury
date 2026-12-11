@@ -48,6 +48,33 @@ export class Accounts {
     return t.length >= 10;
   }
   fail(ip) { this.tries.set(ip, [...(this.tries.get(ip) || []), Date.now()]); }
+  publicSave(sv) { return { id: sv.id, name: sv.name, owner: sv.owner, members: sv.members.map((id) => ({ id, name: sv.names[id] || '?' })), tour: sv.tour, started: sv.started, played: sv.played }; }
+  // ---- Accès interne pour les salons (jamais exposé sur /api) ----
+  async intWhoami(token) { const u = await this.userFromToken(token); return u ? { uid: u.id, name: u.name } : null; }
+  async intGetSave(id) { return typeof id === 'string' && /^[0-9a-f]{16}$/.test(id) ? (await this.store.get('save:' + id)) || null : null; }
+  // Fixe les membres au premier départ, enregistre les étoiles (jamais en baisse)
+  async intUpdateSave(id, { members, names, tour }) {
+    const sv = await this.intGetSave(id); if (!sv) return null;
+    if (members && !sv.started) {
+      sv.members = [...new Set([sv.owner, ...members])].slice(0, 10); sv.started = true;
+      for (const uid of sv.members) {
+        sv.names[uid] = names?.[uid] || sv.names[uid] || '?';
+        const mu = await this.store.get('user:' + uid);
+        if (mu && !(mu.saves || []).includes(id)) { mu.saves = [...(mu.saves || []), id]; await this.store.put('user:' + uid, mu); }
+      }
+    }
+    for (const [ev, n] of Object.entries(tour || {})) if (Number.isInteger(n) && n >= 0 && n <= 3 && /^[a-z]+\.[0-3]$/.test(ev)) sv.tour[ev] = Math.max(sv.tour[ev] || 0, n);
+    sv.played = Date.now();
+    await this.store.put('save:' + id, sv);
+    return sv;
+  }
+  // Point d'entrée interne (Durable Object) : { op, ... }
+  async internal(m) {
+    if (m.op === 'whoami') return this.intWhoami(m.token);
+    if (m.op === 'get') return this.intGetSave(m.id);
+    if (m.op === 'update') return this.intUpdateSave(m.id, m);
+    return null;
+  }
   publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile || null }; }
   async newSession(u) {
     const token = rand(32);
@@ -149,6 +176,21 @@ export class Accounts {
     if (method === 'POST' && path === '/api/recovery') {
       const recovery = recoveryCode(); u.recov = await sha(normCode(recovery)); await this.store.put('user:' + u.id, u);
       return { recovery };
+    }
+    // ---- Sauvegardes de groupe du Tour du monde ----
+    if (method === 'GET' && path === '/api/saves') {
+      const list = [];
+      for (const id of u.saves || []) { const sv = await this.store.get('save:' + id); if (sv) list.push(this.publicSave(sv)); }
+      return { saves: list.sort((x, y) => (y.played || 0) - (x.played || 0)) };
+    }
+    if (method === 'POST' && path === '/api/saves') {
+      const name = String(b.name || '').replace(/[<>]/g, '').trim().slice(0, 24);
+      if (name.length < 2) return { status: 400, body: { err: 'Donne un nom à la sauvegarde (2 caractères au moins).' } };
+      if ((u.saves || []).length >= 20) return { status: 400, body: { err: '20 sauvegardes au maximum.' } };
+      const sv = { id: rand(8), name, owner: u.id, members: [u.id], names: { [u.id]: u.name }, tour: {}, started: false, created: Date.now(), played: Date.now() };
+      await this.store.put('save:' + sv.id, sv);
+      u.saves = [...(u.saves || []), sv.id]; await this.store.put('user:' + u.id, u);
+      return { save: this.publicSave(sv) };
     }
     if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
     if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }

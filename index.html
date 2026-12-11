@@ -90,6 +90,8 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .field.code{text-transform:uppercase;letter-spacing:.2em;font-family:"Russo One",sans-serif;width:160px}
 .err{color:#ff8a7a;min-height:1.4em;margin:8px 0}
 .players{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.saveList{display:flex;flex-direction:column;gap:8px;margin:10px 0}.saveList button{text-align:left}.saveList small{display:block;opacity:.75}
+#lSave .sv{padding:10px 12px;border-radius:10px;background:rgba(255,201,60,.12);margin-bottom:10px}#lSave .sv b{font-size:18px}#lSave .m{display:inline-block;margin:4px 8px 0 0;font-size:13px}#lSave .m.no{opacity:.55;text-decoration:line-through}
 .players li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,243,224,.08)}
 .players i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid var(--plum)}
 .players .tag{margin-left:auto;font-size:13px;opacity:.8}
@@ -431,13 +433,23 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="btns" style="margin:16px 0"><button class="primary" data-act="mpCreate">Créer un salon<small>Tu seras l’hôte et tu enverras le code à tes potes</small></button></div>
   <div class="row"><input id="mpCode" class="field code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code du salon"><button data-act="mpJoin">Rejoindre</button></div>
   <p class="err" id="mpErr" role="alert"></p>
-  <div class="btns"><button disabled>Tour du monde en ligne<small>À venir</small></button><button class="backBtn" data-act="mpBack">Retour</button></div>
+  <div class="btns"><button data-act="saves">Tour du monde en groupe<small>Progression commune avec tes potes</small></button><button class="backBtn" data-act="mpBack">Retour</button></div>
+</div></div>
+
+<div class="panel" id="saves"><div class="card">
+  <h2>Tour du monde en groupe</h2>
+  <p class="sub">Une sauvegarde = une progression commune. Les joueurs de la 1re course en deviennent membres, et tous doivent être là pour reprendre.</p>
+  <div class="saveList" id="saveList"></div>
+  <form id="saveForm" class="row"><input id="saveName" class="field" maxlength="24" placeholder="Nom de la nouvelle sauvegarde" aria-label="Nom de la sauvegarde"><button type="submit">Créer</button></form>
+  <p class="err" id="saveErr" role="alert"></p>
+  <div class="btns"><button class="backBtn" data-act="savesBack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="lobby"><div class="card">
   <h2>Salon <span class="num" id="lCode"></span></h2>
   <p class="sub" id="lInfo"></p>
   <div class="btns" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien d’invitation<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami<small>Il reçoit une notification</small></button></div>
+  <div id="lSave"></div>
   <ul class="players" id="lPlayers"></ul>
   <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
   <p class="sub guestOnly" id="lSum"></p>

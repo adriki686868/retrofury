@@ -91,7 +91,7 @@ wss.on('connection', (ws, req) => {
       if (info.creates.length >= 5) { transport.send(id, JSON.stringify({ t: 'err', msg: 'Trop de salons créés, attends une minute.' })); return; }
       info.creates.push(now);
       code = makeCode((c) => rooms.has(c));
-      rooms.set(code, new Room(code, transport));
+      rooms.set(code, new Room(code, transport, { saves: { call: (x) => accounts.internal(x) } }));
     } else if (code.length !== CODE_LENGTH || [...code].some((ch) => !CODE_ALPHABET.includes(ch)) || !rooms.has(code)) {
       transport.send(id, JSON.stringify({ t: 'err', msg: 'Salon introuvable. Vérifie le code.' })); return;
     }

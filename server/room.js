@@ -3,7 +3,7 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, TRACK_IDS, buildTrack } from '../src/shared/track.js';
-import { CHAMP_POINTS, champTracks, EVENTS, REGIONS } from '../src/shared/tour.js';
+import { CHAMP_POINTS, champTracks, EVENTS, REGIONS, eventStars, regionOpen } from '../src/shared/tour.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { createBrain } from '../src/shared/ai.js';
@@ -19,6 +19,9 @@ export class Room {
     this.code = code;
     this.io = transport;          // { send(id, msg), close(id, reason) }
     this.maxPlayers = opts.maxPlayers || MAX_PLAYERS;
+    this.saves = opts.saves || null; // { call({ op, ... }) } : accès aux sauvegardes de groupe
+    this.save = null;               // sauvegarde de groupe chargée
+    this.view = null;               // vue du globe partagée par le chef : { c: pays ouvert ou null }
     this.players = new Map();     // id -> joueur
     this.state = 'lobby';
     this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, tourEv: REGIONS[0].events[0].id };
@@ -44,6 +47,7 @@ export class Room {
     this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
     this.broadcastLobby();
     if (this.race) this.sendTo(id, this.startMsg()); // arrive en cours : spectateur
+    if (this.view && !this.race) this.sendTo(id, { t: 'view', ...this.view });
     return { ok: true };
   }
 
@@ -98,7 +102,7 @@ export class Room {
       case 'settings':
         if (!p.host || this.state === 'racing') return;
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
-        if (['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'].includes(m.mode)) this.settings.mode = m.mode;
+        if (!this.save && ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'].includes(m.mode)) this.settings.mode = m.mode;
         if (typeof m.tourEv === 'string' && Object.hasOwn(EVENTS, m.tourEv)) this.settings.tourEv = m.tourEv;
         if (Number.isInteger(m.races)) this.settings.races = Math.max(0, Math.min(90, m.races));
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
@@ -107,7 +111,23 @@ export class Room {
         this.broadcastLobby();
         break;
       case 'start':
-        if (p.host && this.state !== 'racing') { this.champ = null; this.startRace(); }
+        if (p.host && this.state !== 'racing') {
+          const why = this.saveBlock();
+          if (why) { this.sendTo(id, { t: 'note', msg: why }); break; }
+          this.champ = null; this.startRace();
+        }
+        break;
+      case 'auth': // jeton de session : identifie le compte du joueur (sauvegardes de groupe)
+        if (this.saves && typeof m.tok === 'string' && !p.authP) p.authP = this.saves.call({ op: 'whoami', token: m.tok }).then((w) => { if (w && this.players.get(id)) { p.uid = w.uid; p.uname = w.name; this.broadcastLobby(); } }).catch(() => {});
+        break;
+      case 'saveLoad': // le chef charge une sauvegarde dont il est membre
+        if (p.host && this.saves && this.state === 'lobby' && typeof m.id === 'string') this.loadSave(p, m.id);
+        break;
+      case 'view': // le chef ouvre/ferme le globe ou un pays : les autres voient sa vue
+        if (p.host && this.state !== 'racing' && (m.c === null || m.c === false || (typeof m.c === 'string' && REGIONS.some((r) => r.country === m.c)) || m.c === '')) {
+          this.view = m.c === false ? null : { c: m.c || null };
+          this.broadcast({ t: 'view', c: m.c === false ? false : m.c || null });
+        }
         break;
       case 'next': // championnat : course suivante
         if (p.host && this.state === 'results' && this.champ && this.champ.idx < this.champ.tracks.length - 1) { this.champ.idx++; this.startRace(); }
@@ -218,14 +238,64 @@ export class Room {
       });
       champ = { idx: C.idx, total: C.tracks.length, standings, last, endur: C.endur, next: last ? null : C.tracks[C.idx + 1] };
     }
-    this.broadcast({ t: 'results', res, champ });
+    const group = this.saveResult(res, champ);
+    this.broadcast({ t: 'results', res, champ, group });
     this.broadcastLobby();
   }
 
+  async loadSave(p, id) {
+    await p.authP;
+    if (!p.uid) { this.sendTo(p.id, { t: 'note', msg: 'Connecte-toi à ton compte pour jouer une sauvegarde de groupe.' }); return; }
+    const sv = await this.saves.call({ op: 'get', id }).catch(() => null);
+    if (!sv || !(sv.owner === p.uid || sv.members.includes(p.uid))) { this.sendTo(p.id, { t: 'note', msg: 'Sauvegarde introuvable.' }); return; }
+    this.save = structuredClone(sv); this.settings.mode = 'tour';
+    // épreuve par défaut : le premier pays de la sauvegarde
+    const ev = EVENTS[this.settings.tourEv];
+    if (!ev || !regionOpen(sv.tour, REGIONS.find((r) => r.id === ev.region))) this.settings.tourEv = REGIONS[0].events[0].id;
+    this.broadcastLobby();
+  }
+
+  // Sauvegarde de groupe : tous les membres doivent être là (après la 1re course) et le pays doit être ouvert
+  saveBlock() {
+    if (!this.save || this.settings.mode !== 'tour') return '';
+    const here = new Set([...this.players.values()].map((p) => p.uid).filter(Boolean));
+    if (this.save.started) {
+      const miss = this.save.members.filter((u) => !here.has(u)).map((u) => this.save.names[u] || '?');
+      if (miss.length) return `Il manque ${miss.join(', ')} pour lancer cette sauvegarde.`;
+    } else if (!here.has(this.save.owner)) return 'Le créateur de la sauvegarde doit être dans le salon.';
+    const ev = EVENTS[this.settings.tourEv];
+    if (!ev || !regionOpen(this.save.tour, REGIONS.find((r) => r.id === ev.region))) return 'Ce pays n’est pas encore ouvert dans cette sauvegarde.';
+    return '';
+  }
+
+  // Fin d'épreuve d'une sauvegarde : étoiles du groupe = meilleur résultat parmi les membres
+  saveResult(res, champ) {
+    const R = this.race, ev = R && R.tourEv && EVENTS[R.tourEv];
+    if (!this.save || !ev || (ev.mode === 'champ' && !(champ && champ.last))) return null;
+    const S = this.save, uidOf = new Map([...this.players.values()].map((p) => [p.id, p.uid]));
+    const upd = { op: 'update', id: S.id };
+    if (!S.started) { // 1re course : les joueurs connectés présents deviennent membres
+      const names = {}; for (const p of this.players.values()) if (p.uid && R.cars.some((c) => c.id === p.id)) names[p.uid] = p.uname || p.name;
+      S.members = [...new Set([S.owner, ...Object.keys(names)])].slice(0, 10); Object.assign(S.names, names); S.started = true;
+      upd.members = S.members; upd.names = names;
+    }
+    const isMember = (id) => S.members.includes(uidOf.get(id));
+    let n = 0;
+    if (ev.mode === 'champ') champ.standings.forEach((s, i) => { if (isMember(s.id)) n = Math.max(n, eventStars(ev, { place: i + 1 })); });
+    else for (const r of res) if (!r.ai && isMember(r.id)) n = Math.max(n, eventStars(ev, { place: r.place, bestLap: r.best }));
+    const prev = S.tour[ev.id] || 0;
+    if (n > prev) { S.tour[ev.id] = n; upd.tour = { [ev.id]: n }; }
+    this.saves.call(upd).catch(() => {});
+    return { ev: ev.id, n, prev, tour: S.tour };
+  }
+
   broadcastLobby() {
+    const here = new Set([...this.players.values()].map((p) => p.uid).filter(Boolean));
+    const S = this.save;
     this.broadcast({
       t: 'lobby', state: this.state, settings: this.settings, max: this.maxPlayers,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, host: p.host, spec: p.spectator })),
+      save: S ? { id: S.id, name: S.name, started: S.started, tour: S.tour, members: (S.started ? S.members : [S.owner]).map((u) => ({ name: S.names[u] || '?', here: here.has(u) })) } : null,
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, host: p.host, spec: p.spectator, acc: !!p.uid })),
     });
   }
 

@@ -6,6 +6,7 @@ const TOKEN_KEY = 'retrofury.token';
 let token = (() => { try { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } })();
 let remember = true;
 export const setRemember = (v) => { remember = !!v; };
+export const getToken = () => token;
 export const account = { user: null }; // { id, name, email, google }
 
 export async function api(method, path, body) {

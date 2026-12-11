@@ -40,6 +40,7 @@ export default {
 export class RoomDO {
   constructor(ctx, env) {
     this.ctx = ctx;
+    this.env = env;
     this.sockets = new Map();
     this.room = null;
     this.nextId = 1;
@@ -58,7 +59,7 @@ export class RoomDO {
     ws.accept();
     const id = 'p' + (this.nextId++).toString(36);
     this.sockets.set(id, { ws, ip });
-    if (!this.room && mode === 'create') this.room = new Room(code, this.transport());
+    if (!this.room && mode === 'create') this.room = new Room(code, this.transport(), { saves: this.savesApi() });
     let joined = false;
 
     ws.addEventListener('message', (e) => {
@@ -79,6 +80,15 @@ export class RoomDO {
     ws.addEventListener('close', bye);
     ws.addEventListener('error', bye);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // Sauvegardes de groupe : appel interne au Durable Object des comptes (chemin /int, jamais routé depuis Internet)
+  savesApi() {
+    return { call: async (m) => {
+      const stub = this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global'));
+      const r = await stub.fetch('https://accounts.internal/int', { method: 'POST', body: JSON.stringify(m) });
+      return r.ok ? r.json() : null;
+    } };
   }
 
   transport() {
@@ -111,6 +121,7 @@ export class AccountsDO {
   }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/int' && url.host === 'accounts.internal') return new Response(JSON.stringify(await this.accounts.internal(await req.json())), { headers: { 'Content-Type': 'application/json' } });
     let body = {};
     if (req.method === 'POST' || req.method === 'PUT') {
       const raw = await req.text();
