@@ -185,6 +185,20 @@ export function stepCar(c, inp, T, dt = DT) {
       if (vn > 4) c.hit = Math.min(0.6, 0.2 + vn * 0.02);
     }
     c.vx *= 0.995; c.vz *= 0.995;
+    // Anti-blocage : nez planté dans le mur à basse vitesse -> la voiture pivote d'elle-même
+    // vers la direction du mur la plus proche de la course et se décolle un peu.
+    const fxw = Math.sin(c.h), fzw = Math.cos(c.h);
+    const into = fxw * nx + fzw * nz;
+    const spd = Math.hypot(c.vx, c.vz);
+    if (into > 0.15 && spd < 14) {
+      const tx = q2.fx ?? Math.sin(T.heading[q2.idx ?? c.idx]), tz = q2.fz ?? Math.cos(T.heading[q2.idx ?? c.idx]);
+      const fwd = fxw * tx + fzw * tz >= -0.3 ? 1 : -1;
+      const target = Math.atan2(tx * fwd, tz * fwd);
+      let d = target - c.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+      c.h += Math.sign(d) * Math.min(Math.abs(d), 4.2 * dt);
+      c.spin *= 0.5;
+      c.x -= nx * 0.04; c.z -= nz * 0.04;
+    }
   }
 }
 
