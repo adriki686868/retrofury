@@ -324,7 +324,7 @@ export function buildRoad(T, theme = {}) {
     g.computeVertexNormals();
     return g;
   };
-  const wl = theme.wallLat ?? T.limit + 1.2;
+  const wl = theme.wallLat ?? T.limit + 1.0; // demi-largeur de voiture : la carrosserie touche le mur au moment du choc
   const wall = new THREE.Mesh(mergeGeometries([wallG(wl), wallG(-wl)]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(wall);
 

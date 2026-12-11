@@ -8,7 +8,7 @@ export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
     boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0, driftP: 0,
-    idx: -1, s: 0, lat: 0, offroad: false, ice: false, slip: 0, hit: 0, spin: 0, stun: 0,
+    idx: -1, s: 0, lat: 0, offroad: false, grassT: 0, ice: false, slip: 0, hit: 0, spin: 0, stun: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
 }
@@ -83,7 +83,11 @@ export function stepCar(c, inp, T, dt = DT) {
   // Surface
   const q = queryTrack(T, c.x, c.z, c.idx);
   c.idx = q.idx; c.s = q.s; c.lat = q.lat;
-  c.offroad = Math.abs(q.lat) > T.half + 0.6;
+  // Hors piste quand le centre de la voiture dépasse le bord extérieur du vibreur (moitié de la voiture dehors)
+  c.offroad = Math.abs(q.lat) > T.half + 1.5;
+  // Le freinage de l'herbe monte progressivement : un passage bref coûte peu, y rester coûte cher
+  c.grassT = c.offroad ? Math.min(1, c.grassT + dt / 0.8) : Math.max(0, c.grassT - dt * 3);
+  const gk = c.grassT * c.grassT;
   const sf2 = T.surf ? T.surf[q.idx] : 0;
   c.ice = !c.offroad && sf2 === 1;  // glace vive : on dérape
   c.snow = sf2 === 2 || (c.offroad && T.def.edge === 'snow'); // neige : adhérence réduite
@@ -92,7 +96,7 @@ export function stepCar(c, inp, T, dt = DT) {
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
   if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
 
-  let top = k.maxSpeed * (c.boosting ? k.boostMax : 1) * (c.offroad ? k.offroadMax : 1);
+  let top = k.maxSpeed * (c.boosting ? k.boostMax : 1) * (1 - (1 - k.offroadMax) * gk);
 
   // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
@@ -100,7 +104,7 @@ export function stepCar(c, inp, T, dt = DT) {
   const gripNormal = k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
   let grip = gripNormal + (k.driftGrip - gripNormal) * a;
   // Herbe/brousse : les pneus accrochent mal ; glace : presque plus d'adhérence, on dérape
-  if (c.offroad) grip *= 0.55;
+  if (c.offroad) grip *= 1 - 0.35 * gk;
   if (c.ice) grip *= 0.16;
   else if (c.snow) grip *= 0.6;
   const keep = Math.exp(-grip * dt);
@@ -133,7 +137,7 @@ export function stepCar(c, inp, T, dt = DT) {
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
     const grip2 = 1;
-    const surf = c.ice ? 0.45 : c.offroad ? 0.6 : c.snow ? 0.85 : 1; // les roues patinent sur la glace et l'herbe
+    const surf = c.ice ? 0.45 : c.offroad ? 1 - 0.3 * gk : c.snow ? 0.85 : 1; // les roues patinent sur la glace et l'herbe
     if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
@@ -143,7 +147,7 @@ export function stepCar(c, inp, T, dt = DT) {
     vf += k.brake * dt; // remettre les gaz en marche arrière freine
   }
   if (inp.throttle === 0 && inp.brake === 0) vf -= vf * 0.28 * dt + Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
-  if (vf > top) vf -= (vf - top) * (c.offroad ? 3.2 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
+  if (vf > top) vf -= (vf - top) * (c.offroad ? 1.5 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
   // Drift neutre en vitesse : il ne freine pas et ne fait pas gagner de vitesse.
   // Gaz tenus : la vitesse d'entrée est conservée. Gaz relâchés ou frein : on ralentit normalement.
   if (c.drifting) {
@@ -169,18 +173,18 @@ export function stepCar(c, inp, T, dt = DT) {
       // Choc : rebond (la voiture est projetée), perte de vitesse selon la violence de l'impact,
       // rotation qui écarte le nez du mur et perte de contrôle brève.
       const tx = c.vx - nx * vn, tz = c.vz - nz * vn;
-      const loss = Math.max(0.35, 1 - vn * 0.045);
-      c.vx = tx * loss - nx * vn * 0.45; c.vz = tz * loss - nz * vn * 0.45;
+      const loss = Math.max(0.62, 1 - vn * 0.022);
+      c.vx = tx * loss - nx * vn * 0.35; c.vz = tz * loss - nz * vn * 0.35;
       if (vn > 2) {
         const fxw = Math.sin(c.h), fzw = Math.cos(c.h);
         const wallRight = (nx * -fzw + nz * fxw) > 0;
-        c.spin += (wallRight ? 1 : -1) * Math.min(2.6, vn * 0.16);
-        c.stun = Math.max(c.stun, Math.min(0.6, vn * 0.04));
+        c.spin += (wallRight ? 1 : -1) * Math.min(1.4, vn * 0.08);
+        c.stun = Math.max(c.stun, Math.min(0.35, vn * 0.02));
         c.drifting = false; c.recover = 0;
       }
       if (vn > 4) c.hit = Math.min(0.6, 0.2 + vn * 0.02);
     }
-    c.vx *= 0.99; c.vz *= 0.99;
+    c.vx *= 0.995; c.vz *= 0.995;
   }
 }
 

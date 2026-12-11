@@ -67,7 +67,7 @@ export function buildCity(scene, root, T, quality) {
         if (i < T.N) { const o = base + i * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
       }
     };
-    side(T.half + 1.5, T.limit + 0.4); side(-T.limit - 0.4, -T.half - 1.5);
+    side(T.half + 1.5, T.limit + 1.0); side(-T.limit - 1.0, -T.half - 1.5);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx); g.computeVertexNormals();
@@ -76,7 +76,7 @@ export function buildCity(scene, root, T, quality) {
   }
 
   // Piste + murs en béton (rayés corail) au bord du trottoir
-  root.add(buildRoad(T, { wallA: 0xe6e0ee, wallB: 0xff5a3c, wallH: 1.3, wallLat: T.limit + 0.4 }));
+  root.add(buildRoad(T, { wallA: 0xe6e0ee, wallB: 0xff5a3c, wallH: 1.3));
 
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, spots, fn, shadow = true) => {
