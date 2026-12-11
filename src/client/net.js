@@ -3,7 +3,9 @@
 import { PROTOCOL_VERSION, packInput } from '../shared/protocol.js';
 import { stepCar, DT, emptyInput } from '../shared/physics.js';
 
-const INTERP_DELAY = 0.1; // s : les autres voitures sont affichées 100 ms dans le passé (fluide malgré la gigue)
+// Les autres voitures sont affichées un peu dans le passé ; ce délai s'adapte à la gigue mesurée
+// (60 ms sur une bonne connexion, jusqu'à 200 ms si les paquets arrivent irrégulièrement).
+const DELAY_MIN = 0.06, DELAY_MAX = 0.2;
 
 export function serverURL() {
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
@@ -20,6 +22,9 @@ export class NetClient {
     this.latest = null;          // dernier état serveur
     this.correction = { x: 0, z: 0, h: 0 }; // décalage visuel qui se résorbe
     this.fakeLag = +(new URLSearchParams(location.search).get('lag') || 0) / 1000; // test : ?lag=150
+    this.clockOff = null;  // horloge locale - horloge serveur (s), estimée sur les instantanés
+    this.jitter = 0.01;    // gigue d'arrivée des paquets (s)
+    this.delay = 0.1;
   }
 
   connect(name, code) {
@@ -54,10 +59,18 @@ export class NetClient {
     if (m.t === 'snap') {
       const now = performance.now() / 1000;
       this.latest = m;
+      // Horodatage par la trame serveur (régulière), pas par l'heure d'arrivée (irrégulière) :
+      // c'est ce qui supprime les petites saccades des autres voitures.
+      const off = now - m.f * DT;
+      if (this.clockOff == null || off < this.clockOff) this.clockOff = off;
+      else this.clockOff += Math.min(off - this.clockOff, 0.0005); // dérive lente (horloges différentes)
+      this.jitter = this.jitter * 0.95 + (off - this.clockOff) * 0.05;
+      this.delay = Math.max(DELAY_MIN, Math.min(DELAY_MAX, 2 * DT + this.jitter * 2.5));
+      const ts = m.f * DT + this.clockOff;
       for (const c of m.c) {
         let b = this.buffers.get(c[0]);
         if (!b) this.buffers.set(c[0], (b = []));
-        b.push({ t: now, s: c });
+        b.push({ t: ts, s: c });
         while (b.length > 30) b.shift();
       }
     }
@@ -113,11 +126,16 @@ export class NetClient {
   sample(id) {
     const b = this.buffers.get(id);
     if (!b || !b.length) return null;
-    const t = performance.now() / 1000 - INTERP_DELAY;
+    const t = performance.now() / 1000 - this.delay;
     let i = b.length - 1;
     while (i > 0 && b[i - 1].t > t) i--;
     const A = b[Math.max(0, i - 1)], B = b[i];
-    if (!A || A === B || t >= B.t) return B.s;
+    if (!A || A === B || t >= B.t) {
+      // Paquet en retard : on prolonge le mouvement (au plus 120 ms) au lieu de figer la voiture
+      const e = Math.max(0, Math.min(0.12, t - B.t)), out = B.s.slice();
+      out[1] += B.s[4] * e; out[2] += B.s[5] * e;
+      return out;
+    }
     const f = Math.max(0, Math.min(1, (t - A.t) / (B.t - A.t)));
     const a = A.s, c = B.s, out = c.slice();
     out[1] = a[1] + (c[1] - a[1]) * f; out[2] = a[2] + (c[2] - a[2]) * f;

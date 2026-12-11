@@ -190,10 +190,12 @@ function clearRaceModels() { for (const md of models) scene.remove(md.root); mod
 function syncOpts() {
   $('oAuto').textContent = settings.autoDrift ? 'Activé' : 'Désactivé';
   $('oAuto').classList.toggle('sel', settings.autoDrift);
+  $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
 }
 $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.autoDrift; saveSettings(); syncOpts(); });
+$('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); });
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
@@ -382,10 +384,22 @@ function drawMini() {
 const clock = new THREE.Clock();
 let frameTimes = [], qualityTimer = 0, time = 0;
 const tmpV = new THREE.Vector3();
+const soloInputs = new Map();
+// Compteur d'images : moyenne et pire image sur 1 s, résolution de rendu (et ping en ligne)
+let fpsN = 0, fpsT = 0, fpsWorst = 0;
+function fpsMeter(dt) {
+  if (!settings.fps) return;
+  fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
+  if (fpsT < 1) return;
+  const res = Math.round(pixelRatio * 100);
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} %` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '');
+  fpsN = 0; fpsT = 0; fpsWorst = 0;
+}
 
 function simulate(inp) {
   for (const c of R.cars) prev.set(c.id, [c.x, c.z, c.h]);
-  stepRace(R, new Map([['p1', inp]]));
+  soloInputs.set('p1', inp);
+  stepRace(R, soloInputs);
   me.braking = inp.brake > 0;
   // Fantôme : enregistrement à 20 Hz du tour en cours
   if (R.t >= 0 && me.lap >= 1 && R.frame % 3 === 0) ghostRec.push(+me.x.toFixed(2), +me.z.toFixed(2), +me.h.toFixed(3));
@@ -465,6 +479,7 @@ function frame() {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   renderer.render(scene, camera);
   autoQuality(dt);
+  fpsMeter(dt);
 }
 
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
