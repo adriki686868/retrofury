@@ -1,0 +1,52 @@
+// Succès : objectifs qui rapportent XP et crédits (versés une seule fois, automatiquement).
+import { levelOf, UNLOCKS, isUnlocked, countryDone, LEVEL_IDS } from './progression.js';
+import { REGIONS, totalStars } from './tour.js';
+
+const wins = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.wins || 0), 0);
+const podiums = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.podiums || 0), 0);
+const races = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.races || 0), 0);
+const anyDone = (p, pre) => Object.keys(p.done || {}).some((k) => k.startsWith(pre));
+const doneAt = (p, lvl) => Object.keys(p.done || {}).filter((k) => !k.startsWith('tev:') && k.endsWith(':' + lvl)).length;
+const countries = (p) => REGIONS.filter((r) => countryDone(p, r.id)).length;
+const cars = (p) => Object.keys(UNLOCKS.car).filter((id) => isUnlocked(p, 'car', id)).length;
+const online = (p) => p.stats?.online?.races || 0;
+
+// [id, nom, description, valeur(profil), objectif, xp, crédits]
+const LIST = [
+  ['start', 'Premier départ', 'Termine une course', races, 1, 100, 100],
+  ['win1', 'Première victoire', 'Gagne une course', wins, 1, 200, 150],
+  ['win10', 'Habitué du podium', 'Gagne 10 courses', wins, 10, 600, 500],
+  ['win50', 'Machine à gagner', 'Gagne 50 courses', wins, 50, 2000, 1500],
+  ['pod5', 'Sur la boîte', '5 podiums', podiums, 5, 300, 200],
+  ['pod25', 'Abonné au podium', '25 podiums', podiums, 25, 900, 700],
+  ['elim', 'Dernier debout', 'Gagne une élimination', (p) => +anyDone(p, 'elim:'), 1, 300, 250],
+  ['champ', 'Champion', 'Gagne un championnat', (p) => +anyDone(p, 'champ:'), 1, 400, 300],
+  ['tt', 'Chrono d’or', 'Décroche l’or en contre-la-montre', (p) => +anyDone(p, 'tt:'), 1, 300, 250],
+  ['exp', 'Pilote expert', 'Réussis 3 modes en Expert', (p) => doneAt(p, 'expert'), 3, 1200, 1000],
+  ['star', 'All Star', 'Réussis 3 modes en All Star', (p) => doneAt(p, 'allstar'), 3, 2500, 2000],
+  ['c1', 'Premier tampon', 'Termine un pays du Tour du monde', countries, 1, 300, 250],
+  ['c5', 'Globe-trotteur', 'Termine 5 pays', countries, 5, 900, 700],
+  ['c10', 'Grand voyageur', 'Termine 10 pays', countries, 10, 1800, 1400],
+  ['c20', 'Tour du monde bouclé', 'Termine les 20 pays', countries, 20, 5000, 4000],
+  ['s60', 'Pluie d’étoiles', '60 étoiles dans le Tour', (p) => totalStars(p.tour), 60, 800, 600],
+  ['s240', 'Constellation', 'Toutes les étoiles du Tour (240)', (p) => totalStars(p.tour), 240, 6000, 5000],
+  ['lv5', 'Niveau 5', 'Atteins le niveau 5', (p) => levelOf(p.xp), 5, 0, 500],
+  ['lv10', 'Niveau 10', 'Atteins le niveau 10', (p) => levelOf(p.xp), 10, 0, 1200],
+  ['lv20', 'Niveau 20', 'Atteins le niveau 20', (p) => levelOf(p.xp), 20, 0, 3000],
+  ['car5', 'Petit garage', 'Possède 5 voitures', cars, 5, 400, 300],
+  ['car15', 'Collectionneur', 'Possède 15 voitures', cars, 15, 1200, 900],
+  ['car30', 'Grand garage', 'Possède 30 voitures', cars, 30, 2500, 2000],
+  ['carAll', 'Musée roulant', 'Possède les 51 voitures', cars, 51, 8000, 6000],
+  ['on1', 'Entre potes', 'Fais une course en ligne', online, 1, 200, 150],
+  ['on25', 'Pilier du salon', '25 courses en ligne', online, 25, 1000, 800],
+];
+export const ACHIEVEMENTS = LIST.map(([id, name, desc, value, goal, xp, cr]) => ({ id, name, desc, value, goal, xp, cr }));
+export const achProgress = (p, a) => Math.min(a.goal, a.value(p) || 0);
+// Succès atteints mais pas encore versés.
+export const newAchievements = (p) => ACHIEVEMENTS.filter((a) => !(p.ach || {})[a.id] && achProgress(p, a) >= a.goal);
+
+// Progression d'un mode hors ligne (0..1), pour la jauge à côté du bouton.
+export function modeProgress(p, mode) {
+  if (mode === 'tour') return totalStars(p.tour) / (REGIONS.length * 12);
+  return LEVEL_IDS.filter((l) => (p.done || {})[`${mode}:${l}`]).length / LEVEL_IDS.length;
+}

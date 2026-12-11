@@ -1,15 +1,16 @@
 // Profil du joueur (niveau, XP, crédits, achats), gardé dans ce navigateur.
 import { levelOf, xpForLevel, UNLOCKS, isUnlocked } from '../shared/progression.js';
 import { modeStars } from '../shared/tour.js';
+import { newAchievements } from '../shared/achievements.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
   try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return legacy({ owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ...p }); } catch {}
-  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {}, done: {} };
+  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ach: {} };
 })();
 // Anciennes voitures du Tour (6 étoiles d'un mode) : gardées par ceux qui les avaient déjà.
 function legacy(p) {
   for (const [m, id] of [['race', 'mistral'], ['elim', 'kodiak'], ['tt', 'phenix'], ['champ', 'comete']]) if (modeStars(p.tour, m) >= 6 && !p.owned.car.includes(id)) p.owned.car.push(id);
-  p.done = p.done || {};
+  p.done = p.done || {}; p.ach = p.ach || {};
   return p;
 }
 let onSave = null; // compte connecté : envoi au serveur
@@ -18,7 +19,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); }
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {}, done: p.done || {} });
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {} });
   legacy(profile);
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
@@ -67,4 +68,12 @@ export function markDone(keys) {
   for (const k of keys) if (!profile.done[k]) { profile.done[k] = 1; changed = true; }
   if (changed) save();
   return openCars().filter((id) => !before.includes(id));
+}
+
+// Succès atteints : versés une fois (XP + crédits). Renvoie la liste pour l'afficher.
+export function claimAchievements() {
+  const got = newAchievements(profile);
+  for (const a of got) { profile.ach[a.id] = 1; profile.xp += a.xp; profile.credits += a.cr; }
+  if (got.length) save();
+  return got;
 }

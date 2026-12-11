@@ -16,6 +16,7 @@ import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
+import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
 import { TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars } from '../shared/tour.js';
@@ -158,10 +159,13 @@ function setupRace() {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl']) $(id).classList.remove('show');
-  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl') $(s).classList.add('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach']) $(id).classList.remove('show');
+  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach') $(s).classList.add('show');
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
+  if (s === 'ach') renderAch();
+  if (s === 'offline') renderModeBars();
+  if (s === 'menu') { for (const a of prof.claimAchievements()) notify(`🏆 Succès : <b>${a.name}</b> · +${a.xp} XP · +${a.cr} crédits`, 'ok'); renderProfile(); }
   if (s === 'menu') renderAcct();
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
@@ -189,7 +193,7 @@ function setState(s) {
 
 // Bouton Retour toujours visible en haut à gauche : il déclenche le Retour du panneau affiché
 function visibleBack() { const pnl = [...document.querySelectorAll('.panel.show')].pop(); return pnl && [...pnl.querySelectorAll('.backBtn')].find((b) => !b.closest('.hidden')); }
-function updateBackFab() { $('backFab').style.display = visibleBack() ? 'block' : 'none'; }
+function updateBackFab() { $('backFab').style.display = visibleBack() ? 'block' : 'none'; updateFrBtn(); }
 $('backFab').addEventListener('click', () => { const b = visibleBack(); if (b) b.click(); });
 new MutationObserver(updateBackFab).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
@@ -267,6 +271,7 @@ document.addEventListener('click', (e) => {
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
   if (a === 'logout') { Acc.logout().then(() => { welcomeView('choice'); setState('welcome'); }); }
   if (a === 'friends') { friendsFrom = state === 'lobby' ? 'lobby' : state === 'friends' ? friendsFrom : 'menu'; setState('friends'); }
+  if (a === 'ach') setState('ach');
   if (a === 'lInvite') { friendsFrom = 'lobby'; setState('friends'); }
   if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'frAcc') answerRequest(b.dataset.n, true);
@@ -520,7 +525,8 @@ function renderGarageScreen() {
 }
 function renderProfile() {
   const p = prof.levelProgress();
-  $('prof').innerHTML = `<span class="lv">Niveau ${p.level}</span><span class="xpb"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><span>${prof.profile.credits} crédits</span>`;
+  $('prof').innerHTML = `<span class="lv">Niv. ${p.level}</span><span><span class="xpb" style="display:block"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><small>${prof.profile.xp.toLocaleString('fr-FR')} XP · niveau suivant dans ${p.toNext.toLocaleString('fr-FR')}</small></span><span>💰 ${prof.profile.credits.toLocaleString('fr-FR')}</span>`;
+  const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} · XP et crédits à gagner`;
   // Salon : l'hôte ne peut choisir que ses circuits débloqués
   for (const o of $('lTrack').options) o.disabled = !prof.unlocked('track', o.value);
 }
@@ -661,7 +667,7 @@ function showOnlineResults(res) {
   const g = applyGain(mine && mine.gain);
   revealResults({
     title: mine ? (mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',
-    gain: g.html, unlocks: g.unlocks,
+    gain: g.html, unlocks: [...g.unlocks, ...achUnlocks()],
     buttons: [{ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' }],
   });
   renderLobby();
@@ -839,7 +845,7 @@ function frame() {
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'lvl', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'lvl', 'ach', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (panel.id === 'lb' && (m.prevTab || m.nextTab)) { lbStep(m.nextTab ? 1 : -1); return; }
@@ -1174,6 +1180,7 @@ function showResults() {
   const title = mode === 'tt' ? (best ? `Terminé · meilleur tour ${fmt(best)}` : 'Terminé')
     : champ && last ? (starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`)
     : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
+  unlocks.push(...achUnlocks());
   revealResults({ title, stars, gain: g.html, unlocks, buttons: withGarage(resultButtons({ last }), unlocks) });
 }
 
@@ -1235,8 +1242,6 @@ function renderAcct() {
   const u = Acc.account.user;
   $('acct').innerHTML = u ? `Connecté : <b></b><button data-act="logout">Se déconnecter</button>` : `Invité (progression dans ce navigateur)<button data-act="signin">Se connecter</button>`;
   if (u) $('acct').querySelector('b').textContent = u.name;
-  if (u) Acc.friends().then((r) => { if (r.friends) $('friendSum').textContent = `${r.friends.filter((f) => f.online).length} en ligne sur ${r.friends.length}`; });
-  else $('friendSum').textContent = 'Avec un compte';
 }
 // Connexion Google : activée quand le serveur a un identifiant client (GOOGLE_CLIENT_ID).
 async function setupGoogle() {
@@ -1257,7 +1262,10 @@ const ago = (t) => { if (!t) return 'jamais vu'; const m = Math.round((Date.now(
 // ---- Amis : bouton en haut à droite, demandes, invitations, notifications ----
 const seenReq = new Set();
 function updateFrBtn() {
-  const on = Acc.isLoggedIn() && !['race', 'paused', 'results', 'welcome'].includes(state);
+  const inMenus = !['race', 'paused', 'results', 'welcome'].includes(state);
+  $('prof').style.display = inMenus ? 'flex' : 'none';
+  $('prof').style.left = $('backFab').style.display === 'block' ? '150px' : '18px';
+  const on = Acc.isLoggedIn() && inMenus;
   $('frBtn').style.display = on ? 'block' : 'none';
   $('frOn').textContent = notif.online ? ` · ${notif.online} en ligne` : '';
   $('frBadge').textContent = notif.requests.length; $('frBadge').style.display = notif.requests.length ? 'inline-block' : 'none';
@@ -1382,4 +1390,27 @@ function drawLeaderboard() {
       <div class="stbox"><b>${d.me.dayRank ? d.me.dayRank + (d.me.dayRank === 1 ? 'er' : 'e') : '–'}</b><small>au mondial du jour (${d.me.dayCount} pilotes)${d.me.dayTime ? ' · ' + fmt(d.me.dayTime) : ''}</small></div></div>`;
   if (lbTab === 'friends') $('lbBody').innerHTML = d.friends.length > 1 ? `<table class="lbt">${d.friends.map((f, i) => row(f, f.t ? i + 1 : '', f.t)).join('')}</table>` : '<p class="sub">Aucun ami n’a encore de chrono ici. Ajoute des amis depuis le menu.</p>';
   if (lbTab === 'daily') $('lbBody').innerHTML = d.daily.length ? `<table class="lbt">${d.daily.map((e) => row(e, e.rank, e.t)).join('')}</table><p class="sub" style="font-size:13px">Remis à zéro chaque jour à 1 h (heure de Paris).</p>` : '<p class="sub">Personne n’a encore roulé ici aujourd’hui.</p>';
+}
+
+// ---- Succès et jauges de progression ----
+function achUnlocks() { return prof.claimAchievements().map((a) => ({ kind: `Succès · +${a.xp} XP, +${a.cr} crédits`, name: a.name })); }
+function renderAch() {
+  const p = prof.profile, done = ACHIEVEMENTS.filter((a) => p.ach?.[a.id]);
+  $('achHead').textContent = `${done.length} sur ${ACHIEVEMENTS.length} · ${done.reduce((s, a) => s + a.xp, 0).toLocaleString('fr-FR')} XP et ${done.reduce((s, a) => s + a.cr, 0).toLocaleString('fr-FR')} crédits gagnés`;
+  const rows = [...ACHIEVEMENTS].sort((a, b) => (+!!p.ach?.[a.id]) - (+!!p.ach?.[b.id]));
+  $('achList').innerHTML = rows.map((a) => {
+    const ok = !!p.ach?.[a.id], v = achProgress(p, a);
+    return `<div class="arow ${ok ? 'done' : ''}"><span class="ic">${ok ? '🏆' : '🔒'}</span><span class="tx"><b>${a.name}</b><small>${a.desc}${ok ? '' : ` · ${v} / ${a.goal}`}</small>${ok ? '' : `<span class="pg"><i style="width:${(100 * v / a.goal).toFixed(0)}%"></i></span>`}</span><span class="rw">${a.xp ? `+${a.xp} XP<br>` : ''}+${a.cr} cr</span></div>`;
+  }).join('');
+}
+// Jauge « batterie » à côté de chaque mode hors ligne
+function renderModeBars() {
+  for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m)) continue;
+    const f = modeProgress(prof.profile, m), pc = Math.round(f * 100);
+    const col = `hsl(${Math.round(f * 120)},80%,52%)`;
+    let bat = b.querySelector('.bat');
+    if (!bat) { bat = document.createElement('span'); bat.className = 'bat'; b.appendChild(bat); }
+    bat.innerHTML = `<span class="cell"><i style="width:${Math.max(3, pc)}%;background:${col}"></i></span><span>${pc} %</span>`;
+  }
 }

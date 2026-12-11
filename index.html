@@ -113,6 +113,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tcars{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:4px 0 8px}.tcars span{padding:4px 8px;border-radius:8px;background:#ffffff14}.tcars .ok{background:#ffd27a33;color:#ffd27a}
 .stars{font-size:28px;color:#ffd27a;letter-spacing:4px;text-align:center;margin:6px 0}
 .backBtn{display:none!important}
+#prof{position:fixed;top:18px;left:18px;z-index:19;display:none;align-items:center;gap:10px;background:rgba(18,16,40,.88);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 14px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.35);margin:0}
+#prof .xpb{width:150px;max-width:none;height:8px}#prof small{opacity:.7;font-size:12px}
+.bat{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;opacity:.95}
+.bat .cell{position:relative;flex:1;height:12px;border:2px solid rgba(255,255,255,.6);border-radius:4px;padding:1px}
+.bat .cell:after{content:"";position:absolute;right:-6px;top:2px;width:3px;height:4px;background:rgba(255,255,255,.6);border-radius:0 2px 2px 0}
+.bat .cell i{display:block;height:100%;border-radius:2px;transition:width .6s}
+.arow{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+.arow .ic{font-size:22px;width:28px;text-align:center}.arow .tx{flex:1}.arow .tx small{display:block;opacity:.7}
+.arow .rw{font-size:13px;text-align:right;color:#ffd27a;white-space:nowrap}.arow.done{opacity:.6}
+.arow .pg{height:5px;border-radius:3px;background:#ffffff22;margin-top:5px;overflow:hidden}.arow .pg i{display:block;height:100%;background:#3ddc84}
 #frBtn{position:fixed;top:18px;right:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #frOn{opacity:.75;font-size:13px;margin-left:6px}
 #frBadge{display:none;margin-left:8px;background:#ff3b5c;color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
@@ -206,16 +216,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="fps" class="hud num"></div>
 
 <button id="backFab" aria-label="Retour">◀ Retour</button>
+<div class="prof" id="prof"></div>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
-  <div class="prof" id="prof"></div>
   <p class="sub">Course arcade entre potes.</p>
   <div class="btns">
     <button class="primary" data-act="play">Jouer<small>Hors ligne ou en ligne</small></button>
     <button data-act="garage">Garage<small id="garSum">Tes voitures</small></button>
-    <div class="duo"><button data-act="friends">Amis<small id="friendSum">Qui est en ligne</small></button><button data-act="stats">Statistiques<small>Progression et podiums</small></button></div>
+    <div class="duo"><button data-act="ach">Succès<small id="achSum">XP et crédits à gagner</small></button><button data-act="stats">Statistiques<small>Progression et podiums</small></button></div>
     <button data-act="opts">Paramètres<small>Commandes, son, image, sensibilité</small></button>
   </div>
   <p class="acct" id="acct"></p>
@@ -255,6 +265,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h2>Amis</h2>
   <div id="frBody"></div>
   <button class="backBtn" data-act="frBack">Retour</button>
+</div></div>
+
+<div class="panel" id="ach"><div class="card">
+  <h2>Succès</h2>
+  <p class="sub" id="achHead"></p>
+  <div id="achList"></div>
+  <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
 
 <div class="panel" id="stats"><div class="card">
