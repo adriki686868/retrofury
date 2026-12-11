@@ -184,6 +184,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .panel.side{place-items:center start;background:linear-gradient(90deg,rgba(42,20,51,.75),rgba(42,20,51,.15) 55%,transparent)}.panel.side .card{width:min(460px,100%)}
 #trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
+/* Menus épurés : titres seuls, sans sous-titres */
+#menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
@@ -257,12 +259,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
-  <p class="sub">Course arcade entre potes.</p>
   <div class="btns">
     <button class="primary" data-act="play">Jouer<small>Hors ligne ou en ligne</small></button>
     <button data-act="garage">Garage<small id="garSum">Tes voitures</small></button>
-    <div class="duo"><button data-act="ach">Succès<small id="achSum">XP et crédits à gagner</small></button><button data-act="stats">Statistiques<small>Progression et podiums</small></button></div>
-    <button data-act="opts">Paramètres<small>Commandes, son, image, sensibilité</small></button>
+    <div class="duo"><button data-act="stats">Profil<small id="achSum"></small></button><button data-act="opts">Paramètres</button></div>
   </div>
 </div></div>
 
@@ -340,12 +340,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h2>Succès</h2>
   <p class="sub" id="achHead"></p>
   <div id="achList"></div>
-  <button class="backBtn" data-act="toMenu">Retour</button>
+  <button class="backBtn" data-act="stats">Retour</button>
 </div></div>
 
 <div class="panel" id="stats"><div class="card">
-  <h2>Statistiques</h2>
+  <h2>Profil</h2>
   <div id="stBody"></div>
+  <div class="btns"><button data-act="ach">Succès</button></div>
   <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
 
@@ -360,7 +361,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 <div class="panel" id="offline"><div class="card">
   <h2>Hors ligne</h2>
-  <p class="sub">Choisis le mode de jeu.</p>
   <div class="btns">
     <button class="primary" data-act="tour">Tour du monde<small>Pays, étoiles et voitures exclusives</small></button>
     <button data-act="champ">Championnat<small>Plusieurs courses, points selon la place</small></button>
