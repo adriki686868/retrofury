@@ -76,7 +76,7 @@ export function buildCity(scene, root, T, quality) {
   }
 
   // Piste + murs en béton (rayés corail) au bord du trottoir
-  root.add(buildRoad(T, { wallA: 0xe6e0ee, wallB: 0xff5a3c, wallH: 1.3));
+  root.add(buildRoad(T, { wallA: 0xe6e0ee, wallB: 0xff5a3c, wallH: 1.3 }));
 
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, spots, fn, shadow = true) => {
