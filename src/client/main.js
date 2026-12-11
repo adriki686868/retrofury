@@ -18,7 +18,7 @@ import * as audio from './audio.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const track = buildTrack(TRACKS.corniche);
-const GHOST_KEY = `retrofury.ghost.${track.def.id}.v1`;
+const GHOST_KEY = `retrofury.ghost.${track.def.id}.v2`;
 
 // ---------- Rendu ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

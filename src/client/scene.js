@@ -13,7 +13,7 @@ function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2
 export function buildWorld(scene, T, quality) {
   const rand = rng(7);
   const dense = quality !== 'low';
-  scene.fog = new THREE.Fog(FOG, 160, 1150);
+  scene.fog = new THREE.Fog(FOG, 220, 1700);
   scene.background = new THREE.Color(FOG);
 
   // ---------- Lumière : chaude, rasante, ombres douces ----------
@@ -47,6 +47,8 @@ export function buildWorld(scene, T, quality) {
   sky.frustumCulled = false;
   scene.add(sky);
 
+  // Échelle du décor par rapport au circuit d'origine (scale 0.8) : densités et distances suivent la taille de la carte.
+  const W = (T.def.scale || 0.8) / 0.8;
   // ---------- Île (contour polaire autour du circuit) ----------
   let cx = 0, cz = 0;
   for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; }
@@ -93,7 +95,7 @@ export function buildWorld(scene, T, quality) {
   // ---------- Mer : vagues low-poly animées dans le shader ----------
   const seaUniforms = { uTime: { value: 0 } };
   {
-    const g = new THREE.PlaneGeometry(2600, 2600, dense ? 110 : 60, dense ? 110 : 60);
+    const g = new THREE.PlaneGeometry(2600 * W, 2600 * W, dense ? 110 : 60, dense ? 110 : 60);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.MeshStandardMaterial({ color: 0x6a4fa0, roughness: 0.22, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.94 });
     m.onBeforeCompile = (sh) => {
@@ -128,7 +130,7 @@ export function buildWorld(scene, T, quality) {
         const i = Math.floor(rand() * T.N), side = rand() < 0.5 ? -1 : 1, d = T.limit + margin + rand() * near;
         x = T.px[i] + T.rx[i] * side * d; z = T.pz[i] + T.rz[i] * side * d;
       } else {
-        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 420;
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 420 * W;
         x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r;
       }
       if (insideIsland(x, z, inset) && free(x, z, margin)) out.push([x, z]);
@@ -146,7 +148,7 @@ export function buildWorld(scene, T, quality) {
   };
 
   // Palmiers
-  const palms = scatter(dense ? 150 : 70, 3, 14, 22);
+  const palms = scatter(Math.round((dense ? 150 : 70) * W), 3, 14, 22);
   {
     const trunk = new THREE.CylinderGeometry(0.22, 0.38, 7, 6); trunk.translate(0, 3.5, 0); trunk.rotateZ(0.12);
     const frondsParts = [];
@@ -163,7 +165,7 @@ export function buildWorld(scene, T, quality) {
     instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); });
   }
   // Buissons et arbres ronds à l'intérieur
-  const bushes = scatter(dense ? 260 : 110, 5, 30);
+  const bushes = scatter(Math.round((dense ? 260 : 110) * W * W * 0.75), 5, 30);
   instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
     c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
@@ -171,8 +173,8 @@ export function buildWorld(scene, T, quality) {
   // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
   if (dense) {
     const tufts = [];
-    for (let j = 0; j < 2600; j++) {
-      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 430, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    for (let j = 0; j < 2600 * W * W; j++) {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 430 * W, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       if (insideIsland(x, z, 4)) { const q = queryTrack(T, x, z); if (Math.abs(q.lat) > T.half + 2.2) tufts.push([x, z]); }
     }
     const tg = new THREE.ConeGeometry(0.35, 0.9, 3); tg.translate(0, 0.45, 0);
@@ -182,7 +184,7 @@ export function buildWorld(scene, T, quality) {
     }, false);
     // taches d'herbe plus sombre/claire au sol
     const pg = new THREE.CircleGeometry(6, 7); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.015, 0);
-    const patches = scatter(260, -T.limit + T.half + 3, 6);
+    const patches = scatter(Math.round(260 * W * W * 0.75), -T.limit + T.half + 3, 6);
     instanced(pg, new THREE.MeshLambertMaterial({ flatShading: true }), patches, (o, [x, z], i, c) => {
       const s = 0.6 + ((i * 7) % 10) / 6; o.position.set(x, 0, z); o.scale.set(s * 1.4, 1, s); o.rotation.y = i;
       c.setHex([0x7fae3e, 0xa3c95a, 0x86b84a, 0xc4b45e][i % 4]);
@@ -190,7 +192,7 @@ export function buildWorld(scene, T, quality) {
   }
   // Rochers sur la plage
   const rocks = [];
-  for (let j = 0; j < (dense ? 90 : 40); j++) {
+  for (let j = 0; j < Math.round((dense ? 90 : 40) * W); j++) {
     const a = rand() * Math.PI * 2, x0 = cx + Math.cos(a) * 10, z0 = cz + Math.sin(a) * 10;
     const r = islandR(x0, z0) + 4 + rand() * 26; rocks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
   }
@@ -199,13 +201,13 @@ export function buildWorld(scene, T, quality) {
     c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
   });
   // Collines au centre de l'île
-  const hills = scatter(dense ? 14 : 8, 40, 80);
+  const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 40, 80);
   instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
     const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
     c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
   }, false);
   // Village côtier : maisons pastel
-  const houses = scatter(dense ? 46 : 22, 6, 18, 40);
+  const houses = scatter(Math.round((dense ? 46 : 22) * W), 6, 18, 40);
   const houseGeo = (() => { const b = new THREE.BoxGeometry(5, 4, 6); b.translate(0, 2, 0); const r = new THREE.ConeGeometry(4.6, 2.6, 4); r.rotateY(Math.PI / 4); r.scale(1, 1, 1.25); r.translate(0, 5.3, 0); return mergeGeometries([b.toNonIndexed(), r.toNonIndexed()]); })();
   instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
     o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z); o.scale.setScalar(0.85 + (i % 4) * 0.12);
@@ -213,7 +215,7 @@ export function buildWorld(scene, T, quality) {
   });
   // Îlots au large (silhouettes)
   const isles = [];
-  for (let j = 0; j < 10; j++) { const a = (j / 10) * Math.PI * 2 + rand(); const r = 650 + rand() * 300; isles.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+  for (let j = 0; j < 10; j++) { const a = (j / 10) * Math.PI * 2 + rand(); const r = (650 + rand() * 300) * W; isles.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
   instanced(new THREE.ConeGeometry(60, 70, 6), new THREE.MeshLambertMaterial({ flatShading: true }), isles, (o, [x, z], i, c) => {
     const s = 0.5 + rand(); o.position.set(x, 10, z); o.scale.set(s * 1.6, s, s); c.setHex(0x8a6aa8);
   }, false);

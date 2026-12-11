@@ -7,11 +7,11 @@ export const TRACKS = {
     id: 'corniche',
     name: 'Corniche Ambrée',
     region: 'Côte d’Ambre',
-    width: 16,          // largeur de l'asphalte (m)
+    width: 21,          // largeur de l'asphalte (m) (+30 % le 2026-12-11)
     grassWidth: 13,     // bande d'herbe/sable roulable de chaque côté (ralentit)
     edge: 'grass',      // 'grass' (nature) ou 'wall' (ville)
     laps: 3,
-    scale: 0.8,         // facteur d'échelle des points (règle la durée du tour)
+    scale: 1.6,         // facteur d'échelle des points (règle la durée du tour) ; doublé le 2026-12-11
     // Points de contrôle (x, z) en mètres, sens de course.
     points: [
       [0, -210], [120, -228], [230, -170], [250, -70], [180, -10], [105, 15],
