@@ -1,3 +1,4 @@
+import { rewardsForRace } from '../src/shared/progression.js';
 // Un salon de jeu. Indépendant du transport : le même code sert au serveur Node de dev
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
@@ -173,9 +174,11 @@ export class Room {
   endRace() {
     const R = this.race;
     this.state = 'results';
+    const rw = rewardsForRace(R);
     const res = [...R.cars].sort((a, b) => a.place - b.place).map((c) => ({
       id: c.id, name: c.name, place: c.place, finished: c.finished, time: c.finished ? r3(c.finishTime) : null,
       best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out,
+      gain: c.isAI ? null : rw[c.id],
     }));
     this.broadcast({ t: 'results', res });
     this.broadcastLobby();

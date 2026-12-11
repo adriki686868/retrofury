@@ -73,6 +73,11 @@ table{width:100%;border-collapse:collapse;margin:6px 0 16px}
 td{padding:6px 4px;border-bottom:1px solid rgba(255,243,224,.14)}
 td:last-child{text-align:right}
 tr.me td{color:var(--sun);font-weight:700}
+.prof{display:flex;align-items:center;gap:10px;margin:4px 0 2px;font-size:14px}
+.prof .lv{font-weight:700;color:#ffd27a}.prof .xpb{flex:1;max-width:180px;height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}.prof .xpb i{display:block;height:100%;background:linear-gradient(90deg,#ff8a3d,#ffd27a)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.lock{color:#ffd27a;font-size:14px;margin:0 0 10px;min-height:0}.lock:empty{display:none}
+.gain{margin:12px 0 4px;font-size:14px}.gain:empty{display:none}.gain table{width:100%}.gain td.num{text-align:right}.gain .tot td{font-weight:700;border-top:1px solid #ffffff33}.gain .up{color:#ffd27a;font-weight:700;margin-top:8px}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -113,6 +118,7 @@ tr.me td{color:var(--sun);font-weight:700}
 
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
+  <div class="prof" id="prof"></div>
   <p class="sub">Course arcade entre potes. Étape 1 sur 3 : choisis le mode de jeu.</p>
   <div class="btns">
     <button class="primary" data-act="race">Course<small>Contre 5 pilotes</small></button>
@@ -130,7 +136,8 @@ tr.me td{color:var(--sun);font-weight:700}
   <div class="pick"><button data-act="trkPrev" aria-label="Circuit précédent">◀</button><div id="trkName"></div><button data-act="trkNext" aria-label="Circuit suivant">▶</button></div>
   <canvas id="trkPrev" width="320" height="220"></canvas>
   <p class="sub" id="trkInfo"></p>
-  <div class="btns"><button class="primary" data-act="toCar">Suivant : la voiture</button><button data-act="toMenu">Retour</button></div>
+  <p class="lock" id="trkLock"></p>
+  <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button data-act="toMenu">Retour</button></div>
 </div></div>
 
 <div class="panel side" id="selCar"><div class="card">
@@ -138,7 +145,8 @@ tr.me td{color:var(--sun);font-weight:700}
   <h2>Choisis ta voiture</h2>
   <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="carName"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
   <div class="carstat" id="carstat"></div>
-  <div class="btns"><button class="primary" data-act="go">C’est parti !</button><button data-act="toTrack">Retour</button></div>
+  <p class="lock" id="carLock"></p>
+  <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button data-act="toTrack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="pause"><div class="card">
@@ -205,6 +213,7 @@ tr.me td{color:var(--sun);font-weight:700}
 <div class="panel" id="results"><div class="card">
   <h2 id="resTitle">Arrivée</h2>
   <table id="resTable"></table>
+  <div class="gain" id="resGain"></div>
   <div class="btns" id="resSolo">
     <button class="primary" data-act="restart">Revanche</button>
     <button data-act="quit">Menu principal</button>

@@ -49,6 +49,7 @@ export function stepRace(R, inputs) {
       if (c.finished && c.isAI) inp.throttle = 0.3;
     }
     stepCar(c, inp, T);
+    if (started && c.drifting && !c.offroad && Math.hypot(c.vx, c.vz) > 12) c.driftTime = (c.driftTime || 0) + DT;
   }
   collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : R.cars);
 

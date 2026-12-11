@@ -14,11 +14,14 @@ import { readInput, consumePress, clearPresses, readMenuPad, pollInputs, isCaptu
 import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
+import * as prof from './profile.js';
+import { UNLOCKS, rewardsForRace, lapRewards } from '../shared/progression.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 if (!TRACKS[settings.track]) settings.track = 'corniche';
-if (!CARS[settings.car]) settings.car = 'solstice';
+if (!CARS[settings.car] || !prof.unlocked('car', settings.car)) settings.car = 'solstice';
+if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
 let track = buildTrack(TRACKS[settings.track]);
 const ghostKey = () => `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
@@ -166,11 +169,15 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (a === 'race' || a === 'tt' || a === 'elim') { pendingMode = a; setState('selTrack'); }
-  if (a === 'toCar') setState('selCar');
+  if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
   if (a === 'toTrack') setState('selTrack');
   if (a === 'toMenu') setState('menu');
-  if (a === 'go') startRace(pendingMode);
-  if (a === 'carPrev' || a === 'carNext') { settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
+  if (a === 'go' && prof.unlocked('car', settings.car) && prof.unlocked('track', settings.track)) startRace(pendingMode);
+  if (a === 'buyTrack' || a === 'buyCar') {
+    const kind = a === 'buyTrack' ? 'track' : 'car', id = kind === 'car' ? settings.car : settings.track;
+    if (prof.buy(kind, id)) { audio.sfx('best'); renderGarage(); renderProfile(); }
+  }
+  if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
   if (a === 'trkPrev' || a === 'trkNext') { settings.track = TRACK_IDS[(TRACK_IDS.indexOf(settings.track) + (a === 'trkNext' ? 1 : TRACK_IDS.length - 1)) % TRACK_IDS.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   if (a === 'restart') startRace(mode === 'online' ? 'race' : mode);
@@ -250,7 +257,23 @@ function renderGarage() {
   $('scSum').textContent = `${MODES[pendingMode] || ''} · ${T.name}`;
   drawTrackPreview();
   if (previewOn) setPreviewCar();
+  lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
+  lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
   $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+}
+function lockUI(kind, id, lockEl, buyEl, goEl) {
+  const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
+  $(goEl).style.display = open ? '' : 'none';
+  $(buyEl).style.display = open ? 'none' : '';
+  $(lockEl).textContent = open ? '' : `🔒 Se débloque au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
+  $(buyEl).textContent = `Débloquer (${u.price} crédits)`;
+  $(buyEl).disabled = prof.profile.credits < u.price;
+}
+function renderProfile() {
+  const p = prof.levelProgress();
+  $('prof').innerHTML = `<span class="lv">Niveau ${p.level}</span><span class="xpb"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><span>${prof.profile.credits} crédits</span>`;
+  // Salon : l'hôte ne peut choisir que ses circuits débloqués
+  for (const o of $('lTrack').options) o.disabled = !prof.unlocked('track', o.value);
 }
 renderGarage();
 
@@ -362,6 +385,7 @@ function renderLobby() {
 }
 function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: +$('lAI').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
+renderProfile();
 for (const id of ['lAI', 'lLaps', 'lTrack', 'lMode']) $(id).addEventListener('change', sendLobbySettings);
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
@@ -381,6 +405,7 @@ function showOnlineResults(res) {
     return tr.outerHTML;
   }).join('');
   const mine = res.find((r) => r.id === myId);
+  showGain(mine && mine.gain);
   $('resTitle').textContent = mine ? (mine.place === 1 ? 'Victoire !' : `Arrivée : ${mine.place}e`) : 'Résultats';
   setState('results');
   renderLobby();
@@ -477,6 +502,10 @@ function handleEvent(ev) {
       saveJSON(ghostKey(), ghostBest);
       audio.sfx('best'); toast('Meilleur tour ! ' + fmt(ev.time));
     } else { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); }
+    if (mode === 'tt') {
+      const g = lapRewards(isBest), r = prof.grant(g.xp, g.cr); renderProfile();
+      setTimeout(() => toast(r.levelUp ? `Niveau ${r.levelUp} atteint !` : `+${g.xp} XP · +${g.cr} crédits`), 1500);
+    }
     ghostRec = [];
     if (mode === 'race' && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
   }
@@ -699,6 +728,17 @@ function renderRace(dt) {
   drawMini();
 }
 
+// Gains : ajoutés au profil et affichés sous le classement
+function showGain(g) {
+  if (!g) { $('resGain').innerHTML = ''; return; }
+  const r = prof.grant(g.xp, g.cr);
+  const name = (f) => f.kind === 'car' ? CARS[f.id].name : TRACKS[f.id].name;
+  $('resGain').innerHTML = '<table>' + g.lines.map((l) => `<tr><td>${l.label}</td><td class="num">+${l.xp} XP</td><td class="num">+${l.cr} cr</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td class="num">+${g.xp} XP</td><td class="num">+${g.cr} cr</td></tr></table>` +
+    (r.levelUp ? `<div class="up">Niveau ${r.levelUp} atteint !${r.fresh.length ? ' Débloqué : ' + r.fresh.map(name).join(', ') : ''}</div>` : '');
+  if (r.levelUp) audio.sfx('best');
+  renderProfile(); renderGarage();
+}
 function showResults() {
   const rows = [...R.cars].sort((a, b) => a.place - b.place).map((c) => {
     const best = c.lapTimes.length ? Math.min(...c.lapTimes) : 0;
@@ -706,6 +746,7 @@ function showResults() {
     return `<tr class="${c === me ? 'me' : ''}"><td class="num">${c.place}</td><td>${c.name}</td><td class="num">${best ? fmt(best) : ''}</td><td class="num">${t}</td></tr>`;
   }).join('');
   $('resTable').innerHTML = `<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>${rows}`;
+  if (!R.rewarded && (mode === 'race' || mode === 'elim')) { R.rewarded = true; showGain(rewardsForRace(R)[me.id]); } else if (mode === 'tt') showGain(null);
   $('resTitle').textContent = me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
   setState('results');
 }
