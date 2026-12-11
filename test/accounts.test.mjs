@@ -40,10 +40,10 @@ test('amis en ligne et classements du jour', async () => {
   assert.deepEqual(fr.body.friends.map((f) => [f.name, f.online]), [['Bob', true]]);
   await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 66.2 }, a);
   await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 64.9 }, b);
-  await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 65.5 }, a);
+  assert.equal((await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 65.5 }, a)).status, 429); // envoyé trop vite
   assert.equal((await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 3 }, a)).status, 400);
   const lb = (await call(A, 'GET', '/api/leaderboard', { track: 'corniche' }, a)).body;
-  assert.equal(lb.me.best, 65.5); assert.equal(lb.me.dayRank, 2);
+  assert.equal(lb.me.best, 66.2); assert.equal(lb.me.dayRank, 2);
   assert.deepEqual(lb.friends.map((f) => f.name), ['Bob', 'Adri']);
   assert.deepEqual(lb.daily.map((e) => e.name), ['Bob', 'Adri']);
 });
@@ -52,4 +52,15 @@ test('trop d’essais de connexion : blocage temporaire', async () => {
   const A = mk();
   for (let i = 0; i < 10; i++) await call(A, 'POST', '/api/login', { login: 'x', password: 'y' }, '', '9.9.9.9');
   assert.equal((await call(A, 'POST', '/api/login', { login: 'x', password: 'y' }, '', '9.9.9.9')).status, 429);
+});
+
+test('code de secours : nouveau mot de passe', async () => {
+  const A = mk();
+  const r = await call(A, 'POST', '/api/register', { name: 'Zoe', password: 'motdepasse1' });
+  const code = r.body.recovery; assert.ok(code && code.length >= 8);
+  assert.equal((await call(A, 'POST', '/api/recover', { login: 'Zoe', code: 'FAUX-CODE', password: 'nouveau123' })).status, 401);
+  const ok = await call(A, 'POST', '/api/recover', { login: 'Zoe', code, password: 'nouveau123' });
+  assert.equal(ok.status, 200); assert.ok(ok.body.recovery && ok.body.recovery !== code);
+  assert.equal((await call(A, 'POST', '/api/login', { login: 'Zoe', password: 'nouveau123' })).status, 200);
+  assert.notEqual((await call(A, 'POST', '/api/recover', { login: 'Zoe', code, password: 'encore123' })).status, 200);
 });

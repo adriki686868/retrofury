@@ -7,6 +7,7 @@
 //   sess:<sha(tok)> -> { uid, exp }
 //   pb:<uid>        -> { <circuit>: meilleur tour }
 //   day:<date>:<circuit> -> [{ uid, name, t }] (classement mondial du jour, 100 meilleurs)
+import { REF } from '../src/shared/tour.js';
 import { TRACKS } from '../src/shared/track.js';
 
 const enc = new TextEncoder();
@@ -26,7 +27,11 @@ const SESSION_DAYS = 60;
 const ONLINE_MS = 90_000;
 const today = () => new Date().toISOString().slice(0, 10); // jour UTC
 // Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
-const minLap = (track) => (TRACKS[track] ? 20 : Infinity);
+// Tour le plus rapide plausible : 82 % du meilleur tour d'une IA rapide (les meilleures voitures vont ~13 % plus vite).
+const minLap = (track) => (TRACKS[track] ? Math.max(20, (REF[track] || 60) * 0.82) : Infinity);
+// Code de récupération : 12 caractères lisibles, affiché une seule fois au joueur.
+const recoveryCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => A[x % A.length] + (i % 4 === 3 && i < 11 ? '-' : '')).join(''); };
+const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export class Accounts {
   constructor(store, { googleClientId = '', verifyGoogle = null } = {}) {
@@ -87,9 +92,23 @@ export class Accounts {
       if (email && await this.store.get('email:' + email)) return { status: 409, body: { err: 'Cette adresse e-mail a déjà un compte.' } };
       this.fail(ip); // compte aussi les créations, pour limiter les créations en masse
       const salt = rand(16), u = { id: rand(8), name, email, salt, hash: await hashPassword(pw, salt), created: Date.now(), profile: sanitizeProfile(b.profile), friends: [] };
+      const recovery = recoveryCode(); u.recov = await sha(normCode(recovery));
       await this.store.put('name:' + name.toLowerCase(), u.id);
       if (email) await this.store.put('email:' + email, u.id);
-      return this.newSession(u);
+      return { ...(await this.newSession(u)), recovery };
+    }
+
+    // Mot de passe oublié : pseudo (ou e-mail) + code de récupération -> nouveau mot de passe
+    if (method === 'POST' && path === '/api/recover') {
+      if (this.limited(ip)) return { status: 429, body: { err: 'Trop d’essais, attends quelques minutes.' } };
+      const login = String(b.login || '').trim().toLowerCase(), pw = String(b.password || '');
+      const uid = (await this.store.get('name:' + login)) || (await this.store.get('email:' + login));
+      const u = uid && (await this.store.get('user:' + uid));
+      if (!u || !u.recov || !sameHex(await sha(normCode(b.code)), u.recov)) { this.fail(ip); return { status: 401, body: { err: 'Pseudo ou code de récupération incorrect.' } }; }
+      if (pw.length < 8 || pw.length > 72) return { status: 400, body: { err: 'Mot de passe : 8 caractères minimum.' } };
+      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt);
+      const recovery = recoveryCode(); u.recov = await sha(normCode(recovery));
+      return { ...(await this.newSession(u)), recovery };
     }
 
     if (method === 'POST' && path === '/api/login') {
@@ -119,6 +138,18 @@ export class Accounts {
     const u = await this.userFromToken(auth);
     if (!u) return { status: 401, body: { err: 'Non connecté.' } };
 
+    // Mon compte : changer de mot de passe, nouveau code de récupération
+    if (method === 'POST' && path === '/api/password') {
+      if (u.hash && !sameHex(await hashPassword(String(b.old || ''), u.salt), u.hash)) { this.fail(ip); return { status: 401, body: { err: 'Mot de passe actuel incorrect.' } }; }
+      const pw = String(b.password || '');
+      if (pw.length < 8 || pw.length > 72) return { status: 400, body: { err: 'Mot de passe : 8 caractères minimum.' } };
+      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt); await this.store.put('user:' + u.id, u);
+      return { ok: true };
+    }
+    if (method === 'POST' && path === '/api/recovery') {
+      const recovery = recoveryCode(); u.recov = await sha(normCode(recovery)); await this.store.put('user:' + u.id, u);
+      return { recovery };
+    }
     if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
     if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
     if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
@@ -188,6 +219,10 @@ export class Accounts {
     if (method === 'POST' && path === '/api/laptime') {
       const track = String(b.track || ''), t = +b.time;
       if (!TRACKS[track] || !(t >= minLap(track)) || t > 600) return { status: 400, body: { err: 'Temps refusé.' } };
+      // on ne peut pas boucler des tours plus vite que le temps qu'ils prennent
+      const now = Date.now();
+      if (u.lastLap && now - u.lastLap < t * 900) return { status: 429, body: { err: 'Trop de tours envoyés.' } };
+      u.lastLap = now; await this.store.put('user:' + u.id, u);
       const pb = (await this.store.get('pb:' + u.id)) || {};
       const best = !pb[track] || t < pb[track];
       if (best) { pb[track] = +t.toFixed(3); await this.store.put('pb:' + u.id, pb); }

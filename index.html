@@ -169,6 +169,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 /* Pas de barre de défilement visible (on défile toujours à la molette, au doigt ou à la manette) */
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 #lvlList small.prize{color:#ffd27a;margin-top:2px}
+.linkBtn{background:none;border:0;color:#9fd3ff;text-decoration:underline;font-size:13px;margin-top:8px;padding:4px;cursor:pointer;box-shadow:none}
+.recCode{font:700 26px/1.3 monospace;letter-spacing:3px;text-align:center;color:#ffd27a;background:#0006;border-radius:10px;padding:14px;margin:12px 0;user-select:all}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -249,6 +251,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <label>Mot de passe<input class="field" id="wLoginPw" type="password" autocomplete="current-password" maxlength="72" required></label>
     <label class="chk"><input type="checkbox" id="wLoginKeep" checked> Rester connecté</label>
     <div class="btns"><button class="primary" type="submit">Se connecter</button><button type="button" class="backBtn" data-act="wBack">Retour</button></div>
+    <button type="button" class="linkBtn" data-act="wForgot">Mot de passe oublié ?</button>
+  </form>
+  <form id="wRecForm" class="wform hidden" autocomplete="on">
+    <h2>Mot de passe oublié</h2>
+    <p class="sub" style="font-size:13px">Entre le code de secours affiché à la création de ton compte (ou créé dans « Mon compte »).</p>
+    <label>Pseudo ou e-mail<input class="field" id="wRecId" autocomplete="username" maxlength="200" required></label>
+    <label>Code de secours<input class="field" id="wRecCode" autocomplete="off" maxlength="40" required></label>
+    <label>Nouveau mot de passe (8 caractères minimum)<input class="field" id="wRecPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <div class="btns"><button class="primary" type="submit">Changer le mot de passe</button><button type="button" class="backBtn" data-act="wLogin">Retour</button></div>
   </form>
   <form id="wRegForm" class="wform hidden" autocomplete="on">
     <h2>Créer un compte</h2>
@@ -259,6 +270,25 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div class="btns"><button class="primary" type="submit">Créer mon compte</button><button type="button" class="backBtn" data-act="wBack">Retour</button></div>
   </form>
   <p class="err" id="wErr" role="alert"></p>
+</div></div>
+
+<div class="panel" id="recov"><div class="card">
+  <h2>Ton code de secours</h2>
+  <p class="sub">Note-le ou fais une capture d’écran. Il permet de choisir un nouveau mot de passe si tu l’oublies. Il ne sera plus affiché.</p>
+  <p class="recCode" id="recCode"></p>
+  <div class="btns"><button class="primary" data-act="recOk">C’est noté</button></div>
+</div></div>
+
+<div class="panel" id="myAcc"><div class="card">
+  <h2>Mon compte</h2>
+  <form id="pwForm" class="wform" autocomplete="on">
+    <label>Mot de passe actuel <small>(vide si compte Google)</small><input class="field" id="pwOld" type="password" autocomplete="current-password" maxlength="72"></label>
+    <label>Nouveau mot de passe<input class="field" id="pwNew" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <div class="btns"><button class="primary" type="submit">Changer le mot de passe</button></div>
+  </form>
+  <div class="btns"><button data-act="newRecov">Nouveau code de secours<small>L’ancien ne marchera plus</small></button></div>
+  <p class="err" id="myAccMsg" role="alert"></p>
+  <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
 
 <div class="panel" id="friends"><div class="card">

@@ -161,8 +161,8 @@ function setupRace() {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen']) $(id).classList.remove('show');
-  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen') $(s).classList.add('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc']) $(id).classList.remove('show');
+  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc') $(s).classList.add('show');
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
@@ -270,6 +270,10 @@ document.addEventListener('click', (e) => {
   // ---- compte, amis, statistiques, classements ----
   if (a === 'wLogin' || a === 'wRegister') { welcomeView(a === 'wLogin' ? 'login' : 'register'); }
   if (a === 'wBack') welcomeView('choice');
+  if (a === 'wForgot') welcomeView('forgot');
+  if (a === 'recOk') setState('menu');
+  if (a === 'myAcc') { $('myAccMsg').textContent = ''; setState('myAcc'); }
+  if (a === 'newRecov') Acc.newRecovery().then((r) => { if (r.recovery) { $('recCode').textContent = r.recovery; setState('recov'); } else $('myAccMsg').textContent = r.err || 'Échec.'; });
   if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
   if (a === 'logout') { Acc.logout().then(() => { welcomeView('choice'); setState('welcome'); }); }
@@ -277,6 +281,7 @@ document.addEventListener('click', (e) => {
   if (a === 'ach') setState('ach');
   if (a === 'endN') { pendingMode = 'endur'; endurN = +b.dataset.n; setState('selCar'); }
   if (a === 'mpNext' && net) net.send({ t: 'next' });
+  if (a === 'mpRematch' && net) net.send({ t: 'start' });
   if (a === 'lInvite') { friendsFrom = 'lobby'; setState('friends'); }
   if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'frAcc') answerRequest(b.dataset.n, true);
@@ -683,6 +688,7 @@ function showOnlineResults(res, ch = null) {
   const g = applyGain(mine && mine.gain);
   const btns = [];
   if (ch && !ch.last) btns.push(host ? { act: 'mpNext', label: `Course suivante : ${TRACKS[ch.next]?.name || ''}` } : { act: 'toLobby', label: 'L’hôte lancera la course suivante' });
+  if (host && (!ch || ch.last)) btns.unshift({ act: 'mpRematch', label: 'Revanche (mêmes réglages)' });
   btns.push({ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' });
   revealResults({
     title: ch && ch.last ? (myRank === 1 ? 'Champion !' : `${ch.endur ? 'Endurance' : 'Championnat'} : ${myRank}e`) : mine ? (mode === 'online' && R && R.mode === 'tt' ? `Meilleur tour : ${mine.place}e` : mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',
@@ -871,7 +877,7 @@ function frame() {
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (panel.id === 'lb' && (m.prevTab || m.nextTab)) { lbStep(m.nextTab ? 1 : -1); return; }
@@ -1247,15 +1253,29 @@ function welcomeView(v) {
   $('wChoice').classList.toggle('hidden', v !== 'choice');
   $('wLoginForm').classList.toggle('hidden', v !== 'login');
   $('wRegForm').classList.toggle('hidden', v !== 'register');
+  $('wRecForm').classList.toggle('hidden', v !== 'forgot');
   $('wErr').textContent = '';
-  const f = v === 'login' ? $('wLoginId') : v === 'register' ? $('wRegName') : null;
+  const f = v === 'login' ? $('wLoginId') : v === 'register' ? $('wRegName') : v === 'forgot' ? $('wRecId') : null;
   if (f) setTimeout(() => f.focus(), 30);
   updateBackFab();
 }
 async function afterSignIn(r) {
   if (!r.ok) { $('wErr').textContent = r.err || 'Échec.'; return; }
-  renderProfile(); renderGarage(); setState('menu'); toast(`Connecté : ${Acc.account.user.name}`);
+  renderProfile(); renderGarage();
+  if (r.recovery) { $('recCode').textContent = r.recovery; setState('recov'); }
+  else setState('menu');
+  toast(`Connecté : ${Acc.account.user.name}`);
 }
+$('wRecForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('wErr').textContent = 'Vérification…';
+  afterSignIn(await Acc.recover($('wRecId').value, $('wRecCode').value, $('wRecPw').value));
+});
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('myAccMsg').textContent = '…';
+  const r = await Acc.changePassword($('pwOld').value, $('pwNew').value);
+  $('myAccMsg').textContent = r.ok ? 'Mot de passe changé.' : (r.err || 'Échec.');
+  if (r.ok) { $('pwOld').value = ''; $('pwNew').value = ''; }
+});
 $('wLoginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('wErr').textContent = 'Connexion…';
   Acc.setRemember($('wLoginKeep').checked);
@@ -1268,7 +1288,7 @@ $('wRegForm').addEventListener('submit', async (e) => {
 });
 function renderAcct() {
   const u = Acc.account.user;
-  $('acct').innerHTML = u ? `Connecté : <b></b><button data-act="logout">Se déconnecter</button>` : `Invité (progression dans ce navigateur)<button data-act="signin">Se connecter</button>`;
+  $('acct').innerHTML = u ? `Connecté : <b></b><button data-act="myAcc">Mon compte</button><button data-act="logout">Se déconnecter</button>` : `Invité (progression dans ce navigateur)<button data-act="signin">Se connecter</button>`;
   if (u) $('acct').querySelector('b').textContent = u.name;
 }
 // Connexion Google : activée quand le serveur a un identifiant client (GOOGLE_CLIENT_ID).

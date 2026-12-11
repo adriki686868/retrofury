@@ -39,7 +39,7 @@ async function signedIn(r) {
   if (m.profile) prof.replaceProfile(m.profile);
   prof.setSaveHook(pushProfile);
   startHeartbeat();
-  return { ok: true };
+  return { ok: true, recovery: r.recovery };
 }
 
 export const isLoggedIn = () => !!account.user;
@@ -65,6 +65,14 @@ export async function loginGoogle(credential) {
   const r = await api('POST', '/api/google', { credential, profile: prof.profile });
   return r.token ? signedIn(r) : r;
 }
+export async function recover(loginId, code, password) {
+  const r = await api('POST', '/api/recover', { login: loginId, code, password });
+  if (!r.recovery) return r;
+  const l = await login(loginId, password);
+  return l.ok ? { ok: true, recovery: r.recovery } : l;
+}
+export async function changePassword(old, password) { return api('POST', '/api/password', { old, password }); }
+export async function newRecovery() { return api('POST', '/api/recovery'); }
 export async function logout() {
   await api('POST', '/api/logout');
   setToken(''); account.user = null; prof.setSaveHook(null); stopHeartbeat();
