@@ -164,6 +164,7 @@ function setState(s) {
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   if (s === 'menu' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
   if (s === 'race') canvas.focus();
+  if (s !== 'race' && s !== 'results') hidePlace();
   updateBackFab();
   clearPresses();
 }
@@ -173,6 +174,24 @@ function visibleBack() { const pnl = [...document.querySelectorAll('.panel.show'
 function updateBackFab() { $('backFab').style.display = visibleBack() ? 'block' : 'none'; }
 $('backFab').addEventListener('click', () => { const b = visibleBack(); if (b) b.click(); });
 new MutationObserver(updateBackFab).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+// Arrivée : la place apparaît en grand, or / argent / bronze puis du bronze vers le noir
+function placeColor(p, n) {
+  if (p === 1) return '#ffd23f';
+  if (p === 2) return '#dfe4ea';
+  const t = n > 3 ? (p - 3) / (n - 3) : 0, a = [205, 127, 50], b = [26, 20, 18];
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+}
+let placeTimer = 0;
+function showPlace(p, n) {
+  const el = $('placeBanner');
+  el.innerHTML = `${p}<small>${p === 1 ? 'er' : 'e'}</small>`;
+  el.style.color = placeColor(p, n);
+  el.classList.remove('show'); el.style.opacity = ''; void el.offsetWidth; el.classList.add('show');
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(() => { el.classList.remove('show'); el.style.opacity = '0'; }, 2300);
+}
+function hidePlace() { clearTimeout(placeTimer); const el = $('placeBanner'); el.classList.remove('show'); el.style.opacity = '0'; }
 
 // ---------- Menus ----------
 let optsFrom = 'menu';
@@ -543,7 +562,7 @@ function handleEvent(ev) {
   if (ev.type === 'go') { audio.sfx('go'); }
   if (ev.type === 'elim') {
     const c = R.cars.find((x) => x.id === ev.car);
-    if (ev.car === myId) { spectating = true; specIdx = 0; audio.sfx('hit'); toast(`Éliminé ! Tu regardes la course (${ev.left} restants)`, 'bad'); }
+    if (ev.car === myId) { spectating = true; specIdx = 0; audio.sfx('hit'); toast(`Éliminé ! Tu regardes la course (${ev.left} restants)`, 'bad'); showPlace(ev.left + 1, R.cars.length); }
     else { audio.sfx('lap'); toast(`${c ? c.name : 'Un pilote'} est éliminé · ${ev.left} restants`); }
     if (c) { c.out = true; c.finished = true; }
     return;
@@ -571,6 +590,7 @@ function handleEvent(ev) {
     ghostRec = [];
     if (mode === 'race' && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
   }
+  if (ev.type === 'finish' && mode !== 'tt') showPlace(me.place, R.cars.length);
   if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online') finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
 }
 
@@ -868,4 +888,4 @@ $('loading').remove();
 frame();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, showResults };
+if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, showResults, showPlace };

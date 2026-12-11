@@ -39,6 +39,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #delta.good{color:#7af58a}#delta.bad{color:#ff8a7a}
 #banner{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:clamp(64px,14vw,150px);pointer-events:none;color:var(--sun);text-shadow:0 6px 0 var(--plum),0 0 40px rgba(255,90,60,.6);opacity:0;transform:scale(.8);transition:opacity .2s,transform .25s}
 #banner.show{opacity:1;transform:scale(1)}
+#placeBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:min(22vh,190px);font-weight:900;line-height:1;pointer-events:none;opacity:0;z-index:4;-webkit-text-stroke:3px rgba(255,243,224,.9);text-shadow:0 0 40px rgba(0,0,0,.45),0 8px 0 rgba(0,0,0,.35);transition:opacity .6s}
+#placeBanner small{font-size:.38em;margin-left:.06em;vertical-align:.95em}
+#placeBanner.show{animation:placeIn .9s cubic-bezier(.2,.9,.3,1.2) forwards}
+@keyframes placeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8);filter:blur(8px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:20px;pointer-events:none;opacity:0;transition:opacity .3s}
 #toast.show{opacity:1}
 .panel{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(255,90,60,.25),rgba(42,20,51,.82) 70%);z-index:5;padding:16px}
@@ -122,6 +126,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
 <div id="banner" class="num"></div>
 <div id="toast" class="hud num"></div>
+<div id="placeBanner"></div>
 <div id="spec" class="hud"></div>
 <div id="fps" class="hud num"></div>
 
