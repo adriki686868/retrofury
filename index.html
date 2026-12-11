@@ -77,6 +77,8 @@ tr.me td{color:var(--sun);font-weight:700}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
 #spec{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
+.panel.side{place-items:center start;background:linear-gradient(90deg,rgba(42,20,51,.75),rgba(42,20,51,.15) 55%,transparent)}.panel.side .card{width:min(460px,100%)}
+#trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
@@ -111,18 +113,32 @@ tr.me td{color:var(--sun);font-weight:700}
 
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
-  <p class="sub">Course arcade entre potes. Choisis ta voiture et ton circuit.</p>
-  <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="carName"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
-  <div class="carstat" id="carstat"></div>
-  <div class="pick"><button data-act="trkPrev" aria-label="Circuit précédent">◀</button><div id="trkName"></div><button data-act="trkNext" aria-label="Circuit suivant">▶</button></div>
+  <p class="sub">Course arcade entre potes. Étape 1 sur 3 : choisis le mode de jeu.</p>
   <div class="btns">
-    <button class="primary" data-act="race">Course<small>3 tours contre 5 pilotes</small></button>
+    <button class="primary" data-act="race">Course<small>Contre 5 pilotes</small></button>
     <button data-act="mp">Multijoueur<small>Salon privé avec tes potes, jusqu’à 10</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
     <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
     <button data-act="opts">Réglages</button>
   </div>
   <table class="ctrl" id="ctrlMenu"></table>
+</div></div>
+
+<div class="panel side" id="selTrack"><div class="card">
+  <p class="lbl step">Étape 2 sur 3 · <span id="stMode"></span></p>
+  <h2>Choisis le circuit</h2>
+  <div class="pick"><button data-act="trkPrev" aria-label="Circuit précédent">◀</button><div id="trkName"></div><button data-act="trkNext" aria-label="Circuit suivant">▶</button></div>
+  <canvas id="trkPrev" width="320" height="220"></canvas>
+  <p class="sub" id="trkInfo"></p>
+  <div class="btns"><button class="primary" data-act="toCar">Suivant : la voiture</button><button data-act="toMenu">Retour</button></div>
+</div></div>
+
+<div class="panel side" id="selCar"><div class="card">
+  <p class="lbl step">Étape 3 sur 3 · <span id="scSum"></span></p>
+  <h2>Choisis ta voiture</h2>
+  <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="carName"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
+  <div class="carstat" id="carstat"></div>
+  <div class="btns"><button class="primary" data-act="go">C’est parti !</button><button data-act="toTrack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="pause"><div class="card">

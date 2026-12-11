@@ -138,7 +138,9 @@ function setupRace() {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby']) $(id).classList.remove('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar']) $(id).classList.remove('show');
+  if (s === 'selTrack') { $('selTrack').classList.add('show'); renderGarage(); }
+  if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else showPreview(false);
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') $('pause').classList.add('show');
   if (s === 'results') $('results').classList.add('show');
@@ -150,7 +152,7 @@ function setState(s) {
   const hud = s === 'race' || s === 'paused' || s === 'results';
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
-  if (s === 'menu' || s === 'lobby' || s === 'mp') audio.setMusicIntensity(1);
+  if (s === 'menu' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
   if (s === 'race') canvas.focus();
   clearPresses();
 }
@@ -162,14 +164,17 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   audio.initAudio(settings); audio.startMusic(1); audio.sfx('click');
   const a = b.dataset.act;
-  if (a === 'race') startRace('race');
-  if (a === 'tt') startRace('tt');
-  if (a === 'elim') startRace('elim');
+  // Menu en 3 étapes : mode -> circuit -> voiture
+  if (a === 'race' || a === 'tt' || a === 'elim') { pendingMode = a; setState('selTrack'); }
+  if (a === 'toCar') setState('selCar');
+  if (a === 'toTrack') setState('selTrack');
+  if (a === 'toMenu') setState('menu');
+  if (a === 'go') startRace(pendingMode);
   if (a === 'carPrev' || a === 'carNext') { settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
-  if (a === 'trkPrev' || a === 'trkNext') { settings.track = TRACK_IDS[(TRACK_IDS.indexOf(settings.track) + (a === 'trkNext' ? 1 : TRACK_IDS.length - 1)) % TRACK_IDS.length]; saveSettings(); renderGarage(); loadTrack(settings.track); }
+  if (a === 'trkPrev' || a === 'trkNext') { settings.track = TRACK_IDS[(TRACK_IDS.indexOf(settings.track) + (a === 'trkNext' ? 1 : TRACK_IDS.length - 1)) % TRACK_IDS.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   if (a === 'restart') startRace(mode === 'online' ? 'race' : mode);
-  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { setState('menu'); clearRaceModels(); } }
+  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('menu');
   if (a === 'mpCreate' || a === 'mpJoin') goOnline(a === 'mpJoin' ? $('mpCode').value.trim().toUpperCase() : '');
@@ -201,10 +206,46 @@ $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
+let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null;
+// Aperçu du tracé (étape circuit)
+function drawTrackPreview() {
+  const cv = $('trkPrev'), x = cv.getContext('2d');
+  const T = track;
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (let i = 0; i < T.N; i++) { a = Math.min(a, T.px[i]); b = Math.max(b, T.px[i]); c = Math.min(c, T.pz[i]); d = Math.max(d, T.pz[i]); }
+  const k = Math.min(280 / (b - a), 180 / (d - c));
+  const P = (i) => [160 - (T.px[i] - (a + b) / 2) * k, 110 + (T.pz[i] - (c + d) / 2) * k];
+  x.clearRect(0, 0, 320, 220); x.lineJoin = 'round';
+  x.beginPath(); for (let i = 0; i <= T.N; i++) { const [u, v] = P(i % T.N); i ? x.lineTo(u, v) : x.moveTo(u, v); }
+  x.strokeStyle = 'rgba(42,20,51,.8)'; x.lineWidth = 12; x.stroke();
+  x.strokeStyle = '#ffc93c'; x.lineWidth = 5; x.stroke();
+  const [u, v] = P(0); x.fillStyle = '#ff5a3c'; x.fillRect(u - 6, v - 6, 12, 12);
+}
+// Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
+function setPreviewCar() {
+  if (previewModel && previewId === settings.car) return;
+  if (previewModel) scene.remove(previewModel.root);
+  previewId = settings.car;
+  previewModel = createCarModel(CARS[settings.car].color, { id: settings.car });
+  previewModel.root.position.set(track.px[0], 0, track.pz[0]);
+  scene.add(previewModel.root);
+}
+function showPreview(on) {
+  previewOn = on;
+  if (on) { previewId = null; setPreviewCar(); }
+  else if (previewModel) { scene.remove(previewModel.root); previewModel = null; previewId = null; }
+}
 function renderGarage() {
   const car = CARS[settings.car], T = TRACKS[settings.track];
   $('carName').innerHTML = $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style}</small>`;
-  $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region} · ${T.edge === 'wall' ? 'ville, murs, virages serrés' : 'bord de mer, herbe'}</small>`;
+  $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region}</small>`;
+  const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
+  $('trkInfo').textContent = `${T.edge === 'wall' ? 'Ville, murs, virages à angle droit et épingle' : 'Bord de mer, grandes courbes, herbe qui ralentit'} · ${len.toFixed(1)} km`;
+  const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre' };
+  $('stMode').textContent = MODES[pendingMode] || '';
+  $('scSum').textContent = `${MODES[pendingMode] || ''} · ${T.name}`;
+  drawTrackPreview();
+  if (previewOn) setPreviewCar();
   $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
 }
 renderGarage();
@@ -467,12 +508,28 @@ function frame() {
     renderRace(dt);
   } else {
     readInput(false);
+    if (state === 'selCar' || state === 'selTrack') {
+      if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
+      if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
+    }
+    if (state === 'selCar' && previewModel) {
+      // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
+      const P = previewModel.root.position, h = track.heading[0];
+      previewModel.root.rotation.y = time * 0.6;
+      const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
+      camera.position.set(P.x + fx * 11.5 + rx * 3.2, 3.0, P.z + fz * 11.5 + rz * 3.2);
+      camera.lookAt(P.x + rx * 3.0, 0.6, P.z + rz * 3.0);
+      setFov(42);
+      world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(P);
+      world.sun.target.position.copy(P);
+    } else {
     const a = time * 0.05;
     camera.position.set(world.center[0] + Math.cos(a) * 360, 110, world.center[1] + Math.sin(a) * 360);
     camera.lookAt(world.center[0], 0, world.center[1]);
     setFov(55);
     world.sun.position.copy(SUN_DIR).multiplyScalar(300).add(tmpV.set(world.center[0], 0, world.center[1]));
     world.sun.target.position.set(world.center[0], 0, world.center[1]);
+    }
   }
   menuPad(dt);
   smoke.update(dt);
@@ -485,7 +542,7 @@ function frame() {
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'selTrack', 'selCar'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   const items = [...panel.querySelectorAll('button, select, input')];
@@ -501,7 +558,7 @@ function menuPad(dt) {
     else el.click();
   } else if (m.ok && items.length) items[0].focus();
   if (m.back) {
-    const back = panel.querySelector('[data-act=bindBack],[data-act=back],[data-act=resume]');
+    const back = panel.querySelector('[data-act=bindBack],[data-act=back],[data-act=resume],[data-act=toMenu],[data-act=toTrack]');
     if (back) back.click();
   }
 }
