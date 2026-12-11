@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
-    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0,
+    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0, driftP: 0,
     idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
@@ -34,7 +34,7 @@ export function stepCar(c, inp, T, dt = DT) {
   const wantsAuto = inp.autoDrift && Math.abs(inp.steer) > 0.85 && vf > k.maxSpeed * 0.55 && inp.throttle > 0;
   c.autoT = wantsAuto ? c.autoT + dt : 0;
   const driftKey = inp.drift || c.autoT > 0.18;
-  if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
+  if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.2) {
     c.drifting = true; c.driftDir = Math.sign(c.steer); if (c.driftAmt < 0.1) c.driftAxis = c.driftDir;
     c.driftV = Math.hypot(c.vx, c.vz); // vitesse d'entrée : le drift ne pourra ni la dépasser ni freiner
   }
@@ -59,7 +59,11 @@ export function stepCar(c, inp, T, dt = DT) {
   const a = c.driftAmt;
 
   // Braquage
-  const driftEff = clamp(c.driftAxis * 0.6 + c.steer * 0.55, -1.2, 1.2); // contre-braquer module l'angle
+  // Drift progressif : l'angle suit l'inclinaison du stick vers le côté du drift.
+  // Stick neutre = l'arrière décroche à peine ; stick à fond = drift maximal. Ajustable en continu.
+  const push = clamp(c.steer * Math.sign(c.driftAxis || c.driftDir || 1), 0, 1);
+  c.driftP += ((c.drifting ? push : 0) - c.driftP) * Math.min(1, dt * 5);
+  const driftEff = c.driftAxis * (0.1 + 0.95 * c.driftP);
   const eff = c.steer + (driftEff - c.steer) * a;
   const turn = k.turnRate * (1 + (k.driftTurn - 1) * a);
   const sf = clamp(vf / 7, -1, 1) * (1 - k.highSpeedTurn * Math.min(1, speed / k.maxSpeed));
@@ -97,9 +101,10 @@ export function stepCar(c, inp, T, dt = DT) {
     let ang = Math.atan2(vl, vf) * keep;
     // Limite d'angle douce : au-delà de l'angle max, l'adhérence augmente progressivement
     // (pas de tête-à-queue, et pas de blocage sec qui saccade)
-    const maxAng = k.driftMaxAngle;
+    // L'angle autorisé dépend de l'inclinaison du stick : relâcher le stick referme le drift en douceur.
+    const maxAng = k.driftMaxAngle * (1 - a * (1 - (0.2 + 0.8 * c.driftP)));
     const over = Math.abs(ang) - maxAng;
-    if (over > 0) ang = Math.sign(ang) * (maxAng + over * Math.exp(-12 * dt));
+    if (over > 0) ang = Math.sign(ang) * (maxAng + over * Math.exp(-10 * dt));
     const scrub = Math.max(0, 1 - Math.abs(Math.sin(ang)) * k.driftScrub * dt);
     vf = spd * scrub * Math.cos(ang);
     vl = spd * scrub * Math.sin(ang);
