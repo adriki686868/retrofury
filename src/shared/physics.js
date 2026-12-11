@@ -84,7 +84,9 @@ export function stepCar(c, inp, T, dt = DT) {
   const q = queryTrack(T, c.x, c.z, c.idx);
   c.idx = q.idx; c.s = q.s; c.lat = q.lat;
   c.offroad = Math.abs(q.lat) > T.half + 0.6;
-  c.ice = !c.offroad && !!(T.surf && T.surf[q.idx] === 1); // plaque de verglas sur la chaussée
+  const sf2 = T.surf ? T.surf[q.idx] : 0;
+  c.ice = !c.offroad && sf2 === 1;  // glace vive : on dérape
+  c.snow = sf2 === 2 || (c.offroad && T.def.edge === 'snow'); // neige : adhérence réduite
 
   // Boost (jauge rechargée par les drifts et les bonus)
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
@@ -100,6 +102,7 @@ export function stepCar(c, inp, T, dt = DT) {
   // Herbe/brousse : les pneus accrochent mal ; glace : presque plus d'adhérence, on dérape
   if (c.offroad) grip *= 0.55;
   if (c.ice) grip *= 0.16;
+  else if (c.snow) grip *= 0.6;
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus
@@ -130,11 +133,11 @@ export function stepCar(c, inp, T, dt = DT) {
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
     const grip2 = 1;
-    const surf = c.ice ? 0.45 : c.offroad ? 0.6 : 1; // les roues patinent sur la glace et l'herbe
+    const surf = c.ice ? 0.45 : c.offroad ? 0.6 : c.snow ? 0.85 : 1; // les roues patinent sur la glace et l'herbe
     if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
-    if (vf > 0.5) vf -= k.brake * inp.brake * (c.ice ? 0.3 : c.offroad ? 0.7 : 1) * dt;
+    if (vf > 0.5) vf -= k.brake * inp.brake * (c.ice ? 0.3 : c.offroad ? 0.7 : c.snow ? 0.75 : 1) * dt;
     else vf = Math.max(vf - k.accel * 0.6 * inp.brake * dt, -k.reverseMax);
   } else if (inp.throttle > 0 && vf < -0.5) {
     vf += k.brake * dt; // remettre les gaz en marche arrière freine

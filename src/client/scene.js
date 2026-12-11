@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
+import { buildSnow } from './sceneSnow.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
@@ -39,7 +40,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
 export function buildWorld(scene, T, quality) {
   const root = new THREE.Group();
   scene.add(root);
-  const w = (T.def.theme === 'city' ? buildCity : buildCoast)(scene, root, T, quality);
+  const w = ({ city: buildCity, snow: buildSnow }[T.def.theme] || buildCoast)(scene, root, T, quality);
   w.root = root;
   w.dispose = () => {
     scene.remove(root);
@@ -284,7 +285,7 @@ export function buildRoad(T, theme = {}) {
   };
   const h = T.half;
   const parts = [
-    strip(-h, h, 0.03, (c, i) => (T.surf && T.surf[i % T.N] ? c.setHex(0xcfe6ff).offsetHSL(0, 0, ((i * 7) % 5) * 0.01) : c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003))),
+    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xbfe4ff).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xc4ccdc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
     strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(0xf3ede0)),

@@ -39,10 +39,10 @@ export function think(brain, car, T, cars, t) {
   let bend = 0;
   const span = Math.round((25 + vf * 1.4) / T.ds);
   let ice = false;
-  for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j]) ice = true; }
+  for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
   // vitesse de passage : dépend de la vitesse max et de la maniabilité de la voiture
   const vTarget = Math.min(k.maxSpeed * brain.skill, 60 * brain.skill / (1 + bend * 26 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / 60) ** 0.3);
-  const vT = ice ? vTarget * 0.7 : vTarget; // prudence sur le verglas
+  const vT = vTarget * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
   if (vf < vT) inp.throttle = 1;
   else if (vf > vT + 5) inp.brake = Math.min(1, (vf - vT) / 12);
   inp.boost = car.boost > 0.3 && bend < 0.006 && vf > k.maxSpeed * 0.7;

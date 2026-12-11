@@ -73,8 +73,44 @@ export const TRACKS = {
       [[0, 0], [420, 0], [420, 180], [260, 180], [260, 320], [480, 320], [480, 480], [-120, 480], [-120, 300], [60, 300], [60, 150], [-120, 150], [-120, 0]],
       [0, 60, 50, 45, 55, 60, 65, 55, 40, 40, 45, 55, 65]),
     pickups: [[0.06, -4], [0.06, 4], [0.3, 0], [0.52, -4], [0.52, 4], [0.78, 0]],
-    // Plaques de verglas : [x, z du centre approximatif, demi-longueur en m] (on y dérape)
-    ice: [[480, 480, 45]],
+  },
+  givre: {
+    id: 'givre',
+    name: 'Col Givré',
+    region: 'Monts Boréaux',
+    width: 18,
+    grassWidth: 9,      // congères : neige profonde qui ralentit, puis talus
+    edge: 'snow',
+    laps: 3,
+    scale: 1.3,
+    theme: 'snow',
+    surface: 'snow',    // toute la route est enneigée : moins d'adhérence qu'en ville
+    points: [
+      [0, -200], [150, -232], [262, -150], [236, -40], [302, 62], [262, 182], [140, 222], [62, 150],
+      [-40, 196], [-170, 232], [-262, 142], [-232, 22], [-284, -92], [-184, -172], [-84, -196],
+    ],
+    pickups: [[0.1, -4], [0.1, 4], [0.33, 0], [0.55, -4], [0.55, 4], [0.8, 0]],
+    // Lac gelé traversé par la route : [x, z (coordonnées finales), demi-longueur en m] -> glace vive
+    ice: [[-221, 302, 70], [-318, 120, 40]],
+  },
+  cristal: {
+    id: 'cristal',
+    name: 'Lac Cristal',
+    region: 'Monts Boréaux',
+    width: 19,
+    grassWidth: 9,
+    edge: 'snow',
+    laps: 3,
+    scale: 1.2,
+    theme: 'snow',
+    surface: 'snow',
+    // Circuit tracé autour d'un lac gelé : environ un tiers du tour sur la glace vive
+    points: [
+      [0, -160], [140, -180], [230, -100], [205, 10], [120, 50], [100, 125], [185, 205], [100, 290],
+      [-60, 255], [-120, 150], [-220, 125], [-255, 0], [-180, -100], [-90, -150],
+    ],
+    pickups: [[0.08, -4], [0.08, 4], [0.3, 0], [0.5, -4], [0.5, 4], [0.75, 0]],
+    ice: [[132, 48, 110], [-264, 144, 140], [96, 324, 80]],
   },
 };
 export const TRACK_IDS = Object.keys(TRACKS);
@@ -131,7 +167,7 @@ export function buildTrack(def, step = 2) {
     curv[i] = d / ds; // rad par mètre, signé (+ = virage à gauche)
   }
   // Surfaces particulières sur la chaussée (1 = verglas)
-  const surf = new Uint8Array(N);
+  const surf = new Uint8Array(N).fill(def.surface === 'snow' ? 2 : 0); // 2 = neige tassée
   for (const [x, z, half] of def.ice || []) {
     let best = 0, bd = Infinity;
     for (let i = 0; i < N; i++) { const d = (px[i] - x) ** 2 + (pz[i] - z) ** 2; if (d < bd) { bd = d; best = i; } }
