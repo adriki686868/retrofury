@@ -85,6 +85,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .evs button{text-align:left;padding:8px 10px;font-size:13px;margin:0}.evs button b{display:block;font-size:14px}.evs .st{color:#ffd27a;letter-spacing:2px;font-size:15px}
 .tcars{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:4px 0 8px}.tcars span{padding:4px 8px;border-radius:8px;background:#ffffff14}.tcars .ok{background:#ffd27a33;color:#ffd27a}
 .stars{font-size:28px;color:#ffd27a;letter-spacing:4px;text-align:center;margin:6px 0}
+.backBtn{display:none!important}
+#backFab{position:fixed;top:18px;left:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 20px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -123,6 +125,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="spec" class="hud"></div>
 <div id="fps" class="hud num"></div>
 
+<button id="backFab" aria-label="Retour">◀ Retour</button>
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
   <div class="prof" id="prof"></div>
@@ -146,14 +149,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <canvas id="trkPrev" width="320" height="220"></canvas>
   <p class="sub" id="trkInfo"></p>
   <p class="lock" id="trkLock"></p>
-  <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button data-act="toMenu">Retour</button></div>
+  <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button class="backBtn" data-act="toMenu">Retour</button></div>
 </div></div>
 
 <div class="panel" id="tour"><div class="card wide">
   <h2>Tour du monde</h2>
   <p class="sub" id="tourSum"></p>
   <div id="tourList"></div>
-  <div class="btns"><button data-act="toMenu">Retour</button></div>
+  <div class="btns"><button class="backBtn" data-act="toMenu">Retour</button></div>
 </div></div>
 
 <div class="panel side" id="selCar"><div class="card">
@@ -161,8 +164,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h2>Choisis ta voiture</h2>
   <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="carName"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
   <div class="carstat" id="carstat"></div>
+  <div class="row" id="diffRow"><span>Niveau des IA</span><select id="sDiff"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
   <p class="lock" id="carLock"></p>
-  <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button data-act="toTrack">Retour</button></div>
+  <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button class="backBtn" data-act="toTrack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="pause"><div class="card">
@@ -187,7 +191,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="row"><span>Zone morte du stick <b class="num" id="vDz"></b></span><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"></div>
   <div class="row"><span>Musique</span><input type="range" id="oMus" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Effets</span><input type="range" id="oSfx" min="0" max="1" step="0.05"></div>
-  <div class="btns" style="margin-top:16px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button><button class="primary" data-act="back">Retour</button></div>
+  <div class="btns" style="margin-top:16px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button><button class="backBtn" data-act="back">Retour</button></div>
 </div></div>
 
 <div class="panel" id="binds"><div class="card wide">
@@ -195,7 +199,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p class="sub" id="bindHint">Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.</p>
   <div class="scroll"><table class="ctrl bindt" id="bindTable"></table></div>
   <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
-  <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button><button class="primary" data-act="bindBack">Retour</button></div>
+  <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button><button class="backBtn" data-act="bindBack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="mp"><div class="card">
@@ -204,7 +208,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="btns" style="margin:16px 0"><button class="primary" data-act="mpCreate">Créer un salon<small>Tu seras l’hôte et tu enverras le code à tes potes</small></button></div>
   <div class="row"><input id="mpCode" class="field code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code du salon"><button data-act="mpJoin">Rejoindre</button></div>
   <p class="err" id="mpErr" role="alert"></p>
-  <div class="btns"><button data-act="mpBack">Retour</button></div>
+  <div class="btns"><button class="backBtn" data-act="mpBack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="lobby"><div class="card">
@@ -217,7 +221,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div id="lHost">
     <div class="row"><span>Circuit</span><select id="lTrack"></select></div>
     <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option></select></div>
-    <div class="row"><span>Pilotes IA en plus</span><select id="lAI"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
+    <div class="row aiOpt"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
+    <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
     <div class="row"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
   </div>
   <div class="btns" style="margin-top:16px">

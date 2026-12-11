@@ -2,7 +2,7 @@
 // de 60 Hz et le rendu interpole entre deux pas : fluide à 60, 120 ou 144 Hz.
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, buildTrack, queryTrack } from '../shared/track.js';
-import { CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
@@ -117,12 +117,13 @@ function startRace(m, opts = {}) {
   const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim') {
-    const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || 0.9;
-    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.018 }));
+    const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
+    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.012 }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   R = createRace(track, m, entrants);
   if (opts.laps && m !== 'elim') R.laps = opts.laps;
+  if (!opts.ai && entrants.length > 1) R.aiLevel = AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire;
   myId = 'p1'; spectating = false;
   setupRace();
 }
@@ -163,8 +164,15 @@ function setState(s) {
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   if (s === 'menu' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
   if (s === 'race') canvas.focus();
+  updateBackFab();
   clearPresses();
 }
+
+// Bouton Retour toujours visible en haut à gauche : il déclenche le Retour du panneau affiché
+function visibleBack() { const pnl = [...document.querySelectorAll('.panel.show')].pop(); return pnl && pnl.querySelector('.backBtn'); }
+function updateBackFab() { $('backFab').style.display = visibleBack() ? 'block' : 'none'; }
+$('backFab').addEventListener('click', () => { const b = visibleBack(); if (b) b.click(); });
+new MutationObserver(updateBackFab).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
 // ---------- Menus ----------
 let optsFrom = 'menu';
@@ -184,7 +192,7 @@ document.addEventListener('click', (e) => {
   if (a === 'toMenu') setState('menu');
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
-    else if (pendingMode === 'champ') startChamp({ tracks: TRACK_IDS.filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0.9 });
+    else if (pendingMode === 'champ') startChamp({ tracks: TRACK_IDS.filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0 });
     else if (prof.unlocked('track', settings.track)) startRace(pendingMode);
   }
   if (a === 'buyTrack' || a === 'buyCar') {
@@ -300,6 +308,8 @@ function renderGarage() {
     : pendingMode === 'champ' ? `Championnat · ${TRACK_IDS.filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
   drawTrackPreview();
   if (previewOn) setPreviewCar();
+  $('diffRow').style.display = tourEv || pendingMode === 'tt' ? 'none' : '';
+  $('sDiff').value = settings.aiLevel || 'intermediaire';
   lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
   lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
   $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
@@ -425,17 +435,19 @@ function renderLobby() {
   }).join('');
   $('lHost').style.display = host ? '' : 'none';
   $('lStart').style.display = host ? '' : 'none';
-  $('lAI').value = lobby.settings.ai; $('lLaps').value = lobby.settings.laps;
+  $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
+  for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
   $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
   $('lLaps').disabled = lobby.settings.mode === 'elim';
-  $('lSum').textContent = `${TRACKS[lobby.settings.track]?.name || ''} · ${lobby.settings.mode === 'elim' ? 'Élimination' : lobby.settings.laps + ' tours'}`;
+  $('lSum').textContent = `${TRACKS[lobby.settings.track]?.name || ''} · ${lobby.settings.mode === 'elim' ? 'Élimination' : lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
 }
-function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: +$('lAI').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value }); }
+function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
+$('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); });
 renderProfile();
-for (const id of ['lAI', 'lLaps', 'lTrack', 'lMode']) $(id).addEventListener('change', sendLobbySettings);
+for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode']) $(id).addEventListener('change', sendLobbySettings);
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
   mode = 'online';
@@ -637,7 +649,8 @@ function menuPad(dt) {
   }
   if (m.ok && i >= 0) {
     const el = items[i];
-    if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }
+    if (el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('change')); }
+    else if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }
     else if (el.tagName === 'INPUT') { const lo = +el.min || 0, hi = +el.max || 1, st = (hi - lo) / 4; el.value = +el.value + st > hi + 1e-6 ? lo : +el.value + st; el.dispatchEvent(new Event('input')); }
     else el.click();
   } else if (m.ok && items.length) items[0].focus();
