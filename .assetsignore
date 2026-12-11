@@ -1,0 +1,13 @@
+.git
+.gitignore
+.assetsignore
+node_modules
+server
+test
+docs
+package.json
+package-lock.json
+wrangler.jsonc
+README.md
+.wrangler
+.dev.vars

@@ -3,15 +3,27 @@
 Jeu de course arcade multijoueur original, jouable dans le navigateur (Three.js).
 Nom provisoire. Tout est original : voitures, circuits, musique (synthétisée), interface.
 
-## Lancer en local
-
-Aucune installation : il suffit d'un petit serveur statique à la racine du dépôt.
+## Lancer en local (solo + multijoueur)
 
 ```sh
-npx serve .        # ou : python3 -m http.server 8000
+npm install
+npm run dev        # http://localhost:8080 , salons sur ws://localhost:8080/ws
+npm test           # tests multijoueur de bout en bout
 ```
 
-Puis ouvrir http://localhost:8000 (ou le port affiché).
+Pour tester comme sur Cloudflare : `npx wrangler dev`. Pour simuler de la latence : ajouter `?lag=150` à l'adresse.
+
+## Mise en ligne (Cloudflare, gratuit)
+
+Méthode conseillée, sans aucun mot de passe à partager : dans le tableau de bord Cloudflare,
+Workers & Pages → Créer → Importer un dépôt → choisir `retrofury`. Cloudflare lit `wrangler.jsonc`
+et redéploie automatiquement à chaque modification poussée sur GitHub.
+Méthode manuelle : `npx wrangler login` puis `npx wrangler deploy`.
+
+## Multijoueur
+
+Menu → Multijoueur → Créer un salon, puis « Copier le lien d'invitation » (ou donner le code à 5 lettres).
+L'hôte choisit le nombre de pilotes IA et de tours, puis lance. Jusqu'à 10 joueurs par salon.
 
 ## Commandes
 
@@ -36,7 +48,14 @@ src/shared/           logique pure, sans rendu : tournera aussi sur le serveur
   physics.js          physique arcade à pas fixe (60 Hz), collisions
   ai.js               pilotes IA (produisent des entrées comme un joueur)
   race.js             grille, compte à rebours, tours, classement, bonus
+  protocol.js         messages réseau, compression et validation des commandes
+server/
+  room.js             un salon : joueurs, simulation autoritaire 60 Hz, états 30 Hz, anti-spam
+  node-server.mjs     serveur Node (dev local ou hébergeur Node)
+  cloudflare-worker.js  hébergement Cloudflare : un Durable Object par salon
+test/                 tests automatiques
 src/client/           rendu et présentation uniquement
+  net.js              connexion, prédiction de sa voiture, réconciliation, interpolation des autres
   main.js             boucle de jeu, caméras, HUD, fantôme, menus
   scene.js            décor (île, mer, ciel, piste, végétation instanciée)
   carModel.js         modèle 3D low-poly de la voiture

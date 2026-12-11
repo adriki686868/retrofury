@@ -1,0 +1,97 @@
+// Hébergement Cloudflare : le jeu (fichiers statiques) + un Durable Object par salon.
+// Chaque salon est isolé et s'exécute près des joueurs ; on peut en ouvrir autant qu'on veut.
+import { Room, makeCode } from './room.js';
+import { DT } from '../src/shared/physics.js';
+import { CODE_ALPHABET, CODE_LENGTH } from '../src/shared/protocol.js';
+
+const validCode = (c) => c.length === CODE_LENGTH && [...c].every((ch) => CODE_ALPHABET.includes(ch));
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname !== '/ws') return env.ASSETS.fetch(req);
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
+    // Pas de connexion depuis un autre site (protège contre l'usage du serveur par des pages tierces)
+    const origin = req.headers.get('Origin');
+    if (origin && new URL(origin).host !== url.host) return new Response('Origine refusée', { status: 403 });
+
+    let code = (url.searchParams.get('code') || '').toUpperCase();
+    if (code) {
+      if (!validCode(code)) return new Response('Code invalide', { status: 400 });
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(req.url + '&mode=join&room=' + code, req));
+    }
+    // Création : on tire un code libre (le salon refuse s'il est déjà occupé)
+    for (let k = 0; k < 6; k++) {
+      code = makeCode(() => false);
+      const res = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(req.url + '&mode=create&room=' + code, req));
+      if (res.status !== 409) return res;
+    }
+    return new Response('Réessaie', { status: 503 });
+  },
+};
+
+export class RoomDO {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.sockets = new Map();
+    this.room = null;
+    this.nextId = 1;
+    this.loop = null;
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    const mode = url.searchParams.get('mode'), code = url.searchParams.get('room');
+    const ip = req.headers.get('CF-Connecting-IP') || '?';
+    if (mode === 'create' && this.room && !this.room.isEmpty()) return new Response('Occupé', { status: 409 });
+    if ([...this.sockets.values()].filter((s) => s.ip === ip).length >= 12) return new Response('Trop de connexions', { status: 429 });
+
+    const pair = new WebSocketPair();
+    const [client, ws] = Object.values(pair);
+    ws.accept();
+    const id = 'p' + (this.nextId++).toString(36);
+    this.sockets.set(id, { ws, ip });
+    if (!this.room && mode === 'create') this.room = new Room(code, this.transport());
+    let joined = false;
+
+    ws.addEventListener('message', (e) => {
+      if (typeof e.data !== 'string') return;
+      if (joined) { this.room.onMessage(id, e.data); return; }
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m?.t !== 'hello') return;
+      if (!this.room) { ws.send(JSON.stringify({ t: 'err', msg: 'Salon introuvable. Vérifie le code.' })); return; }
+      const out = this.room.join(id, m.name, m.v);
+      if (out.err) { ws.send(JSON.stringify({ t: 'err', msg: out.err })); return; }
+      joined = true;
+      this.ensureLoop();
+    });
+    const bye = () => {
+      this.sockets.delete(id);
+      if (joined && this.room) { this.room.leave(id); if (this.room.isEmpty()) { this.room = null; this.stopLoop(); } }
+    };
+    ws.addEventListener('close', bye);
+    ws.addEventListener('error', bye);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  transport() {
+    return {
+      send: (id, s) => { const x = this.sockets.get(id); if (x) try { x.ws.send(s); } catch { /* fermé */ } },
+      close: (id, reason) => { const x = this.sockets.get(id); if (x) x.ws.close(4000, reason); },
+    };
+  }
+
+  // Simulation à 60 Hz pendant les courses uniquement
+  ensureLoop() {
+    if (this.loop) return;
+    let last = performance.now(), acc = 0;
+    this.loop = setInterval(() => {
+      if (!this.room) return;
+      const now = performance.now();
+      acc = Math.min(acc + (now - last) / 1000, 0.25); last = now;
+      if (!this.room.isRacing()) { acc = 0; return; }
+      while (acc >= DT) { this.room.tick(); acc -= DT; }
+    }, 8);
+  }
+  stopLoop() { clearInterval(this.loop); this.loop = null; }
+}

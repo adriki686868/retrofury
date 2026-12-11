@@ -18,9 +18,15 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   let path = normalize(decodeURIComponent(url.pathname));
   if (path === '/') path = '/index.html';
+  // Option de dev hors ligne : THREE_DIR=chemin/vers/three sert Three.js en local
+  if (process.env.THREE_DIR && path.startsWith('/three/') && /^\/three\/[\w/.-]+\.js$/.test(path) && !path.includes('..')) {
+    try { res.writeHead(200, { 'Content-Type': TYPES['.js'] }).end(await readFile(join(process.env.THREE_DIR, path.slice(7)))); } catch { res.writeHead(404).end(); }
+    return;
+  }
   if (!PUBLIC.some((r) => r.test(path))) { res.writeHead(404).end('Introuvable'); return; }
   try {
-    const body = await readFile(join(ROOT, path));
+    let body = await readFile(join(ROOT, path));
+    if (process.env.THREE_DIR && path === '/index.html') body = body.toString().replaceAll('https://cdn.jsdelivr.net/npm/three@0.170.0/', '/three/');
     res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     res.end(body);
   } catch { res.writeHead(404).end('Introuvable'); }
