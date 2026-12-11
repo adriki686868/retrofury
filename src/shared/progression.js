@@ -9,7 +9,7 @@ export function levelOf(xp) { let n = 1; while (xp >= xpForLevel(n + 1)) n++; re
 // Chaque voiture et circuit : débloqué automatiquement au niveau indiqué, ou achetable avant avec des crédits.
 export const UNLOCKS = {
   car: { solstice: { level: 1, price: 0 }, lynx: { level: 3, price: 2500 }, tempete: { level: 5, price: 4500 } },
-  track: { corniche: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 } },
+  track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 } },
 };
 
 export function isUnlocked(profile, kind, id) {

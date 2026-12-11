@@ -58,6 +58,26 @@ export const TRACKS = {
     seaSide: -1, // côté de la mer par rapport au centre (pour le décor)
     theme: 'coast',
   },
+  autobahn: {
+    id: 'autobahn',
+    name: 'Autobahn Infinie',
+    region: 'Allemagne',
+    width: 26,          // autoroute large
+    grassWidth: 16,
+    edge: 'grass',
+    laps: 3,
+    scale: 0.85,
+    speedMul: 1.3,      // vitesses ×1,3 sur ce circuit (vitesse max, accélération, freinage)
+    // Grande boucle : longues courbes et lignes droites, tout se prend à fond.
+    points: [
+      [0, -700], [400, -720], [800, -620], [1050, -380], [1100, -50], [980, 260], [720, 400],
+      [430, 440], [210, 580], [20, 760], [-230, 830], [-500, 720], [-800, 500], [-950, 150],
+      [-900, -250], [-650, -550], [-300, -690],
+    ],
+    pickups: [[0.1, -5], [0.1, 5], [0.3, 0], [0.5, -6], [0.5, 6], [0.7, 0], [0.88, -4], [0.88, 4]],
+    seaSide: 1,
+    theme: 'coast',
+  },
   neon: {
     id: 'neon',
     name: 'Boulevard Néon',

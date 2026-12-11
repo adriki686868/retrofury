@@ -417,7 +417,7 @@ function renderGarage() {
   $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style.split(' · ')[0]}</small>`;
   $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region}</small>`;
   const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
-  const desc = { wall: 'Ville, murs, courbes plus ou moins serrées et épingle', snow: T.id === 'cristal' ? 'Lac gelé : un tiers du tour sur la glace vive' : 'Montagne enneigée, route glissante et traversée d’un lac gelé', grass: 'Bord de mer, grandes courbes, herbe qui ralentit' }[T.edge];
+  const desc = T.id === 'autobahn' ? 'Autoroute : vitesses ×1,3, longues courbes et lignes droites à fond' : { wall: 'Ville, murs, courbes plus ou moins serrées et épingle', snow: T.id === 'cristal' ? 'Lac gelé : un tiers du tour sur la glace vive' : 'Montagne enneigée, route glissante et traversée d’un lac gelé', grass: 'Bord de mer, grandes courbes, herbe qui ralentit' }[T.edge];
   $('trkInfo').textContent = `${desc} · ${len.toFixed(1)} km`;
   const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre' };
   $('stMode').textContent = MODES[pendingMode] || '';
