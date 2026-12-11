@@ -162,7 +162,6 @@ function setState(s) {
   if (s === 'mp') { $('mp').classList.add('show'); $('mpName').value = settings.name || ''; }
   if (s === 'lobby') { $('lobby').classList.add('show'); renderLobby(); }
   const isOnline = mode === 'online';
-  $('resSolo').style.display = isOnline ? 'none' : ''; $('resOnline').style.display = isOnline ? '' : 'none';
   $('pRestart').style.display = isOnline ? 'none' : '';
   const hud = s === 'race' || s === 'paused' || s === 'results';
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
@@ -235,6 +234,13 @@ document.addEventListener('click', (e) => {
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
   if (a === 'mpLeave') leaveOnline();
+  if (a === 'toLobby') { if (host && net) net.send({ t: 'lobby' }); setState('lobby'); }
+  if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
+  if (a === 'tourRegion') { const rid = tourEv && tourEv.region; clearRaceModels(); champ = null; setState('tour'); const el = document.querySelector(`.region[data-r="${rid}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
+  if (a === 'nextEv') { const ev = EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
+  if (a === 'nextTrack' && TRACKS[b.dataset.id]) { settings.track = b.dataset.id; saveSettings(); startRace(mode); }
+  if (a === 'modeMenu') { clearRaceModels(); pendingMode = mode; setState('selTrack'); }
+  if (a === 'champMenu') { clearRaceModels(); champ = null; pendingMode = 'champ'; setState('selCar'); }
   if (a === 'mpCopy' && net) {
     const link = inviteLink();
     navigator.clipboard?.writeText(link).then(() => toastMenu('Lien copié, envoie-le à tes potes !'), () => toastMenu('Copie refusée : ' + link));
@@ -302,7 +308,7 @@ function renderTour() {
       const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
       return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
     }).join('');
-    return `<div class="region ${open ? '' : 'locked'}"><h3><span>${r.name}</span><small>${open ? '' : `🔒 ${r.need} étoiles requises`}</small></h3><div class="evs">${evs}</div></div>`;
+    return `<div class="region ${open ? '' : 'locked'}" data-r="${r.id}"><h3><span>${r.name}</span><small>${open ? '' : `🔒 ${r.need} étoiles requises`}</small></h3><div class="evs">${evs}</div></div>`;
   }).join('');
 }
 // Aperçu du tracé (étape circuit)
@@ -505,9 +511,12 @@ function showOnlineResults(res) {
   }).join('');
   const mine = res.find((r) => r.id === myId);
   $('champTable').innerHTML = '';
-  showGain(mine && mine.gain);
-  $('resTitle').textContent = mine ? (mine.place === 1 ? 'Victoire !' : `Arrivée : ${mine.place}e`) : 'Résultats';
-  setState('results');
+  const g = applyGain(mine && mine.gain);
+  revealResults({
+    title: mine ? (mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',
+    gain: g.html, unlocks: g.unlocks,
+    buttons: [{ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' }],
+  });
   renderLobby();
 }
 // Lien d'invitation : ?salon=CODE ouvre directement l'écran multijoueur
@@ -831,16 +840,71 @@ function renderRace(dt) {
 }
 
 // Gains : ajoutés au profil et affichés sous le classement
-function showGain(g) {
-  if (!g) { $('resGain').innerHTML = ''; return; }
+// Gains : ajoutés au profil ; renvoie le tableau et la liste de ce qui a été débloqué
+function applyGain(g) {
+  if (!g) return { html: '', unlocks: [] };
   const r = prof.grant(g.xp, g.cr);
-  const name = (f) => f.kind === 'car' ? CARS[f.id].name : TRACKS[f.id].name;
-  $('resGain').innerHTML = '<table>' + g.lines.map((l) => `<tr><td>${l.label}</td><td class="num">+${l.xp} XP</td><td class="num">+${l.cr} cr</td></tr>`).join('') +
-    `<tr class="tot"><td>Total</td><td class="num">+${g.xp} XP</td><td class="num">+${g.cr} cr</td></tr></table>` +
-    (r.levelUp ? `<div class="up">Niveau ${r.levelUp} atteint !${r.fresh.length ? ' Débloqué : ' + r.fresh.map(name).join(', ') : ''}</div>` : '');
-  if (r.levelUp) audio.sfx('best');
+  const unlocks = [];
+  if (r.levelUp) unlocks.push({ kind: 'Niveau supérieur', name: `Niveau ${r.levelUp}` });
+  for (const f of r.fresh) unlocks.push(f.kind === 'car' ? { kind: 'Voiture débloquée', name: CARS[f.id].name } : { kind: 'Circuit débloqué', name: TRACKS[f.id].name });
   renderProfile(); renderGarage();
+  const html = '<table>' + g.lines.map((l) => `<tr><td>${l.label}</td><td class="num">+${l.xp} XP</td><td class="num">+${l.cr} cr</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td class="num"><b data-to="${g.xp}">0</b> XP</td><td class="num"><b data-to="${g.cr}">0</b> cr</td></tr></table>`;
+  return { html, unlocks };
 }
+// Affiche l'écran de fin étape par étape : classement, étoiles, gains, déblocages, boutons
+let revealTimers = [];
+function revealResults({ title, stars, gain, unlocks, buttons }) {
+  revealTimers.forEach(clearTimeout); revealTimers = [];
+  $('resTitle').textContent = title;
+  $('resStars').innerHTML = stars ? `<div class="sr">${[0, 1, 2].map((i) => `<span class="${i < stars.n ? 'on' : 'off'}">★</span>`).join('')}</div><div class="of">${stars.n} étoile${stars.n > 1 ? 's' : ''} sur 3${stars.note ? ' · ' + stars.note : ''}</div>` : '';
+  $('resGain').innerHTML = gain || '';
+  $('resUnlock').innerHTML = (unlocks || []).map((u) => `<div class="unl"><b>${u.kind}</b><span>${u.name}</span></div>`).join('');
+  $('resBtns').innerHTML = buttons.map((b, i) => `<button class="${i === 0 ? 'primary' : ''}" data-act="${b.act}"${b.id ? ` data-id="${b.id}"` : ''}>${b.label}</button>`).join('');
+  const panel = $('results'); panel.classList.remove('now'); panel.querySelector('.card').scrollTop = 0;
+  let t = 0.1;
+  const step = (el, dur) => { if (!el.innerHTML.trim()) return; el.classList.remove('rv'); void el.offsetWidth; el.classList.add('rv'); el.style.animationDelay = t + 's'; t += dur; };
+  step($('resTable'), 0.6); step($('champTable'), 0.6);
+  if (stars) { step($('resStars'), 0.2); $('resStars').querySelectorAll('.sr span').forEach((sp, i) => { sp.style.animationDelay = (t + i * 0.35) + 's'; if (i < stars.n) revealTimers.push(setTimeout(() => audio.sfx('pickup'), (t + i * 0.35) * 1000)); }); t += 1.3; }
+  if (gain) { const t0 = t; step($('resGain'), 1.2); revealTimers.push(setTimeout(() => countUp(false), t0 * 1000)); }
+  const toBottom = () => { const c = $('results').querySelector('.card'); c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }); };
+  $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; revealTimers.push(setTimeout(() => { audio.sfx('best'); toBottom(); }, t * 1000)); t += 0.7; });
+  revealTimers.push(setTimeout(toBottom, t * 1000));
+  step($('resBtns'), 0);
+  setState('results');
+}
+function countUp(instant) {
+  for (const b of $('resGain').querySelectorAll('b[data-to]')) {
+    const to = +b.dataset.to, t0 = performance.now();
+    if (instant) { b.textContent = to; continue; }
+    const tick = (now) => { const k = Math.min(1, (now - t0) / 900); b.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1 && !$('results').classList.contains('now')) requestAnimationFrame(tick); else if (k >= 1 || true) { if ($('results').classList.contains('now')) b.textContent = to; } };
+    requestAnimationFrame(tick);
+  }
+}
+// Un clic sur l'écran de fin (hors bouton) affiche tout de suite la suite
+$('results').addEventListener('click', (e) => { if (e.target.closest('button')) return; $('results').classList.add('now'); revealTimers.forEach(clearTimeout); revealTimers = []; countUp(true); });
+
+// Épreuve suivante du Tour du monde (dans la région, puis la région d'après si elle est ouverte)
+function nextTourEvent(ev) {
+  const all = REGIONS.flatMap((r) => r.events), i = all.indexOf(ev), nx = all[i + 1];
+  return nx && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === nx.region)) ? nx : null;
+}
+function resultButtons({ last = true } = {}) {
+  const B = [];
+  if (champ && !last) B.push({ act: 'nextRace', label: `Course suivante (${champ.idx + 2} sur ${champ.tracks.length})` });
+  else if (tourEv) { const nx = nextTourEvent(tourEv); if (nx) B.push({ act: 'nextEv', id: nx.id, label: `Épreuve suivante : ${MODE_NAMES[nx.mode]}` }); }
+  else if (!champ && mode !== 'online') {
+    const ids = TRACK_IDS.filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
+    if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
+  }
+  if (!(champ && !last)) B.push({ act: 'restart', label: champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
+  if (tourEv) B.push({ act: 'tourRegion', label: 'Tour du monde' });
+  else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
+  else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAMES[mode] || 'du mode'}` });
+  B.push({ act: 'quitMenu', label: 'Menu principal' });
+  return B;
+}
+
 function showResults() {
   const rows = [...R.cars].sort((a, b) => a.place - b.place).map((c) => {
     const best = c.lapTimes.length ? Math.min(...c.lapTimes) : 0;
@@ -848,41 +912,40 @@ function showResults() {
     return `<tr class="${c === me ? 'me' : ''}"><td class="num">${c.place}</td><td>${c.name}</td><td class="num">${best ? fmt(best) : ''}</td><td class="num">${t}</td></tr>`;
   }).join('');
   $('resTable').innerHTML = `<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>${rows}`;
-  let gain = null, extra = '';
+  let gain = null, champHtml = '', stars = null;
+  const unlocks = [];
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
-  if (!R.rewarded && (mode === 'race' || mode === 'elim')) gain = rewardsForRace(R)[me.id];
-  const first = !R.rewarded; R.rewarded = true;
+  if (R.rewarded) { $('results').classList.add('now'); setState('results'); return; } // déjà affiché
+  R.rewarded = true;
+  if (mode === 'race' || mode === 'elim') gain = rewardsForRace(R)[me.id];
   let starsPlace = me.place, last = true;
   if (champ) {
-    if (first) for (const c of R.cars) { champ.pts[c.id] = (champ.pts[c.id] || 0) + (CHAMP_POINTS[c.place - 1] || 0); champ.names[c.id] = c.name; }
+    for (const c of R.cars) { champ.pts[c.id] = (champ.pts[c.id] || 0) + (CHAMP_POINTS[c.place - 1] || 0); champ.names[c.id] = c.name; }
     const order = Object.keys(champ.pts).sort((a, b) => champ.pts[b] - champ.pts[a] || R.cars.find((c) => c.id === a).place - R.cars.find((c) => c.id === b).place);
     last = champ.idx === champ.tracks.length - 1;
     starsPlace = order.indexOf('p1') + 1;
-    extra += `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
+    champHtml = `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
-    if (last && first && gain) {
+    if (last && gain) {
       const bonus = [[400, 300], [250, 180], [150, 100]][starsPlace - 1];
-      if (bonus) { gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}e`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] }; }
+      if (bonus) gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}e`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] };
     }
   }
-  const evDone = tourEv && (tourEv.mode !== 'champ' || last);
-  if (evDone && first) {
+  $('champTable').innerHTML = champHtml;
+  if (tourEv && (tourEv.mode !== 'champ' || last)) {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best });
     const r = prof.recordStars(tourEv.id, n);
-    extra = `<div class="stars">${starTxt(n)}</div>` + (n > r.prev ? '' : r.prev ? `<p class="sub" style="text-align:center">Ton record sur cette épreuve : ${starTxt(r.prev)}</p>` : '') +
-      (r.fresh.length ? `<div class="up" style="text-align:center">Voiture gagnée : ${r.fresh.map((id) => CARS[id].name).join(', ')} !</div>` : '') + extra;
-    if (r.fresh.length) audio.sfx('best');
+    stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
+    for (const id of r.fresh) unlocks.push({ kind: 'Voiture exclusive gagnée', name: CARS[id].name });
+    const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [tourEv.id]: r.prev }) >= rg.need).length;
+    for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) unlocks.push({ kind: 'Région ouverte', name: rg.name });
   }
-  $('champTable').innerHTML = extra;
-  if (first) showGain(gain);
-  $('bNext').style.display = champ && !last ? '' : 'none';
-  $('bRestart').style.display = champ && !last ? 'none' : '';
-  $('bRestart').textContent = champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Revanche';
-  $('bToTour').style.display = tourEv ? '' : 'none';
-  if (mode === 'tt') { $('resTitle').textContent = best ? `Meilleur tour : ${fmt(best)}` : 'Contre-la-montre'; setState('results'); return; }
-  if (champ && last) { $('resTitle').textContent = starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`; setState('results'); return; }
-  $('resTitle').textContent = me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
-  setState('results');
+  const g = applyGain(gain);
+  unlocks.unshift(...g.unlocks);
+  const title = mode === 'tt' ? (best ? `Meilleur tour : ${fmt(best)}` : 'Contre-la-montre')
+    : champ && last ? (starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`)
+    : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
+  revealResults({ title, stars, gain: g.html, unlocks, buttons: resultButtons({ last }) });
 }
 
 // Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon.

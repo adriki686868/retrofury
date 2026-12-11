@@ -101,6 +101,27 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .stars{font-size:28px;color:#ffd27a;letter-spacing:4px;text-align:center;margin:6px 0}
 .backBtn{display:none!important}
 #backFab{position:fixed;top:18px;left:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 20px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+/* Écran de fin : les blocs apparaissent l'un après l'autre (clic pour tout afficher) */
+#results .rv{opacity:0;animation:rvIn .5s ease-out forwards}
+#results.now .rv,#results.now .rv *{animation-delay:0s!important}
+@keyframes rvIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#resStars{text-align:center;margin:10px 0}#resStars:empty,#resUnlock:empty{display:none}
+#resStars .sr{font-size:44px;letter-spacing:6px}#resStars .sr span{display:inline-block;opacity:0;animation:starPop .45s cubic-bezier(.2,.9,.3,1.5) forwards}
+#resStars .sr .on{color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.7)}#resStars .sr .off{color:rgba(255,243,224,.22)}
+#resStars .of{font-size:15px;opacity:.85}
+@keyframes starPop{from{opacity:0;transform:scale(2.4) rotate(-30deg)}to{opacity:1;transform:none}}
+.gain .tot .num b{font-size:18px}
+#resUnlock{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#resUnlock .unl{flex:1 1 150px}
+#results .card{padding-bottom:0}
+#resBtns{position:sticky;bottom:0;margin:12px -28px 0;padding:12px 28px 18px;background:linear-gradient(180deg,rgba(42,20,51,0),rgba(42,20,51,.96) 22%);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#resBtns button{margin:0;padding:10px 12px;font-size:14px}#resBtns button.primary{grid-column:1/-1}
+.unl{position:relative;overflow:hidden;padding:8px 12px;border-radius:12px;background:linear-gradient(135deg,#ffd27a33,#ff8a3d33);border:1px solid #ffd27a88;opacity:0;animation:unlPop .6s cubic-bezier(.2,.9,.3,1.3) forwards}
+.unl b{display:block;color:#ffd27a;font-size:11px;text-transform:uppercase;letter-spacing:1px}.unl span{font-size:17px;font-weight:700}
+.unl::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-100%);animation:shine 1.2s ease-out forwards;animation-delay:inherit}
+@keyframes unlPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes shine{to{transform:translateX(100%)}}
+/* Pas de barre de défilement visible (on défile toujours à la molette, au doigt ou à la manette) */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -258,19 +279,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h2 id="resTitle">Arrivée</h2>
   <table id="resTable"></table>
   <div class="gain" id="champTable"></div>
+  <div id="resStars"></div>
   <div class="gain" id="resGain"></div>
-  <div class="btns" id="resSolo">
-    <button class="primary" data-act="nextRace" id="bNext">Course suivante</button>
-    <button class="primary" data-act="restart" id="bRestart">Revanche</button>
-    <button data-act="tour" id="bToTour">Tour du monde</button>
-    <button data-act="quit">Menu principal</button>
-  </div>
-  <div class="btns" id="resOnline">
-    <button class="primary hostOnly" data-act="mpStart">Revanche</button>
-    <button class="hostOnly" data-act="mpToLobby">Retour au salon</button>
-    <p class="sub guestOnly">L’hôte choisit la suite.</p>
-    <button data-act="mpLeave">Quitter le salon</button>
-  </div>
+  <div id="resUnlock"></div>
+  <div class="btns" id="resBtns"></div>
 </div></div>
 
 <script type="module" src="src/client/main.js"></script>
