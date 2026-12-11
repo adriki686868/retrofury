@@ -11,7 +11,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   if (geoContains(L, [lon, lat])) bits[(y * W + x) >> 3] |= 1 << (x & 7);
 }
 const C = feature(ctr, ctr.objects.countries);
-const want = { FR: '250', IT: '380', ES: '724', GB: '826', DE: '276', NO: '578', EG: '818', MA: '504', ZA: '710', BR: '076', AR: '032', MX: '484', CA: '124', JP: '392', CN: '156', IN: '356', AU: '036', NZ: '554', IS: '352', US: '840' };
+const want = { FR: '250', IT: '380', ES: '724', GB: '826', DE: '276', NO: '578', EG: '818', MG: '450', ZA: '710', BR: '076', AR: '032', MX: '484', CA: '124', JP: '392', CN: '156', IN: '356', AU: '036', NZ: '554', IS: '352', US: '840' };
 const MULTI = { JP: 4, NZ: 2, GB: 2, IT: 3, CA: 2, NO: 2 };
 const out = {};
 for (const [code, id] of Object.entries(want)) {

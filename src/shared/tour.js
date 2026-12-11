@@ -23,7 +23,7 @@ const COUNTRY_LIST = [
   ['allemagne', 'DE', 'Allemagne', [['Oktoberfest', 'neon'], ['Autobahn Infinie', 'autobahn'], ['Forêt-Noire', 'corniche_inv'], ['Berlin Néon', 'neon_inv']]],
   ['boreal', 'NO', 'Norvège', [['Col Givré', 'givre'], ['Lac Cristal', 'cristal'], ['Fjords d\'Argent', 'givre_inv'], ['Aurore Boréale', 'cristal_inv']]],
   ['egypte', 'EG', 'Égypte', [['Plateau des Pyramides', 'corniche'], ['Delta du Nil', 'corniche_inv'], ['Dunes du Sinaï', 'autobahn'], ['Bazar du Caire', 'neon']]],
-  ['maroc', 'MA', 'Maroc', [['Médina de Marrakech', 'neon_inv'], ['Erg des Étoiles', 'autobahn_inv'], ['Lacets de l\'Atlas', 'corniche'], ['Port d\'Essaouira', 'corniche_inv']]],
+  ['madagascar', 'MG', 'Madagascar', [['Allée des Baobabs', 'autobahn_inv'], ['Forêt des Lémuriens', 'corniche'], ['Tsingy de Pierre', 'neon_inv'], ['Plages de Nosy Be', 'corniche_inv']]],
   ['afriquesud', 'ZA', 'Afrique du Sud', [['Cap des Tempêtes', 'corniche_inv'], ['Piste du Safari', 'autobahn'], ['Montagne de la Table', 'corniche'], ['Route des Vins', 'autobahn_inv']]],
   ['bresil', 'BR', 'Brésil', [['Copacabana', 'corniche'], ['Carnaval de Rio', 'neon'], ['Fleuve Amazone', 'corniche_inv'], ['Chutes d\'Iguaçu', 'autobahn']]],
   ['argentine', 'AR', 'Argentine', [['Pampa Infinie', 'autobahn'], ['Tango de Buenos Aires', 'neon_inv'], ['Patagonie', 'givre'], ['Glaciers du Sud', 'cristal']]],

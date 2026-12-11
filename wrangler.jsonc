@@ -4,6 +4,8 @@
   "main": "server/cloudflare-worker.js",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
+  // ID client Google (public, pas un secret) pour « Continuer avec Google »
+  "vars": { "GOOGLE_CLIENT_ID": "861534350560-2m1hfk9e04nr75ols781ki9mf1o7gu5k.apps.googleusercontent.com" },
   "assets": { "directory": ".", "binding": "ASSETS" },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }, { "name": "ACCOUNTS", "class_name": "AccountsDO" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }, { "tag": "v2", "new_sqlite_classes": ["AccountsDO"] }]
