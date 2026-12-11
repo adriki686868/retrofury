@@ -1,0 +1,77 @@
+// Compte joueur côté navigateur : session gardée (jeton dans le navigateur), appels à l'API /api/.
+import * as prof from './profile.js';
+
+const TOKEN_KEY = 'retrofury.token';
+let token = (() => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } })();
+export const account = { user: null }; // { id, name, email, google }
+
+export async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (token) opt.headers.Authorization = 'Bearer ' + token;
+  let url = path;
+  if (body && method === 'GET') url += '?' + new URLSearchParams(body);
+  else if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  try {
+    const r = await fetch(url, opt);
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && token && !path.includes('login')) { setToken(''); account.user = null; }
+    return r.ok ? j : { err: j.err || `Serveur indisponible (${r.status})` };
+  } catch { return { err: 'Serveur injoignable. Vérifie ta connexion.' }; }
+}
+const setToken = (t) => { token = t; try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+
+// Profil : envoyé au serveur (fusion « meilleur des deux ») peu après chaque changement.
+let pushTimer = null;
+function pushProfile() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => { const r = await api('PUT', '/api/profile', { profile: prof.profile }); if (r.profile) prof.replaceProfile(r.profile); }, 800);
+}
+async function signedIn(r) {
+  setToken(r.token); account.user = r.user;
+  // La progression de ce navigateur (invité) est fusionnée dans le compte.
+  const m = await api('PUT', '/api/profile', { profile: prof.profile });
+  if (m.profile) prof.replaceProfile(m.profile);
+  prof.setSaveHook(pushProfile);
+  startHeartbeat();
+  return { ok: true };
+}
+
+export const isLoggedIn = () => !!account.user;
+export async function restore() {
+  if (!token) return false;
+  const r = await api('GET', '/api/me');
+  if (!r.user) return false;
+  account.user = r.user;
+  if (r.user.profile) { const m = await api('PUT', '/api/profile', { profile: prof.profile }); if (m.profile) prof.replaceProfile(m.profile); }
+  prof.setSaveHook(pushProfile);
+  startHeartbeat();
+  return true;
+}
+export async function register(name, email, password) {
+  const r = await api('POST', '/api/register', { name, email, password, profile: prof.profile });
+  return r.token ? signedIn(r) : r;
+}
+export async function login(loginId, password) {
+  const r = await api('POST', '/api/login', { login: loginId, password });
+  return r.token ? signedIn(r) : r;
+}
+export async function loginGoogle(credential) {
+  const r = await api('POST', '/api/google', { credential, profile: prof.profile });
+  return r.token ? signedIn(r) : r;
+}
+export async function logout() {
+  await api('POST', '/api/logout');
+  setToken(''); account.user = null; prof.setSaveHook(null); stopHeartbeat();
+}
+
+// Présence « en ligne » pour les amis
+let hb = null;
+function startHeartbeat() { stopHeartbeat(); hb = setInterval(() => { if (!document.hidden) api('POST', '/api/heartbeat'); }, 45000); }
+function stopHeartbeat() { clearInterval(hb); hb = null; }
+
+export const friends = () => api('GET', '/api/friends');
+export const addFriend = (name) => api('POST', '/api/friends/add', { name });
+export const removeFriend = (name) => api('POST', '/api/friends/remove', { name });
+export const leaderboard = (track) => api('GET', '/api/leaderboard', { track });
+export function submitLap(track, time) { if (account.user) api('POST', '/api/laptime', { track, time }); }
+export const config = () => api('GET', '/api/config');

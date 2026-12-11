@@ -8,14 +8,38 @@ import { WebSocketServer } from 'ws';
 import { Room, makeCode } from './room.js';
 import { DT } from '../src/shared/physics.js';
 import { CODE_ALPHABET, CODE_LENGTH } from '../src/shared/protocol.js';
+import { Accounts, verifyGoogleToken } from './accounts.js';
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = +process.env.PORT || 8080;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const PUBLIC = [/^\/index\.html$/, /^\/src\/(shared|client|net)\/[\w-]+\.js$/];
 
+// Comptes : stockage clé/valeur dans un fichier JSON (DATA_FILE), suffisant en local et pour un petit serveur.
+const DATA_FILE = process.env.DATA_FILE || join(ROOT, 'data', 'accounts.json');
+const kv = new Map(Object.entries((() => { try { return JSON.parse(readFileSync(DATA_FILE, 'utf8')); } catch { return {}; } })()));
+let saveTimer = null;
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { mkdirSync(join(DATA_FILE, '..'), { recursive: true }); writeFileSync(DATA_FILE, JSON.stringify(Object.fromEntries(kv))); } catch (e) { console.error(e); } }, 300); };
+const accounts = new Accounts({
+  get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, structuredClone(v)); persist(); }, delete: async (k) => { kv.delete(k); persist(); },
+}, { googleClientId: process.env.GOOGLE_CLIENT_ID || '', verifyGoogle: verifyGoogleToken });
+
+async function api(req, res, url) {
+  let body = {};
+  if (req.method === 'POST' || req.method === 'PUT') {
+    let raw = ''; for await (const c of req) { raw += c; if (raw.length > 65536) { res.writeHead(413).end(); return; } }
+    try { body = JSON.parse(raw || '{}'); } catch { res.writeHead(400).end(); return; }
+  } else body = Object.fromEntries(url.searchParams);
+  const auth = (req.headers.authorization || '').replace(/^Bearer /, '');
+  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const r = await accounts.handle(req.method, url.pathname, body, auth, ip);
+  res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(r.body));
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/api/')) return api(req, res, url);
   let path = normalize(decodeURIComponent(url.pathname));
   if (path === '/') path = '/index.html';
   // Option de dev hors ligne : THREE_DIR=chemin/vers/three sert Three.js en local

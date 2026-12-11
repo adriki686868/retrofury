@@ -3,10 +3,25 @@ import { levelOf, xpForLevel, UNLOCKS, isUnlocked } from '../shared/progression.
 import { TOUR_CARS } from '../shared/tour.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return { owned: { car: [], track: [] }, tour: {}, ...p }; } catch {}
-  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {} };
+  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return { owned: { car: [], track: [] }, tour: {}, stats: {}, ...p }; } catch {}
+  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {} };
 })();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} };
+let onSave = null; // compte connecté : envoi au serveur
+export const setSaveHook = (fn) => { onSave = fn; };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} if (onSave) onSave(profile); };
+// Remplace le profil local (profil du compte, fusionné par le serveur).
+export function replaceProfile(p) {
+  if (!p) return;
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {} });
+  try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
+}
+// Statistiques : courses (hors contre-la-montre), victoires, podiums, par mode.
+export function recordResult(mode, place, total) {
+  const st = profile.stats || (profile.stats = {});
+  const m = st[mode] || (st[mode] = { races: 0, wins: 0, podiums: 0 });
+  m.races++; if (place === 1) m.wins++; if (place <= 3 && total > 1) m.podiums++;
+  save();
+}
 export const level = () => levelOf(profile.xp);
 export const unlocked = (kind, id) => isUnlocked(profile, kind, id);
 export function levelProgress() {

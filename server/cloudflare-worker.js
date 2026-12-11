@@ -3,12 +3,19 @@
 import { Room, makeCode } from './room.js';
 import { DT } from '../src/shared/physics.js';
 import { CODE_ALPHABET, CODE_LENGTH } from '../src/shared/protocol.js';
+import { Accounts, verifyGoogleToken } from './accounts.js';
 
 const validCode = (c) => c.length === CODE_LENGTH && [...c].every((ch) => CODE_ALPHABET.includes(ch));
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // Comptes / amis / classements : un seul Durable Object (stockage SQLite intégré, gratuit)
+    if (url.pathname.startsWith('/api/')) {
+      const origin = req.headers.get('Origin');
+      if (origin && new URL(origin).host !== url.host) return new Response('Origine refusée', { status: 403 });
+      return env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).fetch(req);
+    }
     if (url.pathname !== '/ws') return env.ASSETS.fetch(req);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
     // Pas de connexion depuis un autre site (protège contre l'usage du serveur par des pages tierces)
@@ -94,4 +101,25 @@ export class RoomDO {
     }, 8);
   }
   stopLoop() { clearInterval(this.loop); this.loop = null; }
+}
+
+export class AccountsDO {
+  constructor(ctx, env) {
+    const st = ctx.storage;
+    this.accounts = new Accounts({ get: (k) => st.get(k), put: (k, v) => st.put(k, v), delete: (k) => st.delete(k) },
+      { googleClientId: env.GOOGLE_CLIENT_ID || '', verifyGoogle: verifyGoogleToken });
+  }
+  async fetch(req) {
+    const url = new URL(req.url);
+    let body = {};
+    if (req.method === 'POST' || req.method === 'PUT') {
+      const raw = await req.text();
+      if (raw.length > 65536) return new Response('Trop gros', { status: 413 });
+      try { body = JSON.parse(raw || '{}'); } catch { return new Response('JSON invalide', { status: 400 }); }
+    } else body = Object.fromEntries(url.searchParams);
+    const auth = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+    const ip = req.headers.get('CF-Connecting-IP') || '?';
+    const r = await this.accounts.handle(req.method, url.pathname, body, auth, ip);
+    return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
 }

@@ -5,6 +5,6 @@
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
   "assets": { "directory": ".", "binding": "ASSETS" },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }, { "name": "ACCOUNTS", "class_name": "AccountsDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }, { "tag": "v2", "new_sqlite_classes": ["AccountsDO"] }]
 }

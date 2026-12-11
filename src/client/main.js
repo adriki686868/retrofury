@@ -17,6 +17,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { UNLOCKS, rewardsForRace, lapRewards } from '../shared/progression.js';
+import * as Acc from './account.js';
 import { TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -155,8 +156,11 @@ function setupRace() {
 
 function setState(s) {
   state = s;
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage']) $(id).classList.remove('show');
-  if (s === 'play' || s === 'offline') $(s).classList.add('show');
+  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb']) $(id).classList.remove('show');
+  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats') $(s).classList.add('show');
+  if (s === 'friends') renderFriends();
+  if (s === 'stats') renderStats();
+  if (s === 'menu') renderAcct();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(prof.profile.tour, r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
@@ -172,7 +176,7 @@ function setState(s) {
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
-  if (s === 'menu' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
+  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
   if (s !== 'results') stopMiniCar();
@@ -222,6 +226,19 @@ document.addEventListener('click', (e) => {
   if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
   if (a === 'toTrack') { if (tourEv) setState('tour'); else if (pendingMode === 'champ') setState('offline'); else setState('selTrack'); }
   if (a === 'toMenu') setState('menu');
+  // ---- compte, amis, statistiques, classements ----
+  if (a === 'wLogin' || a === 'wRegister') { welcomeView(a === 'wLogin' ? 'login' : 'register'); }
+  if (a === 'wBack') welcomeView('choice');
+  if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
+  if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
+  if (a === 'logout') { Acc.logout().then(() => { welcomeView('choice'); setState('welcome'); }); }
+  if (a === 'friends') setState('friends');
+  if (a === 'stats') setState('stats');
+  if (a === 'frAdd') addFriendFromInput();
+  if (a === 'frDel') Acc.removeFriend(b.dataset.n).then(renderFriends);
+  if (a === 'lbOpen') openLeaderboard();
+  if (a === 'lbClose') { $('lb').classList.remove('show'); updateBackFab(); }
+  if (a === 'lbTab') { lbTab = b.dataset.t; drawLeaderboard(); }
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
     else if (pendingMode === 'champ') startChamp({ tracks: TRACK_IDS.filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0 });
@@ -599,6 +616,7 @@ function showOnlineResults(res) {
     return tr.outerHTML;
   }).join('');
   const mine = res.find((r) => r.id === myId);
+  if (mine) prof.recordResult('online', mine.place, res.length);
   $('champTable').innerHTML = '';
   const g = applyGain(mine && mine.gain);
   revealResults({
@@ -687,6 +705,7 @@ function handleEvent(ev) {
   if (ev.type === 'finish' && ev.winner && ev.car !== myId) { const c = R.cars.find((x) => x.id === ev.car); toast(`${c ? c.name : '?'} gagne l’élimination !`); if (mode !== 'online') finishShownAt = R.t; return; }
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); }
+  if (ev.type === 'lap') Acc.submitLap(R.T.def.id, ev.time);
   if (ev.type === 'lap' && mode === 'online') { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); if (ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400); return; }
   if (ev.type === 'lap') {
     const isBest = !ghostBest || ev.time < ghostBest.time;
@@ -777,7 +796,7 @@ function frame() {
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down) nextResPage(); return; }
@@ -1025,7 +1044,7 @@ function countUp(instant) {
   }
 }
 $('results').addEventListener('click', (e) => { if (!e.target.closest('button')) nextResPage(); });
-window.addEventListener('keydown', (e) => { if (!e.repeat && state === 'results' && resPage < resPages.length - 1) { e.preventDefault(); nextResPage(); } }, true);
+window.addEventListener('keydown', (e) => { if (!e.repeat && state === 'results' && !$('lb').classList.contains('show') && resPage < resPages.length - 1) { e.preventDefault(); nextResPage(); } }, true);
 
 // Épreuve suivante du Tour du monde (dans la région, puis la région d'après si elle est ouverte)
 function nextTourEvent(ev) {
@@ -1080,6 +1099,8 @@ function showResults() {
     }
   }
   $('champTable').innerHTML = champHtml;
+  if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
+  else if (!champ && (mode === 'race' || mode === 'elim')) prof.recordResult(mode, me.place, R.cars.length);
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best });
@@ -1117,6 +1138,119 @@ applyQuality();
 setState('menu');
 $('loading').remove();
 frame();
+// Session gardée : connexion automatique ; sinon écran d'accueil (connexion, compte, invité).
+Acc.restore().then((ok) => {
+  renderProfile(); renderGarage(); renderAcct();
+  if (!ok && state === 'menu') { welcomeView('choice'); setState('welcome'); }
+});
+setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
 if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, showResults, showPlace };
+
+// ---- Compte : accueil, connexion, création ----
+function welcomeView(v) {
+  $('wChoice').classList.toggle('hidden', v !== 'choice');
+  $('wLoginForm').classList.toggle('hidden', v !== 'login');
+  $('wRegForm').classList.toggle('hidden', v !== 'register');
+  $('wErr').textContent = '';
+  const f = v === 'login' ? $('wLoginId') : v === 'register' ? $('wRegName') : null;
+  if (f) setTimeout(() => f.focus(), 30);
+  updateBackFab();
+}
+async function afterSignIn(r) {
+  if (!r.ok) { $('wErr').textContent = r.err || 'Échec.'; return; }
+  renderProfile(); renderGarage(); setState('menu'); toast(`Connecté : ${Acc.account.user.name}`);
+}
+$('wLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('wErr').textContent = 'Connexion…';
+  afterSignIn(await Acc.login($('wLoginId').value, $('wLoginPw').value));
+});
+$('wRegForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('wErr').textContent = 'Création du compte…';
+  afterSignIn(await Acc.register($('wRegName').value, $('wRegEmail').value, $('wRegPw').value));
+});
+function renderAcct() {
+  const u = Acc.account.user;
+  $('acct').innerHTML = u ? `Connecté : <b></b><button data-act="logout">Se déconnecter</button>` : `Invité (progression dans ce navigateur)<button data-act="signin">Se connecter</button>`;
+  if (u) $('acct').querySelector('b').textContent = u.name;
+  if (u) Acc.friends().then((r) => { if (r.friends) $('friendSum').textContent = `${r.friends.filter((f) => f.online).length} en ligne sur ${r.friends.length}`; });
+  else $('friendSum').textContent = 'Avec un compte';
+}
+// Connexion Google : activée quand le serveur a un identifiant client (GOOGLE_CLIENT_ID).
+async function setupGoogle() {
+  const c = await Acc.config();
+  if (!c.google) return;
+  const sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = () => {
+    window.google.accounts.id.initialize({ client_id: c.google, callback: async (resp) => { $('wErr').textContent = 'Connexion Google…'; afterSignIn(await Acc.loginGoogle(resp.credential)); } });
+    window.google.accounts.id.renderButton($('gBtn'), { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', locale: 'fr' });
+  };
+  document.head.append(sc);
+}
+
+// ---- Amis ----
+const escapeHtml = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = (t) => { if (!t) return 'jamais vu'; const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `vu il y a ${m} min` : m < 1440 ? `vu il y a ${Math.round(m / 60)} h` : `vu il y a ${Math.round(m / 1440)} j`; };
+async function renderFriends() {
+  const body = $('frBody');
+  if (!Acc.isLoggedIn()) { body.innerHTML = '<p class="sub">Crée un compte ou connecte-toi pour ajouter des amis.</p><div class="btns"><button class="primary" data-act="signin">Se connecter</button></div>'; return; }
+  body.innerHTML = `<p class="sub">Ton pseudo : <b>${escapeHtml(Acc.account.user.name)}</b> (donne-le à tes potes)</p>
+    <div class="row"><input id="frName" class="field" maxlength="16" placeholder="Pseudo d’un ami" aria-label="Pseudo d’un ami"><button data-act="frAdd">Ajouter</button></div>
+    <p class="err" id="frErr" role="alert"></p><div id="frList"><p class="sub">Chargement…</p></div>`;
+  $('frName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriendFromInput(); });
+  const r = await Acc.friends();
+  if (!$('frList')) return;
+  $('frList').innerHTML = r.err ? `<p class="err">${escapeHtml(r.err)}</p>` : r.friends.length
+    ? r.friends.map((f) => `<div class="frow"><span><i class="dot ${f.online ? 'on' : ''}"></i>${escapeHtml(f.name)} <small style="opacity:.7">${f.online ? 'en ligne' : ago(f.seen)}</small></span><button data-act="frDel" data-n="${escapeHtml(f.name)}">Retirer</button></div>`).join('')
+    : '<p class="sub">Pas encore d’amis. Ajoute-les avec leur pseudo.</p>';
+}
+async function addFriendFromInput() {
+  const n = $('frName').value.trim(); if (!n) return;
+  const r = await Acc.addFriend(n);
+  if (r.err) { $('frErr').textContent = r.err; return; }
+  renderFriends();
+}
+
+// ---- Statistiques ----
+function renderStats() {
+  const p = prof.profile, st = p.stats || {}, lv = prof.levelProgress();
+  const sum = (k) => Object.values(st).reduce((n, m) => n + (m[k] || 0), 0);
+  const races = sum('races'), pct = (n, d) => (d ? Math.round((n / d) * 100) + ' %' : '–');
+  const cars = Object.keys(CARS).filter((id) => prof.unlocked('car', id)).length;
+  const tracks = TRACK_IDS.filter((id) => prof.unlocked('track', id)).length;
+  const box = (v, l) => `<div class="stbox"><b>${v}</b><small>${l}</small></div>`;
+  const NAMES = { race: 'Course', elim: 'Élimination', champ: 'Championnat', online: 'En ligne' };
+  $('stBody').innerHTML = `<h3>Progression</h3><div class="stgrid">
+      ${box(`Niv. ${lv.level}`, `${p.xp} XP · encore ${lv.toNext} XP`)}${box(p.credits, 'crédits')}
+      ${box(`${totalStars(p.tour)} / ${REGIONS.length * 12}`, 'étoiles du Tour du monde')}${box(`${cars} / ${Object.keys(CARS).length}`, 'voitures')}
+      ${box(`${tracks} / ${TRACK_IDS.length}`, 'circuits')}${box(races, 'courses terminées')}</div>
+    <h3>Résultats</h3><div class="stgrid">${box(pct(sum('wins'), races), `de 1res places (${sum('wins')})`)}${box(pct(sum('podiums'), races), `de podiums (${sum('podiums')})`)}</div>
+    <table class="lbt" style="margin-top:12px"><tr><td class="lbl">Mode</td><td class="lbl num">Courses</td><td class="lbl num">1re place</td><td class="lbl num">Podium</td></tr>
+    ${Object.entries(NAMES).map(([k, n]) => { const m = st[k] || {}; return `<tr><td>${n}</td><td class="num">${m.races || 0}</td><td class="num">${pct(m.wins || 0, m.races)}</td><td class="num">${pct(m.podiums || 0, m.races)}</td></tr>`; }).join('')}</table>
+    <p class="sub" style="font-size:13px">Les statistiques comptent à partir d’aujourd’hui (le contre-la-montre n’est pas compté).</p>`;
+}
+
+// ---- Classements (depuis l'écran de fin) ----
+let lbTab = 'me', lbData = null;
+async function openLeaderboard() {
+  $('lb').classList.add('show'); updateBackFab();
+  const T = R && R.T.def;
+  $('lbTrack').textContent = T ? `Meilleurs tours · ${T.name}` : '';
+  if (!Acc.isLoggedIn()) { lbData = null; $('lbBody').innerHTML = '<p class="sub">Connecte-toi pour enregistrer tes chronos et voir les classements.</p><div class="btns"><button class="primary" data-act="signin">Se connecter</button></div>'; return; }
+  $('lbBody').innerHTML = '<p class="sub">Chargement…</p>';
+  lbData = await Acc.leaderboard(T.id);
+  drawLeaderboard();
+}
+function drawLeaderboard() {
+  for (const b of document.querySelectorAll('#lb .tabs button')) b.classList.toggle('on', b.dataset.t === lbTab);
+  const d = lbData; if (!d) return;
+  if (d.err) { $('lbBody').innerHTML = `<p class="err">${escapeHtml(d.err)}</p>`; return; }
+  const row = (r, n, t) => `<tr class="${r.me ? 'me' : ''}"><td class="num">${n}</td><td>${escapeHtml(r.name)}</td><td class="num">${t ? fmt(t) : '–'}</td></tr>`;
+  if (lbTab === 'me') $('lbBody').innerHTML = `<div class="stgrid">
+      <div class="stbox"><b>${d.me.best ? fmt(d.me.best) : '–'}</b><small>ton record sur ce circuit</small></div>
+      <div class="stbox"><b>${d.me.dayRank ? d.me.dayRank + (d.me.dayRank === 1 ? 'er' : 'e') : '–'}</b><small>au mondial du jour (${d.me.dayCount} pilotes)${d.me.dayTime ? ' · ' + fmt(d.me.dayTime) : ''}</small></div></div>`;
+  if (lbTab === 'friends') $('lbBody').innerHTML = d.friends.length > 1 ? `<table class="lbt">${d.friends.map((f, i) => row(f, f.t ? i + 1 : '', f.t)).join('')}</table>` : '<p class="sub">Aucun ami n’a encore de chrono ici. Ajoute des amis depuis le menu.</p>';
+  if (lbTab === 'daily') $('lbBody').innerHTML = d.daily.length ? `<table class="lbt">${d.daily.map((e) => row(e, e.rank, e.t)).join('')}</table><p class="sub" style="font-size:13px">Remis à zéro chaque jour à 1 h (heure de Paris).</p>` : '<p class="sub">Personne n’a encore roulé ici aujourd’hui.</p>';
+}

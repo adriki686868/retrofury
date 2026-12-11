@@ -1,0 +1,226 @@
+// Comptes, amis et classements. Logique commune au serveur Node et au Worker Cloudflare.
+// Stockage clé/valeur abstrait : store.get(k), store.put(k, v), store.delete(k) (asynchrones).
+//   user:<uid>      -> { id, name, email, salt, hash, google, created, profile, friends: [uid], seen }
+//   name:<nom>      -> uid      (nom en minuscules)
+//   email:<mail>    -> uid
+//   google:<sub>    -> uid
+//   sess:<sha(tok)> -> { uid, exp }
+//   pb:<uid>        -> { <circuit>: meilleur tour }
+//   day:<date>:<circuit> -> [{ uid, name, t }] (classement mondial du jour, 100 meilleurs)
+import { TRACKS } from '../src/shared/track.js';
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function hashPassword(pw, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  // 100 000 itérations : le maximum accepté par les Workers Cloudflare
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100000 }, key, 256));
+}
+const sameHex = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+
+const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+const SESSION_DAYS = 60;
+const ONLINE_MS = 90_000;
+const today = () => new Date().toISOString().slice(0, 10); // jour UTC
+// Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
+const minLap = (track) => (TRACKS[track] ? 20 : Infinity);
+
+export class Accounts {
+  constructor(store, { googleClientId = '', verifyGoogle = null } = {}) {
+    this.store = store;
+    this.googleClientId = googleClientId;
+    this.verifyGoogle = verifyGoogle; // (credential) -> { sub, email, name } ou null
+    this.tries = new Map(); // ip -> [horodatages d'échecs de connexion]
+  }
+
+  // ---- utilitaires ----
+  limited(ip) {
+    const now = Date.now(), t = (this.tries.get(ip) || []).filter((x) => now - x < 10 * 60_000);
+    this.tries.set(ip, t);
+    return t.length >= 10;
+  }
+  fail(ip) { this.tries.set(ip, [...(this.tries.get(ip) || []), Date.now()]); }
+  publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile || null }; }
+  async newSession(u) {
+    const token = rand(32);
+    await this.store.put('sess:' + await sha(token), { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 });
+    u.seen = Date.now(); await this.store.put('user:' + u.id, u);
+    return { token, user: this.publicUser(u) };
+  }
+  async userFromToken(token) {
+    if (typeof token !== 'string' || token.length !== 64) return null;
+    const s = await this.store.get('sess:' + await sha(token));
+    if (!s || s.exp < Date.now()) return null;
+    return (await this.store.get('user:' + s.uid)) || null;
+  }
+  async uniqueName(base) {
+    let n = (base || 'Pilote').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) || 'Pilote';
+    if (n.length < 3) n = 'Pilote';
+    for (let k = 0; k < 50; k++) { const c = k ? n.slice(0, 12) + Math.floor(Math.random() * 9000 + 1000) : n; if (!(await this.store.get('name:' + c.toLowerCase()))) return c; }
+    return 'Pilote' + rand(3);
+  }
+
+  // ---- API ----
+  // Renvoie { status, body }. auth = jeton de session (ou ''), ip = adresse du client.
+  async handle(method, path, body, auth, ip) {
+    try {
+      const r = await this.route(method, path, body || {}, auth, ip);
+      return r.status ? r : { status: 200, body: r };
+    } catch (e) {
+      return { status: 500, body: { err: 'Erreur serveur' } };
+    }
+  }
+
+  async route(method, path, b, auth, ip) {
+    if (method === 'GET' && path === '/api/config') return { google: this.googleClientId || '' };
+
+    if (method === 'POST' && path === '/api/register') {
+      if (this.limited(ip)) return { status: 429, body: { err: 'Trop d’essais, attends quelques minutes.' } };
+      const name = String(b.name || '').trim(), email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
+      if (!NAME_RE.test(name)) return { status: 400, body: { err: 'Pseudo : 3 à 16 caractères (lettres, chiffres, _ ou -).' } };
+      if (email && !EMAIL_RE.test(email)) return { status: 400, body: { err: 'Adresse e-mail invalide.' } };
+      if (pw.length < 8 || pw.length > 72) return { status: 400, body: { err: 'Mot de passe : 8 caractères minimum.' } };
+      if (await this.store.get('name:' + name.toLowerCase())) return { status: 409, body: { err: 'Ce pseudo est déjà pris.' } };
+      if (email && await this.store.get('email:' + email)) return { status: 409, body: { err: 'Cette adresse e-mail a déjà un compte.' } };
+      this.fail(ip); // compte aussi les créations, pour limiter les créations en masse
+      const salt = rand(16), u = { id: rand(8), name, email, salt, hash: await hashPassword(pw, salt), created: Date.now(), profile: sanitizeProfile(b.profile), friends: [] };
+      await this.store.put('name:' + name.toLowerCase(), u.id);
+      if (email) await this.store.put('email:' + email, u.id);
+      return this.newSession(u);
+    }
+
+    if (method === 'POST' && path === '/api/login') {
+      if (this.limited(ip)) return { status: 429, body: { err: 'Trop d’essais, attends quelques minutes.' } };
+      const login = String(b.login || '').trim().toLowerCase(), pw = String(b.password || '');
+      const uid = (await this.store.get('name:' + login)) || (await this.store.get('email:' + login));
+      const u = uid && (await this.store.get('user:' + uid));
+      if (!u || !u.hash || !sameHex(await hashPassword(pw, u.salt), u.hash)) { this.fail(ip); return { status: 401, body: { err: 'Identifiant ou mot de passe incorrect.' } }; }
+      return this.newSession(u);
+    }
+
+    if (method === 'POST' && path === '/api/google') {
+      if (!this.googleClientId || !this.verifyGoogle) return { status: 501, body: { err: 'Connexion Google pas encore activée.' } };
+      const g = await this.verifyGoogle(String(b.credential || ''), this.googleClientId);
+      if (!g) return { status: 401, body: { err: 'Connexion Google refusée.' } };
+      let uid = await this.store.get('google:' + g.sub), u = uid && (await this.store.get('user:' + uid));
+      if (!u) {
+        const name = await this.uniqueName(g.name);
+        u = { id: rand(8), name, email: '', google: g.sub, created: Date.now(), profile: sanitizeProfile(b.profile), friends: [] };
+        await this.store.put('google:' + g.sub, u.id);
+        await this.store.put('name:' + name.toLowerCase(), u.id);
+      }
+      return this.newSession(u);
+    }
+
+    // ---- routes connectées ----
+    const u = await this.userFromToken(auth);
+    if (!u) return { status: 401, body: { err: 'Non connecté.' } };
+
+    if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
+    if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
+    if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
+    if (method === 'PUT' && path === '/api/profile') { u.profile = mergeProfile(u.profile, sanitizeProfile(b.profile)); await this.store.put('user:' + u.id, u); return { profile: u.profile }; }
+
+    if (method === 'GET' && path === '/api/friends') {
+      const list = [];
+      for (const fid of u.friends || []) {
+        const f = await this.store.get('user:' + fid);
+        if (f) list.push({ name: f.name, online: Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0 });
+      }
+      list.sort((a, b2) => b2.online - a.online || a.name.localeCompare(b2.name));
+      return { friends: list };
+    }
+    if (method === 'POST' && (path === '/api/friends/add' || path === '/api/friends/remove')) {
+      const fid = await this.store.get('name:' + String(b.name || '').trim().toLowerCase());
+      if (!fid) return { status: 404, body: { err: 'Aucun pilote avec ce pseudo.' } };
+      if (fid === u.id) return { status: 400, body: { err: 'C’est toi !' } };
+      const set = new Set(u.friends || []);
+      if (path.endsWith('add')) { if (set.size >= 200) return { status: 400, body: { err: 'Liste d’amis pleine.' } }; set.add(fid); } else set.delete(fid);
+      u.friends = [...set]; await this.store.put('user:' + u.id, u);
+      return { ok: true };
+    }
+
+    if (method === 'POST' && path === '/api/laptime') {
+      const track = String(b.track || ''), t = +b.time;
+      if (!TRACKS[track] || !(t >= minLap(track)) || t > 600) return { status: 400, body: { err: 'Temps refusé.' } };
+      const pb = (await this.store.get('pb:' + u.id)) || {};
+      const best = !pb[track] || t < pb[track];
+      if (best) { pb[track] = +t.toFixed(3); await this.store.put('pb:' + u.id, pb); }
+      const key = `day:${today()}:${track}`, day = (await this.store.get(key)) || [];
+      const i = day.findIndex((e) => e.uid === u.id);
+      if (i < 0 || t < day[i].t) {
+        if (i >= 0) day.splice(i, 1);
+        day.push({ uid: u.id, name: u.name, t: +t.toFixed(3) });
+        day.sort((a, b2) => a.t - b2.t);
+        await this.store.put(key, day.slice(0, 100));
+      }
+      return { best };
+    }
+
+    if (method === 'GET' && path === '/api/leaderboard') {
+      const track = String(b.track || '');
+      if (!TRACKS[track]) return { status: 400, body: { err: 'Circuit inconnu.' } };
+      const day = (await this.store.get(`day:${today()}:${track}`)) || [];
+      const mine = ((await this.store.get('pb:' + u.id)) || {})[track] || 0;
+      const friends = [{ name: u.name, t: mine, me: true }];
+      for (const fid of u.friends || []) {
+        const f = await this.store.get('user:' + fid), p = (await this.store.get('pb:' + fid)) || {};
+        if (f && p[track]) friends.push({ name: f.name, t: p[track] });
+      }
+      friends.sort((a, b2) => (a.t || 1e9) - (b2.t || 1e9));
+      const di = day.findIndex((e) => e.uid === u.id);
+      return {
+        track, date: today(),
+        me: { best: mine, dayRank: di >= 0 ? di + 1 : 0, dayTime: di >= 0 ? day[di].t : 0, dayCount: day.length },
+        friends: friends.filter((f) => f.t || f.me),
+        daily: day.slice(0, 20).map((e, k) => ({ rank: k + 1, name: e.name, t: e.t, me: e.uid === u.id })),
+      };
+    }
+    return { status: 404, body: { err: 'Introuvable' } };
+  }
+}
+
+// Profil envoyé par le client : on ne garde que les champs attendus, avec des bornes.
+function sanitizeProfile(p) {
+  if (!p || typeof p !== 'object') return null;
+  const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 32).slice(0, 64) : []);
+  const tour = {};
+  if (p.tour && typeof p.tour === 'object') for (const [k, v] of Object.entries(p.tour).slice(0, 400)) if (/^[a-z]+\.\d$/.test(k)) tour[k] = Math.max(0, Math.min(3, v | 0));
+  return {
+    xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, stats: cleanStats(p.stats),
+  };
+}
+function cleanStats(st) {
+  const out = {};
+  if (st && typeof st === 'object') for (const m of ['race', 'elim', 'champ', 'online']) {
+    const x = st[m]; if (!x) continue;
+    const races = Math.max(0, Math.min(1e6, x.races | 0));
+    out[m] = { races, wins: Math.max(0, Math.min(races, x.wins | 0)), podiums: Math.max(0, Math.min(races, x.podiums | 0)) };
+  }
+  return out;
+}
+// Garde le meilleur des deux (pas de perte de progression entre deux appareils).
+function mergeProfile(a, b) {
+  if (!a) return b; if (!b) return a;
+  const tour = { ...a.tour };
+  for (const [k, v] of Object.entries(b.tour)) tour[k] = Math.max(tour[k] || 0, v);
+  return {
+    xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
+    owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])] }, tour,
+    stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),
+  };
+}
+
+// Vérifie un jeton Google (connexion « Se connecter avec Google ») auprès de Google.
+export async function verifyGoogleToken(credential, clientId, fetchFn = fetch) {
+  if (!credential || credential.length > 4096) return null;
+  const r = await fetchFn('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (j.aud !== clientId || !['accounts.google.com', 'https://accounts.google.com'].includes(j.iss) || +j.exp * 1000 < Date.now()) return null;
+  return { sub: j.sub, email: j.email || '', name: j.given_name || j.name || 'Pilote' };
+}
