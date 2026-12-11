@@ -171,7 +171,7 @@ function renderCtrl() {
   const B = inputMod.bindings;
   const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
   const rows = [
-    ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (cristaux ramassés)', 'boost'],
+    ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (rempli en driftant et par les cristaux)', 'boost'],
     ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Pause', 'pause'],
   ].map(([label, a]) => [label, both(B.kb[a], keyName), both(B.pad[a], padName)]);
   rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);

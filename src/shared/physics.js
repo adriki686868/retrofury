@@ -66,7 +66,7 @@ export function stepCar(c, inp, T, dt = DT) {
   c.idx = q.idx; c.s = q.s; c.lat = q.lat;
   c.offroad = Math.abs(q.lat) > T.half + 0.6;
 
-  // Boost (jauge rechargée par les bonus)
+  // Boost (jauge rechargée par les drifts et les bonus)
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
   if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
 
@@ -77,14 +77,28 @@ export function stepCar(c, inp, T, dt = DT) {
   const r = c.recover / (c.recoverDur || 1);
   const grip = c.drifting ? k.driftGrip : k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
   const keep = Math.exp(-grip * dt);
-  const lost = Math.abs(vl) * (1 - keep);
-  vl *= keep;
-  if (vf > 0 && vf < top) vf = Math.min(top, vf + lost * (c.drifting ? k.driftKeep : r > 0 ? k.driftExitKeep : 0.25));
+  // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
+  // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus
+  // en travers fait perdre de la vitesse. La norme de la vitesse ne peut que baisser : le drift
+  // n'offre jamais de vitesse.
+  const spd = Math.hypot(vf, vl);
+  if (vf > 3) {
+    let ang = Math.atan2(vl, vf) * keep;
+    const maxAng = c.drifting ? k.driftMaxAngle : k.driftMaxAngle * 1.2;
+    if (Math.abs(ang) > maxAng) ang = Math.sign(ang) * maxAng; // pas de tête-à-queue en drift tenu
+    const scrub = Math.max(0, 1 - Math.abs(Math.sin(ang)) * k.driftScrub * dt);
+    vf = spd * scrub * Math.cos(ang);
+    vl = spd * scrub * Math.sin(ang);
+  } else vl *= keep;
   c.slip = Math.abs(vl);
+
+  // Le drift recharge la jauge de boost, proportionnellement à la glisse
+  if (c.drifting && vf > 12 && !c.offroad) c.boost = Math.min(1, c.boost + k.driftCharge * Math.min(1, c.slip / 12) * dt);
 
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
-    if (vf < top) vf += (k.accel * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
+    const grip2 = c.drifting ? 0.45 : 1; // roues qui patinent en drift : le moteur pousse moins
+    if (vf < top) vf += (k.accel * grip2 * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
     if (vf > 0.5) vf -= k.brake * inp.brake * dt;

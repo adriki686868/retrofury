@@ -16,15 +16,16 @@ export const CARS = {
     grip: 8.5,           // vitesse d'amortissement du glissement latéral (adhérence)
     driftGrip: 1.7,      // adhérence pendant un drift
     driftTurn: 1.4,      // braquage supplémentaire en drift
-    driftKeep: 0.8,      // part du glissement reconvertie en vitesse (garde l'élan)
     driftRecoverMin: 0.35, // durée (s) de glisse après un drift, à basse vitesse
     driftRecoverMax: 1.8,  // durée (s) de glisse après un drift, à vitesse max (proportionnelle entre les deux)
-    driftExitKeep: 0.9,  // part du glissement reconvertie en vitesse pendant la sortie de drift
-    driftDrag: 0.02,     // freinage pendant un drift
+    driftMaxAngle: 0.6,  // angle de drift maximal (rad, ≈ 35°)
+    driftScrub: 0.55,    // perte de vitesse due à la glisse (par seconde, à 90° de glisse)
+    driftDrag: 0.06,     // freinage pendant un drift (le drift ne donne jamais de vitesse)
+    driftCharge: 0.3,    // jauge de boost gagnée par seconde de drift bien glissé (0..1)
     offroadMax: 0.55,    // vitesse max hors piste (fraction)
     boostMax: 1.3,       // vitesse max en boost (fraction)
     boostAccel: 22,
-    boostDrain: 0.42,    // jauge consommée par seconde
+    boostDrain: 0.42,    // jauge consommée par seconde (remplie par les drifts et les cristaux)
     gears: 6,
     stats: { vitesse: 4, acceleration: 4, maniabilite: 4, drift: 3 },
   },
