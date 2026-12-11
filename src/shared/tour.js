@@ -12,32 +12,47 @@ export const TT_LAPS = 3;
 export const ttTargets = (track) => [1.09, 1.045, 1.0].map((k) => +((REF[track] || 65) * k).toFixed(1));
 const tt = (track) => ({ mode: 'tt', track, laps: TT_LAPS, targets: ttTargets(track) });
 
-export const REGIONS = [
-  { id: 'ambre', name: 'Côte d’Ambre', country: 'FR', countryName: 'France', need: 0, ai: 0.86, events: [
-    { mode: 'race', track: 'corniche', laps: 2 },
-    tt('corniche_inv'),
-    { mode: 'elim', track: 'corniche', cars: 4 },
-    { mode: 'champ', tracks: ['corniche', 'corniche_inv'], laps: 2 },
-  ] },
-  { id: 'lumiere', name: 'Port-Lumière', country: 'JP', countryName: 'Japon', need: 6, ai: 0.9, events: [
-    { mode: 'race', track: 'neon', laps: 2 },
-    tt('neon_inv'),
-    { mode: 'elim', track: 'neon_inv', cars: 5 },
-    { mode: 'champ', tracks: ['neon', 'neon_inv', 'corniche'], laps: 2 },
-  ] },
-  { id: 'boreal', name: 'Monts Boréaux', country: 'NO', countryName: 'Norvège', need: 14, ai: 0.93, events: [
-    { mode: 'race', track: 'givre', laps: 2 },
-    tt('cristal'),
-    { mode: 'elim', track: 'givre_inv', cars: 5 },
-    { mode: 'champ', tracks: ['givre', 'cristal', 'givre_inv'], laps: 2 },
-  ] },
-  { id: 'final', name: 'Grande Finale', country: 'US', countryName: 'États-Unis', need: 24, ai: 0.96, events: [
-    { mode: 'race', track: 'cristal_inv', laps: 3 },
-    tt('givre_inv'),
-    { mode: 'elim', track: 'neon', cars: 6 },
-    { mode: 'champ', tracks: ['corniche_inv', 'neon', 'givre', 'cristal_inv'], laps: 2 },
-  ] },
+const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 'Corniche Ambrée', 'Lac Cristal']);
+// Tour du monde : 20 pays dans l'ordre du voyage, 4 circuits chacun (validé par Adrien le 2026-12-11).
+// Circuits pas encore construits : tracé provisoire d'un circuit existant (temp: true), thème à venir.
+const COUNTRY_LIST = [
+  ['ambre', 'FR', 'France', [['Corniche Ambrée', 'corniche'], ['Champs de Lavande', 'corniche_inv'], ['Route des Châteaux', 'autobahn'], ['Col du Mont-Blanc', 'givre']]],
+  ['italie', 'IT', 'Italie', [['Côte Amalfitaine', 'corniche_inv'], ['Colisée Express', 'neon'], ['Canaux de Venise', 'neon_inv'], ['Collines de Toscane', 'corniche']]],
+  ['espagne', 'ES', 'Espagne', [['Sierra Andalouse', 'corniche'], ['Ramblas de Minuit', 'neon'], ['Plaza Flamenca', 'neon_inv'], ['Costa Brava', 'corniche_inv']]],
+  ['royaumeuni', 'GB', 'Royaume-Uni', [['Brouillard de Londres', 'neon'], ['Lacs des Highlands', 'givre_inv'], ['Falaises Blanches', 'corniche'], ['Docks de Liverpool', 'neon_inv']]],
+  ['allemagne', 'DE', 'Allemagne', [['Oktoberfest', 'neon'], ['Autobahn Infinie', 'autobahn'], ['Forêt-Noire', 'corniche_inv'], ['Berlin Néon', 'neon_inv']]],
+  ['boreal', 'NO', 'Norvège', [['Col Givré', 'givre'], ['Lac Cristal', 'cristal'], ['Fjords d\'Argent', 'givre_inv'], ['Aurore Boréale', 'cristal_inv']]],
+  ['egypte', 'EG', 'Égypte', [['Plateau des Pyramides', 'corniche'], ['Delta du Nil', 'corniche_inv'], ['Dunes du Sinaï', 'autobahn'], ['Bazar du Caire', 'neon']]],
+  ['maroc', 'MA', 'Maroc', [['Médina de Marrakech', 'neon_inv'], ['Erg des Étoiles', 'autobahn_inv'], ['Lacets de l\'Atlas', 'corniche'], ['Port d\'Essaouira', 'corniche_inv']]],
+  ['afriquesud', 'ZA', 'Afrique du Sud', [['Cap des Tempêtes', 'corniche_inv'], ['Piste du Safari', 'autobahn'], ['Montagne de la Table', 'corniche'], ['Route des Vins', 'autobahn_inv']]],
+  ['bresil', 'BR', 'Brésil', [['Copacabana', 'corniche'], ['Carnaval de Rio', 'neon'], ['Fleuve Amazone', 'corniche_inv'], ['Chutes d\'Iguaçu', 'autobahn']]],
+  ['argentine', 'AR', 'Argentine', [['Pampa Infinie', 'autobahn'], ['Tango de Buenos Aires', 'neon_inv'], ['Patagonie', 'givre'], ['Glaciers du Sud', 'cristal']]],
+  ['mexique', 'MX', 'Mexique', [['Día de los Muertos', 'neon'], ['Cité Maya', 'corniche_inv'], ['Lagon de Cancún', 'corniche'], ['Volcan de Feu', 'autobahn_inv']]],
+  ['canada', 'CA', 'Canada', [['Rocheuses', 'givre_inv'], ['Chutes du Niagara', 'corniche'], ['Vieux-Québec', 'neon_inv'], ['Toundra Polaire', 'cristal']]],
+  ['lumiere', 'JP', 'Japon', [['Boulevard Néon', 'neon'], ['Mont Fuji', 'givre'], ['Cerisiers de Kyoto', 'corniche_inv'], ['Carrefour de Tokyo', 'neon_inv']]],
+  ['chine', 'CN', 'Chine', [['Grande Muraille', 'autobahn'], ['Rizières en Terrasses', 'corniche'], ['Shanghai de Nuit', 'neon'], ['Pics de Guilin', 'corniche_inv']]],
+  ['inde', 'IN', 'Inde', [['Palais de Marbre', 'neon_inv'], ['Bazar de Delhi', 'neon'], ['Plages de Goa', 'corniche'], ['Contreforts de l\'Himalaya', 'givre_inv']]],
+  ['australie', 'AU', 'Australie', [['Outback Rouge', 'autobahn'], ['Rocher Sacré', 'autobahn_inv'], ['Baie de Sydney', 'corniche'], ['Grande Barrière', 'corniche_inv']]],
+  ['nz', 'NZ', 'Nouvelle-Zélande', [['Fjords du Sud', 'givre'], ['Terre des Volcans', 'corniche'], ['Glaciers Bleus', 'cristal_inv'], ['Collines Vertes', 'corniche_inv']]],
+  ['islande', 'IS', 'Islande', [['Geysers', 'givre_inv'], ['Plages Noires', 'corniche_inv'], ['Lagon Fumant', 'cristal'], ['Champs de Lave', 'autobahn']]],
+  ['final', 'US', 'États-Unis', [['Route 66', 'autobahn'], ['Las Vegas Strip', 'neon'], ['Golden Gate', 'corniche'], ['Manhattan', 'neon_inv']]],
 ];
+export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) => {
+  const maps = list.map(([name, track]) => ({ name, track, temp: !REAL_MAPS.has(name) }));
+  const laps = i < 6 ? 2 : 3;
+  return {
+    id, country, countryName, name: countryName, maps,
+    need: i * 5,                       // étoiles nécessaires pour ouvrir le pays
+    ai: +(0.84 + i * 0.008).toFixed(3), // adversaires de plus en plus forts
+    events: [
+      { mode: 'race', track: maps[0].track, name: maps[0].name, laps },
+      { ...tt(maps[1].track), name: maps[1].name },
+      { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: Math.min(6, 4 + Math.floor(i / 5)) },
+      { mode: 'champ', tracks: maps.map((m) => m.track), names: maps.map((m) => m.name), laps: 2 },
+    ],
+  };
+});
+
 REGIONS.forEach((r) => r.events.forEach((e, i) => { e.id = `${r.id}.${i}`; e.region = r.id; e.ai = r.ai; }));
 export const EVENTS = Object.fromEntries(REGIONS.flatMap((r) => r.events.map((e) => [e.id, e])));
 

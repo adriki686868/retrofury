@@ -113,7 +113,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
 .clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:auto;margin:0;padding:6px 12px;font-size:14px;white-space:nowrap;border-radius:20px;background:rgba(42,20,51,.82);color:#fff3e0;border:2px solid #ff7a45;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .2s}
-.clabel small{display:block;font-size:11px;opacity:.85;color:#ffd27a}.clabel.locked{border-color:#6b5a7a;opacity:.75}.clabel.done{border-color:#ffd23f}.clabel.current{border-color:#ff5a3c;animation:pulse 1.4s ease-in-out infinite}.clabel.away{opacity:0;pointer-events:none}
+.clabel small{display:inline;font-size:11px;opacity:.85;color:#ffd27a}#tourLabels .clabel{padding:3px 9px;min-height:0;line-height:1.2;font-size:12px}#tourLabels .clabel.mini{padding:2px 5px;font-size:10px}#tourLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}.clabel.locked{border-color:#6b5a7a;opacity:.75}.clabel.done{border-color:#ffd23f}.clabel.current{border-color:#ff5a3c;animation:pulse 1.4s ease-in-out infinite}.clabel.away{opacity:0;pointer-events:none}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,90,60,.35)}}
 .tourPop{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:min(430px,92vw);cursor:default;animation:popIn .35s ease-out}.tourPop.hidden{display:none}
 .tourPop .evs{grid-template-columns:1fr 1fr}.tourPop h2{margin:2px 0 4px}

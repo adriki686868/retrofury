@@ -329,7 +329,9 @@ function renderTour() {
   $('tourSum').textContent = `★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
   $('tourLabels').innerHTML = REGIONS.map((r) => {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
-    return `<button class="clabel ${st}" data-act="country" data-c="${r.country}">${st === 'locked' ? '🔒 ' : ''}${r.countryName}<small>${st === 'locked' ? `${r.need} ★ requises` : `${r.name} · ★ ${got}/12`}</small></button>`;
+    // Pays verrouillés : simple cadenas (nom au survol) pour ne pas surcharger l'Europe.
+    return st === 'locked' ? `<button class="clabel locked mini" data-act="country" data-c="${r.country}" title="${r.countryName} · ${r.need} ★ requises">🔒</button>`
+      : `<button class="clabel ${st}" data-act="country" data-c="${r.country}">${r.countryName} <small>★ ${got}/12</small></button>`;
   }).join('');
   renderTourPop();
 }
@@ -338,23 +340,25 @@ function renderTourPop() {
   pop.classList.toggle('hidden', !r);
   if (!r) return;
   const T = prof.profile.tour, open = regionOpen(T, r);
-  $('tpRegion').textContent = r.countryName;
+  $('tpRegion').textContent = `Pays ${REGIONS.indexOf(r) + 1} sur ${REGIONS.length}`;
   $('tpName').textContent = r.name;
   const got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
   $('tpSum').textContent = open ? `★ ${got} étoiles sur 12 · adversaires de plus en plus forts d’un pays à l’autre` : `🔒 Il te faut ${r.need} étoiles pour ouvrir ce pays (tu en as ${totalStars(T)}).`;
   $('tpEvents').innerHTML = r.events.map((e) => {
-    const where = e.track ? TRACKS[e.track].name : `${e.tracks.length} courses`;
+    const where = e.track ? e.name || TRACKS[e.track].name : `${e.tracks.length} courses`;
+    const temp = e.track && r.maps && r.maps.find((m) => m.track === e.track && m.name === e.name)?.temp;
     const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
-    return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
+    return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}${temp ? ' · tracé provisoire' : ''}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
   }).join('');
 }
 function openCountry(code) {
   tourCountry = code;
   if (globe) globe.focus(code, true);
   renderTourPop();
+  $('tourLabels').classList.add('focus'); for (const el of $('tourLabels').children) el.classList.toggle('sel', el.dataset.c === code);
   const b = $('tpEvents').querySelector('button:not([disabled])'); if (b) setTimeout(() => b.focus(), 50);
 }
-function closeCountry() { tourCountry = null; renderTourPop(); if (globe) globe.unfocus(); }
+function closeCountry() { tourCountry = null; renderTourPop(); $('tourLabels').classList.remove('focus'); if (globe) globe.unfocus(); }
 function placeTourLabels() {
   const w = innerWidth, h = innerHeight;
   for (const el of $('tourLabels').children) {
@@ -421,7 +425,7 @@ function renderGarage() {
   $('trkInfo').textContent = `${desc} · ${len.toFixed(1)} km`;
   const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre' };
   $('stMode').textContent = MODES[pendingMode] || '';
-  $('scSum').textContent = tourEv ? `Tour du monde · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
+  $('scSum').textContent = tourEv ? `Tour du monde · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? tourEv.name || TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
     : pendingMode === 'champ' ? `Championnat · ${TRACK_IDS.filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
   drawTrackPreview();
   if (previewOn) setPreviewCar();
