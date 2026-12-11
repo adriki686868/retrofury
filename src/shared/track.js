@@ -133,6 +133,34 @@ export const TRACKS = {
     pickups: [[0.08, -4], [0.08, 4], [0.3, 0], [0.5, -4], [0.5, 4], [0.75, 0]],
     ice: [[132, 48, 110], [-264, 144, 140], [96, 324, 80]],
   },
+  // ---- Circuits thématiques du Tour du monde ----
+  oktoberfest: { // Allemagne : le tracé dessine une chope de bière (corps, anse à droite, mousse en haut)
+    id: 'oktoberfest', name: 'Oktoberfest', region: 'Allemagne', width: 19, grassWidth: 10, edge: 'grass', laps: 3, scale: 1.2, theme: 'coast', seaSide: -1,
+    points: roundedPoly(
+      [[0, 0], [320, 0], [320, -110], [470, -110], [470, -350], [320, -350], [320, -470], [255, -520], [190, -475], [125, -525], [60, -475], [0, -470]],
+      [55, 55, 40, 70, 70, 40, 45, 35, 35, 35, 35, 55]),
+    pickups: [[0.08, -4], [0.08, 4], [0.32, 0], [0.55, -4], [0.55, 4], [0.8, 0]],
+  },
+  pyramides: { // Égypte : grand triangle autour des pyramides, avec une chicane dans la ligne droite
+    id: 'pyramides', name: 'Plateau des Pyramides', region: 'Égypte', width: 20, grassWidth: 12, edge: 'grass', laps: 3, scale: 1.4, theme: 'coast', seaSide: 1,
+    points: roundedPoly([[0, 0], [230, 0], [280, 45], [340, 0], [600, 0], [300, 520]], [90, 40, 40, 40, 110, 120]),
+    pickups: [[0.06, -4], [0.06, 4], [0.3, 0], [0.5, -4], [0.5, 4], [0.75, 0]],
+  },
+  carnaval: { // Brésil : serpentins entre les blocs, en ville (murs)
+    id: 'carnaval', name: 'Carnaval de Rio', region: 'Brésil', width: 18, grassWidth: 2.5, edge: 'wall', laps: 3, scale: 1, theme: 'city',
+    points: roundedPoly(
+      [[0, 0], [520, 0], [520, 130], [390, 130], [390, 260], [520, 260], [520, 400], [0, 400], [0, 270], [130, 270], [130, 135], [0, 135]],
+      [60, 55, 45, 45, 45, 55, 60, 55, 45, 45, 45, 55]),
+    pickups: [[0.07, -4], [0.07, 4], [0.3, 0], [0.52, -4], [0.52, 4], [0.78, 0]],
+  },
+  fjord: { // Norvège : route sinueuse le long d'un fjord gelé
+    id: 'fjord', name: 'Fjords d’Argent', region: 'Norvège', width: 18, grassWidth: 9, edge: 'snow', laps: 2, scale: 1.15, theme: 'snow', surface: 'snow',
+    points: [
+      [0, -260], [200, -300], [330, -200], [260, -80], [360, 40], [280, 170], [360, 300], [180, 340],
+      [40, 250], [-80, 330], [-260, 280], [-300, 120], [-200, 20], [-320, -120], [-200, -230],
+    ],
+    pickups: [[0.1, -4], [0.1, 4], [0.33, 0], [0.55, -4], [0.55, 4], [0.8, 0]],
+  },
 };
 // Variantes en sens inverse (réservées au Tour du monde) : même décor, tracé parcouru à l'envers.
 for (const id of Object.keys(TRACKS)) {

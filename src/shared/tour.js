@@ -5,30 +5,30 @@ export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la
 export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
-const REF = { autobahn: 64.5, autobahn_inv: 64.5, corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2 };
+const REF = { autobahn: 64.5, autobahn_inv: 64.5, corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2, oktoberfest: 52.3, oktoberfest_inv: 52.3, pyramides: 46.3, pyramides_inv: 46.3, carnaval: 53.3, carnaval_inv: 53.3, fjord: 83.0, fjord_inv: 83.0 };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;
 export const ttTargets = (track) => [1.09, 1.045, 1.0].map((k) => +((REF[track] || 65) * k).toFixed(1));
 const tt = (track) => ({ mode: 'tt', track, laps: TT_LAPS, targets: ttTargets(track) });
 
-const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 'Corniche Ambrée', 'Lac Cristal']);
+const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 'Corniche Ambrée', 'Lac Cristal', 'Oktoberfest', 'Plateau des Pyramides', 'Carnaval de Rio', 'Fjords d\'Argent']);
 // Tour du monde : 20 pays dans l'ordre du voyage, 4 circuits chacun (validé par Adrien le 2026-12-11).
 // Circuits pas encore construits : tracé provisoire d'un circuit existant (temp: true), thème à venir.
 export const COUNTRY_LIST = [
   ['ambre', 'FR', 'France', [['Corniche Ambrée', 'corniche'], ['Champs de Lavande', 'corniche_inv'], ['Route des Châteaux', 'autobahn'], ['Col du Mont-Blanc', 'givre']]],
   ['italie', 'IT', 'Italie', [['Côte Amalfitaine', 'corniche_inv'], ['Colisée Express', 'neon'], ['Canaux de Venise', 'neon_inv'], ['Collines de Toscane', 'corniche']]],
   ['espagne', 'ES', 'Espagne', [['Sierra Andalouse', 'corniche'], ['Ramblas de Minuit', 'neon'], ['Plaza Flamenca', 'neon_inv'], ['Costa Brava', 'corniche_inv']]],
-  ['royaumeuni', 'GB', 'Royaume-Uni', [['Brouillard de Londres', 'neon'], ['Lacs des Highlands', 'givre_inv'], ['Falaises Blanches', 'corniche'], ['Docks de Liverpool', 'neon_inv']]],
-  ['allemagne', 'DE', 'Allemagne', [['Oktoberfest', 'neon'], ['Autobahn Infinie', 'autobahn'], ['Forêt-Noire', 'corniche_inv'], ['Berlin Néon', 'neon_inv']]],
-  ['boreal', 'NO', 'Norvège', [['Col Givré', 'givre'], ['Lac Cristal', 'cristal'], ['Fjords d\'Argent', 'givre_inv'], ['Aurore Boréale', 'cristal_inv']]],
-  ['egypte', 'EG', 'Égypte', [['Plateau des Pyramides', 'corniche'], ['Delta du Nil', 'corniche_inv'], ['Dunes du Sinaï', 'autobahn'], ['Bazar du Caire', 'neon']]],
+  ['royaumeuni', 'GB', 'Royaume-Uni', [['Brouillard de Londres', 'neon'], ['Lacs des Highlands', 'givre_inv'], ['Falaises Blanches', 'corniche'], ['Docks de Liverpool', 'carnaval']]],
+  ['allemagne', 'DE', 'Allemagne', [['Oktoberfest', 'oktoberfest'], ['Autobahn Infinie', 'autobahn'], ['Forêt-Noire', 'oktoberfest_inv'], ['Berlin Néon', 'neon_inv']]],
+  ['boreal', 'NO', 'Norvège', [['Col Givré', 'givre'], ['Lac Cristal', 'cristal'], ['Fjords d\'Argent', 'fjord'], ['Aurore Boréale', 'cristal_inv']]],
+  ['egypte', 'EG', 'Égypte', [['Plateau des Pyramides', 'pyramides'], ['Delta du Nil', 'corniche_inv'], ['Dunes du Sinaï', 'pyramides_inv'], ['Bazar du Caire', 'carnaval_inv']]],
   ['madagascar', 'MG', 'Madagascar', [['Allée des Baobabs', 'autobahn_inv'], ['Forêt des Lémuriens', 'corniche'], ['Tsingy de Pierre', 'neon_inv'], ['Plages de Nosy Be', 'corniche_inv']]],
   ['afriquesud', 'ZA', 'Afrique du Sud', [['Cap des Tempêtes', 'corniche_inv'], ['Piste du Safari', 'autobahn'], ['Montagne de la Table', 'corniche'], ['Route des Vins', 'autobahn_inv']]],
-  ['bresil', 'BR', 'Brésil', [['Copacabana', 'corniche'], ['Carnaval de Rio', 'neon'], ['Fleuve Amazone', 'corniche_inv'], ['Chutes d\'Iguaçu', 'autobahn']]],
+  ['bresil', 'BR', 'Brésil', [['Copacabana', 'corniche'], ['Carnaval de Rio', 'carnaval'], ['Fleuve Amazone', 'corniche_inv'], ['Chutes d\'Iguaçu', 'autobahn']]],
   ['argentine', 'AR', 'Argentine', [['Pampa Infinie', 'autobahn'], ['Tango de Buenos Aires', 'neon_inv'], ['Patagonie', 'givre'], ['Glaciers du Sud', 'cristal']]],
   ['mexique', 'MX', 'Mexique', [['Día de los Muertos', 'neon'], ['Cité Maya', 'corniche_inv'], ['Lagon de Cancún', 'corniche'], ['Volcan de Feu', 'autobahn_inv']]],
-  ['canada', 'CA', 'Canada', [['Rocheuses', 'givre_inv'], ['Chutes du Niagara', 'corniche'], ['Vieux-Québec', 'neon_inv'], ['Toundra Polaire', 'cristal']]],
+  ['canada', 'CA', 'Canada', [['Rocheuses', 'fjord_inv'], ['Chutes du Niagara', 'corniche'], ['Vieux-Québec', 'neon_inv'], ['Toundra Polaire', 'cristal']]],
   ['lumiere', 'JP', 'Japon', [['Boulevard Néon', 'neon'], ['Mont Fuji', 'givre'], ['Cerisiers de Kyoto', 'corniche_inv'], ['Carrefour de Tokyo', 'neon_inv']]],
   ['chine', 'CN', 'Chine', [['Grande Muraille', 'autobahn'], ['Rizières en Terrasses', 'corniche'], ['Shanghai de Nuit', 'neon'], ['Pics de Guilin', 'corniche_inv']]],
   ['inde', 'IN', 'Inde', [['Palais de Marbre', 'neon_inv'], ['Bazar de Delhi', 'neon'], ['Plages de Goa', 'corniche'], ['Contreforts de l\'Himalaya', 'givre_inv']]],
