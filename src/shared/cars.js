@@ -19,8 +19,8 @@ export const CARS = {
     driftRecoverMin: 0.35, // durée (s) de glisse après un drift, à basse vitesse
     driftRecoverMax: 1.8,  // durée (s) de glisse après un drift, à vitesse max (proportionnelle entre les deux)
     driftMaxAngle: 0.6,  // angle de drift maximal (rad, ≈ 35°)
-    driftScrub: 0.55,    // perte de vitesse due à la glisse (par seconde, à 90° de glisse)
-    driftDrag: 0.06,     // freinage pendant un drift (le drift ne donne jamais de vitesse)
+    driftScrub: 0,       // perte de vitesse due à la glisse (0 : le drift ne freine pas)
+    driftDrag: 0,        // inutilisé : le drift conserve la vitesse d'entrée, sans la dépasser
     driftCharge: 0.3,    // jauge de boost gagnée par seconde de drift bien glissé (0..1)
     offroadMax: 0.55,    // vitesse max hors piste (fraction)
     boostMax: 1.3,       // vitesse max en boost (fraction)

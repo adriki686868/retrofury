@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
-    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1,
+    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0,
     idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
@@ -35,7 +35,8 @@ export function stepCar(c, inp, T, dt = DT) {
   c.autoT = wantsAuto ? c.autoT + dt : 0;
   const driftKey = inp.drift || c.autoT > 0.18;
   if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
-    c.drifting = true; c.driftDir = Math.sign(c.steer);
+    c.drifting = true; c.driftDir = Math.sign(c.steer); if (c.driftAmt < 0.1) c.driftAxis = c.driftDir;
+    c.driftV = Math.hypot(c.vx, c.vz); // vitesse d'entrée : le drift ne pourra ni la dépasser ni freiner
   }
   // Changement de côté sans relâcher le drift : braquer franchement de l'autre côté
   // pendant un court instant fait basculer le drift (enchaînement gauche/droite).
@@ -51,13 +52,16 @@ export function stepCar(c, inp, T, dt = DT) {
   }
   c.recover = Math.max(0, c.recover - dt);
 
+  // Fluidité : l'intensité du drift (0..1) et son côté (-1..1) évoluent progressivement,
+  // pour des entrées, sorties et changements de côté sans à-coup.
+  c.driftAmt += ((c.drifting ? 1 : 0) - c.driftAmt) * Math.min(1, dt * (c.drifting ? 9 : 6));
+  if (c.drifting) c.driftAxis += (c.driftDir - c.driftAxis) * Math.min(1, dt * 7);
+  const a = c.driftAmt;
+
   // Braquage
-  let eff = c.steer;
-  let turn = k.turnRate;
-  if (c.drifting) {
-    eff = clamp(c.driftDir * 0.6 + c.steer * 0.55, -1.2, 1.2); // contre-braquer module l'angle
-    turn *= k.driftTurn;
-  }
+  const driftEff = clamp(c.driftAxis * 0.6 + c.steer * 0.55, -1.2, 1.2); // contre-braquer module l'angle
+  const eff = c.steer + (driftEff - c.steer) * a;
+  const turn = k.turnRate * (1 + (k.driftTurn - 1) * a);
   const sf = clamp(vf / 7, -1, 1) * (1 - k.highSpeedTurn * Math.min(1, speed / k.maxSpeed));
   c.h += eff * turn * sf * dt;
 
@@ -81,7 +85,8 @@ export function stepCar(c, inp, T, dt = DT) {
   // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
   const r = c.recover / (c.recoverDur || 1);
-  const grip = c.drifting ? k.driftGrip : k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
+  const gripNormal = k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
+  const grip = gripNormal + (k.driftGrip - gripNormal) * a;
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus
@@ -90,8 +95,11 @@ export function stepCar(c, inp, T, dt = DT) {
   const spd = Math.hypot(vf, vl);
   if (vf > 3) {
     let ang = Math.atan2(vl, vf) * keep;
-    const maxAng = c.drifting ? k.driftMaxAngle : k.driftMaxAngle * 1.2;
-    if (Math.abs(ang) > maxAng) ang = Math.sign(ang) * maxAng; // pas de tête-à-queue en drift tenu
+    // Limite d'angle douce : au-delà de l'angle max, l'adhérence augmente progressivement
+    // (pas de tête-à-queue, et pas de blocage sec qui saccade)
+    const maxAng = k.driftMaxAngle;
+    const over = Math.abs(ang) - maxAng;
+    if (over > 0) ang = Math.sign(ang) * (maxAng + over * Math.exp(-12 * dt));
     const scrub = Math.max(0, 1 - Math.abs(Math.sin(ang)) * k.driftScrub * dt);
     vf = spd * scrub * Math.cos(ang);
     vl = spd * scrub * Math.sin(ang);
@@ -103,7 +111,7 @@ export function stepCar(c, inp, T, dt = DT) {
 
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
-    const grip2 = c.drifting ? 0.45 : 1; // roues qui patinent en drift : le moteur pousse moins
+    const grip2 = 1;
     if (vf < top) vf += (k.accel * grip2 * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
@@ -114,7 +122,14 @@ export function stepCar(c, inp, T, dt = DT) {
   }
   if (inp.throttle === 0 && inp.brake === 0) vf -= vf * 0.28 * dt + Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
   if (vf > top) vf -= (vf - top) * (c.offroad ? 1.6 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
-  if (c.drifting) vf -= vf * k.driftDrag * dt;
+  // Drift neutre en vitesse : il ne freine pas et ne fait pas gagner de vitesse.
+  // Gaz tenus : la vitesse d'entrée est conservée. Gaz relâchés ou frein : on ralentit normalement.
+  if (c.drifting) {
+    const v = Math.hypot(vf, vl);
+    if (c.boosting) c.driftV = v; // le boost (gagné en driftant) peut, lui, accélérer
+    else if (inp.throttle > 0 && inp.brake === 0 && !c.offroad && v > 0.01) { const f = c.driftV / v; vf *= f; vl *= f; }
+    else c.driftV = Math.min(c.driftV, v);
+  }
 
   c.vx = fx * vf + rx * vl;
   c.vz = fz * vf + rz * vl;
