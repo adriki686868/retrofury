@@ -3,7 +3,7 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, buildTrack } from '../src/shared/track.js';
-import { CARS, CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
+import { CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
@@ -115,7 +115,7 @@ export class Room {
     const humans = [...this.players.values()];
     const entrants = [];
     const nAI = this.settings.ai;
-    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(CAR_IDS[(i + 1) % CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: 0.9 + i * 0.018 });
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: 0.9 + i * 0.018 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
     const elim = this.settings.mode === 'elim';
     this.race = createRace(T, elim ? 'elim' : 'race', entrants);

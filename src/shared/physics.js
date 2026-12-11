@@ -106,7 +106,7 @@ export function stepCar(c, inp, T, dt = DT) {
   // Herbe/brousse : les pneus accrochent mal ; glace : presque plus d'adhérence, on dérape
   if (c.offroad) grip *= 1 - 0.35 * gk;
   if (c.ice) grip *= 0.16;
-  else if (c.snow) grip *= 0.6;
+  else if (c.snow) grip *= Math.min(1, 0.6 * (k.snowGrip || 1));
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus

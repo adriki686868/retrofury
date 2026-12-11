@@ -1,9 +1,10 @@
 // Profil du joueur (niveau, XP, crédits, achats), gardé dans ce navigateur.
 import { levelOf, xpForLevel, UNLOCKS, isUnlocked } from '../shared/progression.js';
+import { TOUR_CARS } from '../shared/tour.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return { owned: { car: [], track: [] }, ...p }; } catch {}
-  return { xp: 0, credits: 0, owned: { car: [], track: [] } };
+  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return { owned: { car: [], track: [] }, tour: {}, ...p }; } catch {}
+  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {} };
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} };
 export const level = () => levelOf(profile.xp);
@@ -27,4 +28,13 @@ export function buy(kind, id) {
   if (!u || unlocked(kind, id) || profile.credits < u.price) return false;
   profile.credits -= u.price; profile.owned[kind] = [...(profile.owned[kind] || []), id]; save();
   return true;
+}
+
+// Tour du monde : garde le meilleur nombre d'étoiles de l'épreuve ; renvoie les voitures gagnées.
+export function recordStars(evId, stars) {
+  const tourCars = Object.values(TOUR_CARS).map((t) => t.car);
+  const before = tourCars.filter((id) => unlocked('car', id));
+  const prev = profile.tour[evId] || 0;
+  if (stars > prev) { profile.tour[evId] = stars; save(); }
+  return { prev, fresh: tourCars.filter((id) => !before.includes(id) && unlocked('car', id)) };
 }

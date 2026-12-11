@@ -1,3 +1,4 @@
+import { TOUR_CARS, modeStars } from './tour.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
 
@@ -12,6 +13,10 @@ export const UNLOCKS = {
 };
 
 export function isUnlocked(profile, kind, id) {
+  if (kind === 'car') { // voitures du Tour du monde : seulement avec les étoiles de leur mode
+    const tc = Object.entries(TOUR_CARS).find(([, v]) => v.car === id);
+    if (tc) return modeStars(profile.tour, tc[0]) >= tc[1].stars;
+  }
   const u = UNLOCKS[kind][id];
   if (!u) return true;
   return levelOf(profile.xp) >= u.level || (profile.owned?.[kind] || []).includes(id);

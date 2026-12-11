@@ -78,6 +78,13 @@ tr.me td{color:var(--sun);font-weight:700}
 button:disabled{opacity:.45;cursor:not-allowed}
 .lock{color:#ffd27a;font-size:14px;margin:0 0 10px;min-height:0}.lock:empty{display:none}
 .gain{margin:12px 0 4px;font-size:14px}.gain:empty{display:none}.gain table{width:100%}.gain td.num{text-align:right}.gain .tot td{font-weight:700;border-top:1px solid #ffffff33}.gain .up{color:#ffd27a;font-weight:700;margin-top:8px}
+.card.wide{width:min(860px,94vw);max-height:90vh;overflow:auto}
+.region{margin:12px 0;padding:10px 12px;border-radius:12px;background:#ffffff10}.region.locked{opacity:.5}
+.region h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between}
+.evs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.evs button{text-align:left;padding:8px 10px;font-size:13px;margin:0}.evs button b{display:block;font-size:14px}.evs .st{color:#ffd27a;letter-spacing:2px;font-size:15px}
+.tcars{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:4px 0 8px}.tcars span{padding:4px 8px;border-radius:8px;background:#ffffff14}.tcars .ok{background:#ffd27a33;color:#ffd27a}
+.stars{font-size:28px;color:#ffd27a;letter-spacing:4px;text-align:center;margin:6px 0}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -121,7 +128,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="prof" id="prof"></div>
   <p class="sub">Course arcade entre potes. Étape 1 sur 3 : choisis le mode de jeu.</p>
   <div class="btns">
-    <button class="primary" data-act="race">Course<small>Contre 5 pilotes</small></button>
+    <button class="primary" data-act="tour">Tour du monde<small>Régions, étoiles et voitures exclusives</small></button>
+    <button data-act="race">Course<small>Contre 5 pilotes</small></button>
+    <button data-act="champ">Championnat<small>Plusieurs courses, points selon la place</small></button>
     <button data-act="mp">Multijoueur<small>Salon privé avec tes potes, jusqu’à 10</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
     <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
@@ -138,6 +147,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p class="sub" id="trkInfo"></p>
   <p class="lock" id="trkLock"></p>
   <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button data-act="toMenu">Retour</button></div>
+</div></div>
+
+<div class="panel" id="tour"><div class="card wide">
+  <h2>Tour du monde</h2>
+  <p class="sub" id="tourSum"></p>
+  <div id="tourList"></div>
+  <div class="btns"><button data-act="toMenu">Retour</button></div>
 </div></div>
 
 <div class="panel side" id="selCar"><div class="card">
@@ -213,9 +229,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="panel" id="results"><div class="card">
   <h2 id="resTitle">Arrivée</h2>
   <table id="resTable"></table>
+  <div class="gain" id="champTable"></div>
   <div class="gain" id="resGain"></div>
   <div class="btns" id="resSolo">
-    <button class="primary" data-act="restart">Revanche</button>
+    <button class="primary" data-act="nextRace" id="bNext">Course suivante</button>
+    <button class="primary" data-act="restart" id="bRestart">Revanche</button>
+    <button data-act="tour" id="bToTour">Tour du monde</button>
     <button data-act="quit">Menu principal</button>
   </div>
   <div class="btns" id="resOnline">

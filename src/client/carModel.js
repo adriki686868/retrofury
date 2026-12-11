@@ -35,6 +35,26 @@ export const SHAPES = {
     cabin: [[-1.65, 0.96], [0.95, 0.92], [0.2, 1.5], [-1.45, 1.55], [-1.75, 1.2]],
     width: 1.86, cabinW: 1.6, wheelX: 0.84, wheelZ: 1.22, wing: [1.6, -1.55, 1.4], stripe: [0.88, 1.35], tailZ: -2.0, lightZ: 1.98, hood: [1.1, 1.38],
   },
+  mistral: { // roadster : très bas, simple pare-brise et arceau
+    body: [[-2.1, 0.3], [2.05, 0.3], [2.2, 0.48], [2.05, 0.66], [0.6, 0.8], [-1.7, 0.86], [-2.15, 0.82], [-2.22, 0.55]],
+    cabin: [[-1.1, 0.82], [0.55, 0.8], [0.1, 1.12], [-0.6, 1.14], [-1.25, 0.9]],
+    width: 1.9, cabinW: 1.4, wheelX: 0.85, wheelZ: 1.32, wing: null, stripe: [0.78, 1.2], tailZ: -2.3, lightZ: 2.1, hood: [0.8, 1.15],
+  },
+  kodiak: { // rallye : caisse haute, toit haut, grand aileron
+    body: [[-2.0, 0.45], [1.95, 0.45], [2.1, 0.68], [1.95, 0.9], [0.9, 1.02], [-1.75, 1.08], [-2.05, 1.0], [-2.1, 0.72]],
+    cabin: [[-1.75, 1.05], [0.9, 1.0], [0.15, 1.62], [-1.5, 1.66], [-1.85, 1.3]],
+    width: 1.95, cabinW: 1.62, wheelX: 0.9, wheelZ: 1.28, wing: [1.72, -1.7, 1.5], stripe: [0.98, 1.4], tailZ: -2.15, lightZ: 2.05, hood: [1.2, 1.5],
+  },
+  phenix: { // hypercar : très basse, large et longue, aileron large
+    body: [[-2.35, 0.28], [2.3, 0.28], [2.45, 0.42], [2.25, 0.6], [0.7, 0.78], [-1.3, 0.86], [-2.3, 0.82], [-2.42, 0.5]],
+    cabin: [[-1.4, 0.8], [0.65, 0.76], [-0.1, 1.18], [-0.9, 1.2], [-1.9, 0.86]],
+    width: 2.04, cabinW: 1.4, wheelX: 0.92, wheelZ: 1.5, wing: [1.2, -2.05, 2.0], stripe: [0.7, 1.25], tailZ: -2.5, lightZ: 2.35, hood: [0.85, 1.12],
+  },
+  comete: { // coupé rétro : lignes carrées, toit plat
+    body: [[-2.25, 0.34], [2.2, 0.34], [2.3, 0.58], [2.2, 0.78], [0.95, 0.86], [-1.5, 0.9], [-2.25, 0.9], [-2.32, 0.6]],
+    cabin: [[-1.5, 0.88], [0.9, 0.85], [0.35, 1.38], [-1.2, 1.4], [-1.75, 0.92]],
+    width: 1.96, cabinW: 1.56, wheelX: 0.87, wheelZ: 1.42, wing: null, stripe: [0.85, 1.3], tailZ: -2.4, lightZ: 2.25, hood: [0.95, 1.3],
+  },
 };
 const shapeOf = (id) => SHAPES[id] || SHAPES.solstice;
 

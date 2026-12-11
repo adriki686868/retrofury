@@ -113,7 +113,16 @@ export const TRACKS = {
     ice: [[132, 48, 110], [-264, 144, 140], [96, 324, 80]],
   },
 };
-export const TRACK_IDS = Object.keys(TRACKS);
+// Variantes en sens inverse (réservées au Tour du monde) : même décor, tracé parcouru à l'envers.
+for (const id of Object.keys(TRACKS)) {
+  const d = TRACKS[id];
+  TRACKS[id + '_inv'] = {
+    ...d, id: id + '_inv', name: d.name + ' (sens inverse)', tourOnly: true, base: id,
+    points: [d.points[0], ...d.points.slice(1).reverse()],
+    pickups: d.pickups.map(([f, lat]) => [(1 - f) % 1, -lat]),
+  };
+}
+export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly);
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
