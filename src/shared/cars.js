@@ -21,7 +21,7 @@ export const CARS = {
     driftMaxAngle: 0.6,  // angle de drift maximal (rad, ≈ 35°)
     driftScrub: 0,       // perte de vitesse due à la glisse (0 : le drift ne freine pas)
     driftDrag: 0,        // inutilisé : le drift conserve la vitesse d'entrée, sans la dépasser
-    driftCharge: 0.3,    // jauge de boost gagnée par seconde de drift bien glissé (0..1)
+    driftCharge: 0.5,    // jauge de boost gagnée par seconde de drift bien glissé (0..1)
     offroadMax: 0.55,    // vitesse max hors piste (fraction)
     boostMax: 1.3,       // vitesse max en boost (fraction)
     boostAccel: 22,

@@ -112,7 +112,7 @@ export function stepCar(c, inp, T, dt = DT) {
   c.slip = Math.abs(vl);
 
   // Le drift recharge la jauge de boost, proportionnellement à la glisse
-  if (c.drifting && vf > 12 && !c.offroad) c.boost = Math.min(1, c.boost + k.driftCharge * Math.min(1, c.slip / 12) * dt);
+  if (c.drifting && vf > 12 && !c.offroad) c.boost = Math.min(1, c.boost + k.driftCharge * Math.min(1, c.slip / 9) * dt);
 
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
