@@ -57,7 +57,7 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .row select{min-height:40px;padding:6px 10px}
 .row input[type=range]{width:160px;accent-color:var(--cor)}
 .toggle{min-height:40px;padding:6px 14px;text-align:center;min-width:110px}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:14px 0 0;opacity:.9}
+.ctrl{font-size:14px;margin:14px 0 0}.ctrl td{padding:4px 6px}.ctrl td:last-child{text-align:left}.ctrl th{font-size:13px;text-align:left;padding:4px 6px;opacity:.8}
 kbd{font:700 13px "Chakra Petch";background:rgba(255,243,224,.15);border-radius:6px;padding:1px 7px;white-space:nowrap}
 table{width:100%;border-collapse:collapse;margin:6px 0 16px}
 td{padding:6px 4px;border-bottom:1px solid rgba(255,243,224,.14)}
@@ -103,13 +103,7 @@ tr.me td{color:var(--sun);font-weight:700}
     <button data-act="opts">Réglages</button>
   </div>
   <div class="carstat" id="carstat"></div>
-  <div class="keys">
-    <kbd>Z / ↑</kbd><span>Accélérer</span><kbd>S / ↓</kbd><span>Freiner, marche arrière</span>
-    <kbd>Q D / ← →</kbd><span>Tourner</span><kbd>Espace</kbd><span>Drift</span>
-    <kbd>Maj / E</kbd><span>Boost (ramasse les cristaux sur la piste)</span>
-    <kbd>C</kbd><span>Changer de caméra</span><kbd>R</kbd><span>Se replacer sur la piste</span><kbd>Échap</kbd><span>Pause</span>
-    <kbd>Manette</kbd><span>RT/LT gaz/frein, A drift, X boost, Y caméra</span>
-  </div>
+  <table class="ctrl" id="ctrlMenu"></table>
 </div></div>
 
 <div class="panel" id="pause"><div class="card">
@@ -120,6 +114,7 @@ tr.me td{color:var(--sun);font-weight:700}
     <button data-act="opts">Réglages</button>
     <button data-act="quit">Menu principal</button>
   </div>
+  <table class="ctrl" id="ctrlPause" style="margin-top:16px"></table>
 </div></div>
 
 <div class="panel" id="opts"><div class="card">

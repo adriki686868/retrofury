@@ -136,7 +136,22 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 
 // Fiche de la voiture
 $('carstat').innerHTML = `<b style="grid-column:1/-1">${CARS.solstice.name} · ${CARS.solstice.style}</b>` +
-  Object.entries(CARS.solstice.stats).map(([k, v]) => `<span>${k[0].toUpperCase() + k.slice(1).replace('maniabilite', 'maniabilité').replace('acceleration', 'accélération')}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+  Object.entries(CARS.solstice.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+
+// Tableau des commandes (menu principal et pause)
+const CONTROLS = [
+  ['Accélérer', 'Z / ↑', 'RT (gâchette droite)'],
+  ['Freiner, marche arrière', 'S / ↓', 'LT (gâchette gauche)'],
+  ['Tourner', 'Q D / ← →', 'Stick gauche ou croix'],
+  ['Drift', 'Espace', 'A ou RB'],
+  ['Boost (cristaux ramassés)', 'Maj / E', 'X ou B'],
+  ['Changer de caméra', 'C', 'Y'],
+  ['Se replacer sur la piste', 'R', 'Select / View'],
+  ['Pause', 'Échap', 'Start / Menu'],
+  ['Menus', 'Souris', 'Croix/stick, A valider, B retour'],
+];
+const ctrlHTML = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + CONTROLS.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
+$('ctrlMenu').innerHTML = ctrlHTML; $('ctrlPause').innerHTML = ctrlHTML;
 
 // ---------- Utilitaires HUD ----------
 const fmt = (t) => { if (!isFinite(t) || t < 0) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(3).padStart(6, '0')}`; };
