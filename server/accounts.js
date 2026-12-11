@@ -128,19 +128,61 @@ export class Accounts {
       const list = [];
       for (const fid of u.friends || []) {
         const f = await this.store.get('user:' + fid);
-        if (f) list.push({ name: f.name, online: Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0 });
+        if (f) list.push({ name: f.name, online: Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0, mutual: (f.friends || []).includes(u.id) });
       }
       list.sort((a, b2) => b2.online - a.online || a.name.localeCompare(b2.name));
-      return { friends: list };
+      const requests = [];
+      for (const rid of u.requests || []) { const r = await this.store.get('user:' + rid); if (r) requests.push(r.name); }
+      return { friends: list, requests };
     }
-    if (method === 'POST' && (path === '/api/friends/add' || path === '/api/friends/remove')) {
+    // Amis : demande -> acceptation (les deux deviennent amis). Si l'autre m'avait déjà demandé, c'est accepté direct.
+    if (method === 'POST' && path.startsWith('/api/friends/')) {
+      const act = path.slice('/api/friends/'.length);
+      if (!['add', 'accept', 'decline', 'remove'].includes(act)) return { status: 404, body: { err: 'Inconnu' } };
       const fid = await this.store.get('name:' + String(b.name || '').trim().toLowerCase());
       if (!fid) return { status: 404, body: { err: 'Aucun pilote avec ce pseudo.' } };
       if (fid === u.id) return { status: 400, body: { err: 'C’est toi !' } };
-      const set = new Set(u.friends || []);
-      if (path.endsWith('add')) { if (set.size >= 200) return { status: 400, body: { err: 'Liste d’amis pleine.' } }; set.add(fid); } else set.delete(fid);
-      u.friends = [...set]; await this.store.put('user:' + u.id, u);
+      const f = await this.store.get('user:' + fid);
+      if (!f) return { status: 404, body: { err: 'Aucun pilote avec ce pseudo.' } };
+      const mine = new Set(u.friends || []), theirs = new Set(f.friends || []);
+      const hadReq = (u.requests || []).includes(fid);
+      u.requests = (u.requests || []).filter((x) => x !== fid);
+      const befriend = () => { mine.add(fid); theirs.add(u.id); f.requests = (f.requests || []).filter((x) => x !== u.id); note(f, { k: 'friend', name: u.name }); };
+      let res = { ok: true };
+      if (act === 'add') {
+        if (mine.size >= 200) return { status: 400, body: { err: 'Liste d’amis pleine.' } };
+        if (mine.has(fid) && theirs.has(u.id)) return { status: 400, body: { err: 'Vous êtes déjà amis.' } };
+        if (hadReq) { befriend(); res = { added: true, name: f.name }; }
+        else { f.requests = [...new Set([...(f.requests || []), u.id])].slice(-50); res = { pending: true, name: f.name }; }
+      } else if (act === 'accept') { if (!hadReq) return { status: 400, body: { err: 'Pas de demande de ce pilote.' } }; befriend(); res = { added: true, name: f.name }; }
+      else if (act === 'remove') { mine.delete(fid); theirs.delete(u.id); }
+      u.friends = [...mine]; f.friends = [...theirs];
+      await this.store.put('user:' + u.id, u); await this.store.put('user:' + f.id, f);
+      return res;
+    }
+    // Invitation dans mon salon (seulement entre amis), reçue en notification par l'ami.
+    if (method === 'POST' && path === '/api/invite') {
+      const code = String(b.code || '').toUpperCase();
+      if (!/^[A-Z]{5}$/.test(code)) return { status: 400, body: { err: 'Salon invalide.' } };
+      const fid = await this.store.get('name:' + String(b.name || '').trim().toLowerCase());
+      const f = fid && await this.store.get('user:' + fid);
+      if (!f || !(u.friends || []).includes(f.id)) return { status: 400, body: { err: 'Tu ne peux inviter que tes amis.' } };
+      note(f, { k: 'invite', name: u.name, code });
+      await this.store.put('user:' + f.id, f);
       return { ok: true };
+    }
+    // Notifications (appelé toutes les quelques secondes) : demandes d'ami, invitations, amis ajoutés.
+    if (method === 'GET' && path === '/api/notify') {
+      const now = Date.now();
+      const notes = (u.notes || []).filter((n) => now - n.t < 120000);
+      const requests = [];
+      for (const rid of u.requests || []) { const r = await this.store.get('user:' + rid); if (r) requests.push(r.name); }
+      let online = 0;
+      for (const fid of u.friends || []) { const f = await this.store.get('user:' + fid); if (f && now - (f.seen || 0) < ONLINE_MS) online++; }
+      const changed = (u.notes || []).length > 0 || now - (u.seen || 0) > 30000;
+      u.notes = []; u.seen = now;
+      if (changed) await this.store.put('user:' + u.id, u);
+      return { notes, requests, online };
     }
 
     if (method === 'POST' && path === '/api/laptime') {
@@ -184,6 +226,7 @@ export class Accounts {
 }
 
 // Profil envoyé par le client : on ne garde que les champs attendus, avec des bornes.
+function note(user, n) { user.notes = [...(user.notes || []), { ...n, t: Date.now() }].slice(-20); }
 function sanitizeProfile(p) {
   if (!p || typeof p !== 'object') return null;
   const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 32).slice(0, 64) : []);

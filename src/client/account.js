@@ -72,12 +72,19 @@ export async function logout() {
 
 // Présence « en ligne » pour les amis
 let hb = null;
-function startHeartbeat() { stopHeartbeat(); hb = setInterval(() => { if (!document.hidden) api('POST', '/api/heartbeat'); }, 45000); }
+// Notifications : interrogées toutes les 5 s (sert aussi de signal « en ligne »).
+let onNotify = null;
+export const setNotifyHandler = (fn) => { onNotify = fn; };
+async function poll() { if (document.hidden || !account.user) return; const r = await api('GET', '/api/notify'); if (!r.err && onNotify) onNotify(r); }
+function startHeartbeat() { stopHeartbeat(); poll(); hb = setInterval(poll, 5000); }
 function stopHeartbeat() { clearInterval(hb); hb = null; }
 
 export const friends = () => api('GET', '/api/friends');
 export const addFriend = (name) => api('POST', '/api/friends/add', { name });
 export const removeFriend = (name) => api('POST', '/api/friends/remove', { name });
+export const acceptFriend = (name) => api('POST', '/api/friends/accept', { name });
+export const declineFriend = (name) => api('POST', '/api/friends/decline', { name });
+export const invite = (name, code) => api('POST', '/api/invite', { name, code });
 export const leaderboard = (track) => api('GET', '/api/leaderboard', { track });
 export function submitLap(track, time) { if (account.user) api('POST', '/api/laptime', { track, time }); }
 export const config = () => api('GET', '/api/config');

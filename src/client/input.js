@@ -78,6 +78,8 @@ function pollPad() {
   padNow = pad ? pad.buttons.map((b) => b.value) : [];
 }
 const padVal = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : padNow[b] || 0)));
+// Bouton de manette tout juste pressé (pour les notifications : X = bouton 2)
+export const padJustPressed = (i) => (padNow[i] || 0) > 0.5 && !((padPrev[i] || 0) > 0.5);
 const padHit = (a) => bindings.pad[a].some((b) => b != null && (padNow[b] || 0) > 0.5 && !((padPrev[b] || 0) > 0.5));
 
 /** À appeler une fois par image, avant toute lecture. */

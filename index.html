@@ -113,6 +113,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tcars{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:4px 0 8px}.tcars span{padding:4px 8px;border-radius:8px;background:#ffffff14}.tcars .ok{background:#ffd27a33;color:#ffd27a}
 .stars{font-size:28px;color:#ffd27a;letter-spacing:4px;text-align:center;margin:6px 0}
 .backBtn{display:none!important}
+#frBtn{position:fixed;top:18px;right:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#frOn{opacity:.75;font-size:13px;margin-left:6px}
+#frBadge{display:none;margin-left:8px;background:#ff3b5c;color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
+#toasts{position:fixed;right:18px;top:78px;z-index:30;display:flex;flex-direction:column;gap:10px;width:min(340px,86vw);pointer-events:none}
+.toast{pointer-events:auto;background:rgba(18,16,40,.96);border:1px solid rgba(255,255,255,.18);border-left:5px solid #ffd23f;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:toastIn .35s ease-out;font-size:15px}
+.toast.ok{border-left-color:#3ddc84;background:rgba(14,60,36,.96)}
+.toast .tb{display:flex;gap:8px;margin-top:8px}.toast .tb button{margin:0;padding:8px 10px;font-size:14px}
+.toast kbd{background:rgba(255,255,255,.15);border-radius:4px;padding:0 5px;font-size:12px}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 #backFab{position:fixed;top:18px;left:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 20px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 /* Écran de fin : les blocs apparaissent l'un après l'autre (clic pour tout afficher) */
 #results .rv{opacity:0;animation:rvIn .5s ease-out forwards}
@@ -197,6 +206,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="fps" class="hud num"></div>
 
 <button id="backFab" aria-label="Retour">◀ Retour</button>
+<button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
+<div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
   <div class="prof" id="prof"></div>
@@ -243,7 +254,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="panel" id="friends"><div class="card">
   <h2>Amis</h2>
   <div id="frBody"></div>
-  <button class="backBtn" data-act="toMenu">Retour</button>
+  <button class="backBtn" data-act="frBack">Retour</button>
 </div></div>
 
 <div class="panel" id="stats"><div class="card">
@@ -370,7 +381,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="panel" id="lobby"><div class="card">
   <h2>Salon <span class="num" id="lCode"></span></h2>
   <p class="sub" id="lInfo"></p>
-  <div class="btns" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien d’invitation<small id="lLink"></small></button></div>
+  <div class="btns" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien d’invitation<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami<small>Il reçoit une notification</small></button></div>
   <ul class="players" id="lPlayers"></ul>
   <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
   <p class="sub guestOnly" id="lSum"></p>

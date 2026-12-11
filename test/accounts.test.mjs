@@ -23,8 +23,19 @@ test('amis en ligne et classements du jour', async () => {
   const A = mk();
   const a = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' })).body.token;
   const b = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123' })).body.token;
-  assert.equal((await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a)).status, 200);
+  const add = await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a);
+  assert.equal(add.body.pending, true); // demande envoyée, pas encore amis
   assert.equal((await call(A, 'POST', '/api/friends/add', { name: 'nobody' }, a)).status, 404);
+  assert.equal((await call(A, 'POST', '/api/invite', { name: 'bob', code: 'ABCDE' }, a)).status, 400); // pas encore amis
+  assert.deepEqual((await call(A, 'GET', '/api/notify', {}, b)).body.requests, ['Adri']);
+  assert.equal((await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b)).body.added, true);
+  assert.equal((await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b)).status, 400); // plus de demande
+  const na = (await call(A, 'GET', '/api/notify', {}, a)).body;
+  assert.deepEqual(na.notes.map((n) => [n.k, n.name]), [['friend', 'Bob']]);
+  assert.equal((await call(A, 'POST', '/api/invite', { name: 'bob', code: 'ABCDE' }, a)).status, 200);
+  const nb = (await call(A, 'GET', '/api/notify', {}, b)).body;
+  assert.deepEqual(nb.notes.map((n) => [n.k, n.name, n.code]), [['invite', 'Adri', 'ABCDE']]);
+  assert.equal(nb.online, 1);
   const fr = await call(A, 'GET', '/api/friends', {}, a);
   assert.deepEqual(fr.body.friends.map((f) => [f.name, f.online]), [['Bob', true]]);
   await call(A, 'POST', '/api/laptime', { track: 'corniche', time: 66.2 }, a);

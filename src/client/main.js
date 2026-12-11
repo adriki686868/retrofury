@@ -11,7 +11,7 @@ import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
 import { createGlobe } from './globe.js';
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
-import { readInput, isHeld, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
+import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
@@ -105,6 +105,7 @@ const skids = createSkids(scene);
 const smoke = createSmoke(scene);
 
 // ---------- État du jeu ----------
+let friendsFrom = 'menu', notif = { requests: [], online: 0 }, inviteToastEl = null;
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
 let wasLookBack = false;
@@ -162,6 +163,7 @@ function setState(s) {
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
   if (s === 'menu') renderAcct();
+  updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(prof.profile.tour, r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
@@ -264,7 +266,12 @@ document.addEventListener('click', (e) => {
   if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
   if (a === 'logout') { Acc.logout().then(() => { welcomeView('choice'); setState('welcome'); }); }
-  if (a === 'friends') setState('friends');
+  if (a === 'friends') { friendsFrom = state === 'lobby' ? 'lobby' : state === 'friends' ? friendsFrom : 'menu'; setState('friends'); }
+  if (a === 'lInvite') { friendsFrom = 'lobby'; setState('friends'); }
+  if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
+  if (a === 'frAcc') answerRequest(b.dataset.n, true);
+  if (a === 'frDec') answerRequest(b.dataset.n, false);
+  if (a === 'frInv') sendInvite(b.dataset.n, b);
   if (a === 'stats') setState('stats');
   if (a === 'frAdd') addFriendFromInput();
   if (a === 'frDel') Acc.removeFriend(b.dataset.n).then(renderFriends);
@@ -769,6 +776,7 @@ function frame() {
   requestAnimationFrame(frame);
   let dt = clock.getDelta();
   pollInputs();
+  if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
   if (dt > 0.1) dt = 0.1;
   time += dt;
   world.seaUniforms.uTime.value = time;
@@ -1246,6 +1254,67 @@ async function setupGoogle() {
 // ---- Amis ----
 const escapeHtml = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ago = (t) => { if (!t) return 'jamais vu'; const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `vu il y a ${m} min` : m < 1440 ? `vu il y a ${Math.round(m / 60)} h` : `vu il y a ${Math.round(m / 1440)} j`; };
+// ---- Amis : bouton en haut à droite, demandes, invitations, notifications ----
+const seenReq = new Set();
+function updateFrBtn() {
+  const on = Acc.isLoggedIn() && !['race', 'paused', 'results', 'welcome'].includes(state);
+  $('frBtn').style.display = on ? 'block' : 'none';
+  $('frOn').textContent = notif.online ? ` · ${notif.online} en ligne` : '';
+  $('frBadge').textContent = notif.requests.length; $('frBadge').style.display = notif.requests.length ? 'inline-block' : 'none';
+}
+function notify(html, cls = '', actions = [], ttl = 6000) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls; el.innerHTML = html;
+  if (actions.length) {
+    const tb = document.createElement('div'); tb.className = 'tb';
+    for (const a of actions) { const bt = document.createElement('button'); bt.innerHTML = a.label; if (a.primary) bt.className = 'primary'; bt.addEventListener('click', () => { a.run(); close(); }); tb.appendChild(bt); }
+    el.appendChild(tb);
+  }
+  const close = () => { el.remove(); if (inviteToastEl === el) inviteToastEl = null; };
+  el.close = close;
+  $('toasts').appendChild(el);
+  setTimeout(close, ttl);
+  return el;
+}
+function joinInvite(code) {
+  if (state === 'race' || state === 'paused') return;
+  if (net) { net.close(); net = null; lobby = null; }
+  setState('mp'); $('mpCode').value = code;
+  if (Acc.isLoggedIn()) $('mpName').value = Acc.account.user.name;
+  goOnline(code);
+}
+function acceptInviteFromKey() { if (inviteToastEl && state !== 'race' && state !== 'paused') { const c = inviteToastEl.dataset.code; inviteToastEl.close(); joinInvite(c); return true; } return false; }
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyY' && !e.target.closest?.('input')) acceptInviteFromKey(); });
+async function answerRequest(name, yes) {
+  const r = await (yes ? Acc.acceptFriend(name) : Acc.declineFriend(name));
+  notif.requests = notif.requests.filter((x) => x !== name); updateFrBtn();
+  if (yes && !r.err) notify(`✓ <b>${escapeHtml(r.name || name)}</b> est maintenant ton ami`, 'ok');
+  if ($('friends').classList.contains('show')) renderFriends();
+}
+async function sendInvite(name, btn) {
+  if (!net || !net.code) return;
+  const r = await Acc.invite(name, net.code);
+  if (btn) { btn.textContent = r.err ? 'Échec' : 'Invité ✓'; btn.disabled = true; }
+  if (r.err) notify(escapeHtml(r.err));
+}
+Acc.setNotifyHandler((r) => {
+  notif = r; updateFrBtn();
+  for (const n of r.notes || []) {
+    if (n.k === 'friend') notify(`✓ <b>${escapeHtml(n.name)}</b> a accepté : vous êtes amis`, 'ok');
+    if (n.k === 'invite') {
+      if (inviteToastEl) inviteToastEl.close();
+      inviteToastEl = notify(`🏁 <b>${escapeHtml(n.name)}</b> t’invite dans son salon`, '', [
+        { label: 'Accepter <kbd>Y</kbd> <kbd>X</kbd>', primary: true, run: () => joinInvite(n.code) }, { label: 'Ignorer', run: () => {} }], 25000);
+      inviteToastEl.dataset.code = n.code;
+    }
+  }
+  for (const name of r.requests || []) if (!seenReq.has(name)) {
+    seenReq.add(name);
+    notify(`👋 <b>${escapeHtml(name)}</b> veut être ton ami`, '', [{ label: 'Accepter', primary: true, run: () => answerRequest(name, true) }, { label: 'Plus tard', run: () => {} }], 15000);
+  }
+  if ($('friends').classList.contains('show') && (r.notes || []).length) renderFriends();
+});
+
 async function renderFriends() {
   const body = $('frBody');
   if (!Acc.isLoggedIn()) { body.innerHTML = '<p class="sub">Crée un compte ou connecte-toi pour ajouter des amis.</p><div class="btns"><button class="primary" data-act="signin">Se connecter</button></div>'; return; }
@@ -1255,14 +1324,18 @@ async function renderFriends() {
   $('frName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriendFromInput(); });
   const r = await Acc.friends();
   if (!$('frList')) return;
-  $('frList').innerHTML = r.err ? `<p class="err">${escapeHtml(r.err)}</p>` : r.friends.length
-    ? r.friends.map((f) => `<div class="frow"><span><i class="dot ${f.online ? 'on' : ''}"></i>${escapeHtml(f.name)} <small style="opacity:.7">${f.online ? 'en ligne' : ago(f.seen)}</small></span><button data-act="frDel" data-n="${escapeHtml(f.name)}">Retirer</button></div>`).join('')
-    : '<p class="sub">Pas encore d’amis. Ajoute-les avec leur pseudo.</p>';
+  const canInvite = !!(net && net.code && lobby);
+  const req = (r.requests || []).map((n) => `<div class="frow"><span>👋 ${escapeHtml(n)} <small style="opacity:.7">veut être ton ami</small></span><span style="display:flex;gap:6px"><button class="primary" data-act="frAcc" data-n="${escapeHtml(n)}">Accepter</button><button data-act="frDec" data-n="${escapeHtml(n)}">Refuser</button></span></div>`).join('');
+  $('frList').innerHTML = r.err ? `<p class="err">${escapeHtml(r.err)}</p>` : (req ? `<p class="lbl">Demandes reçues</p>${req}<p class="lbl">Mes amis</p>` : '') + (r.friends.length
+    ? r.friends.map((f) => `<div class="frow"><span><i class="dot ${f.online ? 'on' : ''}"></i>${escapeHtml(f.name)} <small style="opacity:.7">${!f.mutual ? 'demande envoyée' : f.online ? 'en ligne' : ago(f.seen)}</small></span><span style="display:flex;gap:6px">${canInvite && f.mutual && f.online ? `<button class="primary" data-act="frInv" data-n="${escapeHtml(f.name)}">Inviter</button>` : ''}<button data-act="frDel" data-n="${escapeHtml(f.name)}">Retirer</button></span></div>`).join('')
+    : '<p class="sub">Pas encore d’amis. Ajoute-les avec leur pseudo : ils recevront une demande.</p>');
 }
 async function addFriendFromInput() {
   const n = $('frName').value.trim(); if (!n) return;
   const r = await Acc.addFriend(n);
   if (r.err) { $('frErr').textContent = r.err; return; }
+  if (r.added) notify(`✓ <b>${escapeHtml(r.name)}</b> est maintenant ton ami`, 'ok');
+  else notify(`Demande envoyée à <b>${escapeHtml(r.name || n)}</b>`, 'ok');
   renderFriends();
 }
 
