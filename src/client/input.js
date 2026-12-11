@@ -38,6 +38,8 @@ function setBinding(dev, action, slot, value) {
 // ---------- Clavier ----------
 const down = new Set();
 const pressed = new Set();
+const byCode = new Map();          // code physique -> touche
+const order = new Map(); let seq = 0; // ordre d'appui (dernière direction pressée prioritaire)
 const norm = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 let capture = null; // { dev, action, slot, done }
 
@@ -49,14 +51,22 @@ addEventListener('keydown', (e) => {
     const done = capture.done; capture = null; done();
     return;
   }
-  if (!down.has(k)) pressed.add(k);
+  // Touche physique (e.code) -> touche lue à l'appui : le relâchement retire exactement ce qui a été
+  // appuyé, même si Maj ou une autre touche a changé e.key entre-temps (touches « collées » sinon).
+  const prev = byCode.get(e.code);
+  if (prev && prev !== k) down.delete(prev);
+  byCode.set(e.code, k);
+  if (!down.has(k)) { pressed.add(k); order.set(k, ++seq); }
   down.add(k);
   if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) && document.activeElement?.tagName !== 'SELECT') e.preventDefault();
 }, true);
-addEventListener('keyup', (e) => down.delete(norm(e)));
-addEventListener('blur', () => down.clear());
+addEventListener('keyup', (e) => { const k = byCode.get(e.code) ?? norm(e); byCode.delete(e.code); down.delete(k); down.delete(norm(e)); }, true);
+const releaseAll = () => { down.clear(); byCode.clear(); };
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
 const kbHeld = (a) => bindings.kb[a].some((k) => k != null && down.has(k));
+const kbLast = (a) => Math.max(0, ...bindings.kb[a].map((k) => (k != null && down.has(k) ? order.get(k) || 0 : 0)));
 
 // ---------- Manette ----------
 let pad = null, padNow = [], padPrev = [];
@@ -100,7 +110,10 @@ export function readInput(autoDrift) {
   // Sensibilités (Réglages) : simple mise en forme des commandes, comme le ferait une manette
   // réglable ; le serveur reçoit toujours une direction entre -1 et 1 (aucun avantage possible).
   const sens = settings.steerSens ?? 1, dsens = settings.driftSens ?? 1, dz = settings.deadzone ?? 0.12;
-  inp.steer = ((kbHeld('left') ? 1 : 0) - (kbHeld('right') ? 1 : 0)) * Math.min(1, 0.55 + 0.45 * sens);
+  // Gauche + droite ensemble : la dernière pressée l'emporte (au lieu de s'annuler et de « bloquer » la voiture).
+  const L = kbHeld('left'), Rt = kbHeld('right');
+  const dir = L && Rt ? (kbLast('left') > kbLast('right') ? 1 : -1) : (L ? 1 : 0) - (Rt ? 1 : 0);
+  inp.steer = dir * Math.min(1, 0.55 + 0.45 * sens);
   inp.drift = kbHeld('drift');
   inp.boost = kbHeld('boost');
   if (pad) {

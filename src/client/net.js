@@ -83,9 +83,9 @@ export class NetClient {
     const packed = packInput(input);
     const key = packed.join(',');
     const now = performance.now();
-    // Envoi seulement si les commandes changent (30 envois/s max), sinon rappel toutes les 500 ms :
-    // économise la bande passante et le quota de l'hébergeur.
-    if ((key !== this.lastSent && now - this.lastSentAt > 32) || now - this.lastSentAt > 500) {
+    // Envoi dès que les commandes changent (au même pas que la prédiction : sinon le serveur applique
+    // le changement en retard et la voiture est recalée = saccade), sinon rappel toutes les 500 ms.
+    if (key !== this.lastSent || now - this.lastSentAt > 500) {
       this.raw({ t: 'in', s: this.tick, i: packed });
       this.lastSent = key; this.lastSentAt = now;
     }
@@ -152,5 +152,5 @@ export function applyState(car, s) {
   car.drifting = !!(f & 1); car.boosting = !!(f & 2); car.offroad = !!(f & 4); car.finished = !!(f & 8);
   car.driftDir = f & 16 ? -1 : 1; car.isAI = !!(f & 32); car.out = !!(f & 64);
   car.lap = s[9]; car.place = s[10]; car.recover = s[11]; car.autoT = s[12]; car.idx = s[13]; car.lapStart = s[14];
-  car.pickupList = s[15]; car.recoverDur = s[16] || 1; car.driftAmt = s[17] || 0; car.driftAxis = s[18] || 0; car.driftV = s[19] || 0; car.driftP = s[20] || 0; car.spin = s[21] || 0; car.stun = s[22] || 0; car.grassT = s[23] || 0;
+  car.pickupList = s[15]; car.recoverDur = s[16] || 1; car.driftAmt = s[17] || 0; car.driftAxis = s[18] || 0; car.driftV = s[19] || 0; car.driftP = s[20] || 0; car.spin = s[21] || 0; car.stun = s[22] || 0; car.grassT = s[23] || 0; car.flipT = s[24] || 0;
 }
