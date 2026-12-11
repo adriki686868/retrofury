@@ -611,7 +611,7 @@ function renderCtrl() {
   rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);
   rows.push(['Menus', 'Souris', 'Croix/stick, A valider, B retour']);
   const html = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + rows.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
-  $('ctrlMenu').innerHTML = html; $('ctrlPause').innerHTML = html;
+  $('ctrlPause').innerHTML = html;
 }
 renderCtrl();
 
@@ -1391,7 +1391,7 @@ $('wRegForm').addEventListener('submit', async (e) => {
 });
 function renderAcct() {
   const u = Acc.account.user;
-  $('acct').innerHTML = u ? `Connecté : <b></b><button data-act="myAcc">Mon compte</button><button data-act="logout">Se déconnecter</button>` : `Invité (progression dans ce navigateur)<button data-act="signin">Se connecter</button>`;
+  $('acct').innerHTML = u ? `<span aria-hidden="true">👤</span><b></b><button data-act="myAcc">Mon compte</button><button class="out" data-act="logout">Se déconnecter</button>` : `<span class="guest">Invité</span><button data-act="signin">Se connecter</button>`;
   if (u) $('acct').querySelector('b').textContent = u.name;
 }
 // Connexion Google : activée quand le serveur a un identifiant client (GOOGLE_CLIENT_ID).
@@ -1416,6 +1416,9 @@ function updateFrBtn() {
   const inMenus = !['race', 'paused', 'results', 'welcome'].includes(state);
   $('prof').style.display = inMenus && state !== 'tour' ? 'flex' : 'none'; // globe : son propre bandeau d'étoiles, pas de chevauchement avec le titre
   $('prof').style.left = $('backFab').style.display === 'block' ? '150px' : '18px';
+  // Menu principal : compte en haut à gauche, la barre de niveau juste en dessous
+  $('acct').style.display = state === 'menu' ? 'flex' : 'none';
+  $('prof').style.top = state === 'menu' ? '74px' : '18px';
   const on = Acc.isLoggedIn() && inMenus;
   $('frBtn').style.display = on ? 'block' : 'none';
   $('frOn').textContent = notif.online ? ` · ${notif.online} en ligne` : '';
