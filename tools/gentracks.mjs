@@ -42,7 +42,7 @@ function makeDef(spec, tryN) {
   const [ci, name, style] = spec, d = diff(ci, name), r = rng(ci * 101 + name.length);
   const city = style === 'city', snowy = style === 'snow' || style === 'ice';
   const def = {
-    id: slug(name), name, region: COUNTRY[ci], tourOnly: true, world: true,
+    id: slug(name), name, region: COUNTRY[ci], tourOnly: true, world: true, relief: +d.toFixed(2),
     width: Math.round(city ? lerp(19, 16, d) : style === 'fast' ? lerp(23, 20, d) : lerp(21, 17, d)),
     grassWidth: city ? 2.5 : snowy ? 9 : Math.round(lerp(13, 9, d)),
     edge: city ? 'wall' : snowy ? 'snow' : 'grass', laps: 3,

@@ -189,8 +189,16 @@ function elevation(def, N, ds) {
   if (def.flat) return { py, slope };
   let seed = 7; for (const ch of def.base || def.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const [amp, maxSlope] = RELIEF[def.theme] || RELIEF.coast;
-  const waves = [1, 2, 3, 5].map((k) => [k, (0.4 + rnd()) / k, rnd() * Math.PI * 2]);
+  // def.relief (0..1, circuits du Tour) : plus le circuit est difficile, plus le relief est haut, raide et varié
+  const r = def.relief;
+  const [amp0, slope0] = RELIEF[def.theme] || RELIEF.coast;
+  let amp = amp0, maxSlope = slope0, waves;
+  if (r === undefined) waves = [1, 2, 3, 5].map((k) => [k, (0.4 + rnd()) / k, rnd() * Math.PI * 2]); // circuits de base : relief d'origine
+  else {
+    amp = amp0 * (0.55 + 1.1 * r); maxSlope = Math.min(0.13, slope0 * (0.75 + 0.75 * r));
+    const ks = r < 0.3 ? [1, 2, 3] : r < 0.65 ? [1, 2, 3, 5, 7] : [1, 2, 3, 5, 7, 9, 11];
+    waves = ks.map((k) => [k, (0.4 + rnd()) / Math.pow(k, 1 - 0.5 * r), rnd() * Math.PI * 2]);
+  }
   for (let i = 0; i < N; i++) {
     const u = (i / N) * Math.PI * 2;
     let h = 0; for (const [k, a, ph] of waves) h += a * Math.sin(k * u + ph);
