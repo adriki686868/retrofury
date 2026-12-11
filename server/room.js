@@ -2,7 +2,8 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // Un salon de jeu. Indépendant du transport : le même code sert au serveur Node de dev
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
-import { TRACKS, buildTrack } from '../src/shared/track.js';
+import { TRACKS, TRACK_IDS, buildTrack } from '../src/shared/track.js';
+import { CHAMP_POINTS, champTracks } from '../src/shared/tour.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { createBrain } from '../src/shared/ai.js';
@@ -20,7 +21,8 @@ export class Room {
     this.maxPlayers = opts.maxPlayers || MAX_PLAYERS;
     this.players = new Map();     // id -> joueur
     this.state = 'lobby';
-    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire' };
+    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4 };
+    this.champ = null; // championnat / endurance en cours
     this.race = null;
     this.finishDeadline = 0;
   }
@@ -96,31 +98,42 @@ export class Room {
       case 'settings':
         if (!p.host || this.state === 'racing') return;
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
-        if (m.mode === 'race' || m.mode === 'elim') this.settings.mode = m.mode;
+        if (['race', 'elim', 'tt', 'champ', 'endur'].includes(m.mode)) this.settings.mode = m.mode;
+        if (Number.isInteger(m.races)) this.settings.races = Math.max(0, Math.min(90, m.races));
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
         if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
         if (typeof m.aiLevel === 'string' && Object.hasOwn(AI_LEVELS, m.aiLevel)) this.settings.aiLevel = m.aiLevel;
         this.broadcastLobby();
         break;
       case 'start':
-        if (p.host && this.state !== 'racing') this.startRace();
+        if (p.host && this.state !== 'racing') { this.champ = null; this.startRace(); }
+        break;
+      case 'next': // championnat : course suivante
+        if (p.host && this.state === 'results' && this.champ && this.champ.idx < this.champ.tracks.length - 1) { this.champ.idx++; this.startRace(); }
         break;
       case 'lobby': // l'hôte ramène tout le monde au salon
-        if (p.host && this.state === 'results') { this.state = 'lobby'; this.race = null; this.broadcastLobby(); }
+        if (p.host && this.state === 'results') { this.state = 'lobby'; this.race = null; this.champ = null; this.broadcastLobby(); }
         break;
     }
   }
 
   startRace() {
-    const T = getTrack(this.settings.track);
+    const S = this.settings, multi = S.mode === 'champ' || S.mode === 'endur';
+    if (multi && !this.champ) {
+      const n = S.mode === 'endur' ? S.races : Math.max(2, Math.min(8, S.races || 4));
+      this.champ = { tracks: champTracks(S.track, TRACK_IDS, n), idx: 0, pts: {}, names: {}, endur: S.mode === 'endur' };
+    }
+    const trackId = this.champ ? this.champ.tracks[this.champ.idx] : S.track;
+    const T = getTrack(trackId);
     const humans = [...this.players.values()];
     const entrants = [];
-    const nAI = this.settings.ai;
+    const nAI = S.mode === 'tt' ? 0 : S.ai;
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: AI_LEVELS[this.settings.aiLevel].skill + i * 0.012 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
-    const elim = this.settings.mode === 'elim';
-    this.race = createRace(T, elim ? 'elim' : 'race', entrants);
-    if (!elim) this.race.laps = this.settings.laps;
+    const elim = S.mode === 'elim', tt = S.mode === 'tt';
+    this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : 'race', entrants);
+    if (!elim) this.race.laps = this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
+    this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[this.settings.aiLevel];
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai }));
     this.state = 'racing';
@@ -129,7 +142,8 @@ export class Room {
   }
 
   startMsg() {
-    return { t: 'start', track: this.settings.track, mode: this.settings.mode, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame };
+    const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur } : null;
+    return { t: 'start', track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
@@ -182,7 +196,19 @@ export class Room {
       best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out,
       gain: c.isAI ? null : rw[c.id],
     }));
-    this.broadcast({ t: 'results', res });
+    let champ = null;
+    if (this.champ) {
+      const C = this.champ;
+      for (const c of R.cars) { C.pts[c.id] = (C.pts[c.id] || 0) + (CHAMP_POINTS[c.place - 1] || 0); C.names[c.id] = c.name; }
+      const standings = Object.keys(C.pts).sort((a, b) => C.pts[b] - C.pts[a]).map((id) => ({ id, name: C.names[id], pts: C.pts[id] }));
+      const last = C.idx === C.tracks.length - 1;
+      if (last) standings.forEach((s, i) => { // bonus de fin de championnat (podium)
+        const r = res.find((x) => x.id === s.id), bonus = [[400, 300], [250, 180], [150, 100]][i];
+        if (r && r.gain && bonus) { r.gain.lines.push({ label: `${C.endur ? 'Endurance' : 'Championnat'} : ${i + 1}${i ? 'e' : 'er'}`, xp: bonus[0], cr: bonus[1] }); r.gain.xp += bonus[0]; r.gain.cr += bonus[1]; }
+      });
+      champ = { idx: C.idx, total: C.tracks.length, standings, last, endur: C.endur, next: last ? null : C.tracks[C.idx + 1] };
+    }
+    this.broadcast({ t: 'results', res, champ });
     this.broadcastLobby();
   }
 

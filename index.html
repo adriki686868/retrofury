@@ -267,6 +267,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <button class="backBtn" data-act="frBack">Retour</button>
 </div></div>
 
+<div class="panel" id="endLen"><div class="card">
+  <h2>Endurance</h2>
+  <p class="sub">Combien de courses ? (2 tours chacune, points selon la place)</p>
+  <div class="btns" id="endList"></div>
+  <button class="backBtn" data-act="toOffline">Retour</button>
+</div></div>
+
 <div class="panel" id="ach"><div class="card">
   <h2>Succès</h2>
   <p class="sub" id="achHead"></p>
@@ -298,6 +305,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <button data-act="race">Course<small>Sur le circuit de ton choix ou au hasard</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
     <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
+    <button data-act="endur">Endurance<small>Un très long championnat : 15 à 90 courses</small></button>
   </div>
   <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
@@ -404,7 +412,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p class="sub guestOnly" id="lSum"></p>
   <div id="lHost">
     <div class="row"><span>Circuit</span><select id="lTrack"></select></div>
-    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option></select></div>
+    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="tour" disabled>Tour du monde (en chantier)</option></select></div>
+    <div class="row" id="lRacesRow"><span>Nombre de courses</span><select id="lRaces"></select></div>
     <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
     <div class="row aiOpt"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
     <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>

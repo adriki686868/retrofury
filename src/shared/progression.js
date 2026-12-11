@@ -20,7 +20,7 @@ const MODE_CARS = {
 };
 export const MODE_DONE_TEXT = {
   race: 'Gagne une course', elim: 'Sois le dernier survivant d’une élimination', tt: 'Décroche l’or en contre-la-montre',
-  champ: 'Gagne un championnat', tour: 'Termine tout le Tour du monde', endur: 'Gagne une endurance (bientôt)',
+  champ: 'Gagne un championnat', tour: 'Termine tout le Tour du monde', endur: 'Gagne une endurance',
 };
 // Voitures : niveau / achat, ou condition (done = mode:niveau, country = pays du Tour, final = toutes les autres).
 export const UNLOCKS = {

@@ -53,7 +53,7 @@ export function stepRace(R, inputs) {
     stepCar(c, inp, T);
     if (started && c.drifting && !c.offroad && Math.hypot(c.vx, c.vz) > 12) c.driftTime = (c.driftTime || 0) + DT;
   }
-  collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : R.cars);
+  if (R.mode !== 'tt') collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : R.cars); // contre-la-montre à plusieurs : pas de contact
 
   for (const c of R.cars) {
     // Bonus de boost
@@ -94,7 +94,9 @@ export function stepRace(R, inputs) {
 
   // Classement : arrivés par temps, puis par progression ; les éliminés derrière, par ordre de sortie
   const prog = (c) => (c.out ? -1e9 + c.outAt : c.finished ? 1e9 - c.finishTime : (c.lap - (c.s > T.length * 0.8 && c.lap <= 1 && !c.half ? 1 : 0)) * T.length + c.s);
-  [...R.cars].sort((a, b) => prog(b) - prog(a)).forEach((c, i) => { c.place = i + 1; });
+  // contre-la-montre : classement au meilleur tour
+  const key = R.mode === 'tt' ? (c) => (c.lapTimes.length ? 2e9 - Math.min(...c.lapTimes) : prog(c)) : prog;
+  [...R.cars].sort((a, b) => key(b) - key(a)).forEach((c, i) => { c.place = i + 1; });
 }
 
 // Mode élimination : quand tous les pilotes encore en course sauf un ont bouclé le tour en cours,

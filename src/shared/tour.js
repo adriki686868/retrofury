@@ -69,3 +69,13 @@ export function eventStars(ev, { place, bestLap }) {
   if (ev.mode === 'tt') return bestLap ? ev.targets.filter((t) => bestLap <= t).length : 0;
   return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
 }
+
+// Liste des courses d'un championnat ou d'une endurance : le circuit choisi d'abord, puis les autres
+// mélangés, en boucle jusqu'au nombre voulu (0 = chaque circuit une fois).
+export function champTracks(first, pool, n, rnd = Math.random) {
+  const rest = pool.filter((t) => t !== first);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const cycle = [first, ...rest].filter(Boolean);
+  const count = n > 0 ? n : cycle.length;
+  return Array.from({ length: count }, (_, i) => cycle[i % cycle.length]);
+}
