@@ -108,6 +108,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #results .pg-off{display:none!important}
 .resHint{text-align:center;opacity:.75;font-size:14px;margin:14px 0 18px;animation:hintBlink 1.6s ease-in-out infinite}.resHint.off{display:none}
 @keyframes hintBlink{50%{opacity:.35}}
+#tour.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#tour.dragging{cursor:grabbing}
+.tourHead{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.tourHead h2{margin:0;font-size:34px;text-shadow:0 4px 20px rgba(0,0,0,.5)}.tourHead .sub{margin:4px 0 0;color:#ffd27a}
+.tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
+#tourLabels{position:absolute;inset:0;pointer-events:none}
+.clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:auto;margin:0;padding:6px 12px;font-size:14px;white-space:nowrap;border-radius:20px;background:rgba(42,20,51,.82);color:#fff3e0;border:2px solid #ff7a45;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .2s}
+.clabel small{display:block;font-size:11px;opacity:.85;color:#ffd27a}.clabel.locked{border-color:#6b5a7a;opacity:.75}.clabel.done{border-color:#ffd23f}.clabel.current{border-color:#ff5a3c;animation:pulse 1.4s ease-in-out infinite}.clabel.away{opacity:0;pointer-events:none}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,90,60,.35)}}
+.tourPop{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:min(430px,92vw);cursor:default;animation:popIn .35s ease-out}.tourPop.hidden{display:none}
+.tourPop .evs{grid-template-columns:1fr 1fr}.tourPop h2{margin:2px 0 4px}
+@keyframes popIn{from{opacity:0;transform:translate(30px,-50%)}to{opacity:1;transform:translateY(-50%)}}
 #resStars{text-align:center;margin:10px 0}#resStars:empty,#resUnlock:empty{display:none}
 #resStars .sr{font-size:44px;letter-spacing:6px}#resStars .sr span{display:inline-block;opacity:0;animation:starPop .45s cubic-bezier(.2,.9,.3,1.5) forwards}
 #resStars .sr .on{color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.7)}#resStars .sr .off{color:rgba(255,243,224,.22)}
@@ -198,12 +208,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button class="backBtn" data-act="toMenu">Retour</button></div>
 </div></div>
 
-<div class="panel" id="tour"><div class="card wide">
-  <h2>Tour du monde</h2>
-  <p class="sub" id="tourSum"></p>
-  <div id="tourList"></div>
-  <div class="btns"><button class="backBtn" data-act="toMenu">Retour</button></div>
-</div></div>
+<div class="panel" id="tour">
+  <div class="tourHead"><h2>Tour du monde</h2><p class="sub" id="tourSum"></p></div>
+  <div id="tourLabels"></div>
+  <div class="card tourPop hidden" id="tourPop">
+    <p class="lbl" id="tpRegion"></p>
+    <h2 id="tpName"></h2>
+    <p class="sub" id="tpSum"></p>
+    <div class="evs" id="tpEvents"></div>
+    <button class="backBtn" data-act="globeBack">Retour au globe</button>
+  </div>
+  <button class="backBtn" data-act="toMenu">Retour</button>
+  <p class="tourHint">Fais glisser pour tourner le globe · molette pour zoomer · clique sur un pays</p>
+</div>
 
 <div class="panel side" id="selCar"><div class="card">
   <p class="lbl step">Étape 3 sur 3 · <span id="scSum"></span></p>

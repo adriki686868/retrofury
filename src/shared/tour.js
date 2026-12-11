@@ -11,25 +11,25 @@ export const ttTargets = (track) => [1.09, 1.045, 1.0].map((k) => +((REF[track] 
 const tt = (track) => ({ mode: 'tt', track, laps: 3, targets: ttTargets(track) });
 
 export const REGIONS = [
-  { id: 'ambre', name: 'Côte d’Ambre', need: 0, ai: 0.86, events: [
+  { id: 'ambre', name: 'Côte d’Ambre', country: 'FR', countryName: 'France', need: 0, ai: 0.86, events: [
     { mode: 'race', track: 'corniche', laps: 2 },
     tt('corniche_inv'),
     { mode: 'elim', track: 'corniche', cars: 4 },
     { mode: 'champ', tracks: ['corniche', 'corniche_inv'], laps: 2 },
   ] },
-  { id: 'lumiere', name: 'Port-Lumière', need: 6, ai: 0.9, events: [
+  { id: 'lumiere', name: 'Port-Lumière', country: 'JP', countryName: 'Japon', need: 6, ai: 0.9, events: [
     { mode: 'race', track: 'neon', laps: 2 },
     tt('neon_inv'),
     { mode: 'elim', track: 'neon_inv', cars: 5 },
     { mode: 'champ', tracks: ['neon', 'neon_inv', 'corniche'], laps: 2 },
   ] },
-  { id: 'boreal', name: 'Monts Boréaux', need: 14, ai: 0.93, events: [
+  { id: 'boreal', name: 'Monts Boréaux', country: 'NO', countryName: 'Norvège', need: 14, ai: 0.93, events: [
     { mode: 'race', track: 'givre', laps: 2 },
     tt('cristal'),
     { mode: 'elim', track: 'givre_inv', cars: 5 },
     { mode: 'champ', tracks: ['givre', 'cristal', 'givre_inv'], laps: 2 },
   ] },
-  { id: 'final', name: 'Grande Finale', need: 24, ai: 0.96, events: [
+  { id: 'final', name: 'Grande Finale', country: 'US', countryName: 'États-Unis', need: 24, ai: 0.96, events: [
     { mode: 'race', track: 'cristal_inv', laps: 3 },
     tt('givre_inv'),
     { mode: 'elim', track: 'neon', cars: 6 },

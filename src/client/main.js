@@ -8,6 +8,7 @@ import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
+import { createGlobe } from './globe.js';
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
 import { readInput, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
@@ -81,6 +82,7 @@ function resize() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (globe) globe.resize(w, h);
 }
 addEventListener('resize', resize);
 
@@ -153,7 +155,7 @@ function setupRace() {
 function setState(s) {
   state = s;
   for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour']) $(id).classList.remove('show');
-  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); }
+  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(prof.profile.tour, r) === 'current') || REGIONS[0]; if (!tourCountry) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else showPreview(false);
   if (s === 'menu') $('menu').classList.add('show');
@@ -175,7 +177,7 @@ function setState(s) {
 }
 
 // Bouton Retour toujours visible en haut à gauche : il déclenche le Retour du panneau affiché
-function visibleBack() { const pnl = [...document.querySelectorAll('.panel.show')].pop(); return pnl && pnl.querySelector('.backBtn'); }
+function visibleBack() { const pnl = [...document.querySelectorAll('.panel.show')].pop(); return pnl && [...pnl.querySelectorAll('.backBtn')].find((b) => !b.closest('.hidden')); }
 function updateBackFab() { $('backFab').style.display = visibleBack() ? 'block' : 'none'; }
 $('backFab').addEventListener('click', () => { const b = visibleBack(); if (b) b.click(); });
 new MutationObserver(updateBackFab).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -207,7 +209,9 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (a === 'race' || a === 'tt' || a === 'elim') { pendingMode = a; champ = null; setState('selTrack'); }
-  if (a === 'tour') { champ = null; tourEv = null; if (R) clearRaceModels(); setState('tour'); }
+  if (a === 'tour') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); }
+  if (a === 'country') openCountry(b.dataset.c);
+  if (a === 'globeBack') closeCountry();
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'ev') { const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
   if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champ.ai }); }
@@ -227,7 +231,7 @@ document.addEventListener('click', (e) => {
   if (a === 'trkPrev' || a === 'trkNext') { settings.track = TRACK_IDS[(TRACK_IDS.indexOf(settings.track) + (a === 'trkNext' ? 1 : TRACK_IDS.length - 1)) % TRACK_IDS.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
-  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) setState('tour'); else setState('menu'); } }
+  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('menu');
   if (a === 'mpCreate' || a === 'mpJoin') goOnline(a === 'mpJoin' ? $('mpCode').value.trim().toUpperCase() : '');
@@ -236,7 +240,7 @@ document.addEventListener('click', (e) => {
   if (a === 'mpLeave') leaveOnline();
   if (a === 'toLobby') { if (host && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
-  if (a === 'tourRegion') { const rid = tourEv && tourEv.region; clearRaceModels(); champ = null; setState('tour'); const el = document.querySelector(`.region[data-r="${rid}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
+  if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
   if (a === 'nextEv') { const ev = EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
   if (a === 'nextTrack' && TRACKS[b.dataset.id]) { settings.track = b.dataset.id; saveSettings(); startRace(mode); }
   if (a === 'modeMenu') { clearRaceModels(); pendingMode = mode; setState('selTrack'); }
@@ -294,18 +298,69 @@ function startChamp(def, ev = null) {
   startRace('race', { track: def.tracks[0], laps: def.laps, ai: def.ai });
 }
 const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.3">${'★'.repeat(3 - n)}</span>`;
+// ---- Tour du monde : globe 3D (rendu dans globe.js) + étiquettes et pop-up des pays ----
+let globe = null, tourCountry = null;
+const regionOf = (code) => REGIONS.find((r) => r.country === code);
+function regionState(T, r) {
+  if (!regionOpen(T, r)) return 'locked';
+  if (r.events.every((e) => starsOf(T, e.id) === 3)) return 'done';
+  const cur = REGIONS.find((x) => regionOpen(T, x) && x.events.some((e) => !starsOf(T, e.id)));
+  return cur === r ? 'current' : 'open';
+}
 function renderTour() {
   const T = prof.profile.tour;
-  $('tourSum').textContent = `${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
-  $('tourList').innerHTML = REGIONS.map((r) => {
-    const open = regionOpen(T, r);
-    const evs = r.events.map((e) => {
-      const where = e.track ? TRACKS[e.track].name : `${e.tracks.length} courses`;
-      const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
-      return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
-    }).join('');
-    return `<div class="region ${open ? '' : 'locked'}" data-r="${r.id}"><h3><span>${r.name}</span><small>${open ? '' : `🔒 ${r.need} étoiles requises`}</small></h3><div class="evs">${evs}</div></div>`;
+  if (!globe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
+  globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
+  globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
+  $('tourSum').textContent = `★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
+  $('tourLabels').innerHTML = REGIONS.map((r) => {
+    const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
+    return `<button class="clabel ${st}" data-act="country" data-c="${r.country}">${st === 'locked' ? '🔒 ' : ''}${r.countryName}<small>${st === 'locked' ? `${r.need} ★ requises` : `${r.name} · ★ ${got}/12`}</small></button>`;
   }).join('');
+  renderTourPop();
+}
+function renderTourPop() {
+  const pop = $('tourPop'), r = tourCountry && regionOf(tourCountry);
+  pop.classList.toggle('hidden', !r);
+  if (!r) return;
+  const T = prof.profile.tour, open = regionOpen(T, r);
+  $('tpRegion').textContent = r.countryName;
+  $('tpName').textContent = r.name;
+  const got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
+  $('tpSum').textContent = open ? `★ ${got} étoiles sur 12 · adversaires de plus en plus forts d’un pays à l’autre` : `🔒 Il te faut ${r.need} étoiles pour ouvrir ce pays (tu en as ${totalStars(T)}).`;
+  $('tpEvents').innerHTML = r.events.map((e) => {
+    const where = e.track ? TRACKS[e.track].name : `${e.tracks.length} courses`;
+    const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
+    return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
+  }).join('');
+}
+function openCountry(code) {
+  tourCountry = code;
+  if (globe) globe.focus(code, true);
+  renderTourPop();
+  const b = $('tpEvents').querySelector('button:not([disabled])'); if (b) setTimeout(() => b.focus(), 50);
+}
+function closeCountry() { tourCountry = null; renderTourPop(); if (globe) globe.unfocus(); }
+function placeTourLabels() {
+  const w = innerWidth, h = innerHeight;
+  for (const el of $('tourLabels').children) {
+    const p = globe.screenOf(el.dataset.c, w, h);
+    el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+    el.classList.toggle('away', !p.visible);
+  }
+}
+// Glisser pour tourner, molette pour zoomer, clic pour choisir un pays
+{
+  let down = null, moved = 0;
+  const tourEl = $('tour');
+  tourEl.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .card')) return; down = { x: e.clientX, y: e.clientY }; moved = 0; tourEl.setPointerCapture(e.pointerId); tourEl.classList.add('dragging'); });
+  tourEl.addEventListener('pointermove', (e) => { if (!down || !globe) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); globe.drag(dx, dy); down = { x: e.clientX, y: e.clientY }; });
+  tourEl.addEventListener('pointerup', (e) => {
+    tourEl.classList.remove('dragging');
+    if (!down) return; down = null;
+    if (moved < 6 && globe) { const c = globe.pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); if (c && regionOf(c)) openCountry(c); else if (tourCountry) closeCountry(); }
+  });
+  tourEl.addEventListener('wheel', (e) => { if (globe && !e.target.closest('.card')) { e.preventDefault(); globe.zoom(e.deltaY * 0.0015); } }, { passive: false });
 }
 // Aperçu du tracé (étape circuit)
 function drawTrackPreview() {
@@ -674,7 +729,8 @@ function frame() {
   menuPad(dt);
   smoke.update(dt);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
-  renderer.render(scene, camera);
+  if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
+  else renderer.render(scene, camera);
   autoQuality(dt);
   fpsMeter(dt);
 }
