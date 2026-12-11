@@ -16,7 +16,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { UNLOCKS, rewardsForRace, lapRewards } from '../shared/progression.js';
-import { REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars } from '../shared/tour.js';
+import { ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -140,6 +140,11 @@ function setupRace() {
   skids.clear();
   camYaw = me.h; finishShownAt = 0; acc = 0; specIdx = 0;
   $('lap').textContent = m === 'tt' ? '1' : `0/${R.laps}`;
+  if (m === 'tt') { // chronos de référence bronze / argent / or
+    ttT = (tourEv && tourEv.targets) || ttTargets(track.def.id);
+    for (const row of document.querySelectorAll('#ttRef .tr')) row.querySelector('.t').textContent = fmt(ttT[+row.dataset.k]);
+    ['b', 's', 'g'].forEach((c, k) => { document.querySelector(`#ttRef .mk.${c}`).style.left = (ttBar(ttT[k]) * 100).toFixed(1) + '%'; });
+  }
   $('delta').textContent = '';
   setState('race');
   audio.setMusicIntensity(2);
@@ -162,6 +167,7 @@ function setState(s) {
   const hud = s === 'race' || s === 'paused' || s === 'results';
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
+  $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
   if (s === 'menu' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
@@ -258,6 +264,19 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null;
+let ttT = [0, 0, 0];
+// Barre zoomée sur la fin du tour : les trois repères sont bien séparés
+const ttBar = (t) => { const lo = ttT[2] - (ttT[0] - ttT[2]) * 2, hi = ttT[0] + (ttT[0] - ttT[2]) * 0.25; return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); };
+function updateTTRef() {
+  const cur = me.lap >= 1 && !me.finished ? R.t - me.lapStart : 0;
+  const best = me.lapTimes.length ? Math.min(...me.lapTimes) : Infinity;
+  for (const row of document.querySelectorAll('#ttRef .tr')) {
+    const t = ttT[+row.dataset.k], got = best <= t, lost = !got && cur > t;
+    row.classList.toggle('got', got); row.classList.toggle('lost', lost);
+    row.querySelector('.d').textContent = cur > 0 && !lost ? `−${(t - cur).toFixed(1)}` : '';
+  }
+  $('ttRef').querySelector('.fill').style.width = (ttBar(cur) * 100).toFixed(1) + '%';
+}
 let tourEv = null, champ = null; // épreuve du Tour du monde en cours, championnat en cours
 
 function startEvent(ev) {
@@ -805,7 +824,7 @@ function renderRace(dt) {
   if (mode !== 'tt') {
     setHUD('place', ord(me.place) + `<span class="lbl"> / ${R.cars.length}</span>`, true);
     setHUD('lap', R.mode === 'elim' ? `${Math.max(me.lap, 1)} · ${R.cars.filter((c) => !c.out).length} en lice` : `${Math.min(Math.max(me.lap, 1), R.laps)}/${R.laps}`);
-  } else setHUD('lap', String(Math.max(1, me.lap)));
+  } else { setHUD('lap', String(Math.max(1, me.lap))); updateTTRef(); }
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
   $('boostG').classList.toggle('on', me.boosting);
   drawMini();
