@@ -284,7 +284,7 @@ export function buildRoad(T, theme = {}) {
   };
   const h = T.half;
   const parts = [
-    strip(-h, h, 0.03, (c, i) => c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003)),
+    strip(-h, h, 0.03, (c, i) => (T.surf && T.surf[i % T.N] ? c.setHex(0xcfe6ff).offsetHSL(0, 0, ((i * 7) % 5) * 0.01) : c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003))),
     strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(0xf3ede0)),

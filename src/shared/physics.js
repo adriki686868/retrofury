@@ -8,7 +8,7 @@ export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
     boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0, driftP: 0,
-    idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
+    idx: -1, s: 0, lat: 0, offroad: false, ice: false, slip: 0, hit: 0, spin: 0, stun: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
 }
@@ -67,7 +67,12 @@ export function stepCar(c, inp, T, dt = DT) {
   const eff = c.steer + (driftEff - c.steer) * a;
   const turn = k.turnRate * (1 + (k.driftTurn - 1) * a);
   const sf = clamp(vf / 7, -1, 1) * (1 - k.highSpeedTurn * Math.min(1, speed / k.maxSpeed));
-  c.h += eff * turn * sf * dt;
+  // Après un choc : la voiture tourne sur elle-même un instant et répond moins bien (vrai accident)
+  c.stun = Math.max(0, c.stun - dt);
+  const ctl = 1 - Math.min(0.7, c.stun * 1.4);
+  c.h += eff * turn * sf * ctl * dt + c.spin * dt;
+  c.spin *= Math.exp(-3.5 * dt);
+  if (Math.abs(c.spin) < 0.01) c.spin = 0;
 
   // Nouveau repère après rotation (la vitesse monde est conservée => glissement naturel)
   fx = Math.sin(c.h); fz = Math.cos(c.h);
@@ -79,6 +84,7 @@ export function stepCar(c, inp, T, dt = DT) {
   const q = queryTrack(T, c.x, c.z, c.idx);
   c.idx = q.idx; c.s = q.s; c.lat = q.lat;
   c.offroad = Math.abs(q.lat) > T.half + 0.6;
+  c.ice = !c.offroad && !!(T.surf && T.surf[q.idx] === 1); // plaque de verglas sur la chaussée
 
   // Boost (jauge rechargée par les drifts et les bonus)
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
@@ -90,7 +96,10 @@ export function stepCar(c, inp, T, dt = DT) {
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
   const r = c.recover / (c.recoverDur || 1);
   const gripNormal = k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
-  const grip = gripNormal + (k.driftGrip - gripNormal) * a;
+  let grip = gripNormal + (k.driftGrip - gripNormal) * a;
+  // Herbe/brousse : les pneus accrochent mal ; glace : presque plus d'adhérence, on dérape
+  if (c.offroad) grip *= 0.55;
+  if (c.ice) grip *= 0.16;
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus
@@ -121,16 +130,17 @@ export function stepCar(c, inp, T, dt = DT) {
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {
     const grip2 = 1;
-    if (vf < top) vf += (k.accel * grip2 * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
+    const surf = c.ice ? 0.45 : c.offroad ? 0.6 : 1; // les roues patinent sur la glace et l'herbe
+    if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
-    if (vf > 0.5) vf -= k.brake * inp.brake * dt;
+    if (vf > 0.5) vf -= k.brake * inp.brake * (c.ice ? 0.3 : c.offroad ? 0.7 : 1) * dt;
     else vf = Math.max(vf - k.accel * 0.6 * inp.brake * dt, -k.reverseMax);
   } else if (inp.throttle > 0 && vf < -0.5) {
     vf += k.brake * dt; // remettre les gaz en marche arrière freine
   }
   if (inp.throttle === 0 && inp.brake === 0) vf -= vf * 0.28 * dt + Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
-  if (vf > top) vf -= (vf - top) * (c.offroad ? 1.6 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
+  if (vf > top) vf -= (vf - top) * (c.offroad ? 3.2 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
   // Drift neutre en vitesse : il ne freine pas et ne fait pas gagner de vitesse.
   // Gaz tenus : la vitesse d'entrée est conservée. Gaz relâchés ou frein : on ralentit normalement.
   if (c.drifting) {
@@ -150,10 +160,24 @@ export function stepCar(c, inp, T, dt = DT) {
   if (Math.abs(q2.lat) > T.limit) {
     const side = Math.sign(q2.lat), over = Math.abs(q2.lat) - T.limit;
     c.x -= q2.rx * side * over; c.z -= q2.rz * side * over;
-    const vn = (c.vx * q2.rx + c.vz * q2.rz) * side;
-    if (vn > 0) { c.vx -= q2.rx * side * vn * 1.3; c.vz -= q2.rz * side * vn * 1.3; }
-    c.vx *= 0.985; c.vz *= 0.985;
-    if (vn > 4) c.hit = 0.3;
+    const nx = q2.rx * side, nz = q2.rz * side; // normale vers le mur
+    const vn = c.vx * nx + c.vz * nz;
+    if (vn > 0) {
+      // Choc : rebond (la voiture est projetée), perte de vitesse selon la violence de l'impact,
+      // rotation qui écarte le nez du mur et perte de contrôle brève.
+      const tx = c.vx - nx * vn, tz = c.vz - nz * vn;
+      const loss = Math.max(0.35, 1 - vn * 0.045);
+      c.vx = tx * loss - nx * vn * 0.45; c.vz = tz * loss - nz * vn * 0.45;
+      if (vn > 2) {
+        const fxw = Math.sin(c.h), fzw = Math.cos(c.h);
+        const wallRight = (nx * -fzw + nz * fxw) > 0;
+        c.spin += (wallRight ? 1 : -1) * Math.min(2.6, vn * 0.16);
+        c.stun = Math.max(c.stun, Math.min(0.6, vn * 0.04));
+        c.drifting = false; c.recover = 0;
+      }
+      if (vn > 4) c.hit = Math.min(0.6, 0.2 + vn * 0.02);
+    }
+    c.vx *= 0.99; c.vz *= 0.99;
   }
 }
 

@@ -22,7 +22,7 @@ export const CARS = {
     driftScrub: 0,       // perte de vitesse due à la glisse (0 : le drift ne freine pas)
     driftDrag: 0,        // inutilisé : le drift conserve la vitesse d'entrée, sans la dépasser
     driftCharge: 0.5,    // jauge de boost gagnée par seconde de drift bien glissé (0..1)
-    offroadMax: 0.55,    // vitesse max hors piste (fraction)
+    offroadMax: 0.42,    // vitesse max hors piste (fraction) : l'herbe ralentit fort
     boostMax: 1.3,       // vitesse max en boost (fraction)
     boostAccel: 22,
     boostDrain: 0.42,    // jauge consommée par seconde (remplie par les drifts et les cristaux)
@@ -39,7 +39,7 @@ export const CARS = {
     grip: 7.6, driftGrip: 1.45, driftTurn: 1.5,
     driftRecoverMin: 0.4, driftRecoverMax: 2.0, driftMaxAngle: 0.66,
     driftScrub: 0, driftDrag: 0, driftCharge: 0.58,
-    offroadMax: 0.52, boostMax: 1.28, boostAccel: 20, boostDrain: 0.4,
+    offroadMax: 0.4, boostMax: 1.28, boostAccel: 20, boostDrain: 0.4,
     gears: 6,
     stats: { vitesse: 5, acceleration: 3, maniabilite: 3, drift: 5 },
   },
@@ -53,7 +53,7 @@ export const CARS = {
     grip: 9.8, driftGrip: 2.0, driftTurn: 1.3,
     driftRecoverMin: 0.3, driftRecoverMax: 1.5, driftMaxAngle: 0.55,
     driftScrub: 0, driftDrag: 0, driftCharge: 0.46,
-    offroadMax: 0.6, boostMax: 1.33, boostAccel: 24, boostDrain: 0.45,
+    offroadMax: 0.46, boostMax: 1.33, boostAccel: 24, boostDrain: 0.45,
     gears: 5,
     stats: { vitesse: 3, acceleration: 5, maniabilite: 5, drift: 3 },
   },

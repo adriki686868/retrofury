@@ -73,6 +73,8 @@ export const TRACKS = {
       [[0, 0], [420, 0], [420, 180], [260, 180], [260, 320], [480, 320], [480, 480], [-120, 480], [-120, 300], [60, 300], [60, 150], [-120, 150], [-120, 0]],
       [0, 60, 50, 45, 55, 60, 65, 55, 40, 40, 45, 55, 65]),
     pickups: [[0.06, -4], [0.06, 4], [0.3, 0], [0.52, -4], [0.52, 4], [0.78, 0]],
+    // Plaques de verglas : [x, z du centre approximatif, demi-longueur en m] (on y dérape)
+    ice: [[480, 480, 45]],
   },
 };
 export const TRACK_IDS = Object.keys(TRACKS);
@@ -128,8 +130,16 @@ export function buildTrack(def, step = 2) {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     curv[i] = d / ds; // rad par mètre, signé (+ = virage à gauche)
   }
+  // Surfaces particulières sur la chaussée (1 = verglas)
+  const surf = new Uint8Array(N);
+  for (const [x, z, half] of def.ice || []) {
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < N; i++) { const d = (px[i] - x) ** 2 + (pz[i] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+    const n = Math.round(half / ds);
+    for (let k = -n; k <= n; k++) surf[(best + k + N) % N] = 1;
+  }
   return {
-    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv,
+    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv, surf,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };

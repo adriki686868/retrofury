@@ -217,7 +217,7 @@ function drawTrackPreview() {
   let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
   for (let i = 0; i < T.N; i++) { a = Math.min(a, T.px[i]); b = Math.max(b, T.px[i]); c = Math.min(c, T.pz[i]); d = Math.max(d, T.pz[i]); }
   const k = Math.min(280 / (b - a), 180 / (d - c));
-  const P = (i) => [160 - (T.px[i] - (a + b) / 2) * k, 110 + (T.pz[i] - (c + d) / 2) * k];
+  const P = (i) => [160 + (T.px[i] - (a + b) / 2) * k, 110 + (T.pz[i] - (c + d) / 2) * k];
   x.clearRect(0, 0, 320, 220); x.lineJoin = 'round';
   x.beginPath(); for (let i = 0; i <= T.N; i++) { const [u, v] = P(i % T.N); i ? x.lineTo(u, v) : x.moveTo(u, v); }
   x.strokeStyle = 'rgba(42,20,51,.8)'; x.lineWidth = 12; x.stroke();
@@ -401,7 +401,7 @@ function toast(msg, cls = '') { const t = $('toast'); t.textContent = msg; t.cla
 // Mini-carte
 const mini = $('mini'), mctx = mini.getContext('2d');
 let minX, maxX, minZ, maxZ, mScale, trackPath;
-const mp = (x, z) => [170 - (x - (minX + maxX) / 2) * mScale, 170 + (z - (minZ + maxZ) / 2) * mScale];
+const mp = (x, z) => [170 + (x - (minX + maxX) / 2) * mScale, 170 + (z - (minZ + maxZ) / 2) * mScale];
 function buildMinimap() {
   minX = minZ = Infinity; maxX = maxZ = -Infinity;
   for (let i = 0; i < track.N; i++) { minX = Math.min(minX, track.px[i]); maxX = Math.max(maxX, track.px[i]); minZ = Math.min(minZ, track.pz[i]); maxZ = Math.max(maxZ, track.pz[i]); }
@@ -500,7 +500,7 @@ function frame() {
       acc += dt;
       if (mode === 'online') onlineStep(inp);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
-      if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.35; }
+      if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.25 + me.hit; }
       if (me.boosting && !lastBoosting) audio.sfx('boostStart');
       lastBoosting = me.boosting;
       const info = engineInfo(me);
