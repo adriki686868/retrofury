@@ -112,7 +112,11 @@ export function stepCar(c, inp, T, dt = DT) {
   c.slip = Math.abs(vl);
 
   // Le drift recharge la jauge de boost, proportionnellement à la glisse
-  if (c.drifting && vf > 12 && !c.offroad) c.boost = Math.min(1, c.boost + k.driftCharge * Math.min(1, c.slip / 9) * dt);
+  // Le boost vient du dérapage réel (angle entre le nez et la trajectoire), pas de la touche :
+  // drift avec stick neutre (arrière qui décroche à peine) = presque rien ; vraie glisse = jauge qui monte.
+  const slipAng = Math.abs(Math.atan2(vl, Math.max(vf, 0.1)));
+  const slideK = Math.max(0, Math.min(1, (slipAng - 0.14) / 0.35));
+  if (vf > 12 && !c.offroad && slideK > 0) c.boost = Math.min(1, c.boost + k.driftCharge * 1.2 * slideK * dt);
 
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {

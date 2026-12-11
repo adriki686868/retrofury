@@ -39,7 +39,8 @@ export function think(brain, car, T, cars, t) {
   let bend = 0;
   const span = Math.round((25 + vf * 1.4) / T.ds);
   for (let i = 0; i < span; i++) bend = Math.max(bend, Math.abs(T.curv[(car.idx + i) % N]));
-  const vTarget = k.maxSpeed * brain.skill / (1 + bend * 22);
+  // vitesse de passage : dépend de la vitesse max et de la maniabilité de la voiture
+  const vTarget = Math.min(k.maxSpeed * brain.skill, 60 * brain.skill / (1 + bend * 26 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / 60) ** 0.3);
   if (vf < vTarget) inp.throttle = 1;
   else if (vf > vTarget + 5) inp.brake = Math.min(1, (vf - vTarget) / 12);
   inp.boost = car.boost > 0.3 && bend < 0.006 && vf > k.maxSpeed * 0.7;

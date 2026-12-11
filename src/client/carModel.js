@@ -1,4 +1,4 @@
-// Modèle low-poly original de la « Solstice R » (sportive moderne), construit en code.
+// Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 
 const shape = (pts) => {
@@ -18,35 +18,56 @@ function profileGeo(pts, width, bevel) {
   return g;
 }
 
-const BODY = [[-2.2, 0.32], [2.12, 0.32], [2.27, 0.52], [2.1, 0.72], [0.85, 0.9], [-1.55, 0.98], [-2.22, 0.94], [-2.3, 0.6]];
-const CABIN = [[-1.35, 0.9], [0.8, 0.88], [0.02, 1.36], [-0.95, 1.4], [-1.6, 0.98]];
+// Silhouettes originales, une par voiture (profil latéral : [longueur, hauteur]).
+export const SHAPES = {
+  solstice: {
+    body: [[-2.2, 0.32], [2.12, 0.32], [2.27, 0.52], [2.1, 0.72], [0.85, 0.9], [-1.55, 0.98], [-2.22, 0.94], [-2.3, 0.6]],
+    cabin: [[-1.35, 0.9], [0.8, 0.88], [0.02, 1.36], [-0.95, 1.4], [-1.6, 0.98]],
+    width: 1.94, cabinW: 1.5, wheelX: 0.86, wheelZ: 1.38, wing: [1.24, -1.95], stripe: [0.82, 1.3], tailZ: -2.4, lightZ: 2.2, hood: [0.95, 1.3],
+  },
+  tempete: { // GT : long capot, toit bas, arrière fuyant, pas d'aileron
+    body: [[-2.45, 0.32], [2.3, 0.32], [2.45, 0.5], [2.3, 0.7], [0.55, 0.86], [-1.4, 0.94], [-2.4, 0.86], [-2.52, 0.58]],
+    cabin: [[-1.6, 0.9], [0.5, 0.84], [-0.2, 1.26], [-1.0, 1.3], [-2.2, 0.9]],
+    width: 2.0, cabinW: 1.46, wheelX: 0.9, wheelZ: 1.55, wing: null, stripe: [0.8, 1.35], tailZ: -2.6, lightZ: 2.4, hood: [0.75, 1.22],
+  },
+  lynx: { // compacte : courte, habitacle haut, becquet de toit
+    body: [[-1.85, 0.34], [1.9, 0.34], [2.02, 0.56], [1.85, 0.78], [0.95, 0.94], [-1.7, 1.0], [-1.95, 0.9], [-1.98, 0.6]],
+    cabin: [[-1.65, 0.96], [0.95, 0.92], [0.2, 1.5], [-1.45, 1.55], [-1.75, 1.2]],
+    width: 1.86, cabinW: 1.6, wheelX: 0.84, wheelZ: 1.22, wing: [1.6, -1.55, 1.4], stripe: [0.88, 1.35], tailZ: -2.0, lightZ: 1.98, hood: [1.1, 1.38],
+  },
+};
+const shapeOf = (id) => SHAPES[id] || SHAPES.solstice;
 
-let shared = null;
-function sharedGeo() {
-  if (shared) return shared;
+const geoCache = new Map();
+function sharedGeo(id) {
+  if (geoCache.has(id)) return geoCache.get(id);
+  const S = shapeOf(id);
   const wheel = new THREE.CylinderGeometry(0.39, 0.39, 0.34, 12);
   wheel.rotateZ(Math.PI / 2);
   const rim = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 6);
   rim.rotateZ(Math.PI / 2);
   const flame = new THREE.ConeGeometry(0.17, 1.1, 6);
   flame.rotateX(-Math.PI / 2); flame.translate(0, 0, -0.55);
-  shared = {
-    body: profileGeo(BODY, 1.94, 0.09),
-    cabin: profileGeo(CABIN, 1.5, 0.07),
+  const len = S.body[1][0] - S.body[0][0];
+  const G = {
+    body: profileGeo(S.body, S.width, 0.09),
+    cabin: profileGeo(S.cabin, S.cabinW, 0.07),
     wheel, rim, flame,
-    skirt: new THREE.BoxGeometry(1.9, 0.18, 4.3),
-    wing: new THREE.BoxGeometry(1.8, 0.07, 0.42),
+    skirt: new THREE.BoxGeometry(S.width - 0.04, 0.18, len - 0.05),
+    wing: new THREE.BoxGeometry(S.wing && S.wing[2] ? S.wing[2] : 1.8, 0.07, 0.42),
     post: new THREE.BoxGeometry(0.08, 0.26, 0.12),
     light: new THREE.BoxGeometry(0.42, 0.1, 0.06),
-    tail: new THREE.BoxGeometry(1.7, 0.12, 0.06),
+    tail: new THREE.BoxGeometry(S.width - 0.24, 0.12, 0.06),
     diffuser: new THREE.BoxGeometry(1.5, 0.16, 0.3),
     stripe: new THREE.BoxGeometry(0.34, 0.02, 1.6),
   };
-  return shared;
+  geoCache.set(id, G);
+  return G;
 }
 
-export function createCarModel(color, { ghost = false } = {}) {
-  const G = sharedGeo();
+export function createCarModel(color, { ghost = false, id = 'solstice' } = {}) {
+  const S = shapeOf(id);
+  const G = sharedGeo(id);
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -71,15 +92,17 @@ export function createCarModel(color, { ghost = false } = {}) {
   add(G.body, paint, 0, 0, 0);
   add(G.cabin, glass, 0, 0, 0);
   add(G.skirt, dark, 0, 0.32, 0);
-  add(G.stripe, cream, 0, 0.82, 1.3).rotation.x = -0.12;
-  add(G.wing, paint, 0, 1.24, -1.95);
-  add(G.post, dark, 0.6, 1.08, -1.95); add(G.post, dark, -0.6, 1.08, -1.95);
-  add(G.light, head, 0.62, 0.62, 2.2); add(G.light, head, -0.62, 0.62, 2.2);
-  add(G.tail, tail, 0, 0.8, -2.4);
-  add(G.diffuser, dark, 0, 0.36, -2.2);
+  add(G.stripe, cream, 0, S.stripe[0], S.stripe[1]).rotation.x = -0.12;
+  if (S.wing) {
+    add(G.wing, paint, 0, S.wing[0], S.wing[1]);
+    if (!S.wing[2]) { add(G.post, dark, 0.6, S.wing[0] - 0.16, S.wing[1]); add(G.post, dark, -0.6, S.wing[0] - 0.16, S.wing[1]); }
+  }
+  add(G.light, head, 0.62, 0.62, S.lightZ); add(G.light, head, -0.62, 0.62, S.lightZ);
+  add(G.tail, tail, 0, 0.8, S.tailZ);
+  add(G.diffuser, dark, 0, 0.36, S.tailZ + 0.2);
 
   const wheels = [], fronts = [];
-  for (const [x, z] of [[0.86, 1.38], [-0.86, 1.38], [0.86, -1.38], [-0.86, -1.38]]) {
+  for (const [x, z] of [[S.wheelX, S.wheelZ], [-S.wheelX, S.wheelZ], [S.wheelX, -S.wheelZ], [-S.wheelX, -S.wheelZ]]) {
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.39, z);
     root.add(pivot);
@@ -92,9 +115,9 @@ export function createCarModel(color, { ghost = false } = {}) {
   let flames = [];
   if (!ghost) {
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-    flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, -2.3); f.visible = false; root.add(f); return f; });
+    flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  return { root, body, wheels, fronts, flames, tail, paint };
+  return { root, body, wheels, fronts, flames, tail, paint, hood: S.hood };
 }
 
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */

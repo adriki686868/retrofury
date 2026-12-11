@@ -1,6 +1,6 @@
 // Logique de course : grille, compte à rebours, tours, positions, bonus.
 // Indépendant du rendu => sera exécuté par le serveur en multijoueur.
-// Les modes (course, contre-la-montre, et plus tard élimination/endurance) réagissent
+// Les modes (course, contre-la-montre, élimination, et plus tard endurance) réagissent
 // aux mêmes événements : 'lap', 'finish', 'pickup', 'go'.
 import { createCar, stepCar, collideCars, DT, emptyInput } from './physics.js';
 import { pointAt, queryTrack } from './track.js';
@@ -17,13 +17,15 @@ export function createRace(T, mode, entrants) {
     c.idx = queryTrack(T, p.x, p.z).idx;
     Object.assign(c, {
       name: e.name, isAI: !!e.ai, brain: e.ai ? createBrain(e.skill, side * 2.5) : null,
-      lap: 0, lapStart: 0, lapTimes: [], half: false, finished: false, finishTime: 0, prevS: c.s, place: i + 1,
+      lap: 0, lapStart: 0, lapTimes: [], half: false, finished: false, finishTime: 0, prevS: c.s, place: i + 1, out: false, outAt: 0,
     });
     return c;
   });
   return {
     T, mode, cars, t: -COUNTDOWN, frame: 0, events: [],
-    laps: mode === 'race' ? T.def.laps : Infinity,
+    // Élimination : le dernier de chaque tour sort, jusqu'à ce qu'il n'en reste qu'un.
+    laps: mode === 'race' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : Infinity,
+    elimLap: 1,
     pickups: T.def.pickups.map(([f, lat], i) => {
       const p = pointAt(T, f * T.length, lat);
       return { i, x: p.x, z: p.z };
@@ -41,13 +43,14 @@ export function stepRace(R, inputs) {
 
   for (const c of R.cars) {
     let inp = c.isAI ? think(c.brain, c, T, R.cars, R.t) : (inputs.get(c.id) || emptyInput());
+    if (c.out) { c.vx *= 0.9; c.vz *= 0.9; continue; } // éliminée : rangée, hors jeu
     if (!started || c.finished) {
       inp = { ...emptyInput(), steer: c.finished ? inp.steer : 0 };
       if (c.finished && c.isAI) inp.throttle = 0.3;
     }
     stepCar(c, inp, T);
   }
-  collideCars(R.cars);
+  collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : R.cars);
 
   for (const c of R.cars) {
     // Bonus de boost
@@ -66,8 +69,11 @@ export function stepRace(R, inputs) {
     const crossed = c.prevS > L * 0.8 && c.s < L * 0.2;
     const back = c.prevS < L * 0.2 && c.s > L * 0.8;
     c.prevS = c.s;
-    if (back && c.lap > 0) { c.lap--; c.half = true; }
+    // Recul sur la ligne (choc, tête-à-queue) : on retire le tour, et le prochain passage
+    // le rend simplement, sans compter un faux tour éclair.
+    if (back && c.lap > 0 && !c.finished) { c.lap--; c.undo = (c.undo || 0) + 1; }
     if (!crossed || !started || c.finished) continue;
+    if (c.undo) { c.undo--; c.lap++; continue; }
     if (c.lap === 0) { c.lap = 1; c.lapStart = R.t; c.half = false; continue; }
     if (!c.half) continue;
     const time = R.t - c.lapStart;
@@ -75,13 +81,35 @@ export function stepRace(R, inputs) {
     c.lapStart = R.t; c.half = false;
     R.events.push({ type: 'lap', car: c.id, lap: c.lap, time });
     c.lap++;
-    if (c.lap > R.laps) {
+    if (R.mode !== 'elim' && c.lap > R.laps) {
       c.finished = true; c.finishTime = R.t;
       R.events.push({ type: 'finish', car: c.id, time: R.t });
     }
   }
 
-  // Classement : arrivés par temps, puis par progression
-  const prog = (c) => (c.finished ? 1e9 - c.finishTime : (c.lap - (c.s > T.length * 0.8 && c.lap <= 1 && !c.half ? 1 : 0)) * T.length + c.s);
+  if (R.mode === 'elim' && started && !R.over) stepElimination(R);
+
+  // Classement : arrivés par temps, puis par progression ; les éliminés derrière, par ordre de sortie
+  const prog = (c) => (c.out ? -1e9 + c.outAt : c.finished ? 1e9 - c.finishTime : (c.lap - (c.s > T.length * 0.8 && c.lap <= 1 && !c.half ? 1 : 0)) * T.length + c.s);
   [...R.cars].sort((a, b) => prog(b) - prog(a)).forEach((c, i) => { c.place = i + 1; });
+}
+
+// Mode élimination : quand tous les pilotes encore en course sauf un ont bouclé le tour en cours,
+// le dernier est éliminé. Le dernier survivant gagne.
+function stepElimination(R) {
+  const active = R.cars.filter((c) => !c.out);
+  if (active.length <= 1) return;
+  const done = active.filter((c) => c.lap > R.elimLap);
+  if (done.length < active.length - 1) return;
+  const loser = active.find((c) => c.lap <= R.elimLap);
+  if (!loser) { R.elimLap++; return; }
+  loser.out = true; loser.finished = true; loser.outAt = R.t; loser.finishTime = R.t;
+  R.events.push({ type: 'elim', car: loser.id, lap: R.elimLap, left: active.length - 1 });
+  R.elimLap++;
+  if (active.length - 1 === 1) {
+    const w = active.find((c) => c !== loser);
+    w.finished = true; w.finishTime = R.t;
+    R.over = true;
+    R.events.push({ type: 'finish', car: w.id, time: R.t, winner: true });
+  }
 }

@@ -4,29 +4,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
+import { buildCity } from './sceneCity.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
-export function buildWorld(scene, T, quality) {
-  const rand = rng(7);
-  const dense = quality !== 'low';
-  scene.fog = new THREE.Fog(FOG, 220, 1700);
-  scene.background = new THREE.Color(FOG);
-
-  // ---------- Lumière : chaude, rasante, ombres douces ----------
-  const hemi = new THREE.HemisphereLight(0xffd2a8, 0x5a6a3a, 1.35);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb27a, 3.2);
-  sun.position.copy(SUN_DIR).multiplyScalar(200);
-  scene.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight(0x9a7cff, 0.55); // contre-jour violet côté opposé
-  fill.position.set(0.5, 0.6, 0.7);
-  scene.add(fill);
-
-  // ---------- Ciel ----------
+// Ciel en dégradé avec soleil (couleurs par circuit)
+export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
+  const v3 = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(',')})`;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { sunDir: { value: SUN_DIR } },
@@ -35,17 +22,54 @@ export function buildWorld(scene, T, quality) {
       void main(){
         vec3 vP = normalize(vW);
         float h = clamp(vP.y, -0.2, 1.0);
-        vec3 horizon = vec3(1.0, 0.63, 0.45), mid = vec3(0.98, 0.45, 0.52), top = vec3(0.30, 0.20, 0.52);
+        vec3 horizon = ${v3(horizon)}, mid = ${v3(mid)}, top = ${v3(top)};
         vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.15, 0.75, h));
         float s = max(dot(vP, sunDir), 0.0);
-        c += vec3(1.0, 0.75, 0.4) * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s);
-        if (h < 0.0) c = mix(horizon, vec3(0.42,0.28,0.55), clamp(-h*5., 0., 1.));
+        c += ${v3(sunGlow)} * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s);
+        if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
         gl_FragColor = vec4(c, 1.0);
       }`,
   }));
   sky.frustumCulled = false;
-  scene.add(sky);
+  return sky;
+}
+
+/** Construit le décor du circuit dans un groupe (remplaçable quand on change de circuit). */
+export function buildWorld(scene, T, quality) {
+  const root = new THREE.Group();
+  scene.add(root);
+  const w = (T.def.theme === 'city' ? buildCity : buildCoast)(scene, root, T, quality);
+  w.root = root;
+  w.dispose = () => {
+    scene.remove(root);
+    root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
+    });
+    if (w.sun && w.sun.shadow && w.sun.shadow.map) w.sun.shadow.map.dispose();
+  };
+  return w;
+}
+
+function buildCoast(scene, root, T, quality) {
+  const rand = rng(7);
+  const dense = quality !== 'low';
+  scene.fog = new THREE.Fog(FOG, 220, 1700);
+  scene.background = new THREE.Color(FOG);
+
+  // ---------- Lumière : chaude, rasante, ombres douces ----------
+  const hemi = new THREE.HemisphereLight(0xffd2a8, 0x5a6a3a, 1.35);
+  root.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffb27a, 3.2);
+  sun.position.copy(SUN_DIR).multiplyScalar(200);
+  root.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight(0x9a7cff, 0.55); // contre-jour violet côté opposé
+  fill.position.set(0.5, 0.6, 0.7);
+  root.add(fill);
+
+  root.add(makeSky([1.0, 0.63, 0.45], [0.98, 0.45, 0.52], [0.30, 0.20, 0.52], [0.42, 0.28, 0.55]));
 
   // Échelle du décor par rapport au circuit d'origine (scale 0.8) : densités et distances suivent la taille de la carte.
   const W = (T.def.scale || 0.8) / 0.8;
@@ -89,7 +113,7 @@ export function buildWorld(scene, T, quality) {
     g.setIndex(idx); g.computeVertexNormals();
     const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     ground.receiveShadow = true;
-    scene.add(ground);
+    root.add(ground);
   }
 
   // ---------- Mer : vagues low-poly animées dans le shader ----------
@@ -108,12 +132,12 @@ export function buildWorld(scene, T, quality) {
     const sea = new THREE.Mesh(g, m);
     sea.position.set(cx, -0.9, cz);
     sea.receiveShadow = false;
-    scene.add(sea);
+    root.add(sea);
   }
 
   // ---------- Piste ----------
   const road = buildRoad(T);
-  scene.add(road);
+  root.add(road);
 
   // ---------- Décor instancié ----------
   const free = (x, z, margin) => {
@@ -143,7 +167,7 @@ export function buildWorld(scene, T, quality) {
     const c = new THREE.Color();
     spots.forEach((p, i) => { fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
     im.castShadow = shadow && quality !== 'low'; im.receiveShadow = false;
-    scene.add(im);
+    root.add(im);
     return im;
   };
 
@@ -234,14 +258,14 @@ export function buildWorld(scene, T, quality) {
     lamp.position.y = 21.2; g.add(lamp);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.2, 8), new THREE.MeshLambertMaterial({ color: 0x2a1433 })); cap.position.y = 23.5; g.add(cap);
     g.position.set(x, -0.5, z);
-    scene.add(g);
+    root.add(g);
   }
 
   return { sun, seaUniforms, center: [cx, cz] };
 }
 
 // ---------- Piste : asphalte, vibreurs, lignes, barrière, portique de départ ----------
-function buildRoad(T) {
+export function buildRoad(T, theme = {}) {
   const group = new THREE.Group();
   const strip = (latA, latB, y, colorFn, every = 1) => {
     const pos = [], col = [], idx = [];
@@ -290,8 +314,8 @@ function buildRoad(T) {
       const a = i, b = (i + 1) % T.N;
       const A = [T.px[a] + T.rx[a] * lat, T.pz[a] + T.rz[a] * lat], Bp = [T.px[b] + T.rx[b] * lat, T.pz[b] + T.rz[b] * lat];
       const quad = [[A, 0], [Bp, 0], [A, 1], [Bp, 0], [Bp, 1], [A, 1]];
-      c.setHex(Math.floor(i / 3) % 2 ? 0xfff3e0 : 0x2ec4b6);
-      for (const [[x, z], y] of quad) { pos.push(x, y * 0.9, z); col.push(c.r, c.g, c.b); }
+      c.setHex(Math.floor(i / 3) % 2 ? (theme.wallA ?? 0xfff3e0) : (theme.wallB ?? 0x2ec4b6));
+      for (const [[x, z], y] of quad) { pos.push(x, y * (theme.wallH ?? 0.9), z); col.push(c.r, c.g, c.b); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -299,7 +323,8 @@ function buildRoad(T) {
     g.computeVertexNormals();
     return g;
   };
-  const wall = new THREE.Mesh(mergeGeometries([wallG(T.limit + 1.2), wallG(-T.limit - 1.2)]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const wl = theme.wallLat ?? T.limit + 1.2;
+  const wall = new THREE.Mesh(mergeGeometries([wallG(wl), wallG(-wl)]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(wall);
 
   // Ligne de départ en damier + portique

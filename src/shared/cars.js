@@ -29,8 +29,38 @@ export const CARS = {
     gears: 6,
     stats: { vitesse: 4, acceleration: 4, maniabilite: 4, drift: 3 },
   },
+  tempete: {
+    id: 'tempete',
+    name: 'Tempête GT',
+    style: 'Grand tourisme',
+    color: 0x2ec4b6,
+    maxSpeed: 63, accel: 19, brake: 42, reverseMax: 13,
+    turnRate: 1.95, highSpeedTurn: 0.4,
+    grip: 7.6, driftGrip: 1.45, driftTurn: 1.5,
+    driftRecoverMin: 0.4, driftRecoverMax: 2.0, driftMaxAngle: 0.66,
+    driftScrub: 0, driftDrag: 0, driftCharge: 0.58,
+    offroadMax: 0.52, boostMax: 1.28, boostAccel: 20, boostDrain: 0.4,
+    gears: 6,
+    stats: { vitesse: 5, acceleration: 3, maniabilite: 3, drift: 5 },
+  },
+  lynx: {
+    id: 'lynx',
+    name: 'Lynx S',
+    style: 'Compacte nerveuse',
+    color: 0xffc93c,
+    maxSpeed: 57.5, accel: 27, brake: 50, reverseMax: 15,
+    turnRate: 2.45, highSpeedTurn: 0.38,
+    grip: 9.8, driftGrip: 2.0, driftTurn: 1.3,
+    driftRecoverMin: 0.3, driftRecoverMax: 1.5, driftMaxAngle: 0.55,
+    driftScrub: 0, driftDrag: 0, driftCharge: 0.46,
+    offroadMax: 0.6, boostMax: 1.33, boostAccel: 24, boostDrain: 0.45,
+    gears: 5,
+    stats: { vitesse: 3, acceleration: 5, maniabilite: 5, drift: 3 },
+  },
 };
+export const CAR_IDS = Object.keys(CARS);
+export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(color != null ? { color } : {}) });
 
-// Couleurs des adversaires IA (même modèle, livrées différentes pour ce prototype).
+// Couleurs des adversaires IA.
 export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff];
 export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar'];

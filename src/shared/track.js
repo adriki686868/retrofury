@@ -2,6 +2,41 @@
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
 // à pas constant. Toutes les requêtes (position sur la piste, bord, progression) passent ici.
 
+// Tracé « urbain » : une ligne brisée dont chaque angle est arrondi avec un rayon donné
+// (virages serrés à angle droit, épingles), échantillonnée finement pour que la spline reste fidèle.
+function roundedPoly(poly, radii) {
+  const n = poly.length, out = [];
+  const corner = [];
+  for (let i = 0; i < n; i++) {
+    const P = poly[i], A = poly[(i - 1 + n) % n], B = poly[(i + 1) % n];
+    let ax = P[0] - A[0], az = P[1] - A[1], bx = B[0] - P[0], bz = B[1] - P[1];
+    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+    ax /= la; az /= la; bx /= lb; bz /= lb;
+    const turn = Math.atan2(ax * bz - az * bx, ax * bx + az * bz); // angle signé du virage
+    const r = Array.isArray(radii) ? radii[i] : radii;
+    const d = Math.min(r * Math.tan(Math.abs(turn) / 2), la * 0.45, lb * 0.45); // recul du point de tangence
+    corner.push({ P, ax, az, bx, bz, turn, d });
+  }
+  for (let i = 0; i < n; i++) {
+    const c = corner[i], nx = corner[(i + 1) % n];
+    // arc du virage i : de P - a*d à P + b*d
+    const steps = Math.max(2, Math.ceil(Math.abs(c.turn) / 0.12));
+    const sx = c.P[0] - c.ax * c.d, sz = c.P[1] - c.az * c.d;
+    const ex = c.P[0] + c.bx * c.d, ez = c.P[1] + c.bz * c.d;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      // courbe de Bézier quadratique (sx,sz) -> P -> (ex,ez) : tangente aux deux droites
+      const u = 1 - t;
+      out.push([u * u * sx + 2 * u * t * c.P[0] + t * t * ex, u * u * sz + 2 * u * t * c.P[1] + t * t * ez]);
+    }
+    // ligne droite jusqu'au virage suivant
+    const fx = nx.P[0] - nx.ax * nx.d, fz = nx.P[1] - nx.az * nx.d;
+    const L = Math.hypot(fx - ex, fz - ez), m = Math.floor(L / 10);
+    for (let k = 1; k < m; k++) out.push([ex + (fx - ex) * (k / m), ez + (fz - ez) * (k / m)]);
+  }
+  return out;
+}
+
 export const TRACKS = {
   corniche: {
     id: 'corniche',
@@ -21,8 +56,26 @@ export const TRACKS = {
     // Bonus de boost : position en fraction du tour, décalage latéral en m.
     pickups: [[0.12, -4], [0.12, 4], [0.37, 0], [0.55, -5], [0.55, 5], [0.8, 0]],
     seaSide: -1, // côté de la mer par rapport au centre (pour le décor)
+    theme: 'coast',
+  },
+  neon: {
+    id: 'neon',
+    name: 'Boulevard Néon',
+    region: 'Port-Lumière',
+    width: 18,
+    grassWidth: 2.5,    // trottoir (ralentit) puis mur
+    edge: 'wall',
+    laps: 3,
+    scale: 1,
+    theme: 'city',
+    // Blocs d'immeubles : angles droits, une chicane et une épingle. Rayon de chaque virage (m).
+    points: roundedPoly(
+      [[0, 0], [420, 0], [420, 180], [260, 180], [260, 320], [480, 320], [480, 480], [-120, 480], [-120, 300], [60, 300], [60, 150], [-120, 150], [-120, 0]],
+      [26, 22, 18, 18, 22, 22, 26, 22, 16, 16, 18, 22, 26].map((r) => r * 1.55)),
+    pickups: [[0.06, -4], [0.06, 4], [0.3, 0], [0.52, -4], [0.52, 4], [0.78, 0]],
   },
 };
+export const TRACK_IDS = Object.keys(TRACKS);
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
