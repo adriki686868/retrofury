@@ -4,6 +4,10 @@ import { writeFileSync } from 'node:fs';
 import { buildTrack, roundedPoly } from '../src/shared/track.js';
 import { CARS, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
+import { SHAPES } from './shapes.mjs';
+import { COUNTRY_LIST } from '../src/shared/tour.js';
+// Difficulté 0..1 : monte pays après pays, et le dernier circuit de chaque pays est le plus dur
+const diff = (ci, name) => Math.min(1, ci / 19 + (COUNTRY_LIST[ci][3].findIndex(([n]) => n === name) === 3 ? 0.15 : 0));
 
 // [index du pays dans le Tour (0..19), nom, style] ; style : coast, fast, city, snow, ice
 const SPECS = [
@@ -16,7 +20,7 @@ const SPECS = [
   [6, 'Delta du Nil', 'coast'], [6, 'Dunes du Sinaï', 'fast'], [6, 'Bazar du Caire', 'city'],
   [7, 'Allée des Baobabs', 'fast'], [7, 'Forêt des Lémuriens', 'coast'], [7, 'Tsingy de Pierre', 'city'], [7, 'Plages de Nosy Be', 'coast'],
   [8, 'Cap des Tempêtes', 'coast'], [8, 'Piste du Safari', 'fast'], [8, 'Montagne de la Table', 'coast'], [8, 'Route des Vins', 'fast'],
-  [9, 'Copacabana', 'coast'], [9, 'Fleuve Amazone', 'coast'], [9, 'Chutes d\'Iguaçu', 'coast'],
+  [9, 'Copacabana', 'coast'], [9, 'Chutes d\'Iguaçu', 'coast'], [9, 'Christ du Corcovado', 'coast'],
   [10, 'Pampa Infinie', 'fast'], [10, 'Tango de Buenos Aires', 'city'], [10, 'Patagonie', 'snow'], [10, 'Glaciers du Sud', 'ice'],
   [11, 'Día de los Muertos', 'city'], [11, 'Cité Maya', 'coast'], [11, 'Lagon de Cancún', 'coast'], [11, 'Volcan de Feu', 'fast'],
   [12, 'Rocheuses', 'snow'], [12, 'Chutes du Niagara', 'coast'], [12, 'Vieux-Québec', 'city'], [12, 'Toundra Polaire', 'ice'],
@@ -33,43 +37,9 @@ const slug = (s) => 'w_' + s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// Boucle fluide : points de contrôle autour d'un centre, rayon bruité (plus de points et plus de bruit = plus technique)
-function loopPoints(r, d, style) {
-  const fast = style === 'fast';
-  const K = Math.round(fast ? lerp(7, 10, d) : lerp(9, 15, d)) + Math.floor(r() * 2);
-  const noise = fast ? lerp(0.12, 0.22, d) : lerp(0.2, 0.36, d);
-  const ax = 1 + r() * 0.6, rot = r() * Math.PI;
-  const pts = [];
-  for (let i = 0; i < K; i++) {
-    const a = (i / K) * Math.PI * 2 + (r() - 0.5) * (Math.PI / K) * 0.6;
-    const rad = 200 * (1 + (r() * 2 - 1) * noise) * (i % 2 && !fast ? 1 - noise * 0.6 * r() : 1);
-    const x = Math.cos(a) * rad * ax, z = Math.sin(a) * rad;
-    pts.push([x * Math.cos(rot) - z * Math.sin(rot), x * Math.sin(rot) + z * Math.cos(rot)]);
-  }
-  return pts;
-}
-// Ville : rectangle entaillé de rues (plus d'entailles et virages plus serrés avec la difficulté)
-function cityPoints(r, d) {
-  const W = 420 + r() * 160, H = 300 + r() * 120;
-  const sides = [[[0, 0], [W, 0]], [[W, 0], [W, H]], [[W, H], [0, H]], [[0, H], [0, 0]]];
-  const pts = [];
-  const pNotch = lerp(0.35, 0.85, d);
-  for (const [[ax, az], [bx, bz]] of sides) {
-    pts.push([ax, az]);
-    if (r() < pNotch) {
-      const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux; // normale vers l'intérieur (sens horaire écran)
-      const span = Math.min(L, 400) * (0.26 + r() * 0.1), depth = (ux ? H : W) * (0.26 + r() * 0.1);
-      const s0 = L * 0.3 + r() * (L * 0.4 - span);
-      const p = (s, dd) => [ax + ux * s + nx * dd, az + uz * s + nz * dd];
-      pts.push(p(s0, 0), p(s0, depth), p(s0 + span, depth), p(s0 + span, 0));
-    }
-  }
-  const rad = lerp(58, 34, d);
-  return roundedPoly(pts, pts.map(() => rad * (0.85 + r() * 0.3)));
-}
-
-function makeDef(spec, seed) {
-  const [ci, name, style] = spec, d = ci / 19, r = rng(seed);
+const perim = (P) => P.reduce((a, p, i) => a + Math.hypot(P[(i + 1) % P.length][0] - p[0], P[(i + 1) % P.length][1] - p[1]), 0);
+function makeDef(spec, tryN) {
+  const [ci, name, style] = spec, d = diff(ci, name), r = rng(ci * 101 + name.length);
   const city = style === 'city', snowy = style === 'snow' || style === 'ice';
   const def = {
     id: slug(name), name, region: COUNTRY[ci], tourOnly: true, world: true,
@@ -81,20 +51,26 @@ function makeDef(spec, seed) {
   };
   if (snowy) def.surface = 'snow';
   if (def.theme === 'coast') def.seaSide = r() < 0.5 ? -1 : 1;
-  let pts = city ? cityPoints(r, d) : loopPoints(r, d, style);
-  // échelle pour une longueur de tour cible
-  const target = { fast: 3600, coast: lerp(2700, 3000, d), city: lerp(2300, 2600, d), snow: 2500, ice: 2500 }[style];
-  const L0 = buildTrack({ ...def, points: pts, scale: 1 }).length;
-  const k = target / L0;
-  def.points = pts.map(([x, z]) => [Math.round(x * k * 10) / 10, Math.round(z * k * 10) / 10]);
+  const S = SHAPES[name]; if (!S) throw new Error('forme manquante ' + name);
+  const target = { fast: 3600, coast: lerp(2700, 3000, d), city: lerp(2300, 2600, d), snow: 2600, ice: 2600 }[style] * (1 + 0.15 * (tryN >> 2));
+  const rad = { fast: lerp(110, 60, d), coast: lerp(60, 28, d), city: lerp(42, 20, d), snow: lerp(55, 28, d), ice: lerp(55, 28, d) }[style] * (1 + 0.3 * (tryN & 3));
+  let k = target / perim(S);
+  for (let it = 0; it < 3; it++) {
+    const L = buildTrack({ ...def, points: roundedPoly(S.map(([x, y]) => [x * k, y * k]), rad), scale: 1 }).length;
+    k *= target / L;
+  }
+  def.points = roundedPoly(S.map(([x, y]) => [x * k, y * k]), rad).map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
   def.scale = 1;
   return def;
 }
-
+function smooth(P, n) {
+  for (let k = 0; k < n; k++) P = P.map((p, i) => { const a = P[(i - 1 + P.length) % P.length], b = P[(i + 1) % P.length]; return [Math.round((a[0] + 2 * p[0] + b[0]) * 2.5) / 10, Math.round((a[1] + 2 * p[1] + b[1]) * 2.5) / 10]; });
+  return P;
+}
 function geomOk(def, d) {
   const T = buildTrack(def);
   let maxC = 0; for (let i = 0; i < T.N; i++) maxC = Math.max(maxC, Math.abs(T.curv[i]));
-  const minR = 1 / maxC, needR = def.edge === 'wall' ? 15 : lerp(24, 15, d);
+  const minR = 1 / maxC, needR = def.edge === 'wall' ? 15 : lerp(20, 14, d);
   if (minR < needR) return { ok: false, why: 'rayon ' + minR.toFixed(1) };
   const clear = def.width + 2 * def.grassWidth + 8, gap = Math.ceil(80 / T.ds);
   for (let i = 0; i < T.N; i += 3) for (let j = i + gap; j < T.N - (gap - i > 0 ? gap - i : 0); j += 3) {
@@ -119,22 +95,26 @@ function simOk(def) {
 
 const out = {}, ref = {}, maps = {};
 for (const spec of SPECS) {
-  const d = spec[0] / 19;
-  let res = null;
-  for (let seed = 1; seed < 400 && !res; seed++) {
-    const def = makeDef(spec, seed * 7919 + spec[1].length * 31 + spec[0]);
-    const g = geomOk(def, d);
-    if (!g.ok) continue;
+  const d = diff(spec[0], spec[1]);
+  let res = null, why = '';
+  for (let seed = 0; seed < 16 && !res; seed++) {
+    const def0 = makeDef(spec, seed);
+    let def = def0, g = geomOk(def, d);
+    // virages trop serrés : on adoucit le tracé (lissage) tant que la forme reste lisible
+    for (let pass = 0; !g.ok && g.why.startsWith('rayon') && pass < 30; pass++) {
+      def = { ...def, points: smooth(def.points, 6) }; g = geomOk(def, d);
+    }
+    if (!g.ok) { why = g.why; continue; }
     if (def.theme === 'snow' && spec[2] === 'ice') {
       const n = 1 + Math.floor(d * 2);
       def.ice = [];
       for (let k = 0; k < n; k++) { const i = Math.floor(g.T.N * (0.25 + k * 0.35)); def.ice.push([Math.round(g.T.px[i]), Math.round(g.T.pz[i]), 70 + 15 * k]); }
     }
     const s = simOk(def);
-    if (!s.ok) continue;
+    if (!s.ok) { why = `sim hors ${s.off} murs ${s.walls}`; continue; }
     res = { def, s, g, seed };
   }
-  if (!res) { console.log('ÉCHEC', spec[1]); continue; }
+  if (!res) { console.log('ÉCHEC', spec[1], why); continue; }
   out[res.def.id] = res.def; ref[res.def.id] = +res.s.best.toFixed(1); maps[spec[1]] = res.def.id;
   console.log(spec[0], spec[1].padEnd(28), res.def.id.padEnd(30), 'L', res.s.len.toFixed(0), 'Rmin', res.g.minR.toFixed(1), 'tour', res.s.best.toFixed(1), 'hors', res.s.off, 'murs', res.s.walls, 'essai', res.seed);
 }
