@@ -3,6 +3,7 @@
   "name": "retrofury",
   "main": "server/cloudflare-worker.js",
   "compatibility_date": "2025-11-01",
+  "workers_dev": true,
   "assets": { "directory": ".", "binding": "ASSETS" },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
