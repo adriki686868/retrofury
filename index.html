@@ -75,6 +75,7 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .field{font:700 17px "Chakra Petch",sans-serif;background:rgba(255,243,224,.12);color:var(--cream);border:2px solid rgba(255,243,224,.35);border-radius:12px;min-height:46px;padding:8px 12px;width:220px}
 .field:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .wform.hidden,#wChoice.hidden{display:none}#lb{z-index:6}#welcome{z-index:7}
+.wform .chk{display:flex;align-items:center;gap:8px;cursor:pointer}.wform .chk input{width:20px;height:20px;accent-color:var(--cor)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .acct{margin:14px 0 0;font-size:14px;opacity:.9;text-align:center}.acct button{display:inline;width:auto;min-height:0;padding:4px 10px;margin-left:8px;font-size:13px}
 .wform label{display:block;margin:10px 0;font-size:14px}.wform .field{display:block;width:100%;margin-top:4px}.wform .btns{margin-top:16px}
@@ -224,6 +225,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <h2>Connexion</h2>
     <label>Pseudo ou e-mail<input class="field" id="wLoginId" autocomplete="username" maxlength="200" required></label>
     <label>Mot de passe<input class="field" id="wLoginPw" type="password" autocomplete="current-password" maxlength="72" required></label>
+    <label class="chk"><input type="checkbox" id="wLoginKeep" checked> Rester connecté</label>
     <div class="btns"><button class="primary" type="submit">Se connecter</button><button type="button" class="backBtn" data-act="wBack">Retour</button></div>
   </form>
   <form id="wRegForm" class="wform hidden" autocomplete="on">
@@ -231,6 +233,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <label>Pseudo (3 à 16 caractères)<input class="field" id="wRegName" autocomplete="nickname" maxlength="16" pattern="[A-Za-z0-9_\-]{3,16}" required></label>
     <label>E-mail <small>(facultatif, pour te connecter avec)</small><input class="field" id="wRegEmail" type="email" autocomplete="email" maxlength="200"></label>
     <label>Mot de passe (8 caractères minimum)<input class="field" id="wRegPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <label class="chk"><input type="checkbox" id="wRegKeep" checked> Rester connecté</label>
     <div class="btns"><button class="primary" type="submit">Créer mon compte</button><button type="button" class="backBtn" data-act="wBack">Retour</button></div>
   </form>
   <p class="err" id="wErr" role="alert"></p>

@@ -2,7 +2,10 @@
 import * as prof from './profile.js';
 
 const TOKEN_KEY = 'retrofury.token';
-let token = (() => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } })();
+// « Rester connecté » : jeton gardé dans le navigateur ; sinon seulement jusqu'à la fermeture de l'onglet.
+let token = (() => { try { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } })();
+let remember = true;
+export const setRemember = (v) => { remember = !!v; };
 export const account = { user: null }; // { id, name, email, google }
 
 export async function api(method, path, body) {
@@ -18,7 +21,10 @@ export async function api(method, path, body) {
     return r.ok ? j : { err: j.err || `Serveur indisponible (${r.status})` };
   } catch { return { err: 'Serveur injoignable. Vérifie ta connexion.' }; }
 }
-const setToken = (t) => { token = t; try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+const setToken = (t) => {
+  token = t;
+  try { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY); if (t) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t); } catch {}
+};
 
 // Profil : envoyé au serveur (fusion « meilleur des deux ») peu après chaque changement.
 let pushTimer = null;

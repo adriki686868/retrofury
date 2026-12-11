@@ -1164,10 +1164,12 @@ async function afterSignIn(r) {
 }
 $('wLoginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('wErr').textContent = 'Connexion…';
+  Acc.setRemember($('wLoginKeep').checked);
   afterSignIn(await Acc.login($('wLoginId').value, $('wLoginPw').value));
 });
 $('wRegForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('wErr').textContent = 'Création du compte…';
+  Acc.setRemember($('wRegKeep').checked);
   afterSignIn(await Acc.register($('wRegName').value, $('wRegEmail').value, $('wRegPw').value));
 });
 function renderAcct() {
