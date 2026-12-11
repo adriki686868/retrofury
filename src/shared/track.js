@@ -68,10 +68,10 @@ export const TRACKS = {
     laps: 3,
     scale: 1,
     theme: 'city',
-    // Blocs d'immeubles : angles droits, une chicane et une épingle. Rayon de chaque virage (m).
+    // Autour des blocs d'immeubles : une chicane et une épingle. Rayon de chaque virage (m) : courbes larges ou plus serrées, jamais des angles.
     points: roundedPoly(
       [[0, 0], [420, 0], [420, 180], [260, 180], [260, 320], [480, 320], [480, 480], [-120, 480], [-120, 300], [60, 300], [60, 150], [-120, 150], [-120, 0]],
-      [26, 22, 18, 18, 22, 22, 26, 22, 16, 16, 18, 22, 26].map((r) => r * 1.55)),
+      [0, 60, 50, 45, 55, 60, 65, 55, 40, 40, 45, 55, 65]),
     pickups: [[0.06, -4], [0.06, 4], [0.3, 0], [0.52, -4], [0.52, 4], [0.78, 0]],
   },
 };

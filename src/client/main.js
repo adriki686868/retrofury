@@ -240,7 +240,7 @@ function renderGarage() {
   $('carName').innerHTML = $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style}</small>`;
   $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region}</small>`;
   const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
-  $('trkInfo').textContent = `${T.edge === 'wall' ? 'Ville, murs, virages à angle droit et épingle' : 'Bord de mer, grandes courbes, herbe qui ralentit'} · ${len.toFixed(1)} km`;
+  $('trkInfo').textContent = `${T.edge === 'wall' ? 'Ville, murs, courbes plus ou moins serrées et épingle' : 'Bord de mer, grandes courbes, herbe qui ralentit'} · ${len.toFixed(1)} km`;
   const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre' };
   $('stMode').textContent = MODES[pendingMode] || '';
   $('scSum').textContent = `${MODES[pendingMode] || ''} · ${T.name}`;
