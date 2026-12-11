@@ -139,8 +139,24 @@ export class NetClient {
     const f = Math.max(0, Math.min(1, (t - A.t) / (B.t - A.t)));
     const a = A.s, c = B.s, out = c.slice();
     out[1] = a[1] + (c[1] - a[1]) * f; out[2] = a[2] + (c[2] - a[2]) * f;
+    out[4] = a[4] + (c[4] - a[4]) * f; out[5] = a[5] + (c[5] - a[5]) * f;
     let dh = c[3] - a[3]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     out[3] = a[3] + dh * f;
+    out.yaw = dh / Math.max(DT, B.t - A.t);
+    return out;
+  }
+
+  /** Autre voiture projetée au présent (là où elle est par rapport à ma voiture prédite) :
+   *  on part de l'état interpolé (lisse) et on prolonge son mouvement du retard d'affichage + du ping.
+   *  Les chocs touchent donc la voiture là où on la voit, au lieu d'une position vieille de 100-200 ms. */
+  sampleNow(id) {
+    const out = this.sample(id);
+    if (!out) return null;
+    const lead = Math.min(0.3, this.delay + this.rtt);
+    // trajectoire en arc (la voiture qui tourne continue de tourner) : pas de raccourci dans les virages
+    const ang = Math.max(-0.6, Math.min(0.6, (out.yaw || 0) * lead)), m = -ang / 2;
+    const vx = out[4] * Math.cos(m) - out[5] * Math.sin(m), vz = out[4] * Math.sin(m) + out[5] * Math.cos(m);
+    out[1] += vx * lead; out[2] += vz * lead; out[3] += ang;
     return out;
   }
 }

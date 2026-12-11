@@ -834,6 +834,7 @@ function menuPad(dt) {
   const panel = ['welcome', 'lvl', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
+  if (panel.id === 'lb' && (m.prevTab || m.nextTab)) { lbStep(m.nextTab ? 1 : -1); return; }
   if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down) nextResPage(); return; }
   const items = [...panel.querySelectorAll('button, select, input')].filter((el) => el.offsetParent !== null && !el.disabled);
   let i = items.indexOf(document.activeElement);
@@ -875,7 +876,7 @@ function onlineStep(inp) {
       if (s) { c.lap = s[9]; c.place = s[10]; c.finished = !!(s[8] & 8); c.lapStart = s[14]; c.pickupList = s[15]; if (s[8] & 64) { c.out = true; spectating = true; } }
       continue;
     }
-    const s = net.sample(c.id);
+    const s = net.sampleNow(c.id);
     if (!s) continue;
     applyState(c, s);
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
@@ -1196,7 +1197,7 @@ Acc.restore().then((ok) => {
 setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, showResults, showPlace };
+if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -1286,6 +1287,9 @@ function renderStats() {
 
 // ---- Classements (depuis l'écran de fin) ----
 let lbTab = 'me', lbData = null;
+const LB_TABS = ['me', 'friends', 'daily'];
+function lbStep(d) { if (!$('lb').classList.contains('show')) return false; lbTab = LB_TABS[(LB_TABS.indexOf(lbTab) + d + 3) % 3]; drawLeaderboard(); return true; }
+window.addEventListener('keydown', (e) => { if (!$('lb').classList.contains('show')) return; if (e.code === 'KeyQ' || e.code === 'KeyA') lbStep(-1); if (e.code === 'KeyE') lbStep(1); });
 async function openLeaderboard() {
   $('lb').classList.add('show'); updateBackFab();
   const T = R && R.T.def;

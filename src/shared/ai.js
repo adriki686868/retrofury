@@ -14,18 +14,30 @@ export function think(brain, car, T, cars, t) {
   const N = T.N;
   const vf = Math.max(0, car.vx * Math.sin(car.h) + car.vz * Math.cos(car.h));
 
-  // Éviter la voiture juste devant en changeant de trajectoire
+  // Trafic : doubler par le côté le plus libre, garder ses distances sur les côtés,
+  // et lever le pied si on ne peut pas passer (au lieu de percuter).
   brain.laneTarget = brain.lane + Math.sin(t * 0.3 + brain.wobble) * 1.5;
+  const gap = 10 + vf * 0.45; // distance de détection devant (m)
+  let capV = Infinity;
   for (const o of cars) {
-    if (o === car) continue;
+    if (o === car || o.out) continue;
     let ds = o.s - car.s;
-    if (ds < -T.length / 2) ds += T.length;
-    if (ds > 0 && ds < 14 && Math.abs(o.lat - car.lat) < 3.2) {
-      brain.laneTarget = o.lat > 0 ? o.lat - 4 : o.lat + 4;
+    if (ds < -T.length / 2) ds += T.length; else if (ds > T.length / 2) ds -= T.length;
+    const dl = o.lat - car.lat;
+    const ovf = Math.max(0, o.vx * Math.sin(car.h) + o.vz * Math.cos(car.h));
+    if (ds > 0 && ds < gap && Math.abs(dl) < 3) {
+      // côté le plus libre (en tenant compte des bords)
+      const left = o.lat - 3.4, right = o.lat + 3.4;
+      const roomL = left > -T.half + 1.5, roomR = right < T.half - 1.5;
+      const goL = roomL && (!roomR || Math.abs(left - car.lat) <= Math.abs(right - car.lat));
+      brain.laneTarget = goL ? left : roomR ? right : car.lat;
+      // trop près et plus rapide que lui : on règle sa vitesse sur la sienne
+      if (ds < 7 + vf * 0.15 && vf > ovf) capV = Math.min(capV, ovf + ds * 0.35);
+    } else if (Math.abs(ds) < 5.5 && Math.abs(dl) < 2.6) {
+      // voiture à côté : on s'écarte au lieu de frotter
+      brain.laneTarget = car.lat + (dl > 0 ? -1 : 1) * (2.8 - Math.abs(dl)) * 1.6;
     }
   }
-  brain.laneTarget = Math.max(-T.half + 2, Math.min(T.half - 2, brain.laneTarget));
-
   // Point visé devant
   const look = 9 + vf * 0.55;
   const j = (car.idx + Math.round(look / T.ds)) % N;
@@ -44,8 +56,10 @@ export function think(brain, car, T, cars, t) {
   const base = 60 * (k.speedMul || 1); // circuits rapides : la référence de vitesse suit le multiplicateur
   const vTarget = Math.min(k.maxSpeed * brain.skill, base * brain.skill / (1 + bend * 26 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / base) ** 0.3);
   const vT = vTarget * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
-  if (vf < vT) inp.throttle = 1;
-  else if (vf > vT + 5) inp.brake = Math.min(1, (vf - vT) / 12);
+  const vT2 = Math.min(vT, capV);
+  if (vf < vT2) inp.throttle = 1;
+  else if (capV < vT && vf > capV + 1.5) inp.brake = Math.min(1, (vf - capV) / 8);
+  else if (vf > vT + 5 && capV === Infinity) inp.brake = Math.min(1, (vf - vT) / 12);
   inp.boost = car.boost > 0.3 && bend < 0.006 && vf > k.maxSpeed * 0.7;
   return inp;
 }

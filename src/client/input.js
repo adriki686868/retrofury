@@ -142,11 +142,11 @@ export function clearPresses() { pressed.clear(); }
 // Navigation des menus à la manette : croix ou stick, A valider, B retour (fixes, non reconfigurables).
 let menuPrev = {}, menuHold = 0;
 export function readMenuPad(dt) {
-  const out = { up: false, down: false, ok: false, back: false };
+  const out = { up: false, down: false, ok: false, back: false, prevTab: false, nextTab: false };
   if (!pad || capture) { menuPrev = { ok: true, back: true }; return out; }
   const b = (i) => (padNow[i] || 0) > 0.5;
   const ay = pad.axes[1] || 0;
-  const cur = { up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, ok: b(0), back: b(1) };
+  const cur = { up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, ok: b(0), back: b(1), prevTab: b(4) || b(6), nextTab: b(5) || b(7) }; // L1/L2 et R1/R2 : onglets
   menuHold = cur.up || cur.down ? menuHold + dt : 0;
   const repeat = menuHold > 0.4;
   for (const k in cur) out[k] = cur[k] && (!menuPrev[k] || (repeat && (k === 'up' || k === 'down') && (menuHold % 0.15) < dt));
