@@ -1246,7 +1246,7 @@ Acc.restore().then((ok) => {
 setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace };
+if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace, loadTrack, startRace };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {

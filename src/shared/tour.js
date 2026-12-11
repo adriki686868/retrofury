@@ -1,3 +1,4 @@
+import { WORLD_REF, WORLD_MAPS } from './worldTracks.js';
 // Tour du monde : régions, épreuves par mode, étoiles, et voitures exclusives gagnées par mode.
 export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat' };
 
@@ -5,7 +6,7 @@ export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la
 export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
-export const REF = { autobahn: 64.5, autobahn_inv: 64.5, corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2, oktoberfest: 52.3, oktoberfest_inv: 52.3, pyramides: 46.3, pyramides_inv: 46.3, carnaval: 53.3, carnaval_inv: 53.3, fjord: 83.0, fjord_inv: 83.0 };
+export const REF = { autobahn: 64.5, autobahn_inv: 64.5, corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2, oktoberfest: 52.3, oktoberfest_inv: 52.3, pyramides: 46.3, pyramides_inv: 46.3, carnaval: 53.3, carnaval_inv: 53.3, fjord: 83.0, fjord_inv: 83.0, ...WORLD_REF };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;
@@ -38,7 +39,8 @@ export const COUNTRY_LIST = [
   ['final', 'US', 'États-Unis', [['Route 66', 'autobahn'], ['Las Vegas Strip', 'neon'], ['Golden Gate', 'corniche'], ['Manhattan', 'neon_inv']]],
 ];
 export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) => {
-  const maps = list.map(([name, track]) => ({ name, track, temp: !REAL_MAPS.has(name) }));
+  // Chaque circuit a son tracé propre (WORLD_MAPS : générés, de plus en plus techniques au fil du Tour)
+  const maps = list.map(([name, track]) => ({ name, track: WORLD_MAPS[name] || track, temp: !REAL_MAPS.has(name) && !WORLD_MAPS[name] }));
   const laps = i < 6 ? 2 : 3;
   return {
     id, country, countryName, name: countryName, maps,

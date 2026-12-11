@@ -1,10 +1,11 @@
+import { WORLD_TRACKS } from './worldTracks.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
 // à pas constant. Toutes les requêtes (position sur la piste, bord, progression) passent ici.
 
 // Tracé « urbain » : une ligne brisée dont chaque angle est arrondi avec un rayon donné
 // (virages serrés à angle droit, épingles), échantillonnée finement pour que la spline reste fidèle.
-function roundedPoly(poly, radii) {
+export function roundedPoly(poly, radii) {
   const n = poly.length, out = [];
   const corner = [];
   for (let i = 0; i < n; i++) {
@@ -171,6 +172,8 @@ for (const id of Object.keys(TRACKS)) {
     pickups: d.pickups.map(([f, lat]) => [(1 - f) % 1, -lat]),
   };
 }
+// Circuits du Tour du monde générés (tools/gentracks.mjs), réservés au Tour
+Object.assign(TRACKS, WORLD_TRACKS);
 export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly);
 
 function catmull(p0, p1, p2, p3, t) {
