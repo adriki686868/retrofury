@@ -181,6 +181,33 @@ function catmull(p0, p1, p2, p3, t) {
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
+// Relief : profil de hauteur périodique le long du tour (somme de sinusoïdes, graine = id du circuit),
+// toujours >= 0 (la ligne de départ reste au niveau du décor), pente maximale bornée selon le thème.
+const RELIEF = { coast: [22, 0.075], snow: [26, 0.085], city: [7, 0.045] };
+function elevation(def, N, ds) {
+  const py = new Float32Array(N), slope = new Float32Array(N);
+  if (def.flat) return { py, slope };
+  let seed = 7; for (const ch of def.base || def.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const [amp, maxSlope] = RELIEF[def.theme] || RELIEF.coast;
+  const waves = [1, 2, 3, 5].map((k) => [k, (0.4 + rnd()) / k, rnd() * Math.PI * 2]);
+  for (let i = 0; i < N; i++) {
+    const u = (i / N) * Math.PI * 2;
+    let h = 0; for (const [k, a, ph] of waves) h += a * Math.sin(k * u + ph);
+    py[i] = h;
+  }
+  // départ à plat : on écrase le relief autour de la ligne
+  const flatN = Math.round(60 / ds);
+  for (let i = -flatN * 2; i <= flatN * 2; i++) { const j = (i + N) % N, t = Math.max(0, (Math.abs(i) - flatN) / flatN); py[j] = py[j] * Math.min(1, t) + py[0] * (1 - Math.min(1, t)); }
+  let mn = Infinity, mx = -Infinity; for (const h of py) { mn = Math.min(mn, h); mx = Math.max(mx, h); }
+  let k = amp / Math.max(1e-6, mx - mn);
+  let ms = 0; for (let i = 0; i < N; i++) ms = Math.max(ms, Math.abs(py[(i + 1) % N] - py[i]) * k / ds);
+  if (ms > maxSlope) k *= maxSlope / ms;
+  for (let i = 0; i < N; i++) py[i] = (py[i] - mn) * k;
+  for (let i = 0; i < N; i++) { slope[i] = (py[(i + 1) % N] - py[(i - 1 + N) % N]) / (2 * ds); }
+  return { py, slope };
+}
+
 export function buildTrack(def, step = 2) {
   const sc = def.scale || 1;
   const P = def.points.map(([x, z]) => [x * sc, z * sc]), n = P.length;
@@ -235,8 +262,9 @@ export function buildTrack(def, step = 2) {
     const n = Math.round(half / ds);
     for (let k = -n; k <= n; k++) surf[(best + k + N) % N] = 1;
   }
+  const { py, slope } = elevation(def, N, ds);
   return {
-    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv, surf,
+    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };

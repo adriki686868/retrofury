@@ -29,7 +29,7 @@ export function buildSnow(scene, root, T, quality) {
 
   // Sol enneigé
   {
-    const g = new THREE.PlaneGeometry(3400, 3400, 1, 1); g.rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(3400, 3400, 240, 240); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xeef3ff }));
     m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
   }

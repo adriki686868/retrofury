@@ -18,8 +18,8 @@ export function createSkids(scene, max = 900) {
       if (!prev) return;
       const [px, pz] = prev;
       if ((x - px) ** 2 + (z - pz) ** 2 < 0.25) { last.set(key, prev); return; }
-      const w = 0.17, ox = hz * w, oz = -hx * w, y = 0.08;
-      const q = [px - ox, y, pz - oz, px + ox, y, pz + oz, x - ox, y, z - oz, px + ox, y, pz + oz, x + ox, y, z + oz, x - ox, y, z - oz];
+      const w = 0.17, ox = hz * w, oz = -hx * w, ha = this.heightAt ? this.heightAt(px, pz) : 0, hb = this.heightAt ? this.heightAt(x, z) : 0, ya = 0.08 + ha, yb = 0.08 + hb;
+      const q = [px - ox, ya, pz - oz, px + ox, ya, pz + oz, x - ox, yb, z - oz, px + ox, ya, pz + oz, x + ox, yb, z + oz, x - ox, yb, z - oz];
       pos.set(q, head * 18);
       head = (head + 1) % max;
       g.attributes.position.needsUpdate = true;

@@ -91,6 +91,8 @@ export function stepCar(c, inp, T, dt = DT) {
   const sf2 = T.surf ? T.surf[q.idx] : 0;
   c.ice = !c.offroad && sf2 === 1;  // glace vive : on dérape
   c.snow = sf2 === 2 || (c.offroad && T.def.edge === 'snow'); // neige : adhérence réduite
+  // Relief : la pente freine en montée et pousse en descente (gravité arcade, le long du tracé)
+  if (T.slope) { const ga = -5.4 * T.slope[q.idx] * dt; c.vx += T.tx[q.idx] * ga; c.vz += T.tz[q.idx] * ga; }
 
   // Boost (jauge rechargée par les drifts et les bonus)
   c.boosting = inp.boost && c.boost > 0 && vf > 2;

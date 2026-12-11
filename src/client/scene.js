@@ -2,6 +2,7 @@
 // Optimisation : tout le décor répétitif est instancié (1 draw call par type d'objet),
 // la piste est un seul maillage, les ombres ne couvrent que la zone autour du joueur.
 import * as THREE from 'three';
+import { heightField, applyRelief } from './relief.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
@@ -33,6 +34,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
       }`,
   }));
   sky.frustumCulled = false;
+  sky.userData.flat = true;
   return sky;
 }
 
@@ -42,6 +44,8 @@ export function buildWorld(scene, T, quality) {
   scene.add(root);
   const w = ({ city: buildCity, snow: buildSnow }[T.def.theme] || buildCoast)(scene, root, T, quality);
   w.root = root;
+  // Relief : tout le décor est posé sur le profil de hauteur du circuit
+  const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
   w.dispose = () => {
     scene.remove(root);
     root.traverse((o) => {
@@ -94,13 +98,17 @@ function buildCoast(scene, root, T, quality) {
     return rad[j] * (1 - t) + rad[(j + 1) % B] * t;
   };
   {
-    const rings = [[0, 0, 0x8fbf4a], [0.35, 0, 0x93c24c], [0.7, 0, 0x8ab845], [1, 0, 0x9cc552], [1, 0.25, 0xe9c98a], [1, -0.6, 0xf2d79b], [1, -3.5, 0xb9906a]];
-    const extra = [0, 0, 0, 0, 10, 24, 55];
+    // anneaux intérieurs serrés : le sol suit le relief sans grands triangles
+    const greens = [0x8fbf4a, 0x93c24c, 0x8ab845, 0x9cc552];
+    const inner = Array.from({ length: 21 }, (_, i) => [i / 20, 0, greens[i % 4]]);
+    const rings = [...inner, [1, 0.25, 0xe9c98a], [1, -0.6, 0xf2d79b], [1, -3.5, 0xb9906a]];
+    const extra = [...inner.map(() => 0), 10, 24, 55];
+    const NI = inner.length;
     const pos = [], col = [], idx = [];
     const c = new THREE.Color();
     for (let r = 0; r < rings.length; r++) for (let j = 0; j < B; j++) {
-      const a = (j / B) * Math.PI * 2 - Math.PI, rr = rad[j] * rings[r][0] + extra[r] + (r > 3 ? (rand() - 0.5) * 6 : 0);
-      pos.push(cx + Math.cos(a) * rr, rings[r][1] + (r < 4 && r > 0 ? -0.06 - rand() * 0.06 : r === 0 ? -0.06 : 0), cz + Math.sin(a) * rr); // sol toujours sous la route
+      const a = (j / B) * Math.PI * 2 - Math.PI, rr = rad[j] * rings[r][0] + extra[r] + (r >= NI ? (rand() - 0.5) * 6 : 0);
+      pos.push(cx + Math.cos(a) * rr, rings[r][1] + (r < NI && r > 0 ? -0.06 - rand() * 0.06 : r === 0 ? -0.06 : 0), cz + Math.sin(a) * rr); // sol toujours sous la route
       c.setHex(rings[r][2]).offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05);
       col.push(c.r, c.g, c.b);
     }
@@ -131,7 +139,7 @@ function buildCoast(scene, root, T, quality) {
          transformed.y += sin(wp.x*0.045 + uTime*1.1)*0.45 + cos(wp.z*0.06 + uTime*0.8)*0.35 + sin((wp.x+wp.z)*0.11 + uTime*1.7)*0.15;`);
     };
     const sea = new THREE.Mesh(g, m);
-    sea.position.set(cx, -0.9, cz);
+    sea.position.set(cx, -0.9, cz); sea.userData.flat = true;
     sea.receiveShadow = false;
     root.add(sea);
   }

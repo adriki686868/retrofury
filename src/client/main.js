@@ -1,5 +1,6 @@
 // Client Retrofury : rendu, caméra, HUD, menus. La simulation (shared/) tourne à pas fixe
 // de 60 Hz et le rendu interpole entre deux pas : fluide à 60, 120 ou 144 Hz.
+import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, buildTrack, queryTrack } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
@@ -98,11 +99,23 @@ function loadTrack(id) {
   track = buildTrack(TRACKS[id]);
   world = buildWorld(scene, track, qualityName());
   pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
+  liftPickups();
+  skids.heightAt = hAt;
   ghostBest = loadJSON(ghostKey(), null);
   buildMinimap();
   applyQuality();
 }
 const skids = createSkids(scene);
+// Hauteur du sol (relief) et inclinaison d'une voiture selon la pente sous elle
+function hAt(x, z) { return world.heightAt ? world.heightAt(x, z) : 0; }
+function liftPickups() { for (const p of pickupMeshes) p.g.position.y = hAt(p.g.position.x, p.g.position.z); }
+function seat(root, x, z, h) {
+  root.rotation.order = 'YXZ';
+  const fx = Math.sin(h) * 2.2, fz = Math.cos(h) * 2.2;
+  root.position.set(x, hAt(x, z), z);
+  root.rotation.x = -Math.atan((hAt(x + fx, z + fz) - hAt(x - fx, z - fz)) / 4.4);
+}
+liftPickups(); skids.heightAt = hAt;
 const smoke = createSmoke(scene);
 
 // ---------- État du jeu ----------
@@ -482,7 +495,7 @@ function setPreviewCar() {
   previewId = key;
   previewModel = createCarModel(CARS[id].color, { id });
   if (locked) previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; });
-  previewModel.root.position.set(track.px[0], 0, track.pz[0]);
+  previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
 }
 function showPreview(on) {
@@ -850,8 +863,8 @@ function frame() {
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6;
       const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
-      camera.position.set(P.x + fx * 11.5 + rx * 3.2, 3.0, P.z + fz * 11.5 + rz * 3.2);
-      camera.lookAt(P.x + rx * 3.0, 0.6, P.z + rz * 3.0);
+      camera.position.set(P.x + fx * 11.5 + rx * 3.2, P.y + 3.0, P.z + fz * 11.5 + rz * 3.2);
+      camera.lookAt(P.x + rx * 3.0, P.y + 0.6, P.z + rz * 3.0);
       setFov(42);
       world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(P);
       world.sun.target.position.copy(P);
@@ -944,9 +957,9 @@ function renderRace(dt) {
   R.cars.forEach((c, i) => {
     const md = models[i], p = prev.get(c.id) || [c.x, c.z, c.h];
     let dh = c.h - p[2]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    md.root.position.set(p[0] + (c.x - p[0]) * alpha, 0, p[1] + (c.z - p[1]) * alpha);
-    md.root.rotation.y = p[2] + dh * alpha;
-    if (mode === 'online' && c === me && net) { const k = net.smooth(dt); md.root.position.x += k.x; md.root.position.z += k.z; md.root.rotation.y += k.h; }
+    let rxp = p[0] + (c.x - p[0]) * alpha, rzp = p[1] + (c.z - p[1]) * alpha, ryaw = p[2] + dh * alpha;
+    if (mode === 'online' && c === me && net) { const k = net.smooth(dt); rxp += k.x; rzp += k.z; ryaw += k.h; }
+    md.root.rotation.y = ryaw; seat(md.root, rxp, rzp, ryaw);
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     animateCar(md, c, vf, dt, time);
     // Traces et fumée quand ça glisse
@@ -955,7 +968,7 @@ function renderRace(dt) {
     for (const s of [-1, 1]) {
       const wx = c.x - fx * 1.38 + fz * -0.86 * s, wz = c.z - fz * 1.38 - fx * -0.86 * s;
       skids.add(c.id + s, wx, wz, fx, fz, sliding);
-      if ((sliding || (c.offroad && vf > 12)) && Math.random() < (c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4, wz, c.vx, c.vz, c.offroad ? 1.6 : 2.2);
+      if ((sliding || (c.offroad && vf > 12)) && Math.random() < (c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, c.offroad ? 1.6 : 2.2);
     }
   });
   if (R.traffic) renderFracas(dt);
@@ -969,8 +982,8 @@ function renderRace(dt) {
       const t = f - Math.floor(f);
       let dh = P[i + 5] - P[i + 2]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       ghostModel.root.visible = true;
-      ghostModel.root.position.set(P[i] + (P[i + 3] - P[i]) * t, 0, P[i + 1] + (P[i + 4] - P[i + 1]) * t);
       ghostModel.root.rotation.y = P[i + 2] + dh * t;
+      seat(ghostModel.root, P[i] + (P[i + 3] - P[i]) * t, P[i + 1] + (P[i + 4] - P[i + 1]) * t, P[i + 2] + dh * t);
     } else ghostModel.root.visible = false;
   } else if (ghostModel) ghostModel.root.visible = false;
 
@@ -997,18 +1010,19 @@ function renderRace(dt) {
   const speedK = Math.min(1, info.speed / view.cfg.maxSpeed);
   const back = dist + speedK * 1.4;
   const cx = pos.x - fx * back, cz = pos.z - fz * back;
+  const gy = pos.y, camY = Math.max(gy + hgt, hAt(cx, cz) + 1.6); // relief : la caméra suit la hauteur de la voiture sans passer sous le sol
   // Vue capot : caméra derrière le pare-brise, fixée à la voiture ; on voit le capot en bas de l'image.
   // (vu de l'intérieur, l'habitacle n'est pas dessiné : ses faces sont tournées vers l'extérieur)
   const lookBack = state === 'race' && view === me && isHeld('look'); // rétroviseur : vue arrière tant que la touche est tenue
-  if (lookBack) camera.position.set(pos.x + Math.sin(h) * 5.5, 2.6, pos.z + Math.cos(h) * 5.5);
-  else if (hood) camera.position.set(pos.x + Math.sin(h) * md.hood[0], md.hood[1], pos.z + Math.cos(h) * md.hood[0]);
-  else if (wasLookBack) { camera.position.set(cx, hgt, cz); wasLookBack = false; } // retour net à la vue normale
-  else camera.position.lerp(tmpV.set(cx, hgt, cz), Math.min(1, dt * 12));
+  if (lookBack) camera.position.set(pos.x + Math.sin(h) * 5.5, gy + 2.6, pos.z + Math.cos(h) * 5.5);
+  else if (hood) camera.position.set(pos.x + Math.sin(h) * md.hood[0], gy + md.hood[1], pos.z + Math.cos(h) * md.hood[0]);
+  else if (wasLookBack) { camera.position.set(cx, camY, cz); wasLookBack = false; } // retour net à la vue normale
+  else camera.position.lerp(tmpV.set(cx, camY, cz), Math.min(1, dt * 12));
   if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake * 0.6; }
   if (me.boosting) camera.position.y += (Math.random() - 0.5) * 0.05;
-  if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
-  else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, 0.75, pos.z + Math.cos(h) * 30);
-  else camera.lookAt(pos.x + fx * ahead, lookH, pos.z + fz * ahead);
+  if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, hAt(pos.x - Math.sin(h) * 30, pos.z - Math.cos(h) * 30) + 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
+  else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, hAt(pos.x + Math.sin(h) * 30, pos.z + Math.cos(h) * 30) + 0.75, pos.z + Math.cos(h) * 30);
+  else camera.lookAt(pos.x + fx * ahead, gy + lookH, pos.z + fz * ahead);
   const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
   fov += (fovT - fov) * Math.min(1, dt * 4);
   setFov(fov);
@@ -1246,7 +1260,7 @@ Acc.restore().then((ok) => {
 setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace, loadTrack, startRace };
+if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -1479,7 +1493,7 @@ function setupFracasView() {
   for (const b of R.barrels) {
     const g = new THREE.Group(); const m = new THREE.Mesh(barrelGeo, barrelMat); m.position.y = 0.6; g.add(m);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 10), stripeMat); st.position.y = 0.75; g.add(st);
-    g.position.set(b.x, 0, b.z); scene.add(g); fx.barrels.push(g);
+    g.position.set(b.x, hAt(b.x, b.z), b.z); scene.add(g); fx.barrels.push(g);
   }
 }
 function clearFracasView() {
@@ -1492,13 +1506,13 @@ function clearFracasView() {
 function boom(x, z, big = true) {
   if (!fx) return;
   const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.9 }));
-  m.position.set(x, 1, z); scene.add(m); fx.booms.push({ m, t: 0, big });
-  for (let i = 0; i < 14; i++) smoke.emit(x + (Math.random() - 0.5) * 2, 0.8, z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 3.5);
+  m.position.set(x, 1 + hAt(x, z), z); scene.add(m); fx.booms.push({ m, t: 0, big });
+  for (let i = 0; i < 14; i++) smoke.emit(x + (Math.random() - 0.5) * 2, 0.8 + hAt(x, z), z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 3.5);
   audio.sfx('hit');
 }
 function renderFracas(dt) {
   if (!fx) return;
-  R.traffic.forEach((o, i) => { const md = fx.traffic[i]; if (!md) return; md.root.position.set(o.x, 0, o.z); md.root.rotation.y = o.h; animateCar(md, o, 24, dt, time); });
+  R.traffic.forEach((o, i) => { const md = fx.traffic[i]; if (!md) return; md.root.rotation.y = o.h; seat(md.root, o.x, o.z, o.h); animateCar(md, o, 24, dt, time); });
   R.barrels.forEach((b, i) => { fx.barrels[i].visible = b.alive; });
   for (const b of fx.booms) { b.t += dt; const k = b.t / 0.6; b.m.scale.setScalar((b.big ? 6 : 4) * Math.min(1, k * 1.6)); b.m.material.opacity = Math.max(0, 0.9 * (1 - k)); }
   fx.booms = fx.booms.filter((b) => { if (b.t > 0.6) { scene.remove(b.m); return false; } return true; });
@@ -1506,7 +1520,7 @@ function renderFracas(dt) {
   R.cars.forEach((c, i) => {
     const md = models[i]; if (!md) return;
     const w = c.wreck > 0 ? Math.min(1, (2.5 - c.wreck) * 3) : 0;
-    md.root.rotation.z = w * Math.PI * 0.9; md.root.position.y = w * 0.9;
+    md.root.rotation.z = w * Math.PI * 0.9; md.root.position.y += w * 0.9;
     md.root.visible = !(c.safe > 0) || Math.floor(time * 10) % 2 === 0; // clignote pendant l'invulnérabilité
   });
 }

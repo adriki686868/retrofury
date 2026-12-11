@@ -6,7 +6,7 @@ export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la
 export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
-export const REF = { autobahn: 64.5, autobahn_inv: 64.5, corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2, oktoberfest: 52.3, oktoberfest_inv: 52.3, pyramides: 46.3, pyramides_inv: 46.3, carnaval: 53.3, carnaval_inv: 53.3, fjord: 83.0, fjord_inv: 83.0, ...WORLD_REF };
+export const REF = { autobahn: 67.3, autobahn_inv: 67.6, corniche: 64.8, corniche_inv: 64.4, neon: 64.3, neon_inv: 63.8, givre: 69.2, givre_inv: 68.8, cristal: 66.0, cristal_inv: 65.4, oktoberfest: 52.3, oktoberfest_inv: 52.8, pyramides: 45.9, pyramides_inv: 46.1, carnaval: 53.9, carnaval_inv: 53.1, fjord: 84.0, fjord_inv: 83.3, ...WORLD_REF };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;
