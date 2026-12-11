@@ -392,7 +392,7 @@ function frame() {
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
-    if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 3; saveSettings(); }
+    if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 2; saveSettings(); }
     if (state !== 'paused' || mode === 'online') {
       const inp = state === 'paused' || spectating ? emptyInput() : readInput(settings.autoDrift);
       if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
@@ -524,22 +524,21 @@ function renderRace(dt) {
   let target = h;
   if (info.speed > 6) { let d = vAng - h; d = Math.atan2(Math.sin(d), Math.cos(d)); target = h + d * 0.35; }
   let dy = target - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  camYaw += dy * Math.min(1, dt * (settings.camera === 2 ? 14 : 6));
-  const cams = [[8.6, 3.4, 1.3, 5], [6.2, 1.55, 1.0, 6], [-0.5, 1.28, 1.1, 20]];
+  camYaw += dy * Math.min(1, dt * 6);
+  const cams = [[8.6, 3.4, 1.3, 5], [6.6, 2.3, 1.2, 6]]; // Derrière, Vue basse (capot retiré le 2026-12-11)
+  if (!cams[settings.camera]) settings.camera = 0;
   const [dist, hgt, lookH, ahead] = cams[settings.camera];
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   const speedK = Math.min(1, info.speed / me.cfg.maxSpeed);
-  const back = settings.camera === 2 ? dist : dist + speedK * 1.4;
+  const back = dist + speedK * 1.4;
   const cx = pos.x - fx * back, cz = pos.z - fz * back;
-  if (settings.camera === 2) camera.position.set(cx, hgt, cz);
-  else camera.position.lerp(tmpV.set(cx, hgt, cz), Math.min(1, dt * 12));
+  camera.position.lerp(tmpV.set(cx, hgt, cz), Math.min(1, dt * 12));
   if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake * 0.6; }
   if (me.boosting) camera.position.y += (Math.random() - 0.5) * 0.05;
   camera.lookAt(pos.x + fx * ahead, lookH, pos.z + fz * ahead);
-  const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0) + (settings.camera === 2 ? 6 : 0);
+  const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
   fov += (fovT - fov) * Math.min(1, dt * 4);
   setFov(fov);
-  models[R.cars.indexOf(me)].root.visible = settings.camera !== 2;
 
   // Ombres centrées sur le joueur
   world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(pos);
