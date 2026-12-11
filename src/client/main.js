@@ -88,6 +88,14 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   if (globe) globe.resize(w, h);
+  if (post) post.resize(w, h, pixelRatio);
+}
+// Lueur néon (post-traitement) : module chargé seulement quand l'option est active
+let post = null;
+function setupPost() {
+  if (!settings.bloom) { if (post) { post.dispose(); post = null; } return; }
+  if (post) return;
+  import('./post.js').then((m) => { if (!settings.bloom || post) return; post = m.createPost(renderer, scene, camera); resize(); });
 }
 addEventListener('resize', resize);
 
@@ -374,12 +382,14 @@ function syncOpts() {
   $('oAuto').textContent = settings.autoDrift ? 'Activé' : 'Désactivé';
   $('oAuto').classList.toggle('sel', settings.autoDrift);
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
+  $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
   $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
   $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
 }
 $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.autoDrift; saveSettings(); syncOpts(); });
+$('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); });
@@ -541,7 +551,7 @@ function setPreviewCar() {
   if (previewModel) scene.remove(previewModel.root);
   previewId = key;
   previewModel = createCarModel(CARS[id].color, { id });
-  if (locked) previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; });
+  if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
 }
@@ -992,6 +1002,7 @@ function frame() {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
+  else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);
   autoQuality(dt);
   fpsMeter(dt);
@@ -1359,6 +1370,7 @@ function autoQuality(dt) {
 }
 
 applyQuality();
+setupPost();
 setState('menu');
 $('loading').remove();
 frame();

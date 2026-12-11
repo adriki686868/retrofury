@@ -13,8 +13,8 @@ import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = +process.env.PORT || 8080;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
-const PUBLIC = [/^\/index\.html$/, /^\/src\/(shared|client|net)\/[\w-]+\.js$/];
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg' };
+const PUBLIC = [/^\/index\.html$/, /^\/src\/(shared|client|net)\/[\w-]+\.js$/, /^\/assets\/[\w/-]+\.(glb|gltf|bin|png|jpe?g|webp|ktx2|ogg|mp3)$/];
 
 // Comptes : stockage clé/valeur dans un fichier JSON (DATA_FILE), suffisant en local et pour un petit serveur.
 const DATA_FILE = process.env.DATA_FILE || join(ROOT, 'data', 'accounts.json');

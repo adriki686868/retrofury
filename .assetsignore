@@ -11,3 +11,4 @@ wrangler.jsonc
 README.md
 .wrangler
 .dev.vars
+tools

@@ -1,6 +1,7 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
+import { CAR_MODELS } from './models.js';
 
 const shape = (pts) => {
   const s = new THREE.Shape();
@@ -139,7 +140,33 @@ export function createCarModel(color, { ghost = false, id = 'solstice' } = {}) {
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  return { root, body, wheels, fronts, flames, tail, paint, hood: S.hood };
+  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood };
+  if (!ghost && CAR_MODELS[id]) attachModel(m, id);
+  return m;
+}
+
+// Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
+async function attachModel(m, id) {
+  const spec = CAR_MODELS[id];
+  const A = await import('./assets.js');
+  const o = await A.instance(spec.url);
+  if (!o) return;
+  A.fitTo(o, { length: (CARS[id]?.hl || 2.2) * 2, rotY: spec.rotY || 0, lift: spec.lift || 0 });
+  const glbWheels = [];
+  o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
+  m.body.visible = false;
+  m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
+  if (glbWheels.length && !spec.keepWheels) {
+    for (const w of m.wheels) w.parent.visible = false;
+    m.wheels.length = 0; m.fronts.length = 0;
+    for (const w of glbWheels) {
+      m.wheels.push(w);
+      if (/f(ront)?[_\s.-]|front|avant|_f$/i.test(w.name)) { // roue avant : pivot pour le braquage
+        const piv = new THREE.Group(); piv.position.copy(w.position); w.parent.add(piv); w.position.set(0, 0, 0); piv.add(w); m.fronts.push(piv);
+      }
+    }
+  }
+  if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
 }
 
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */
