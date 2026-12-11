@@ -129,6 +129,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #resBtns{position:sticky;bottom:0;margin:12px -28px 0;padding:12px 28px 18px;background:linear-gradient(180deg,rgba(42,20,51,0),rgba(42,20,51,.96) 22%);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #resBtns button{margin:0;padding:10px 12px;font-size:14px}#resBtns button.primary{grid-column:1/-1}
 .unl{position:relative;overflow:hidden;padding:8px 12px;border-radius:12px;background:linear-gradient(135deg,#ffd27a33,#ff8a3d33);border:1px solid #ffd27a88;opacity:0;animation:unlPop .6s cubic-bezier(.2,.9,.3,1.3) forwards}
+.unl canvas{display:block;width:100%;height:150px;margin:4px 0 2px}
 .unl b{display:block;color:#ffd27a;font-size:11px;text-transform:uppercase;letter-spacing:1px}.unl span{font-size:17px;font-weight:700}
 .unl::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-100%);animation:shine 1.2s ease-out forwards;animation-delay:inherit}
 @keyframes unlPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
@@ -157,7 +158,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="lbl" style="margin-top:8px">Tour</div><div class="mid num" id="lap">1/3</div>
 </div>
 <div class="hud" id="ttRef">
-  <div class="lbl">Chronos de référence</div>
+  <div class="lbl">Chronos de référence · meilleur tour · <span id="ttLap">tour 1/3</span></div>
   <div class="tr" data-k="2"><span class="st g">★★★</span><span class="num t"></span><span class="num d"></span></div>
   <div class="tr" data-k="1"><span class="st s">★★</span><span class="num t"></span><span class="num d"></span></div>
   <div class="tr" data-k="0"><span class="st b">★</span><span class="num t"></span><span class="num d"></span></div>
@@ -185,17 +186,45 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
   <div class="prof" id="prof"></div>
-  <p class="sub">Course arcade entre potes. Étape 1 sur 3 : choisis le mode de jeu.</p>
+  <p class="sub">Course arcade entre potes.</p>
   <div class="btns">
-    <button class="primary" data-act="tour">Tour du monde<small>Régions, étoiles et voitures exclusives</small></button>
-    <button data-act="race">Course<small>Contre 5 pilotes</small></button>
-    <button data-act="champ">Championnat<small>Plusieurs courses, points selon la place</small></button>
-    <button data-act="mp">Multijoueur<small>Salon privé avec tes potes, jusqu’à 10</small></button>
-    <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
-    <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
-    <button data-act="opts">Réglages</button>
+    <button class="primary" data-act="play">Jouer<small>Hors ligne ou en ligne</small></button>
+    <button data-act="garage">Garage<small id="garSum">Tes voitures</small></button>
+    <button data-act="opts">Paramètres<small>Commandes, son, image, sensibilité</small></button>
   </div>
   <table class="ctrl" id="ctrlMenu"></table>
+</div></div>
+
+<div class="panel" id="play"><div class="card">
+  <h2>Jouer</h2>
+  <div class="btns">
+    <button class="primary" data-act="offline">Hors ligne<small>Tour du monde, championnat, course, élimination, contre-la-montre</small></button>
+    <button data-act="mp">En ligne<small>Salon privé avec tes potes, jusqu’à 10</small></button>
+  </div>
+  <button class="backBtn" data-act="toMenu">Retour</button>
+</div></div>
+
+<div class="panel" id="offline"><div class="card">
+  <h2>Hors ligne</h2>
+  <p class="sub">Choisis le mode de jeu.</p>
+  <div class="btns">
+    <button class="primary" data-act="tour">Tour du monde<small>Pays, étoiles et voitures exclusives</small></button>
+    <button data-act="champ">Championnat<small>Plusieurs courses, points selon la place</small></button>
+    <button data-act="race">Course<small>Sur le circuit de ton choix ou au hasard</small></button>
+    <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
+    <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
+  </div>
+  <button class="backBtn" data-act="toPlay">Retour</button>
+</div></div>
+
+<div class="panel side" id="garage"><div class="card">
+  <h2>Garage</h2>
+  <p class="sub" id="garCount"></p>
+  <div class="pick"><button data-act="garPrev" aria-label="Voiture précédente">◀</button><div id="garName"></div><button data-act="garNext" aria-label="Voiture suivante">▶</button></div>
+  <div class="carstat" id="garStats"></div>
+  <p class="lock" id="garLock"></p>
+  <div class="btns"><button class="primary" data-act="garBuy" id="garBuy"></button><button class="primary" data-act="garPick" id="garPick">Choisir cette voiture</button></div>
+  <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
 
 <div class="panel side" id="selTrack"><div class="card">
@@ -205,7 +234,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <canvas id="trkPrev" width="320" height="220"></canvas>
   <p class="sub" id="trkInfo"></p>
   <p class="lock" id="trkLock"></p>
-  <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button class="backBtn" data-act="toMenu">Retour</button></div>
+  <div class="btns"><button class="primary" data-act="buyTrack" id="bBuyTrk"></button><button class="primary" data-act="toCar" id="bToCar">Suivant : la voiture</button><button data-act="trkRandom">Circuit au hasard</button><button class="backBtn" data-act="toOffline">Retour</button></div>
 </div></div>
 
 <div class="panel" id="tour">
@@ -218,7 +247,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div class="evs" id="tpEvents"></div>
     <button class="backBtn" data-act="globeBack">Retour au globe</button>
   </div>
-  <button class="backBtn" data-act="toMenu">Retour</button>
+  <button class="backBtn" data-act="toOffline">Retour</button>
   <p class="tourHint">Fais glisser pour tourner le globe · molette pour zoomer · clique sur un pays</p>
 </div>
 
@@ -271,7 +300,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="btns" style="margin:16px 0"><button class="primary" data-act="mpCreate">Créer un salon<small>Tu seras l’hôte et tu enverras le code à tes potes</small></button></div>
   <div class="row"><input id="mpCode" class="field code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code du salon"><button data-act="mpJoin">Rejoindre</button></div>
   <p class="err" id="mpErr" role="alert"></p>
-  <div class="btns"><button class="backBtn" data-act="mpBack">Retour</button></div>
+  <div class="btns"><button disabled>Tour du monde en ligne<small>À venir</small></button><button class="backBtn" data-act="mpBack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="lobby"><div class="card">

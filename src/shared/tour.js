@@ -7,8 +7,10 @@ export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
 const REF = { corniche: 64.1, corniche_inv: 64.1, neon: 64.5, neon_inv: 63.7, givre: 69.4, givre_inv: 69.1, cristal: 66.1, cristal_inv: 65.2 };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
+// Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
+export const TT_LAPS = 3;
 export const ttTargets = (track) => [1.09, 1.045, 1.0].map((k) => +((REF[track] || 65) * k).toFixed(1));
-const tt = (track) => ({ mode: 'tt', track, laps: 3, targets: ttTargets(track) });
+const tt = (track) => ({ mode: 'tt', track, laps: TT_LAPS, targets: ttTargets(track) });
 
 export const REGIONS = [
   { id: 'ambre', name: 'Côte d’Ambre', country: 'FR', countryName: 'France', need: 0, ai: 0.86, events: [
@@ -47,7 +49,7 @@ export const totalStars = (tour) => Object.values(tour || {}).reduce((s, v) => s
 export const modeStars = (tour, mode) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id]?.mode === mode ? v : 0), 0);
 export const regionOpen = (tour, r) => totalStars(tour) >= r.need;
 
-// Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur tour (contre-la-montre).
+// Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
 export function eventStars(ev, { place, bestLap }) {
   if (ev.mode === 'tt') return bestLap ? ev.targets.filter((t) => bestLap <= t).length : 0;
   return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;

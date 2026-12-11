@@ -24,7 +24,7 @@ export function createRace(T, mode, entrants) {
   return {
     T, mode, cars, t: -COUNTDOWN, frame: 0, events: [],
     // Élimination : le dernier de chaque tour sort, jusqu'à ce qu'il n'en reste qu'un.
-    laps: mode === 'race' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : Infinity,
+    laps: mode === 'race' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : 3, // contre-la-montre : 3 tours
     elimLap: 1,
     pickups: T.def.pickups.map(([f, lat], i) => {
       const p = pointAt(T, f * T.length, lat);
