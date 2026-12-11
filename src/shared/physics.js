@@ -183,6 +183,7 @@ export function stepCar(c, inp, T, dt = DT) {
         c.drifting = false; c.recover = 0;
       }
       if (vn > 4) c.hit = Math.min(0.6, 0.2 + vn * 0.02);
+      c.wallVn = Math.max(c.wallVn || 0, vn);
     }
     c.vx *= 0.995; c.vz *= 0.995;
     // Anti-blocage : nez planté dans le mur à basse vitesse -> la voiture pivote d'elle-même
@@ -234,6 +235,10 @@ export function collidePair(a, b, onlyA = false) {
   const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
   if (rv < 0) {
     const e = 0.35, j = -(1 + e) * rv / (onlyA ? 1 : 2);
+    // qui a percuté qui (mode Fracas) : la voiture qui fonçait le plus vers l'autre
+    const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz);
+    const [atk, vic] = va >= vb ? [a, b] : [b, a];
+    if (j > (vic.impactJ || 0)) { vic.impactJ = j; vic.impactBy = atk.id; }
     a.vx -= nx * j; a.vz -= nz * j;
     if (!onlyA) { b.vx += nx * j; b.vz += nz * j; }
     // frottement tangentiel léger (les voitures se « frottent » au lieu de glisser l'une sur l'autre)

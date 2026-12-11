@@ -96,6 +96,7 @@ export function rewardsForRace(R) {
       place: c.place, total, finished: c.finished && !c.out, out: c.out, fastest: c.id === fastId,
       driftTime: c.driftTime || 0, laps: R.mode === 'elim' ? total - 1 : R.laps,
     });
+    if (c.takedowns) { const g0 = out[c.id]; g0.lines.push({ label: `Takedowns : ${c.takedowns}`, xp: 40 * c.takedowns, cr: 30 * c.takedowns }); g0.xp += 40 * c.takedowns; g0.cr += 30 * c.takedowns; }
     // Niveau des IA : gains multipliés (moins en Débutant, plus en Expert et All Star)
     const lv = R.aiLevel, g = out[c.id];
     if (lv && lv.reward !== 1 && total > 1) {

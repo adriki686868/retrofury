@@ -107,6 +107,7 @@ const smoke = createSmoke(scene);
 
 // ---------- État du jeu ----------
 let friendsFrom = 'menu', notif = { requests: [], online: 0 }, inviteToastEl = null;
+let fx = null; // { traffic: [models], barrels: [meshes], booms: [] }
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
 let wasLookBack = false;
@@ -122,7 +123,7 @@ function startRace(m, opts = {}) {
   ghostBest = loadJSON(ghostKey(), null);
   const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car), ai: false };
   const entrants = [];
-  if (m === 'race' || m === 'elim') {
+  if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
     AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.012 }));
     entrants.push(player); // le joueur part en dernière ligne
@@ -145,6 +146,7 @@ function setupRace() {
   ghostRec = [];
   prev.clear();
   skids.clear();
+  setupFracasView();
   camYaw = me.h; finishShownAt = 0; acc = 0; specIdx = 0;
   $('lap').textContent = `0/${R.laps}`;
   if (m === 'tt') { // chronos de référence bronze / argent / or
@@ -225,7 +227,7 @@ function hidePlace() { clearTimeout(placeTimer); const el = $('placeBanner'); el
 // ---------- Menus ----------
 let optsFrom = 'menu';
 // Modes hors ligne : on choisit d'abord le niveau (force des adversaires, sans le dire).
-const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur'];
+const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur', 'fracas'];
 let lvlFor = 'race';
 const MODE_CAR_OF = { race: 'race', elim: 'elim', tt: 'tt', champ: 'champ', tour: 'tour', endur: 'endur' };
 const LEVEL_DESC = {
@@ -234,7 +236,7 @@ const LEVEL_DESC = {
 };
 function openLevel(a) {
   lvlFor = a;
-  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance' }[a];
+  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas' }[a];
   $('lvlList').innerHTML = LEVEL_IDS.map((l) => {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
@@ -244,7 +246,7 @@ function openLevel(a) {
   setState('lvl');
 }
 function startMode(a) {
-  if (a === 'race' || a === 'tt' || a === 'elim') { pendingMode = a; champ = null; setState('selTrack'); }
+  if (a === 'race' || a === 'tt' || a === 'elim' || a === 'fracas') { pendingMode = a; champ = null; setState('selTrack'); }
   if (a === 'tour') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); }
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'endur') { tourEv = null; champ = null; setState('endLen'); }
@@ -334,7 +336,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 function syncOpts() {
   $('oAuto').textContent = settings.autoDrift ? 'Activé' : 'Désactivé';
   $('oAuto').classList.toggle('sel', settings.autoDrift);
@@ -492,7 +494,7 @@ function renderGarage() {
   const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
   const desc = T.id === 'autobahn' ? 'Autoroute : vitesses ×1,5, longues courbes et lignes droites à fond' : { wall: 'Ville, murs, courbes plus ou moins serrées et épingle', snow: T.id === 'cristal' ? 'Lac gelé : un tiers du tour sur la glace vive' : 'Montagne enneigée, route glissante et traversée d’un lac gelé', grass: 'Bord de mer, grandes courbes, herbe qui ralentit' }[T.edge];
   $('trkInfo').textContent = `${desc} · ${len.toFixed(1)} km`;
-  const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre' };
+  const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas' };
   $('stMode').textContent = MODES[pendingMode] || '';
   $('scSum').textContent = tourEv ? `Tour du monde · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? tourEv.name || TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
     : pendingMode === 'endur' ? `Endurance · ${endurN || 'tous les'} ${endurN ? 'courses' : 'circuits'}` : pendingMode === 'champ' ? `Championnat · ${TRACK_IDS.filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
@@ -615,7 +617,7 @@ function onNet(m) {
     }
   }
   if (m.t === 'start') startOnlineRace(m);
-  if (m.t === 'snap') net.latestAt = performance.now() / 1000;
+  if (m.t === 'snap') { net.latestAt = performance.now() / 1000; if (R && R.traffic && m.tr) { m.tr.forEach((t, i) => { const o = R.traffic[i]; if (o) { o.x = t[0]; o.z = t[1]; o.h = t[2]; } }); (m.br || []).forEach((a, i) => { if (R.barrels[i]) R.barrels[i].alive = !!a; }); } }
   if (m.t === 'ev') for (const e of m.l) handleEvent(e);
   if (m.t === 'results') showOnlineResults(m.res, m.champ);
 }
@@ -644,7 +646,7 @@ function renderLobby() {
   $('lRacesRow').style.display = LM === 'champ' || LM === 'endur' ? '' : 'none';
   $('lRaces').innerHTML = (LM === 'endur' ? [[15, '15'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [0, 'Tous les circuits']] : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
   $('lRaces').value = lobby.settings.races;
-  $('lSum').textContent = `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
+  $('lSum').textContent = `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
 }
@@ -658,7 +660,7 @@ function startOnlineRace(m) {
   mode = 'online';
   loadTrack(m.track);
   const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: carCfg(e.car, e.color), ai: e.ai, skill: 0.9 }));
-  R = createRace(track, m.mode === 'elim' ? 'elim' : m.mode === 'tt' ? 'tt' : 'race', entrants);
+  R = createRace(track, ['elim', 'tt', 'fracas'].includes(m.mode) ? m.mode : 'race', entrants);
   if (m.mode !== 'elim') R.laps = m.laps;
   onlineChamp = m.champ || null;
   if (onlineChamp) setTimeout(() => toast(`${onlineChamp.endur ? 'Endurance' : 'Championnat'} · course ${onlineChamp.idx + 1} sur ${onlineChamp.total}`), 400);
@@ -757,6 +759,13 @@ function simulate(inp) {
 
 function handleEvent(ev) {
   if (ev.type === 'go') { audio.sfx('go'); }
+  if (ev.type === 'boom') boom(ev.x, ev.z, true);
+  if (ev.type === 'takedown') {
+    boom(ev.x, ev.z, ev.cause === 'baril');
+    const v = R.cars.find((x) => x.id === ev.car), by = ev.by && R.cars.find((x) => x.id === ev.by);
+    if (by === me) toast(`TAKEDOWN ! ${v ? v.name : ''} · +boost`, 'good');
+    else if (v === me) toast(by ? `Takedown par ${by.name} !` : { circulation: 'Accident !', baril: 'Boum !', mur: 'Dans le mur !', souffle: 'Soufflé par l’explosion !' }[ev.cause] || 'Épave !', 'bad');
+  }
   if (ev.type === 'elim') {
     const c = R.cars.find((x) => x.id === ev.car);
     if (ev.car === myId) { spectating = true; specIdx = 0; audio.sfx('hit'); toast(`Éliminé ! Tu regardes la course (${ev.left} restants)`, 'bad'); showPlace(ev.left + 1, R.cars.length); }
@@ -787,7 +796,7 @@ function handleEvent(ev) {
       if (!me.finished && ev.time <= ttT[2]) { me.finished = true; me.finishTime = R.t; finishShownAt = R.t; audio.sfx('finish'); showBanner('Terminé', '#ffd23f'); }
     }
     ghostRec = [];
-    if (mode === 'race' && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
+    if ((mode === 'race' || mode === 'fracas') && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
   }
   if (ev.type === 'finish' && mode !== 'tt') showPlace(me.place, R.cars.length);
   if (ev.type === 'finish' && mode === 'tt') showBanner('Terminé', '#ffd23f');
@@ -819,7 +828,7 @@ function frame() {
       lastBoosting = me.boosting;
       const info = engineInfo(me);
       audio.updateCarAudio({ rpm: R.t < 0 ? 0.25 + inp.throttle * 0.6 : info.rpm, throttle: inp.throttle, slip: me.slip, offroad: me.offroad, boosting: me.boosting, speed: info.speed, active: state === 'race' });
-      if (finishShownAt && R.t - finishShownAt > 2.5 && state === 'race' && (mode === 'race' || mode === 'elim' || (mode === 'tt' && R.laps < Infinity))) showResults();
+      if (finishShownAt && R.t - finishShownAt > 2.5 && state === 'race' && (mode === 'race' || mode === 'elim' || mode === 'fracas' || (mode === 'tt' && R.laps < Infinity))) showResults();
       if (spectating && state === 'race') { if (consumePress('left')) specIdx--; if (consumePress('right')) specIdx++; }
     } else audio.updateCarAudio({ rpm: 0, throttle: 0, slip: 0, offroad: false, boosting: false, speed: 0, active: false });
     renderRace(dt);
@@ -894,7 +903,8 @@ function onlineStep(inp) {
   }
   while (acc >= DT) {
     prev.set(me.id, [me.x, me.z, me.h]);
-    if (!spectating) net.predict(me, inp, track, R.t < 0 || me.finished);
+    if (me.wreck > 0) { me.vx = me.vz = 0; } // épave (mode Fracas) : immobile, comme sur le serveur
+    if (!spectating) net.predict(me, inp, track, R.t < 0 || me.finished || me.wreck > 0);
     // la voiture prédite ne traverse plus les autres (le serveur reste l'arbitre)
     if (!spectating && !me.out && R.mode !== 'tt') for (const c of R.cars) if (c !== me && !c.out) collidePair(me, c, true);
     me.braking = inp.brake > 0;
@@ -941,6 +951,7 @@ function renderRace(dt) {
       if ((sliding || (c.offroad && vf > 12)) && Math.random() < (c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4, wz, c.vx, c.vz, c.offroad ? 1.6 : 2.2);
     }
   });
+  if (R.traffic) renderFracas(dt);
   // Pickups visibles selon MON cooldown
   R.pickups.forEach((p, i) => { pickupMeshes[i].g.visible = mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t); });
 
@@ -1154,7 +1165,7 @@ function showResults() {
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
   if (R.rewarded) { setState('results'); return; } // déjà affiché
   R.rewarded = true;
-  if (mode === 'race' || mode === 'elim') gain = rewardsForRace(R)[me.id];
+  if (mode === 'race' || mode === 'elim' || mode === 'fracas') gain = rewardsForRace(R)[me.id];
   if (mode === 'tt' && ttGain.xp) gain = { lines: [{ label: `Contre-la-montre : ${ttGain.laps} tour${ttGain.laps > 1 ? 's' : ''}`, xp: ttGain.xp, cr: ttGain.cr }], xp: ttGain.xp, cr: ttGain.cr };
   let starsPlace = me.place, last = true;
   if (champ) {
@@ -1171,7 +1182,7 @@ function showResults() {
   }
   $('champTable').innerHTML = champHtml;
   if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
-  else if (!champ && (mode === 'race' || mode === 'elim')) prof.recordResult(mode, me.place, R.cars.length);
+  else if (!champ && (mode === 'race' || mode === 'elim' || mode === 'fracas')) prof.recordResult(mode === 'fracas' ? 'race' : mode, me.place, R.cars.length);
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best });
@@ -1422,7 +1433,7 @@ function renderAch() {
 // Jauge « batterie » à côté de chaque mode hors ligne
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
-    const m = b.dataset.act; if (!MODE_ACTS.includes(m)) continue;
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas') continue;
     const f = modeProgress(prof.profile, m), pc = Math.round(f * 100);
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');
@@ -1433,3 +1444,48 @@ function renderModeBars() {
 
 $('endList').innerHTML = [[15, '15 courses', 'Environ 40 min'], [30, '30 courses', 'Environ 1 h 20'], [45, '45 courses', 'Environ 2 h'], [60, '60 courses', 'Environ 2 h 40'], [90, '90 courses', 'Environ 4 h'], [0, 'Tous les circuits', 'Chaque circuit débloqué, une fois']]
   .map(([n, t, d]) => `<button data-act="endN" data-n="${n}">${t}<small>${d}</small></button>`).join('');
+
+// ---- Mode Fracas : circulation, barils, explosions, épaves ----
+const barrelGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.2, 10), barrelMat = new THREE.MeshLambertMaterial({ color: 0xd62828, emissive: 0x330000 });
+const stripeMat = new THREE.MeshLambertMaterial({ color: 0xffd23f });
+const boomGeo = new THREE.SphereGeometry(1, 14, 10);
+const TRAFFIC_COLORS = [0x9aa5b1, 0x5c677d, 0xe9ecef, 0x6c757d, 0xadb5bd, 0x495057];
+function setupFracasView() {
+  clearFracasView();
+  if (!R || !R.traffic) return;
+  fx = { traffic: [], barrels: [], booms: [] };
+  R.traffic.forEach((o, i) => { const md = createCarModel(TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], { id: i % 2 ? 'comete' : 'kodiak' }); scene.add(md.root); fx.traffic.push(md); });
+  for (const b of R.barrels) {
+    const g = new THREE.Group(); const m = new THREE.Mesh(barrelGeo, barrelMat); m.position.y = 0.6; g.add(m);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 10), stripeMat); st.position.y = 0.75; g.add(st);
+    g.position.set(b.x, 0, b.z); scene.add(g); fx.barrels.push(g);
+  }
+}
+function clearFracasView() {
+  if (!fx) return;
+  for (const md of fx.traffic) scene.remove(md.root);
+  for (const g of fx.barrels) scene.remove(g);
+  for (const b of fx.booms) scene.remove(b.m);
+  fx = null;
+}
+function boom(x, z, big = true) {
+  if (!fx) return;
+  const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.9 }));
+  m.position.set(x, 1, z); scene.add(m); fx.booms.push({ m, t: 0, big });
+  for (let i = 0; i < 14; i++) smoke.emit(x + (Math.random() - 0.5) * 2, 0.8, z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 3.5);
+  audio.sfx('hit');
+}
+function renderFracas(dt) {
+  if (!fx) return;
+  R.traffic.forEach((o, i) => { const md = fx.traffic[i]; if (!md) return; md.root.position.set(o.x, 0, o.z); md.root.rotation.y = o.h; animateCar(md, o, 24, dt, time); });
+  R.barrels.forEach((b, i) => { fx.barrels[i].visible = b.alive; });
+  for (const b of fx.booms) { b.t += dt; const k = b.t / 0.6; b.m.scale.setScalar((b.big ? 6 : 4) * Math.min(1, k * 1.6)); b.m.material.opacity = Math.max(0, 0.9 * (1 - k)); }
+  fx.booms = fx.booms.filter((b) => { if (b.t > 0.6) { scene.remove(b.m); return false; } return true; });
+  // épaves : voiture retournée et assombrie
+  R.cars.forEach((c, i) => {
+    const md = models[i]; if (!md) return;
+    const w = c.wreck > 0 ? Math.min(1, (2.5 - c.wreck) * 3) : 0;
+    md.root.rotation.z = w * Math.PI * 0.9; md.root.position.y = w * 0.9;
+    md.root.visible = !(c.safe > 0) || Math.floor(time * 10) % 2 === 0; // clignote pendant l'invulnérabilité
+  });
+}

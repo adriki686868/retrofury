@@ -25,14 +25,14 @@ export function think(brain, car, T, cars, t) {
     if (ds < -T.length / 2) ds += T.length; else if (ds > T.length / 2) ds -= T.length;
     const dl = o.lat - car.lat;
     const ovf = Math.max(0, o.vx * Math.sin(car.h) + o.vz * Math.cos(car.h));
-    if (ds > 0 && ds < gap && Math.abs(dl) < 3) {
+    if (ds > 0 && ds < (o.isTraffic ? gap * 3.2 : gap) && Math.abs(dl) < (o.isTraffic ? 3.8 : 3)) {
       // côté le plus libre (en tenant compte des bords)
       const left = o.lat - 3.4, right = o.lat + 3.4;
       const roomL = left > -T.half + 1.5, roomR = right < T.half - 1.5;
       const goL = roomL && (!roomR || Math.abs(left - car.lat) <= Math.abs(right - car.lat));
       brain.laneTarget = goL ? left : roomR ? right : car.lat;
       // trop près et plus rapide que lui : on règle sa vitesse sur la sienne
-      if (ds < 7 + vf * 0.15 && vf > ovf) capV = Math.min(capV, ovf + ds * 0.35);
+      if (!o.isTraffic && ds < 7 + vf * 0.15 && vf > ovf) capV = Math.min(capV, ovf + ds * 0.35);
     } else if (Math.abs(ds) < 5.5 && Math.abs(dl) < 2.6) {
       // voiture à côté : on s'écarte au lieu de frotter
       brain.laneTarget = car.lat + (dl > 0 ? -1 : 1) * (2.8 - Math.abs(dl)) * 1.6;

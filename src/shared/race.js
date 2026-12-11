@@ -5,6 +5,7 @@
 import { createCar, stepCar, collideCars, DT, emptyInput } from './physics.js';
 import { pointAt, queryTrack } from './track.js';
 import { createBrain, think } from './ai.js';
+import { setupFracas, fracasBefore, fracasAfter } from './fracas.js';
 
 export const COUNTDOWN = 3;
 
@@ -23,10 +24,10 @@ export function createRace(T, mode, entrants) {
     });
     return c;
   });
-  return {
+  const R = {
     T, mode, cars, t: -COUNTDOWN, frame: 0, events: [],
     // Élimination : le dernier de chaque tour sort, jusqu'à ce qu'il n'en reste qu'un.
-    laps: mode === 'race' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : 3, // contre-la-montre : 3 tours
+    laps: mode === 'race' || mode === 'fracas' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : 3, // contre-la-montre : 3 tours
     elimLap: 1,
     pickups: T.def.pickups.map(([f, lat], i) => {
       const p = pointAt(T, f * T.length, lat);
@@ -34,6 +35,8 @@ export function createRace(T, mode, entrants) {
     }),
     over: false,
   };
+  if (mode === 'fracas') setupFracas(R);
+  return R;
 }
 
 /** Avance la course d'un pas fixe. inputs : Map id -> entrée du joueur. */
@@ -43,8 +46,11 @@ export function stepRace(R, inputs) {
   const started = R.t >= 0;
   if (started && R.t - DT < 0) R.events.push({ type: 'go' });
 
+  const fracas = R.mode === 'fracas';
+  const others = fracas ? R.cars.concat(R.traffic) : R.cars;
   for (const c of R.cars) {
-    let inp = c.isAI ? think(c.brain, c, T, R.cars, R.t) : (inputs.get(c.id) || emptyInput());
+    if (fracas && fracasBefore(R, c)) continue; // épave : immobile
+    let inp = c.isAI ? think(c.brain, c, T, others, R.t) : (inputs.get(c.id) || emptyInput());
     if (c.out) { c.vx *= 0.9; c.vz *= 0.9; continue; } // éliminée : rangée, hors jeu
     if (!started || c.finished) {
       inp = { ...emptyInput(), steer: c.finished ? inp.steer : 0 };
@@ -53,7 +59,8 @@ export function stepRace(R, inputs) {
     stepCar(c, inp, T);
     if (started && c.drifting && !c.offroad && Math.hypot(c.vx, c.vz) > 12) c.driftTime = (c.driftTime || 0) + DT;
   }
-  if (R.mode !== 'tt') collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : R.cars); // contre-la-montre à plusieurs : pas de contact
+  if (R.mode !== 'tt') collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : fracas ? R.cars.filter((c) => !(c.wreck > 0) && !(c.safe > 0)) : R.cars); // contre-la-montre à plusieurs : pas de contact
+  if (fracas) fracasAfter(R, started);
 
   for (const c of R.cars) {
     // Bonus de boost

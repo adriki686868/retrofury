@@ -98,7 +98,7 @@ export class Room {
       case 'settings':
         if (!p.host || this.state === 'racing') return;
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
-        if (['race', 'elim', 'tt', 'champ', 'endur'].includes(m.mode)) this.settings.mode = m.mode;
+        if (['race', 'elim', 'tt', 'champ', 'endur', 'fracas'].includes(m.mode)) this.settings.mode = m.mode;
         if (Number.isInteger(m.races)) this.settings.races = Math.max(0, Math.min(90, m.races));
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
         if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
@@ -131,7 +131,7 @@ export class Room {
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: AI_LEVELS[this.settings.aiLevel].skill + i * 0.012 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
     const elim = S.mode === 'elim', tt = S.mode === 'tt';
-    this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : 'race', entrants);
+    this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : S.mode === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
     if (!elim) this.race.laps = this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[this.settings.aiLevel];
@@ -182,8 +182,10 @@ export class Room {
         (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0) | (c.out ? 64 : 0),
         c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
         Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
-        r3(c.recoverDur), r3(c.driftAmt), r3(c.driftAxis), r2(c.driftV), r3(c.driftP), r3(c.spin), r3(c.stun), r3(c.grassT), r3(c.flipT || 0),
+        r3(c.recoverDur), r3(c.driftAmt), r3(c.driftAxis), r2(c.driftV), r3(c.driftP), r3(c.spin), r3(c.stun), r3(c.grassT), r3(c.flipT || 0), r3(c.wreck || 0), r3(c.safe || 0),
       ]),
+      // mode Fracas : circulation et barils
+      ...(R.traffic ? { tr: R.traffic.map((o) => [r2(o.x), r2(o.z), r3(o.h)]), br: R.barrels.map((b) => (b.alive ? 1 : 0)) } : {}),
     };
   }
 
