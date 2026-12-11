@@ -17,7 +17,8 @@ export const CARS = {
     driftGrip: 1.7,      // adhérence pendant un drift
     driftTurn: 1.4,      // braquage supplémentaire en drift
     driftKeep: 0.8,      // part du glissement reconvertie en vitesse (garde l'élan)
-    driftRecover: 0.75,  // durée (s) pour retrouver toute l'adhérence après un drift
+    driftRecoverMin: 0.35, // durée (s) de glisse après un drift, à basse vitesse
+    driftRecoverMax: 1.8,  // durée (s) de glisse après un drift, à vitesse max (proportionnelle entre les deux)
     driftExitKeep: 0.9,  // part du glissement reconvertie en vitesse pendant la sortie de drift
     driftDrag: 0.02,     // freinage pendant un drift
     offroadMax: 0.55,    // vitesse max hors piste (fraction)

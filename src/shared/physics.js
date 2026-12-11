@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export function createCar(id, cfg, x, z, h) {
   return {
     id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
-    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0,
+    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1,
     idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
   };
@@ -37,7 +37,12 @@ export function stepCar(c, inp, T, dt = DT) {
   if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
     c.drifting = true; c.driftDir = Math.sign(c.steer);
   }
-  if (c.drifting && (!driftKey || vf < 9)) { c.drifting = false; c.recover = k.driftRecover; }
+  if (c.drifting && (!driftKey || vf < 9)) {
+    // Glisse de sortie proportionnelle à la vitesse : plus on va vite, plus elle dure
+    c.drifting = false;
+    const f = Math.max(0, Math.min(1, vf / k.maxSpeed));
+    c.recoverDur = c.recover = k.driftRecoverMin + (k.driftRecoverMax - k.driftRecoverMin) * f;
+  }
   c.recover = Math.max(0, c.recover - dt);
 
   // Braquage
@@ -69,8 +74,8 @@ export function stepCar(c, inp, T, dt = DT) {
 
   // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
-  const r = c.recover / (k.driftRecover || 1);
-  const grip = c.drifting ? k.driftGrip : k.driftGrip + (k.grip - k.driftGrip) * (1 - r * r);
+  const r = c.recover / (c.recoverDur || 1);
+  const grip = c.drifting ? k.driftGrip : k.driftGrip + (k.grip - k.driftGrip) * (1 - r) ** 2;
   const keep = Math.exp(-grip * dt);
   const lost = Math.abs(vl) * (1 - keep);
   vl *= keep;

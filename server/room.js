@@ -153,6 +153,7 @@ export class Room {
         (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0),
         c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
         Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
+        r3(c.recoverDur),
       ]),
     };
   }
