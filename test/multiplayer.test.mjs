@@ -2,6 +2,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import { PROTOCOL_VERSION } from '../src/shared/protocol.js';
+import { Room } from '../server/room.js';
 process.env.PORT = '18555';
 const { server } = await import('../server/node-server.mjs');
 after(() => { server.closeAllConnections?.(); server.close(); });
@@ -14,7 +16,7 @@ function client(name, code) {
   ws.on('message', (d) => { const m = JSON.parse(d.toString()); msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } });
   const wait = (pred, ms = 4000) => new Promise((res, rej) => { const f = msgs.find(pred); if (f) return res(f); waiters.push({ pred, res }); setTimeout(() => rej(new Error('timeout ' + name)), ms); });
   const send = (m) => ws.send(JSON.stringify(m));
-  const ready = new Promise((r) => ws.on('open', () => { send({ t: 'hello', name, v: 1, code }); r(); }));
+  const ready = new Promise((r) => ws.on('open', () => { send({ t: 'hello', name, v: PROTOCOL_VERSION, code }); r(); }));
   return { ws, msgs, wait, send, ready };
 }
 
@@ -76,4 +78,27 @@ test('salon complet à 10', async () => {
   const e = await extra.wait((m) => m.t === 'err');
   assert.match(e.msg, /complet/);
   for (const c of [h, extra, ...others]) c.ws.close();
+});
+
+test('élimination : choix voiture/circuit validés, le dernier sort, un vainqueur', () => {
+  const sent = [];
+  const room = new Room('ABCDE', { send: (id, m) => sent.push([id, JSON.parse(m)]), close: () => {} });
+  room.join('h1', 'Hote', PROTOCOL_VERSION);
+  room.onMessage('h1', JSON.stringify({ t: 'car', v: 'lynx' }));
+  room.onMessage('h1', JSON.stringify({ t: 'car', v: 'fusee-pirate' })); // id inconnu : ignoré
+  room.onMessage('h1', JSON.stringify({ t: 'settings', ai: 2, track: 'neon', mode: 'elim' }));
+  room.onMessage('h1', JSON.stringify({ t: 'settings', track: '../../etc' })); // ignoré
+  assert.equal(room.players.get('h1').car, 'lynx');
+  assert.equal(room.settings.track, 'neon');
+  room.onMessage('h1', JSON.stringify({ t: 'start' }));
+  assert.equal(room.race.mode, 'elim');
+  assert.equal(room.race.cars.find((c) => c.id === 'h1').cfg.id, 'lynx');
+  let elims = 0;
+  for (let i = 0; i < 60 * 400 && room.state === 'racing'; i++) room.tick();
+  for (const [, m] of sent) if (m.t === 'ev') elims += m.l.filter((e) => e.type === 'elim').length;
+  assert.equal(room.state, 'results');
+  assert.equal(elims, 2);
+  const res = sent.filter(([, m]) => m.t === 'results').pop()[1].res;
+  assert.equal(res[2].id, 'h1'); // le joueur immobile est éliminé en premier
+  assert.ok(res[0].finished && !res[0].out);
 });

@@ -74,6 +74,8 @@ td{padding:6px 4px;border-bottom:1px solid rgba(255,243,224,.14)}
 td:last-child{text-align:right}
 tr.me td{color:var(--sun);font-weight:700}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
+.pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
+#spec{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
@@ -103,17 +105,21 @@ tr.me td{color:var(--sun);font-weight:700}
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
 <div id="banner" class="num"></div>
 <div id="toast" class="hud num"></div>
+<div id="spec" class="hud"></div>
 
 <div class="panel" id="menu"><div class="card">
   <h1>Retrofury</h1>
-  <p class="sub">Corniche Ambrée · Côte d’Ambre. Prototype n°1 : la conduite.</p>
+  <p class="sub">Course arcade entre potes. Choisis ta voiture et ton circuit.</p>
+  <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="carName"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
+  <div class="carstat" id="carstat"></div>
+  <div class="pick"><button data-act="trkPrev" aria-label="Circuit précédent">◀</button><div id="trkName"></div><button data-act="trkNext" aria-label="Circuit suivant">▶</button></div>
   <div class="btns">
     <button class="primary" data-act="race">Course<small>3 tours contre 5 pilotes</small></button>
     <button data-act="mp">Multijoueur<small>Salon privé avec tes potes, jusqu’à 10</small></button>
+    <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
     <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
     <button data-act="opts">Réglages</button>
   </div>
-  <div class="carstat" id="carstat"></div>
   <table class="ctrl" id="ctrlMenu"></table>
 </div></div>
 
@@ -160,7 +166,11 @@ tr.me td{color:var(--sun);font-weight:700}
   <p class="sub" id="lInfo"></p>
   <div class="btns" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien d’invitation<small id="lLink"></small></button></div>
   <ul class="players" id="lPlayers"></ul>
+  <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
+  <p class="sub guestOnly" id="lSum"></p>
   <div id="lHost">
+    <div class="row"><span>Circuit</span><select id="lTrack"></select></div>
+    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option></select></div>
     <div class="row"><span>Pilotes IA en plus</span><select id="lAI"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
     <div class="row"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
   </div>

@@ -1,6 +1,6 @@
 // Réglages du joueur, gardés dans ce navigateur.
 const KEY = 'retrofury.settings.v1';
-const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.5, sfx: 0.8 };
+const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.5, sfx: 0.8, car: 'solstice', track: 'corniche' };
 
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* stockage indisponible */ }

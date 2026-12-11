@@ -2,7 +2,7 @@
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, buildTrack } from '../src/shared/track.js';
-import { CARS, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
+import { CARS, CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
@@ -34,7 +34,7 @@ export class Room {
     const used = new Set([...this.players.values()].map((p) => p.color));
     const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
     const p = {
-      id, name: cleanName(name), color, ready: false, host: this.players.size === 0,
+      id, name: cleanName(name), color, car: 'solstice', ready: false, host: this.players.size === 0,
       input: emptyInput(), seq: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
     };
     this.players.set(id, p);
@@ -89,8 +89,13 @@ export class Room {
       case 'name':
         p.name = cleanName(m.v); this.broadcastLobby();
         break;
+      case 'car': // choix de voiture (seulement hors course, id validé)
+        if (this.state !== 'racing' && typeof m.v === 'string' && CARS[m.v]) { p.car = m.v; this.broadcastLobby(); }
+        break;
       case 'settings':
         if (!p.host || this.state === 'racing') return;
+        if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
+        if (m.mode === 'race' || m.mode === 'elim') this.settings.mode = m.mode;
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
         if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
         this.broadcastLobby();
@@ -109,11 +114,12 @@ export class Room {
     const humans = [...this.players.values()];
     const entrants = [];
     const nAI = this.settings.ai;
-    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: { ...CARS.solstice, color: AI_LIVERIES[i] }, ai: true, skill: 0.9 + i * 0.018 });
-    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: { ...CARS.solstice, color: h.color }, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
-    this.race = createRace(T, 'race', entrants);
-    this.race.laps = this.settings.laps;
-    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, ai: e.ai }));
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(CAR_IDS[(i + 1) % CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: 0.9 + i * 0.018 });
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
+    const elim = this.settings.mode === 'elim';
+    this.race = createRace(T, elim ? 'elim' : 'race', entrants);
+    if (!elim) this.race.laps = this.settings.laps;
+    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai }));
     this.state = 'racing';
     this.finishDeadline = 0;
     this.broadcast(this.startMsg());
@@ -137,6 +143,12 @@ export class Room {
     // Fin : tous les humains arrivés, ou 30 s après le premier arrivé
     const humans = R.cars.filter((c) => !c.isAI);
     const first = R.cars.find((c) => c.finished);
+    if (R.mode === 'elim') {
+      // Élimination : les éliminés regardent la suite ; fin 3 s après la victoire du dernier survivant
+      if (R.over && !this.finishDeadline) this.finishDeadline = R.t + 3;
+      if ((this.finishDeadline && R.t > this.finishDeadline) || !humans.length) this.endRace();
+      return;
+    }
     if (first && !this.finishDeadline) this.finishDeadline = R.t + 30;
     if ((humans.length && humans.every((c) => c.finished)) || (this.finishDeadline && R.t > this.finishDeadline) || !humans.length) this.endRace();
   }
@@ -150,7 +162,7 @@ export class Room {
       t: 'snap', f: R.frame, tt: r3(R.t), acks,
       c: R.cars.map((c) => [
         c.id, r2(c.x), r2(c.z), r3(c.h), r2(c.vx), r2(c.vz), r3(c.steer), r3(c.boost),
-        (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0),
+        (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0) | (c.out ? 64 : 0),
         c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
         Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
         r3(c.recoverDur), r3(c.driftAmt), r3(c.driftAxis), r2(c.driftV), r3(c.driftP),
@@ -163,7 +175,7 @@ export class Room {
     this.state = 'results';
     const res = [...R.cars].sort((a, b) => a.place - b.place).map((c) => ({
       id: c.id, name: c.name, place: c.place, finished: c.finished, time: c.finished ? r3(c.finishTime) : null,
-      best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI,
+      best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out,
     }));
     this.broadcast({ t: 'results', res });
     this.broadcastLobby();
@@ -172,7 +184,7 @@ export class Room {
   broadcastLobby() {
     this.broadcast({
       t: 'lobby', state: this.state, settings: this.settings, max: this.maxPlayers,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, ready: p.ready, host: p.host, spec: p.spectator })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, host: p.host, spec: p.spectator })),
     });
   }
 
