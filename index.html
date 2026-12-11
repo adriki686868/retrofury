@@ -442,13 +442,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
   <p class="sub guestOnly" id="lSum"></p>
   <div id="lHost">
-    <div class="row"><span>Circuit</span><select id="lTrack"></select></div>
-    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour" disabled>Tour du monde (en chantier)</option></select></div>
+    <div class="row" id="lTrackRow"><span>Circuit</span><select id="lTrack"></select></div>
+    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
+    <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
+    <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
     <div class="row" id="lRacesRow"><span>Nombre de courses</span><select id="lRaces"></select></div>
     <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
     <div class="row aiOpt"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
     <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-    <div class="row"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
+    <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
   </div>
   <div class="btns" style="margin-top:16px">
     <button class="primary" data-act="mpStart" id="lStart">Lancer la course</button>

@@ -336,7 +336,7 @@ document.addEventListener('click', (e) => {
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
   if (a === 'mpLeave') leaveOnline();
-  if (a === 'toLobby') { if (host && net) net.send({ t: 'lobby' }); setState('lobby'); }
+  if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
   if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
   if (a === 'nextEv') { const ev = EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
@@ -375,7 +375,7 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null;
 const TT_LEVEL_K = { debutant: 1.07, intermediaire: 1.035, expert: 1, allstar: 0.98 }; // chronos de référence selon le niveau
 const levelSkill = () => (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-let endurN = 15, onlineChamp = null;
+let endurN = 15, onlineChamp = null, onlineTour = null;
 let ttT = [0, 0, 0], ttGain = { xp: 0, cr: 0, laps: 0 }; // gains du contre-la-montre, versés à la fin
 // Barre zoomée sur la fin du tour : les trois repères sont bien séparés
 const ttBar = (t) => { const lo = ttT[2] - (ttT[0] - ttT[2]) * 2, hi = ttT[0] + (ttT[0] - ttT[2]) * 0.25; return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); };
@@ -640,6 +640,8 @@ function onNet(m) {
   if (m.t === 'ev') for (const e of m.l) handleEvent(e);
   if (m.t === 'results') showOnlineResults(m.res, m.champ);
 }
+const evLabel = (e) => `${MODE_NAMES[e.mode] || e.mode} · ${e.mode === 'champ' ? '4 circuits' : e.name}`;
+const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host);
 function renderLobby() {
   if (!lobby || !net) return;
   const meP = lobby.players.find((p) => p.id === myId);
@@ -660,20 +662,28 @@ function renderLobby() {
   $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
   for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
   $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
-  const LM = lobby.settings.mode;
+  const LM = lobby.settings.mode, TV = EVENTS[lobby.settings.tourEv];
+  // Tour du monde : l'hôte choisit parmi SES pays ouverts
+  const open = REGIONS.filter((r) => regionOpen(prof.profile.tour, r) || (TV && r.id === TV.region));
+  $('lTourC').innerHTML = open.map((r) => `<option value="${r.id}">${escapeHtml(r.countryName)}</option>`).join('');
+  if (TV) { $('lTourC').value = TV.region; const rg = REGIONS.find((r) => r.id === TV.region); $('lTourE').innerHTML = rg.events.map((e) => `<option value="${e.id}">${escapeHtml(evLabel(e))}</option>`).join(''); $('lTourE').value = TV.id; }
+  for (const el of document.querySelectorAll('.tourOpt')) el.style.display = LM === 'tour' ? '' : 'none';
+  $('lTrackRow').style.display = LM === 'tour' ? 'none' : '';
+  $('lLapsRow').style.display = LM === 'tour' ? 'none' : '';
   $('lLaps').disabled = LM === 'elim' || LM === 'tt' || LM === 'endur';
-  $('lRacesRow').style.display = LM === 'champ' || LM === 'endur' ? '' : 'none';
+  $('lRacesRow').style.display = (LM === 'champ' || LM === 'endur') ? '' : 'none';
   $('lRaces').innerHTML = (LM === 'endur' ? [[15, '15'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [0, 'Tous les circuits']] : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
   $('lRaces').value = lobby.settings.races;
-  $('lSum').textContent = `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
+  $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
 }
-function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0 }); }
+function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); });
 renderProfile();
-for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces']) $(id).addEventListener('change', sendLobbySettings);
+for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces', 'lTourE']) $(id).addEventListener('change', sendLobbySettings);
+$('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.id === $('lTourC').value); $('lTourE').innerHTML = `<option value="${rg.events[0].id}"></option>`; $('lTourE').value = rg.events[0].id; sendLobbySettings(); });
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
   mode = 'online';
@@ -682,6 +692,7 @@ function startOnlineRace(m) {
   R = createRace(track, ['elim', 'tt', 'fracas'].includes(m.mode) ? m.mode : 'race', entrants);
   if (m.mode !== 'elim') R.laps = m.laps;
   onlineChamp = m.champ || null;
+  onlineTour = m.tourEv ? { ev: EVENTS[m.tourEv], level: m.aiLevel || 'intermediaire' } : null;
   if (onlineChamp) setTimeout(() => toast(`${onlineChamp.endur ? 'Endurance' : 'Championnat'} · course ${onlineChamp.idx + 1} sur ${onlineChamp.total}`), 400);
   spectating = !R.cars.some((c) => c.id === myId);
   setupRace();
@@ -697,7 +708,23 @@ function showOnlineResults(res, ch = null) {
   if (mine) prof.recordResult('online', mine.place, res.length);
   $('champTable').innerHTML = ch ? `<table><tr><td class="lbl" colspan="2">${ch.endur ? 'Endurance' : 'Championnat'} · course ${ch.idx + 1} sur ${ch.total}</td><td class="lbl num">Points</td></tr>` +
     ch.standings.map((s, i) => `<tr class="${s.id === myId ? 'me' : ''}"><td class="num">${i + 1}</td><td>${escapeHtml(s.name)}</td><td class="num">${s.pts}</td></tr>`).join('') + '</table>' : '';
+  const host = isHost();
   const myRank = ch ? ch.standings.findIndex((s) => s.id === myId) + 1 : 0;
+  // Tour du monde en ligne : chacun gagne ses étoiles et déblocages selon SON résultat
+  let stars = null; const tourUnl = [];
+  const OT = onlineTour && onlineTour.ev;
+  if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
+    const n = eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best });
+    const r = prof.recordStars(OT.id, n);
+    stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
+    for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+    const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [OT.id]: r.prev }) >= rg.need).length;
+    for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) tourUnl.push({ kind: 'Région ouverte', name: rg.name });
+    const L = onlineTour.level;
+    let won = n > 0 ? prof.markDone([`tev:${L}:${OT.id}`]) : [];
+    if (n > 0 && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
+    for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+  }
   const g = applyGain(mine && mine.gain);
   const btns = [];
   if (ch && !ch.last) btns.push(host ? { act: 'mpNext', label: `Course suivante : ${TRACKS[ch.next]?.name || ''}` } : { act: 'toLobby', label: 'L’hôte lancera la course suivante' });
@@ -705,7 +732,7 @@ function showOnlineResults(res, ch = null) {
   btns.push({ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' });
   revealResults({
     title: ch && ch.last ? (myRank === 1 ? 'Champion !' : `${ch.endur ? 'Endurance' : 'Championnat'} : ${myRank}e`) : mine ? (mode === 'online' && R && R.mode === 'tt' ? `Meilleur tour : ${mine.place}e` : mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',
-    gain: g.html, unlocks: [...g.unlocks, ...achUnlocks()],
+    stars, gain: g.html, unlocks: [...g.unlocks, ...tourUnl, ...achUnlocks()],
     buttons: btns,
   });
   renderLobby();
@@ -1260,7 +1287,7 @@ Acc.restore().then((ok) => {
 setupGoogle();
 
 // Outils de test (seulement avec #debug dans l'adresse)
-if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
+if (location.hash === '#debug') window.__rf = { get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {

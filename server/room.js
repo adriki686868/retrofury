@@ -3,7 +3,7 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, TRACK_IDS, buildTrack } from '../src/shared/track.js';
-import { CHAMP_POINTS, champTracks } from '../src/shared/tour.js';
+import { CHAMP_POINTS, champTracks, EVENTS, REGIONS } from '../src/shared/tour.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { createBrain } from '../src/shared/ai.js';
@@ -21,7 +21,7 @@ export class Room {
     this.maxPlayers = opts.maxPlayers || MAX_PLAYERS;
     this.players = new Map();     // id -> joueur
     this.state = 'lobby';
-    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4 };
+    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, tourEv: REGIONS[0].events[0].id };
     this.champ = null; // championnat / endurance en cours
     this.race = null;
     this.finishDeadline = 0;
@@ -98,7 +98,8 @@ export class Room {
       case 'settings':
         if (!p.host || this.state === 'racing') return;
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
-        if (['race', 'elim', 'tt', 'champ', 'endur', 'fracas'].includes(m.mode)) this.settings.mode = m.mode;
+        if (['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'].includes(m.mode)) this.settings.mode = m.mode;
+        if (typeof m.tourEv === 'string' && Object.hasOwn(EVENTS, m.tourEv)) this.settings.tourEv = m.tourEv;
         if (Number.isInteger(m.races)) this.settings.races = Math.max(0, Math.min(90, m.races));
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
         if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
@@ -118,21 +119,28 @@ export class Room {
   }
 
   startRace() {
-    const S = this.settings, multi = S.mode === 'champ' || S.mode === 'endur';
+    const S = this.settings;
+    // Tour du monde : l'épreuve choisie fixe le mode, le(s) circuit(s), les tours et les IA
+    const ev = S.mode === 'tour' ? EVENTS[S.tourEv] || REGIONS[0].events[0] : null;
+    if (ev && ev.mode === 'champ' && !this.champ) this.champ = { tracks: [...ev.tracks], idx: 0, pts: {}, names: {}, endur: false };
+    const M = ev ? ev.mode : S.mode;
+    const multi = M === 'champ' || M === 'endur';
     if (multi && !this.champ) {
       const n = S.mode === 'endur' ? S.races : Math.max(2, Math.min(8, S.races || 4));
       this.champ = { tracks: champTracks(S.track, TRACK_IDS, n), idx: 0, pts: {}, names: {}, endur: S.mode === 'endur' };
     }
-    const trackId = this.champ ? this.champ.tracks[this.champ.idx] : S.track;
+    const trackId = this.champ ? this.champ.tracks[this.champ.idx] : ev ? ev.track : S.track;
     const T = getTrack(trackId);
     const humans = [...this.players.values()];
     const entrants = [];
-    const nAI = S.mode === 'tt' ? 0 : S.ai;
-    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: AI_LEVELS[this.settings.aiLevel].skill + i * 0.012 });
+    const nAI = M === 'tt' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai;
+    const off = ev ? ev.aiOff : 0;
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: AI_LEVELS[this.settings.aiLevel].skill + off + i * 0.012 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
-    const elim = S.mode === 'elim', tt = S.mode === 'tt';
-    this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : S.mode === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
-    if (!elim) this.race.laps = this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
+    const elim = M === 'elim', tt = M === 'tt';
+    this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
+    if (!elim) this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
+    this.race.tourEv = ev ? ev.id : null;
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[this.settings.aiLevel];
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai }));
@@ -143,7 +151,7 @@ export class Room {
 
   startMsg() {
     const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur } : null;
-    return { t: 'start', track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame };
+    return { t: 'start', track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, aiLevel: this.settings.aiLevel };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */

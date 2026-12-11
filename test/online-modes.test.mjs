@@ -46,3 +46,28 @@ test('endurance : nombre de courses demandé', () => {
   msg(room, 'p1', { t: 'start' });
   assert.equal(room.champ.tracks.length, 15); assert.equal(room.champ.endur, true); assert.equal(room.race.laps, 2);
 });
+
+test('Tour du monde en ligne : l’épreuve fixe mode, circuits et IA', async () => {
+  const { REGIONS } = await import('../src/shared/tour.js');
+  const R0 = REGIONS[2];
+  // Élimination du 3e pays : complétée par des IA jusqu'au nombre de voitures de l'épreuve
+  let { room, sent } = setup({ mode: 'tour', tourEv: R0.events[2].id, ai: 0 });
+  msg(room, 'p1', { t: 'start' });
+  assert.equal(room.race.mode, 'elim'); assert.equal(room.race.trackId, R0.events[2].track);
+  assert.equal(room.race.cars.length, R0.events[2].cars);
+  const st = [...sent].reverse().find((m) => m.t === 'start');
+  assert.equal(st.tourEv, R0.events[2].id);
+  // Contre-la-montre : sans IA, 3 tours
+  ({ room, sent } = setup({ mode: 'tour', tourEv: R0.events[1].id, ai: 3 }));
+  msg(room, 'p1', { t: 'start' });
+  assert.equal(room.race.mode, 'tt'); assert.equal(room.race.cars.length, 1); assert.equal(room.race.laps, 3);
+  // Championnat : les 4 circuits du pays, dans l'ordre
+  ({ room, sent } = setup({ mode: 'tour', tourEv: R0.events[3].id, ai: 1 }));
+  msg(room, 'p1', { t: 'start' });
+  assert.deepEqual(room.champ.tracks, R0.events[3].tracks);
+  assert.equal(room.race.laps, 2);
+  // Épreuve inconnue refusée
+  msg(room, 'p1', { t: 'lobby' });
+  ({ room, sent } = setup({ mode: 'tour', tourEv: 'zzz.9' }));
+  assert.equal(room.settings.tourEv, REGIONS[0].events[0].id);
+});
