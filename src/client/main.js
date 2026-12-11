@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, buildTrack, queryTrack } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
-import { DT, engineInfo, emptyInput } from '../shared/physics.js';
+import { DT, engineInfo, emptyInput, collidePair } from '../shared/physics.js';
 import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
@@ -377,11 +377,15 @@ function drawTrackPreview() {
   const [u, v] = P(0); x.fillStyle = '#ff5a3c'; x.fillRect(u - 6, v - 6, 12, 12);
 }
 // Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
+// Voiture verrouillée : silhouette sombre, sans couleur ni phares
+const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
 function setPreviewCar() {
-  if (previewModel && previewId === settings.car) return;
+  const locked = !prof.unlocked('car', settings.car), key = settings.car + (locked ? ':l' : '');
+  if (previewModel && previewId === key) return;
   if (previewModel) scene.remove(previewModel.root);
-  previewId = settings.car;
+  previewId = key;
   previewModel = createCarModel(CARS[settings.car].color, { id: settings.car });
+  if (locked) previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; });
   previewModel.root.position.set(track.px[0], 0, track.pz[0]);
   scene.add(previewModel.root);
 }
@@ -392,7 +396,9 @@ function showPreview(on) {
 }
 function renderGarage() {
   const car = CARS[settings.car], T = TRACKS[settings.track];
-  $('carName').innerHTML = $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style}</small>`;
+  const carLocked = !prof.unlocked('car', settings.car);
+  $('carName').innerHTML = `<b>${carLocked ? '🔒 ' : ''}${car.name}</b><small>${car.style.split(' · ')[0]}</small>`;
+  $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style.split(' · ')[0]}</small>`;
   $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region}</small>`;
   const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
   const desc = { wall: 'Ville, murs, courbes plus ou moins serrées et épingle', snow: T.id === 'cristal' ? 'Lac gelé : un tiers du tour sur la glace vive' : 'Montagne enneigée, route glissante et traversée d’un lac gelé', grass: 'Bord de mer, grandes courbes, herbe qui ralentit' }[T.edge];
@@ -407,19 +413,19 @@ function renderGarage() {
   $('sDiff').value = settings.aiLevel || 'intermediaire';
   lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
   lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
-  $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+  $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
 }
 function lockUI(kind, id, lockEl, buyEl, goEl) {
   const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
   if (kind === 'car' && CARS[id].tour) { // voiture exclusive du Tour du monde
     const m = CARS[id].tour, t = TOUR_CARS[m];
     $(goEl).style.display = open ? '' : 'none'; $(buyEl).style.display = 'none';
-    $(lockEl).textContent = open ? '' : `🌍 Se gagne dans le Tour du monde : ${t.stars} étoiles en ${MODE_NAMES[m].toLowerCase()} (tu en as ${modeStars(prof.profile.tour, m)}).`;
+    $(lockEl).textContent = open ? '' : `À débloquer dans le Tour du monde : ${t.stars} étoiles en ${MODE_NAMES[m].toLowerCase()} (tu en as ${modeStars(prof.profile.tour, m)}).`;
     return;
   }
   $(goEl).style.display = open ? '' : 'none';
   $(buyEl).style.display = open ? 'none' : '';
-  $(lockEl).textContent = open ? '' : `🔒 Se débloque au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
+  $(lockEl).textContent = open ? '' : `À débloquer au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
   $(buyEl).textContent = `Débloquer (${u.price} crédits)`;
   $(buyEl).disabled = prof.profile.credits < u.price;
 }
@@ -771,6 +777,8 @@ function onlineStep(inp) {
   while (acc >= DT) {
     prev.set(me.id, [me.x, me.z, me.h]);
     if (!spectating) net.predict(me, inp, track, R.t < 0 || me.finished);
+    // la voiture prédite ne traverse plus les autres (le serveur reste l'arbitre)
+    if (!spectating && !me.out) for (const c of R.cars) if (c !== me && !c.out) collidePair(me, c, true);
     me.braking = inp.brake > 0;
     acc -= DT;
   }

@@ -203,21 +203,56 @@ export function stepCar(c, inp, T, dt = DT) {
 }
 
 /** Collisions voiture/voiture (cercles), réponse douce et symétrique. */
-export function collideCars(cars) {
-  const R = 2.0;
-  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    const a = cars[i], b = cars[j];
-    const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-    if (d2 > 4 * R * R || d2 < 1e-6) continue;
-    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = 2 * R - d;
-    a.x -= nx * pen / 2; a.z -= nz * pen / 2; b.x += nx * pen / 2; b.z += nz * pen / 2;
-    const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
-    if (rv < 0) {
-      const j2 = -rv * 0.75;
-      a.vx -= nx * j2; a.vz -= nz * j2; b.vx += nx * j2; b.vz += nz * j2;
-      if (-rv > 3) { a.hit = b.hit = 0.25; }
-    }
+// Collisions entre voitures : boîtes orientées (longueur et largeur réelles de chaque voiture),
+// séparation sur l'axe de moindre pénétration, choc élastique amorti et rotation selon le point d'impact.
+const HW = 1.0, HL = 2.25; // demi-largeur, demi-longueur par défaut (m)
+function corners(c) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx;
+  const hw = c.cfg.hw || HW, hl = c.cfg.hl || HL;
+  return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([f, r]) => [c.x + fx * hl * f + rx * hw * r, c.z + fz * hl * f + rz * hw * r]);
+}
+export function collidePair(a, b, onlyA = false) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  if (dx * dx + dz * dz > 36) return false; // trop loin (rayon englobant ~2,5 m chacun)
+  const ca = corners(a), cb = corners(b);
+  const axes = [[Math.sin(a.h), Math.cos(a.h)], [-Math.cos(a.h), Math.sin(a.h)], [Math.sin(b.h), Math.cos(b.h)], [-Math.cos(b.h), Math.sin(b.h)]];
+  let pen = Infinity, nx = 0, nz = 0;
+  for (const [ax, az] of axes) {
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, z] of ca) { const p = x * ax + z * az; a0 = Math.min(a0, p); a1 = Math.max(a1, p); }
+    for (const [x, z] of cb) { const p = x * ax + z * az; b0 = Math.min(b0, p); b1 = Math.max(b1, p); }
+    const o = Math.min(a1, b1) - Math.max(a0, b0);
+    if (o <= 0) return false; // axe séparateur : pas de contact
+    if (o < pen) { pen = o; const sgn = (dx * ax + dz * az) >= 0 ? 1 : -1; nx = ax * sgn; nz = az * sgn; }
   }
+  // Séparation (n va de a vers b)
+  const sa = onlyA ? 1 : 0.5, sb = onlyA ? 0 : 0.5;
+  a.x -= nx * pen * sa; a.z -= nz * pen * sa; b.x += nx * pen * sb; b.z += nz * pen * sb;
+  // Point de contact approché : coin de b le plus enfoncé vers a (ou l'inverse)
+  let px = 0, pz = 0, best = Infinity;
+  for (const [x, z] of cb) { const p = x * nx + z * nz; if (p < best) { best = p; px = x; pz = z; } }
+  const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+  if (rv < 0) {
+    const e = 0.35, j = -(1 + e) * rv / (onlyA ? 1 : 2);
+    a.vx -= nx * j; a.vz -= nz * j;
+    if (!onlyA) { b.vx += nx * j; b.vz += nz * j; }
+    // frottement tangentiel léger (les voitures se « frottent » au lieu de glisser l'une sur l'autre)
+    const tx = -nz, tz = nx, rt = (b.vx - a.vx) * tx + (b.vz - a.vz) * tz, f = Math.max(-j * 0.3, Math.min(j * 0.3, rt * 0.25));
+    a.vx += tx * f; a.vz += tz * f;
+    if (!onlyA) { b.vx -= tx * f; b.vz -= tz * f; }
+    // rotation : un choc décentré fait pivoter
+    const spinOf = (c, sign) => { const rx = px - c.x, rz = pz - c.z; return sign * (rx * nz - rz * nx) * j * 0.05; };
+    a.spin += Math.max(-1.2, Math.min(1.2, spinOf(a, 1)));
+    if (!onlyA) b.spin += Math.max(-1.2, Math.min(1.2, spinOf(b, -1)));
+    if (-rv > 3) { a.hit = Math.max(a.hit, 0.25); if (!onlyA) b.hit = Math.max(b.hit, 0.25); }
+    if (-rv > 6) { a.drifting = false; if (!onlyA) b.drifting = false; }
+  }
+  return true;
+}
+export function collideCars(cars) {
+  // deux passes : un carambolage à plusieurs se résout mieux
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) collidePair(cars[i], cars[j]);
 }
 
 /** Régime moteur et rapport, pour le son et le HUD (dérivé, non simulé). */
