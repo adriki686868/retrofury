@@ -1,5 +1,6 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
+import { CARS } from '../shared/cars.js';
 
 const shape = (pts) => {
   const s = new THREE.Shape();
@@ -56,10 +57,11 @@ export const SHAPES = {
     width: 1.96, cabinW: 1.56, wheelX: 0.87, wheelZ: 1.42, wing: null, stripe: [0.85, 1.3], tailZ: -2.4, lightZ: 2.25, hood: [0.95, 1.3],
   },
 };
-const shapeOf = (id) => SHAPES[id] || SHAPES.solstice;
+const shapeOf = (id) => SHAPES[CARS[id]?.shape || id] || SHAPES.solstice;
 
 const geoCache = new Map();
 function sharedGeo(id) {
+  id = CARS[id]?.shape || id;
   if (geoCache.has(id)) return geoCache.get(id);
   const S = shapeOf(id);
   const wheel = new THREE.CylinderGeometry(0.39, 0.39, 0.34, 12);

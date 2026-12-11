@@ -1,18 +1,25 @@
 // Profil du joueur (niveau, XP, crédits, achats), gardé dans ce navigateur.
 import { levelOf, xpForLevel, UNLOCKS, isUnlocked } from '../shared/progression.js';
-import { TOUR_CARS } from '../shared/tour.js';
+import { modeStars } from '../shared/tour.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return { owned: { car: [], track: [] }, tour: {}, stats: {}, ...p }; } catch {}
-  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {} };
+  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return legacy({ owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ...p }); } catch {}
+  return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {}, done: {} };
 })();
+// Anciennes voitures du Tour (6 étoiles d'un mode) : gardées par ceux qui les avaient déjà.
+function legacy(p) {
+  for (const [m, id] of [['race', 'mistral'], ['elim', 'kodiak'], ['tt', 'phenix'], ['champ', 'comete']]) if (modeStars(p.tour, m) >= 6 && !p.owned.car.includes(id)) p.owned.car.push(id);
+  p.done = p.done || {};
+  return p;
+}
 let onSave = null; // compte connecté : envoi au serveur
 export const setSaveHook = (fn) => { onSave = fn; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} if (onSave) onSave(profile); };
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {} });
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {}, done: p.done || {} });
+  legacy(profile);
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
 // Statistiques : courses (hors contre-la-montre), victoires, podiums, par mode.
@@ -46,10 +53,18 @@ export function buy(kind, id) {
 }
 
 // Tour du monde : garde le meilleur nombre d'étoiles de l'épreuve ; renvoie les voitures gagnées.
+const openCars = () => Object.keys(UNLOCKS.car).filter((id) => unlocked('car', id));
 export function recordStars(evId, stars) {
-  const tourCars = Object.values(TOUR_CARS).map((t) => t.car);
-  const before = tourCars.filter((id) => unlocked('car', id));
+  const before = openCars();
   const prev = profile.tour[evId] || 0;
   if (stars > prev) { profile.tour[evId] = stars; save(); }
-  return { prev, fresh: tourCars.filter((id) => !before.includes(id) && unlocked('car', id)) };
+  return { prev, fresh: openCars().filter((id) => !before.includes(id)) };
+}
+// Succès (ex. « race:expert », « tev:expert:allemagne.1 ») ; renvoie les voitures que ça débloque.
+export function markDone(keys) {
+  const before = openCars();
+  let changed = false;
+  for (const k of keys) if (!profile.done[k]) { profile.done[k] = 1; changed = true; }
+  if (changed) save();
+  return openCars().filter((id) => !before.includes(id));
 }

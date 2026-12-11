@@ -1,4 +1,5 @@
-import { TOUR_CARS, modeStars } from './tour.js';
+import { REGIONS, COUNTRY_LIST } from './tour.js';
+import { COUNTRY_CARS } from './cars.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
 
@@ -6,20 +7,56 @@ import { TOUR_CARS, modeStars } from './tour.js';
 export const xpForLevel = (n) => 300 * n * (n - 1);
 export function levelOf(xp) { let n = 1; while (xp >= xpForLevel(n + 1)) n++; return n; }
 
-// Chaque voiture et circuit : débloqué automatiquement au niveau indiqué, ou achetable avant avec des crédits.
+// Niveaux de difficulté (identifiants des niveaux des IA, sans le dire au joueur)
+export const LEVEL_IDS = ['debutant', 'intermediaire', 'expert', 'allstar'];
+export const LEVEL_NAMES = { debutant: 'Débutant', intermediaire: 'Intermédiaire', expert: 'Expert', allstar: 'All Star' };
+const MODE_CARS = {
+  race: ['etincelle', 'fleche', 'mistral', 'zenith'],
+  elim: ['rempart', 'belier', 'kodiak', 'titan'],
+  tt: ['seconde', 'chrono', 'metronome', 'phenix'],
+  champ: ['laurier', 'podium', 'comete', 'couronne'],
+  tour: ['globetrotter', 'escale', 'meridien', 'equateur'],
+  endur: ['marathon', 'relais', 'sentinelle', 'infini'],
+};
+export const MODE_DONE_TEXT = {
+  race: 'Gagne une course', elim: 'Sois le dernier survivant d’une élimination', tt: 'Décroche l’or en contre-la-montre',
+  champ: 'Gagne un championnat', tour: 'Termine tout le Tour du monde', endur: 'Gagne une endurance (bientôt)',
+};
+// Voitures : niveau / achat, ou condition (done = mode:niveau, country = pays du Tour, final = toutes les autres).
 export const UNLOCKS = {
-  car: { solstice: { level: 1, price: 0 }, lynx: { level: 3, price: 2500 }, tempete: { level: 5, price: 4500 } },
+  car: {
+    solstice: { level: 1, price: 0 }, lynx: { level: 3, price: 2500 }, tempete: { level: 5, price: 4500 },
+    orbite: { level: 8, price: 7000 }, saphir: { level: 12, price: 11000 }, vortex: { level: 16, price: 16000 },
+  },
   track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 } },
+};
+for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOCKS.car[id] = { done: `${m}:${LEVEL_IDS[i]}` }; });
+COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
+UNLOCKS.car.apex = { final: true };
+
+// Pays terminé : ses 4 épreuves ont au moins 1 étoile (quel que soit le niveau joué).
+export const countryDone = (profile, countryId) => {
+  const r = REGIONS.find((x) => x.id === countryId);
+  return !!r && r.events.every((e) => (profile.tour?.[e.id] || 0) > 0);
 };
 
 export function isUnlocked(profile, kind, id) {
-  if (kind === 'car') { // voitures du Tour du monde : seulement avec les étoiles de leur mode
-    const tc = Object.entries(TOUR_CARS).find(([, v]) => v.car === id);
-    if (tc) return modeStars(profile.tour, tc[0]) >= tc[1].stars;
-  }
   const u = UNLOCKS[kind][id];
   if (!u) return true;
-  return levelOf(profile.xp) >= u.level || (profile.owned?.[kind] || []).includes(id);
+  if ((profile.owned?.[kind] || []).includes(id)) return true;
+  if (u.done) return !!profile.done?.[u.done];
+  if (u.country) return countryDone(profile, u.country);
+  if (u.final) return Object.keys(UNLOCKS.car).every((c) => c === 'apex' || isUnlocked(profile, 'car', c));
+  return levelOf(profile.xp) >= u.level;
+}
+// Texte affiché à côté d'une voiture verrouillée.
+export function unlockHint(kind, id) {
+  const u = UNLOCKS[kind][id];
+  if (!u) return '';
+  if (u.done) { const [m, l] = u.done.split(':'); return `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.`; }
+  if (u.country) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} dans le Tour du monde.`;
+  if (u.final) return 'Débloque toutes les autres voitures.';
+  return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
 }
 
 // Gains de fin de course pour une voiture. entry : { place, total, finished, out, best, fastest, driftTime, laps }

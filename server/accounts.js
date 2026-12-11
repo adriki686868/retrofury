@@ -189,9 +189,11 @@ function sanitizeProfile(p) {
   const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 32).slice(0, 64) : []);
   const tour = {};
   if (p.tour && typeof p.tour === 'object') for (const [k, v] of Object.entries(p.tour).slice(0, 400)) if (/^[a-z]+\.\d$/.test(k)) tour[k] = Math.max(0, Math.min(3, v | 0));
+  const done = {}; // succès mode:niveau (et épreuves du Tour par niveau)
+  if (p.done && typeof p.done === 'object') for (const k of Object.keys(p.done).slice(0, 600)) if (/^[a-z]+:[a-z]+(:[a-z]+\.\d)?$/.test(k)) done[k] = 1;
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
-    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, stats: cleanStats(p.stats),
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, stats: cleanStats(p.stats), done,
   };
 }
 function cleanStats(st) {
@@ -209,6 +211,7 @@ function mergeProfile(a, b) {
   const tour = { ...a.tour };
   for (const [k, v] of Object.entries(b.tour)) tour[k] = Math.max(tour[k] || 0, v);
   return {
+    done: { ...(a.done || {}), ...(b.done || {}) },
     xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
     owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])] }, tour,
     stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),

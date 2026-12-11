@@ -15,7 +15,7 @@ const tt = (track) => ({ mode: 'tt', track, laps: TT_LAPS, targets: ttTargets(tr
 const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 'Corniche Ambrée', 'Lac Cristal']);
 // Tour du monde : 20 pays dans l'ordre du voyage, 4 circuits chacun (validé par Adrien le 2026-12-11).
 // Circuits pas encore construits : tracé provisoire d'un circuit existant (temp: true), thème à venir.
-const COUNTRY_LIST = [
+export const COUNTRY_LIST = [
   ['ambre', 'FR', 'France', [['Corniche Ambrée', 'corniche'], ['Champs de Lavande', 'corniche_inv'], ['Route des Châteaux', 'autobahn'], ['Col du Mont-Blanc', 'givre']]],
   ['italie', 'IT', 'Italie', [['Côte Amalfitaine', 'corniche_inv'], ['Colisée Express', 'neon'], ['Canaux de Venise', 'neon_inv'], ['Collines de Toscane', 'corniche']]],
   ['espagne', 'ES', 'Espagne', [['Sierra Andalouse', 'corniche'], ['Ramblas de Minuit', 'neon'], ['Plaza Flamenca', 'neon_inv'], ['Costa Brava', 'corniche_inv']]],
@@ -43,7 +43,7 @@ export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) =>
   return {
     id, country, countryName, name: countryName, maps,
     need: i * 5,                       // étoiles nécessaires pour ouvrir le pays
-    ai: +(0.84 + i * 0.008).toFixed(3), // adversaires de plus en plus forts
+    aiOff: +(-0.03 + i * 0.003).toFixed(3), // ajouté à la force du niveau choisi : un peu plus forts à chaque pays
     events: [
       { mode: 'race', track: maps[0].track, name: maps[0].name, laps },
       { ...tt(maps[1].track), name: maps[1].name },
@@ -53,7 +53,7 @@ export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) =>
   };
 });
 
-REGIONS.forEach((r) => r.events.forEach((e, i) => { e.id = `${r.id}.${i}`; e.region = r.id; e.ai = r.ai; }));
+REGIONS.forEach((r) => r.events.forEach((e, i) => { e.id = `${r.id}.${i}`; e.region = r.id; e.aiOff = r.aiOff; }));
 export const EVENTS = Object.fromEntries(REGIONS.flatMap((r) => r.events.map((e) => [e.id, e])));
 
 // Voiture exclusive gagnée avec les étoiles d'un mode (12 étoiles possibles par mode).

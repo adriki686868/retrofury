@@ -149,6 +149,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes shine{to{transform:translateX(100%)}}
 /* Pas de barre de défilement visible (on défile toujours à la molette, au doigt ou à la manette) */
 *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+#lvlList small.prize{color:#ffd27a;margin-top:2px}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
@@ -271,6 +272,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
   </div>
   <button class="backBtn" data-act="toPlay">Retour</button>
+</div></div>
+
+<div class="panel" id="lvl"><div class="card">
+  <h2>Choisis le niveau</h2>
+  <p class="sub" id="lvlMode"></p>
+  <div class="btns" id="lvlList"></div>
+  <button class="backBtn" data-act="lvlBack">Retour</button>
 </div></div>
 
 <div class="panel side" id="garage"><div class="card">
