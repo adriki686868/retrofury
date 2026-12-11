@@ -296,12 +296,8 @@ function startChamp(def, ev = null) {
 const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.3">${'★'.repeat(3 - n)}</span>`;
 function renderTour() {
   const T = prof.profile.tour;
-  $('tourSum').textContent = `${totalStars(T)} étoiles sur ${REGIONS.length * 12}. Chaque mode a sa voiture exclusive à gagner.`;
-  const cars = Object.entries(TOUR_CARS).map(([m, t]) => {
-    const n = modeStars(T, m), ok = prof.unlocked('car', t.car);
-    return `<span class="${ok ? 'ok' : ''}">${MODE_NAMES[m]} : ${CARS[t.car].name} ${ok ? '✓' : `(${n}/${t.stars} ★)`}</span>`;
-  }).join('');
-  $('tourList').innerHTML = `<div class="tcars">${cars}</div>` + REGIONS.map((r) => {
+  $('tourSum').textContent = `${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
+  $('tourList').innerHTML = REGIONS.map((r) => {
     const open = regionOpen(T, r);
     const evs = r.events.map((e) => {
       const where = e.track ? TRACKS[e.track].name : `${e.tracks.length} courses`;
