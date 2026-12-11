@@ -191,6 +191,7 @@ function setState(s) {
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
+  if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') $('pause').classList.add('show');
   if (s === 'results') $('results').classList.add('show');
@@ -328,6 +329,10 @@ document.addEventListener('click', (e) => {
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('play');
+  if (a === 'lNext') lobbyGo(1);
+  if (a === 'lPrev') lobbyGo(-1);
+  if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); }
+  if (a === 'lTrk' && net) { const id = b.dataset.id === 'random' ? TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); }
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -564,7 +569,7 @@ function renderGarage() {
   $('diffRow').style.display = 'none'; // le niveau se choisit dans la pop-up du mode
   lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
   lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
-  $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
+  $('lCarStat').innerHTML = $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
 }
 function lockUI(kind, id, lockEl, buyEl, goEl) {
   const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
@@ -649,6 +654,7 @@ function goOnline(code) {
   settings.name = name; saveSettings();
   if (code && !/^[A-Z]{5}$/.test(code)) { $('mpErr').textContent = 'Le code fait 5 lettres.'; return; }
   if (net) net.close();
+  lobbyStep = 0;
   $('mpErr').textContent = 'Connexion…';
   net = new NetClient({
     onMessage: onNet,
@@ -708,8 +714,6 @@ function renderLobby() {
     li.append(dot, nm, tag);
     return li.outerHTML;
   }).join('');
-  $('lHost').style.display = host ? '' : 'none';
-  $('lStart').style.display = host ? '' : 'none';
   $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
   for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
   $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
@@ -719,7 +723,6 @@ function renderLobby() {
   $('lTourC').innerHTML = open.map((r) => `<option value="${r.id}">${escapeHtml(r.countryName)}</option>`).join('');
   if (TV) { $('lTourC').value = TV.region; const rg = REGIONS.find((r) => r.id === TV.region); $('lTourE').innerHTML = rg.events.map((e) => `<option value="${e.id}">${escapeHtml(evLabel(e))}</option>`).join(''); $('lTourE').value = TV.id; }
   for (const el of document.querySelectorAll('.tourOpt')) el.style.display = LM === 'tour' ? '' : 'none';
-  $('lTrackRow').style.display = LM === 'tour' ? 'none' : '';
   $('lLapsRow').style.display = LM === 'tour' ? 'none' : '';
   $('lLaps').disabled = LM === 'elim' || LM === 'tt' || LM === 'endur';
   $('lRacesRow').style.display = (LM === 'champ' || LM === 'endur') ? '' : 'none';
@@ -730,12 +733,32 @@ function renderLobby() {
   const SV = lobby.save;
   $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${REGIONS.length * 12}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
     + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button></div>' : '<p class="sub">Le chef choisit l’épreuve sur le globe.</p>') : '';
-  if (SV) {
-    for (const el of $('lHost').querySelectorAll('.row')) if (!el.classList.contains('aiOpt') && !el.querySelector('#lAIon')) el.style.display = 'none';
-    $('lStart').style.display = 'none';
-  }
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
+  if (SV) { $('lStart').style.display = 'none'; for (const b of $('lobby').querySelectorAll('[data-act=lNext]')) b.style.display = 'none'; for (const b of $('lobby').querySelectorAll('.lstep[data-s="0"] [data-act=lToCar]')) b.style.display = ''; }
+  // Circuits : grille de boutons (étape 3)
+  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + TRACK_IDS.map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === lobby.settings.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+  showLobbyStep();
+}
+// Salon en étapes : 0 salon et invitations, 1 mode et réglages (chef), 2 circuit (chef), 3 voiture avec aperçu
+let lobbyStep = 0;
+const LSTEP_NAMES = ['Salon', 'Mode', 'Circuit', 'Voiture'];
+function showLobbyStep() {
+  if (!lobby) return;
+  if (!isHost() && (lobbyStep === 1 || lobbyStep === 2)) lobbyStep = 0;
+  for (const el of document.querySelectorAll('#lobby .lstep')) el.classList.toggle('on', +el.dataset.s === lobbyStep);
+  $('lStep').textContent = isHost() && !lobby.save ? `Étape ${lobbyStep + 1} sur 4 · ${LSTEP_NAMES[lobbyStep]}` : LSTEP_NAMES[lobbyStep];
+  const side = lobbyStep === 3 && state === 'lobby';
+  $('lobby').classList.toggle('side', side);
+  if (side !== previewOn) showPreview(side);
+}
+function lobbyGo(d) {
+  const tour = lobby && lobby.settings.mode === 'tour';
+  let n = lobbyStep + d;
+  if (lobby && lobby.save) n = d > 0 ? 3 : 0;
+  else if (!isHost()) n = d > 0 ? 3 : 0;
+  else if (n === 2 && tour) n += d; // Tour du monde : l'épreuve fixe le circuit
+  lobbyStep = Math.max(0, Math.min(3, n)); showLobbyStep();
 }
 function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
@@ -945,7 +968,7 @@ function frame() {
       if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
       if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
-    if ((state === 'selCar' || state === 'garage') && previewModel) {
+    if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6;

@@ -186,6 +186,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 /* Menus épurés : titres seuls, sans sous-titres */
 #menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
+.lstep{display:none}.lstep.on{display:block}#lobby h3{margin:6px 0 10px;color:var(--sun)}
+.trkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.trkGrid button{min-height:0;padding:10px 12px;text-align:left}.trkGrid button.sel{background:var(--sun);color:var(--plum)}.trkGrid small{display:block;opacity:.7}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
@@ -476,27 +478,46 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </div></div>
 
 <div class="panel" id="lobby"><div class="card">
+  <p class="lbl step" id="lStep"></p>
   <h2>Salon <span class="num" id="lCode"></span></h2>
-  <p class="sub" id="lInfo"></p>
-  <div class="btns" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien d’invitation<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami<small>Il reçoit une notification</small></button></div>
-  <div id="lSave"></div>
-  <ul class="players" id="lPlayers"></ul>
-  <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
-  <p class="sub guestOnly" id="lSum"></p>
-  <div id="lHost">
-    <div class="row" id="lTrackRow"><span>Circuit</span><select id="lTrack"></select></div>
+  <div class="lstep" data-s="0">
+    <p class="sub" id="lInfo"></p>
+    <div class="btns duo" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami</button></div>
+    <div id="lSave"></div>
+    <ul class="players" id="lPlayers"></ul>
+    <p class="sub" id="lSum"></p>
+    <div class="btns" style="margin-top:12px">
+      <button class="primary hostOnly" data-act="lNext">Choisir le mode</button>
+      <button class="primary guestOnly" data-act="lToCar">Choisir ma voiture</button>
+      <button data-act="mpLeave">Quitter le salon</button>
+    </div>
+  </div>
+  <div class="lstep" data-s="1" id="lHost">
+    <h3>Mode</h3>
     <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
     <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
     <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
     <div class="row" id="lRacesRow"><span>Nombre de courses</span><select id="lRaces"></select></div>
+    <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
     <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
     <div class="row aiOpt"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
     <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-    <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
+    <select id="lTrack" hidden></select>
+    <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>
   </div>
-  <div class="btns" style="margin-top:16px">
-    <button class="primary" data-act="mpStart" id="lStart">Lancer la course</button>
-    <button data-act="mpLeave">Quitter le salon</button>
+  <div class="lstep" data-s="2">
+    <h3>Circuit</h3>
+    <div class="trkGrid" id="lTrackList"></div>
+    <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>
+  </div>
+  <div class="lstep" data-s="3">
+    <h3>Ta voiture</h3>
+    <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
+    <div class="carstat" id="lCarStat"></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="primary hostOnly" data-act="mpStart" id="lStart">Lancer la course</button>
+      <button data-act="lPrev">Retour</button>
+    </div>
   </div>
 </div></div>
 
