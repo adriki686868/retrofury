@@ -1,0 +1,112 @@
+// Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
+// Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
+// à pas constant. Toutes les requêtes (position sur la piste, bord, progression) passent ici.
+
+export const TRACKS = {
+  corniche: {
+    id: 'corniche',
+    name: 'Corniche Ambrée',
+    region: 'Côte d’Ambre',
+    width: 16,          // largeur de l'asphalte (m)
+    grassWidth: 13,     // bande d'herbe/sable roulable de chaque côté (ralentit)
+    edge: 'grass',      // 'grass' (nature) ou 'wall' (ville)
+    laps: 3,
+    scale: 0.8,         // facteur d'échelle des points (règle la durée du tour)
+    // Points de contrôle (x, z) en mètres, sens de course.
+    points: [
+      [0, -210], [120, -228], [230, -170], [250, -70], [180, -10], [105, 15],
+      [80, 95], [150, 165], [110, 245], [-20, 250], [-95, 170], [-180, 190],
+      [-265, 110], [-250, -10], [-170, -60], [-140, -160], [-80, -205],
+    ],
+    // Bonus de boost : position en fraction du tour, décalage latéral en m.
+    pickups: [[0.12, -4], [0.12, 4], [0.37, 0], [0.55, -5], [0.55, 5], [0.8, 0]],
+    seaSide: -1, // côté de la mer par rapport au centre (pour le décor)
+  },
+};
+
+function catmull(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+export function buildTrack(def, step = 2) {
+  const sc = def.scale || 1;
+  const P = def.points.map(([x, z]) => [x * sc, z * sc]), n = P.length;
+  // 1) suréchantillonnage de la spline fermée
+  const dense = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[(i - 1 + n) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n];
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40;
+      dense.push([catmull(a[0], b[0], c[0], d[0], t), catmull(a[1], b[1], c[1], d[1], t)]);
+    }
+  }
+  // 2) rééchantillonnage à pas constant
+  let total = 0;
+  const segLen = [];
+  for (let i = 0; i < dense.length; i++) {
+    const p = dense[i], q = dense[(i + 1) % dense.length];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    segLen.push(l); total += l;
+  }
+  const N = Math.round(total / step);
+  const ds = total / N;
+  const px = new Float32Array(N), pz = new Float32Array(N);
+  let seg = 0, acc = 0;
+  for (let i = 0; i < N; i++) {
+    const target = i * ds;
+    while (acc + segLen[seg] < target) { acc += segLen[seg]; seg++; }
+    const t = (target - acc) / segLen[seg];
+    const p = dense[seg], q = dense[(seg + 1) % dense.length];
+    px[i] = p[0] + (q[0] - p[0]) * t; pz[i] = p[1] + (q[1] - p[1]) * t;
+  }
+  // 3) tangentes, normales (droite), cap et courbure
+  const tx = new Float32Array(N), tz = new Float32Array(N), rx = new Float32Array(N), rz = new Float32Array(N);
+  const heading = new Float32Array(N), curv = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = (i - 1 + N) % N, b = (i + 1) % N;
+    let dx = px[b] - px[a], dz = pz[b] - pz[a];
+    const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    tx[i] = dx; tz[i] = dz; rx[i] = -dz; rz[i] = dx;
+    heading[i] = Math.atan2(dx, dz);
+  }
+  for (let i = 0; i < N; i++) {
+    let d = heading[(i + 1) % N] - heading[i];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    curv[i] = d / ds; // rad par mètre, signé (+ = virage à gauche)
+  }
+  return {
+    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv,
+    half: def.width / 2,
+    limit: def.width / 2 + def.grassWidth, // au-delà : barrière
+  };
+}
+
+/** Projette (x, z) sur la piste. hint = dernier index connu (-1 = recherche globale). */
+export function queryTrack(T, x, z, hint = -1) {
+  const { N } = T;
+  let best = -1, bestD = Infinity;
+  const scan = (i) => {
+    const dx = x - T.px[i], dz = z - T.pz[i], d = dx * dx + dz * dz;
+    if (d < bestD) { bestD = d; best = i; }
+  };
+  if (hint < 0) for (let i = 0; i < N; i++) scan(i);
+  else for (let k = -30; k <= 30; k++) scan((hint + k + N) % N);
+  // affinage sur le segment [best, best+1] ou [best-1, best]
+  let i = best;
+  let dx = x - T.px[i], dz = z - T.pz[i];
+  let along = dx * T.tx[i] + dz * T.tz[i];
+  if (along < 0) { i = (i - 1 + N) % N; dx = x - T.px[i]; dz = z - T.pz[i]; along = dx * T.tx[i] + dz * T.tz[i]; }
+  along = Math.max(0, Math.min(T.ds, along));
+  const lat = dx * T.rx[i] + dz * T.rz[i];
+  return { idx: i, s: i * T.ds + along, lat, rx: T.rx[i], rz: T.rz[i] };
+}
+
+/** Point de la piste à la distance s (m) et décalage latéral lat. */
+export function pointAt(T, s, lat = 0) {
+  s = ((s % T.length) + T.length) % T.length;
+  const f = s / T.ds, i = Math.floor(f) % T.N, j = (i + 1) % T.N, t = f - Math.floor(f);
+  const x = T.px[i] + (T.px[j] - T.px[i]) * t + T.rx[i] * lat;
+  const z = T.pz[i] + (T.pz[j] - T.pz[i]) * t + T.rz[i] * lat;
+  return { x, z, h: T.heading[i], idx: i };
+}

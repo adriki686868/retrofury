@@ -1,0 +1,137 @@
+// Physique arcade déterministe, pas fixe (1/60 s). Aucun accès au DOM ni à Three.js :
+// ce module tournera tel quel sur le serveur autoritaire du multijoueur.
+import { queryTrack } from './track.js';
+
+export const DT = 1 / 60;
+
+export function createCar(id, cfg, x, z, h) {
+  return {
+    id, cfg, x, z, h, vx: 0, vz: 0, steer: 0,
+    boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0,
+    idx: -1, s: 0, lat: 0, offroad: false, slip: 0, hit: 0,
+    pickupCd: {}, // cooldown des bonus ramassés (par index)
+  };
+}
+
+/** Entrées normalisées : throttle/brake 0..1, steer -1..1 (+ = gauche), drift/boost booléens. */
+export const emptyInput = () => ({ throttle: 0, brake: 0, steer: 0, drift: false, boost: false, autoDrift: false });
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export function stepCar(c, inp, T, dt = DT) {
+  const k = c.cfg;
+  // Direction de la voiture
+  let fx = Math.sin(c.h), fz = Math.cos(c.h);
+  let vf = c.vx * fx + c.vz * fz;
+  const speed = Math.abs(vf);
+
+  // Volant lissé : plus réactif au retour au centre
+  const target = clamp(inp.steer, -1, 1);
+  const rate = Math.abs(target) < Math.abs(c.steer) ? 9 : 6;
+  c.steer += (target - c.steer) * Math.min(1, rate * dt);
+
+  // Drift : touche dédiée, ou automatique si braquage fort à haute vitesse
+  const wantsAuto = inp.autoDrift && Math.abs(inp.steer) > 0.85 && vf > k.maxSpeed * 0.55 && inp.throttle > 0;
+  c.autoT = wantsAuto ? c.autoT + dt : 0;
+  const driftKey = inp.drift || c.autoT > 0.18;
+  if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.25) {
+    c.drifting = true; c.driftDir = Math.sign(c.steer);
+  }
+  if (c.drifting && (!driftKey || vf < 9)) c.drifting = false;
+
+  // Braquage
+  let eff = c.steer;
+  let turn = k.turnRate;
+  if (c.drifting) {
+    eff = clamp(c.driftDir * 0.6 + c.steer * 0.55, -1.2, 1.2); // contre-braquer module l'angle
+    turn *= k.driftTurn;
+  }
+  const sf = clamp(vf / 7, -1, 1) * (1 - k.highSpeedTurn * Math.min(1, speed / k.maxSpeed));
+  c.h += eff * turn * sf * dt;
+
+  // Nouveau repère après rotation (la vitesse monde est conservée => glissement naturel)
+  fx = Math.sin(c.h); fz = Math.cos(c.h);
+  const rx = -fz, rz = fx;
+  vf = c.vx * fx + c.vz * fz;
+  let vl = c.vx * rx + c.vz * rz;
+
+  // Adhérence latérale
+  const grip = c.drifting ? k.driftGrip : k.grip;
+  const keep = Math.exp(-grip * dt);
+  const lost = Math.abs(vl) * (1 - keep);
+  vl *= keep;
+  if (vf > 0) vf += lost * (c.drifting ? k.driftKeep : 0.25);
+  c.slip = Math.abs(vl);
+
+  // Surface
+  const q = queryTrack(T, c.x, c.z, c.idx);
+  c.idx = q.idx; c.s = q.s; c.lat = q.lat;
+  c.offroad = Math.abs(q.lat) > T.half + 0.6;
+
+  // Boost (jauge rechargée par les bonus)
+  c.boosting = inp.boost && c.boost > 0 && vf > 2;
+  if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
+
+  // Moteur / freins
+  let top = k.maxSpeed * (c.boosting ? k.boostMax : 1) * (c.offroad ? k.offroadMax : 1);
+  if (inp.throttle > 0 && vf >= -0.5) {
+    if (vf < top) vf += (k.accel * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
+  }
+  if (inp.brake > 0) {
+    if (vf > 0.5) vf -= k.brake * inp.brake * dt;
+    else vf = Math.max(vf - k.accel * 0.6 * inp.brake * dt, -k.reverseMax);
+  } else if (inp.throttle > 0 && vf < -0.5) {
+    vf += k.brake * dt; // remettre les gaz en marche arrière freine
+  }
+  if (inp.throttle === 0 && inp.brake === 0) vf -= vf * 0.28 * dt + Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
+  if (vf > top) vf -= (vf - top) * (c.offroad ? 1.6 : 0.9) * dt; // retour vers la vitesse max (sortie de boost, herbe)
+  if (c.drifting) vf -= vf * 0.05 * dt;
+
+  c.vx = fx * vf + rx * vl;
+  c.vz = fz * vf + rz * vl;
+  c.x += c.vx * dt; c.z += c.vz * dt;
+
+  // Barrière au bout de l'herbe
+  c.hit = Math.max(0, c.hit - dt);
+  const q2 = queryTrack(T, c.x, c.z, c.idx);
+  if (Math.abs(q2.lat) > T.limit) {
+    const side = Math.sign(q2.lat), over = Math.abs(q2.lat) - T.limit;
+    c.x -= q2.rx * side * over; c.z -= q2.rz * side * over;
+    const vn = (c.vx * q2.rx + c.vz * q2.rz) * side;
+    if (vn > 0) { c.vx -= q2.rx * side * vn * 1.3; c.vz -= q2.rz * side * vn * 1.3; }
+    c.vx *= 0.985; c.vz *= 0.985;
+    if (vn > 4) c.hit = 0.3;
+  }
+}
+
+/** Collisions voiture/voiture (cercles), réponse douce et symétrique. */
+export function collideCars(cars) {
+  const R = 2.0;
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const a = cars[i], b = cars[j];
+    const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+    if (d2 > 4 * R * R || d2 < 1e-6) continue;
+    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = 2 * R - d;
+    a.x -= nx * pen / 2; a.z -= nz * pen / 2; b.x += nx * pen / 2; b.z += nz * pen / 2;
+    const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+    if (rv < 0) {
+      const j2 = -rv * 0.75;
+      a.vx -= nx * j2; a.vz -= nz * j2; b.vx += nx * j2; b.vz += nz * j2;
+      if (-rv > 3) { a.hit = b.hit = 0.25; }
+    }
+  }
+}
+
+/** Régime moteur et rapport, pour le son et le HUD (dérivé, non simulé). */
+export function engineInfo(c) {
+  const k = c.cfg;
+  const v = Math.max(0, c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h));
+  const r = Math.min(1.25, v / k.maxSpeed);
+  // rapports plus longs en haut de boîte
+  const edges = [0, 0.14, 0.3, 0.47, 0.64, 0.82, 1.3];
+  let g = 1;
+  while (g < k.gears && r > edges[g]) g++;
+  const lo = edges[g - 1], hi = edges[g];
+  const rpm = 0.28 + 0.72 * Math.min(1, (r - lo) / (hi - lo));
+  return { gear: g, rpm, speed: v };
+}

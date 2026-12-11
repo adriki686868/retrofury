@@ -1,0 +1,17 @@
+// Réglages du joueur, gardés dans ce navigateur.
+const KEY = 'retrofury.settings.v1';
+const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.5, sfx: 0.8 };
+
+export const settings = { ...DEFAULTS };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* stockage indisponible */ }
+
+export function saveSettings() {
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignoré */ }
+}
+
+export function loadJSON(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+}
+export function saveJSON(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* quota ou stockage bloqué */ }
+}

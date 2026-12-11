@@ -1,0 +1,69 @@
+// Effets : traces de pneus (tampon circulaire, 1 draw call) et fumée (particules, 1 draw call).
+import * as THREE from 'three';
+
+export function createSkids(scene, max = 900) {
+  const pos = new Float32Array(max * 18);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x241826, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.frustumCulled = false; m.renderOrder = 1;
+  scene.add(m);
+  let head = 0;
+  const last = new Map();
+  return {
+    add(key, x, z, hx, hz, on) {
+      const prev = last.get(key);
+      if (!on) { last.delete(key); return; }
+      last.set(key, [x, z]);
+      if (!prev) return;
+      const [px, pz] = prev;
+      if ((x - px) ** 2 + (z - pz) ** 2 < 0.25) { last.set(key, prev); return; }
+      const w = 0.17, ox = hz * w, oz = -hx * w, y = 0.08;
+      const q = [px - ox, y, pz - oz, px + ox, y, pz + oz, x - ox, y, z - oz, px + ox, y, pz + oz, x + ox, y, z + oz, x - ox, y, z - oz];
+      pos.set(q, head * 18);
+      head = (head + 1) % max;
+      g.attributes.position.needsUpdate = true;
+    },
+    clear() { pos.fill(0); g.attributes.position.needsUpdate = true; last.clear(); },
+  };
+}
+
+export function createSmoke(scene, max = 180) {
+  const pos = new Float32Array(max * 3), alpha = new Float32Array(max), size = new Float32Array(max);
+  const vel = new Float32Array(max * 3), life = new Float32Array(max);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+  g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { color: { value: new THREE.Color(0xffe6d6) }, scale: { value: 400 } },
+    vertexShader: `attribute float alpha; attribute float size; varying float vA; uniform float scale;
+      void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; uniform vec3 color;
+      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(color, vA * smoothstep(0.5, 0.1, d)); }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  scene.add(pts);
+  let head = 0;
+  return {
+    material: m,
+    emit(x, y, z, vx, vz, s = 1, tint = 0) {
+      const i = head; head = (head + 1) % max;
+      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+      vel[i * 3] = vx * 0.3 + (Math.random() - 0.5) * 2; vel[i * 3 + 1] = 1 + Math.random(); vel[i * 3 + 2] = vz * 0.3 + (Math.random() - 0.5) * 2;
+      life[i] = 1; size[i] = s;
+    },
+    update(dt) {
+      for (let i = 0; i < max; i++) {
+        if (life[i] <= 0) { alpha[i] = 0; continue; }
+        life[i] -= dt * 1.1;
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        size[i] += dt * 3.5;
+        alpha[i] = Math.max(0, life[i]) * 0.3;
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.size.needsUpdate = true;
+    },
+  };
+}

@@ -1,0 +1,344 @@
+// Décor de « Corniche Ambrée » : île low-poly, mer animée, ciel de coucher de soleil.
+// Optimisation : tout le décor répétitif est instancié (1 draw call par type d'objet),
+// la piste est un seul maillage, les ombres ne couvrent que la zone autour du joueur.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { queryTrack } from '../shared/track.js';
+
+export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
+const FOG = 0xf4a07a;
+
+function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+
+export function buildWorld(scene, T, quality) {
+  const rand = rng(7);
+  const dense = quality !== 'low';
+  scene.fog = new THREE.Fog(FOG, 160, 1150);
+  scene.background = new THREE.Color(FOG);
+
+  // ---------- Lumière : chaude, rasante, ombres douces ----------
+  const hemi = new THREE.HemisphereLight(0xffd2a8, 0x5a6a3a, 1.35);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffb27a, 3.2);
+  sun.position.copy(SUN_DIR).multiplyScalar(200);
+  scene.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight(0x9a7cff, 0.55); // contre-jour violet côté opposé
+  fill.position.set(0.5, 0.6, 0.7);
+  scene.add(fill);
+
+  // ---------- Ciel ----------
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { sunDir: { value: SUN_DIR } },
+    vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 vW; uniform vec3 sunDir;
+      void main(){
+        vec3 vP = normalize(vW);
+        float h = clamp(vP.y, -0.2, 1.0);
+        vec3 horizon = vec3(1.0, 0.63, 0.45), mid = vec3(0.98, 0.45, 0.52), top = vec3(0.30, 0.20, 0.52);
+        vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h));
+        c = mix(c, top, smoothstep(0.15, 0.75, h));
+        float s = max(dot(vP, sunDir), 0.0);
+        c += vec3(1.0, 0.75, 0.4) * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s);
+        if (h < 0.0) c = mix(horizon, vec3(0.42,0.28,0.55), clamp(-h*5., 0., 1.));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  }));
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  // ---------- Île (contour polaire autour du circuit) ----------
+  let cx = 0, cz = 0;
+  for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; }
+  cx /= T.N; cz /= T.N;
+  const B = 120, rad = new Float32Array(B).fill(60);
+  for (let i = 0; i < T.N; i++) {
+    const dx = T.px[i] - cx, dz = T.pz[i] - cz, a = Math.atan2(dz, dx), d = Math.hypot(dx, dz) + T.limit + 34;
+    const b = Math.round(((a + Math.PI) / (2 * Math.PI)) * B) % B;
+    for (let k = -3; k <= 3; k++) { const j = (b + k + B) % B; rad[j] = Math.max(rad[j], d - Math.abs(k) * 2); }
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    const r2 = rad.slice();
+    for (let j = 0; j < B; j++) rad[j] = (r2[(j - 1 + B) % B] + r2[j] * 2 + r2[(j + 1) % B]) / 4;
+  }
+  const islandR = (x, z) => {
+    const a = Math.atan2(z - cz, x - cx), f = ((a + Math.PI) / (2 * Math.PI)) * B;
+    const j = Math.floor(f) % B, t = f - Math.floor(f);
+    return rad[j] * (1 - t) + rad[(j + 1) % B] * t;
+  };
+  {
+    const rings = [[0, 0, 0x8fbf4a], [0.35, 0, 0x93c24c], [0.7, 0, 0x8ab845], [1, 0, 0x9cc552], [1, 0.25, 0xe9c98a], [1, -0.6, 0xf2d79b], [1, -3.5, 0xb9906a]];
+    const extra = [0, 0, 0, 0, 10, 24, 55];
+    const pos = [], col = [], idx = [];
+    const c = new THREE.Color();
+    for (let r = 0; r < rings.length; r++) for (let j = 0; j < B; j++) {
+      const a = (j / B) * Math.PI * 2 - Math.PI, rr = rad[j] * rings[r][0] + extra[r] + (r > 3 ? (rand() - 0.5) * 6 : 0);
+      pos.push(cx + Math.cos(a) * rr, rings[r][1] + (r < 4 && r > 0 ? (rand() - 0.5) * 0.1 : 0), cz + Math.sin(a) * rr);
+      c.setHex(rings[r][2]).offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05);
+      col.push(c.r, c.g, c.b);
+    }
+    for (let r = 0; r < rings.length - 1; r++) for (let j = 0; j < B; j++) {
+      const a = r * B + j, b = r * B + (j + 1) % B, d = (r + 1) * B + j, e = (r + 1) * B + (j + 1) % B;
+      idx.push(a, b, d, b, e, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+  }
+
+  // ---------- Mer : vagues low-poly animées dans le shader ----------
+  const seaUniforms = { uTime: { value: 0 } };
+  {
+    const g = new THREE.PlaneGeometry(2600, 2600, dense ? 110 : 60, dense ? 110 : 60);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.MeshStandardMaterial({ color: 0x6a4fa0, roughness: 0.22, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.94 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = seaUniforms.uTime;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec4 wp = modelMatrix * vec4(position,1.);
+         transformed.y += sin(wp.x*0.045 + uTime*1.1)*0.45 + cos(wp.z*0.06 + uTime*0.8)*0.35 + sin((wp.x+wp.z)*0.11 + uTime*1.7)*0.15;`);
+    };
+    const sea = new THREE.Mesh(g, m);
+    sea.position.set(cx, -0.9, cz);
+    sea.receiveShadow = false;
+    scene.add(sea);
+  }
+
+  // ---------- Piste ----------
+  const road = buildRoad(T);
+  scene.add(road);
+
+  // ---------- Décor instancié ----------
+  const free = (x, z, margin) => {
+    const q = queryTrack(T, x, z);
+    return Math.abs(q.lat) > T.limit + margin;
+  };
+  const insideIsland = (x, z, inset) => Math.hypot(x - cx, z - cz) < islandR(x, z) - inset;
+  const scatter = (count, margin, inset, near = 0) => {
+    const out = [];
+    let tries = 0;
+    while (out.length < count && tries++ < count * 40) {
+      let x, z;
+      if (near > 0) { // près de la piste (palmiers en bord de route)
+        const i = Math.floor(rand() * T.N), side = rand() < 0.5 ? -1 : 1, d = T.limit + margin + rand() * near;
+        x = T.px[i] + T.rx[i] * side * d; z = T.pz[i] + T.rz[i] * side * d;
+      } else {
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 420;
+        x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r;
+      }
+      if (insideIsland(x, z, inset) && free(x, z, margin)) out.push([x, z]);
+    }
+    return out;
+  };
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, spots, fn, shadow = true) => {
+    const im = new THREE.InstancedMesh(geo, mat, spots.length);
+    const c = new THREE.Color();
+    spots.forEach((p, i) => { fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
+    im.castShadow = shadow && quality !== 'low'; im.receiveShadow = false;
+    scene.add(im);
+    return im;
+  };
+
+  // Palmiers
+  const palms = scatter(dense ? 150 : 70, 3, 14, 22);
+  {
+    const trunk = new THREE.CylinderGeometry(0.22, 0.38, 7, 6); trunk.translate(0, 3.5, 0); trunk.rotateZ(0.12);
+    const frondsParts = [];
+    for (let k = 0; k < 7; k++) {
+      const f = new THREE.ConeGeometry(0.55, 4.2, 3); f.rotateX(Math.PI / 2); f.scale(1, 0.25, 1); f.translate(0, 0, 2.1);
+      f.rotateX(0.45); f.rotateY((k / 7) * Math.PI * 2); f.translate(0.84, 7, 0);
+      frondsParts.push(f);
+    }
+    const fronds = mergeGeometries(frondsParts);
+    const tmat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const fmat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
+    const place = (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, (i * 2.4) % 6.28, 0); o.scale.setScalar(0.8 + ((i * 37) % 10) / 22); };
+    instanced(trunk, tmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x9a6a45); });
+    instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); });
+  }
+  // Buissons et arbres ronds à l'intérieur
+  const bushes = scatter(dense ? 260 : 110, 5, 30);
+  instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
+    const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
+    c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
+  });
+  // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
+  if (dense) {
+    const tufts = [];
+    for (let j = 0; j < 2600; j++) {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 430, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (insideIsland(x, z, 4)) { const q = queryTrack(T, x, z); if (Math.abs(q.lat) > T.half + 2.2) tufts.push([x, z]); }
+    }
+    const tg = new THREE.ConeGeometry(0.35, 0.9, 3); tg.translate(0, 0.45, 0);
+    instanced(tg, new THREE.MeshLambertMaterial({ flatShading: true }), tufts, (o, [x, z], i, c) => {
+      const s = 0.6 + ((i * 13) % 10) / 9; o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.set(0, i, 0);
+      c.setHex(i % 9 === 0 ? 0xffd166 : i % 11 === 0 ? 0xff8fab : [0x6aa83a, 0x7fb446, 0x5c9a36][i % 3]);
+    }, false);
+    // taches d'herbe plus sombre/claire au sol
+    const pg = new THREE.CircleGeometry(6, 7); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.015, 0);
+    const patches = scatter(260, -T.limit + T.half + 3, 6);
+    instanced(pg, new THREE.MeshLambertMaterial({ flatShading: true }), patches, (o, [x, z], i, c) => {
+      const s = 0.6 + ((i * 7) % 10) / 6; o.position.set(x, 0, z); o.scale.set(s * 1.4, 1, s); o.rotation.y = i;
+      c.setHex([0x7fae3e, 0xa3c95a, 0x86b84a, 0xc4b45e][i % 4]);
+    }, false).receiveShadow = true;
+  }
+  // Rochers sur la plage
+  const rocks = [];
+  for (let j = 0; j < (dense ? 90 : 40); j++) {
+    const a = rand() * Math.PI * 2, x0 = cx + Math.cos(a) * 10, z0 = cz + Math.sin(a) * 10;
+    const r = islandR(x0, z0) + 4 + rand() * 26; rocks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+  }
+  instanced(new THREE.DodecahedronGeometry(2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z], i, c) => {
+    const s = 0.6 + ((i * 17) % 10) / 6; o.position.set(x, -0.4, z); o.scale.set(s * 1.3, s, s); o.rotation.set(i, i * 1.7, i * 0.3);
+    c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
+  });
+  // Collines au centre de l'île
+  const hills = scatter(dense ? 14 : 8, 40, 80);
+  instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
+    const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
+    c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
+  }, false);
+  // Village côtier : maisons pastel
+  const houses = scatter(dense ? 46 : 22, 6, 18, 40);
+  const houseGeo = (() => { const b = new THREE.BoxGeometry(5, 4, 6); b.translate(0, 2, 0); const r = new THREE.ConeGeometry(4.6, 2.6, 4); r.rotateY(Math.PI / 4); r.scale(1, 1, 1.25); r.translate(0, 5.3, 0); return mergeGeometries([b.toNonIndexed(), r.toNonIndexed()]); })();
+  instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
+    o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z); o.scale.setScalar(0.85 + (i % 4) * 0.12);
+    c.setHex([0xfff3e0, 0xffd6a5, 0xa0e7e5, 0xffadad, 0xfdffb6][i % 5]);
+  });
+  // Îlots au large (silhouettes)
+  const isles = [];
+  for (let j = 0; j < 10; j++) { const a = (j / 10) * Math.PI * 2 + rand(); const r = 650 + rand() * 300; isles.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+  instanced(new THREE.ConeGeometry(60, 70, 6), new THREE.MeshLambertMaterial({ flatShading: true }), isles, (o, [x, z], i, c) => {
+    const s = 0.5 + rand(); o.position.set(x, 10, z); o.scale.set(s * 1.6, s, s); c.setHex(0x8a6aa8);
+  }, false);
+
+  // Phare (repère visuel)
+  {
+    const a = Math.atan2(SUN_DIR.z, SUN_DIR.x);
+    let x = cx + Math.cos(a) * 30, z = cz + Math.sin(a) * 30;
+    const r = islandR(x, z); x = cx + Math.cos(a) * (r + 6); z = cz + Math.sin(a) * (r + 6);
+    const g = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.6 - k * 0.3, 2.9 - k * 0.3, 5, 10), new THREE.MeshLambertMaterial({ color: k % 2 ? 0xff5a3c : 0xfff3e0, flatShading: true }));
+      seg.position.y = 2.5 + k * 5; seg.castShadow = true; g.add(seg);
+    }
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.4, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }));
+    lamp.position.y = 21.2; g.add(lamp);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.2, 8), new THREE.MeshLambertMaterial({ color: 0x2a1433 })); cap.position.y = 23.5; g.add(cap);
+    g.position.set(x, -0.5, z);
+    scene.add(g);
+  }
+
+  return { sun, seaUniforms, center: [cx, cz] };
+}
+
+// ---------- Piste : asphalte, vibreurs, lignes, barrière, portique de départ ----------
+function buildRoad(T) {
+  const group = new THREE.Group();
+  const strip = (latA, latB, y, colorFn, every = 1) => {
+    const pos = [], col = [], idx = [];
+    const c = new THREE.Color();
+    for (let i = 0; i <= T.N; i++) {
+      const k = i % T.N;
+      pos.push(T.px[k] + T.rx[k] * latA, y, T.pz[k] + T.rz[k] * latA, T.px[k] + T.rx[k] * latB, y, T.pz[k] + T.rz[k] * latB);
+      colorFn(c, Math.floor(i / every)); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      if (i < T.N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  const h = T.half;
+  const parts = [
+    strip(-h, h, 0.03, (c, i) => c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003)),
+    strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
+    strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
+    strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(0xf3ede0)),
+    strip(h - 0.85, h - 0.5, 0.05, (c) => c.setHex(0xf3ede0)),
+  ];
+  // Pointillés centraux
+  const dashes = [];
+  for (let i = 0; i < T.N; i += 6) {
+    const j = (i + 2) % T.N;
+    const p = [[T.px[i] - T.rx[i] * 0.18, T.pz[i] - T.rz[i] * 0.18], [T.px[i] + T.rx[i] * 0.18, T.pz[i] + T.rz[i] * 0.18], [T.px[j] - T.rx[j] * 0.18, T.pz[j] - T.rz[j] * 0.18], [T.px[j] + T.rx[j] * 0.18, T.pz[j] + T.rz[j] * 0.18]];
+    dashes.push(...[p[0], p[1], p[2], p[1], p[3], p[2]].flatMap(([x, z]) => [x, 0.05, z]));
+  }
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.Float32BufferAttribute(dashes, 3));
+  const cols = new Float32Array(dashes.length).fill(0.95);
+  dg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  dg.computeVertexNormals();
+  parts.push(dg);
+  const road = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  road.receiveShadow = true;
+  group.add(road);
+
+  // Barrière en bout de dégagement (rayures, double face)
+  const wallG = (lat) => {
+    const pos = [], col = [], c = new THREE.Color();
+    for (let i = 0; i < T.N; i++) {
+      const a = i, b = (i + 1) % T.N;
+      const A = [T.px[a] + T.rx[a] * lat, T.pz[a] + T.rz[a] * lat], Bp = [T.px[b] + T.rx[b] * lat, T.pz[b] + T.rz[b] * lat];
+      const quad = [[A, 0], [Bp, 0], [A, 1], [Bp, 0], [Bp, 1], [A, 1]];
+      c.setHex(Math.floor(i / 3) % 2 ? 0xfff3e0 : 0x2ec4b6);
+      for (const [[x, z], y] of quad) { pos.push(x, y * 0.9, z); col.push(c.r, c.g, c.b); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const wall = new THREE.Mesh(mergeGeometries([wallG(T.limit + 1.2), wallG(-T.limit - 1.2)]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  group.add(wall);
+
+  // Ligne de départ en damier + portique
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32;
+  const x2 = cv.getContext('2d');
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x2.fillStyle = (i + j) % 2 ? '#fff3e0' : '#2a1433'; x2.fillRect(i * 16, j * 16, 16, 16); }
+  const chk = new THREE.Mesh(new THREE.PlaneGeometry(T.def.width, 2.2), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv) }));
+  chk.material.map.colorSpace = THREE.SRGBColorSpace;
+  chk.rotation.x = -Math.PI / 2; chk.position.y = 0.07;
+  chk.receiveShadow = true;
+
+  const arch = new THREE.Group();
+  const postM = new THREE.MeshLambertMaterial({ color: 0x2a1433, flatShading: true });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8, 0.9), postM); p.position.set(s * (h + 2.5), 4, 0); p.castShadow = true; arch.add(p); }
+  const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 128;
+  const b2 = bc.getContext('2d');
+  const grad = b2.createLinearGradient(0, 0, 1024, 0); grad.addColorStop(0, '#ff5a3c'); grad.addColorStop(1, '#ffc93c');
+  b2.fillStyle = grad; b2.fillRect(0, 0, 1024, 128);
+  b2.fillStyle = '#2a1433'; b2.font = 'italic 88px "Russo One", sans-serif'; b2.textAlign = 'center'; b2.textBaseline = 'middle';
+  b2.fillText('RETROFURY', 512, 70);
+  const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(2 * h + 6, 2.2, 0.5), [postM, postM, postM, postM, new THREE.MeshBasicMaterial({ map: btex }), new THREE.MeshBasicMaterial({ map: btex })]);
+  banner.position.y = 8; banner.castShadow = true; arch.add(banner);
+  arch.add(chk);
+  arch.position.set(T.px[0], 0, T.pz[0]); arch.rotation.y = T.heading[0];
+  group.add(arch);
+  return group;
+}
+
+/** Cristaux de boost (un groupe par bonus, visibilité gérée par le jeu). */
+export function buildPickups(scene, pickups) {
+  const geo = new THREE.OctahedronGeometry(0.9, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x7af5e8, emissive: 0x2ec4b6, emissiveIntensity: 1.4, flatShading: true, roughness: 0.2 });
+  const ringG = new THREE.RingGeometry(1.3, 1.7, 20); ringG.rotateX(-Math.PI / 2);
+  const ringM = new THREE.MeshBasicMaterial({ color: 0x7af5e8, transparent: true, opacity: 0.55, depthWrite: false });
+  return pickups.map((p) => {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(geo, mat); m.position.y = 1.5; m.scale.set(1, 1.4, 1); m.castShadow = true;
+    const r = new THREE.Mesh(ringG, ringM); r.position.y = 0.1;
+    g.add(m, r); g.position.set(p.x, 0, p.z);
+    scene.add(g);
+    return { g, m };
+  });
+}
