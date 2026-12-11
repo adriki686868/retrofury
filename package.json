@@ -1,0 +1,15 @@
+{
+  "name": "retrofury",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Jeu de course arcade multijoueur (navigateur, Three.js)",
+  "scripts": {
+    "dev": "node server/node-server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.18.0"
+  },
+  "engines": { "node": ">=20" }
+}

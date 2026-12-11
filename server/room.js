@@ -1,0 +1,196 @@
+// Un salon de jeu. Indépendant du transport : le même code sert au serveur Node de dev
+// et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
+// donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
+import { TRACKS, buildTrack } from '../src/shared/track.js';
+import { CARS, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
+import { createRace, stepRace } from '../src/shared/race.js';
+import { createBrain } from '../src/shared/ai.js';
+import { emptyInput } from '../src/shared/physics.js';
+import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
+
+const PLAYER_COLORS = [0xff5a3c, 0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0x8ac926, 0xff924c, 0xc77dff, 0xf1faee];
+const tracks = {};
+const getTrack = (id) => (tracks[id] ||= buildTrack(TRACKS[id]));
+
+export class Room {
+  constructor(code, transport, opts = {}) {
+    this.code = code;
+    this.io = transport;          // { send(id, msg), close(id, reason) }
+    this.maxPlayers = opts.maxPlayers || MAX_PLAYERS;
+    this.players = new Map();     // id -> joueur
+    this.state = 'lobby';
+    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3 };
+    this.race = null;
+    this.finishDeadline = 0;
+  }
+
+  get size() { return this.players.size; }
+  isEmpty() { return this.players.size === 0; }
+  isRacing() { return this.state === 'racing'; }
+
+  join(id, name, version) {
+    if (version !== PROTOCOL_VERSION) return { err: 'Version du jeu différente : recharge la page.' };
+    if (this.players.size >= this.maxPlayers) return { err: 'Salon complet.' };
+    const used = new Set([...this.players.values()].map((p) => p.color));
+    const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
+    const p = {
+      id, name: cleanName(name), color, ready: false, host: this.players.size === 0,
+      input: emptyInput(), seq: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
+    };
+    this.players.set(id, p);
+    this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
+    this.broadcastLobby();
+    if (this.race) this.sendTo(id, this.startMsg()); // arrive en cours : spectateur
+    return { ok: true };
+  }
+
+  leave(id) {
+    const p = this.players.get(id);
+    if (!p) return;
+    this.players.delete(id);
+    if (p.host && this.players.size) this.players.values().next().value.host = true;
+    // En course : sa voiture est reprise par l'IA pour ne pas fausser la course
+    if (this.race) {
+      const c = this.race.cars.find((c) => c.id === id);
+      if (c && !c.finished) { c.isAI = true; c.brain = createBrain(0.92, c.lat); c.name += ' (IA)'; }
+    }
+    this.broadcastLobby();
+  }
+
+  // Limiteur de débit par joueur (seau à jetons) : protège le salon du spam.
+  allow(p) {
+    const now = Date.now();
+    p.bucket = Math.min(240, p.bucket + ((now - p.lastRefill) / 1000) * 120);
+    p.lastRefill = now;
+    if (p.bucket < 1) return false;
+    p.bucket -= 1;
+    return true;
+  }
+
+  onMessage(id, raw) {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (!this.allow(p)) { if (p.bucket < -50) this.io.close(id, 'Trop de messages'); p.bucket -= 1; return; }
+    if (typeof raw !== 'string' || raw.length > 2048) return;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+
+    switch (m.t) {
+      case 'in': // commandes : [seq, [bits, volant, gaz, frein]]
+        if (Number.isInteger(m.s) && m.s > p.seq && m.s < p.seq + 100000) { p.seq = m.s; p.recvFrame = this.race ? this.race.frame : 0; p.input = unpackInput(m.i); }
+        break;
+      case 'ping':
+        if (typeof m.c === 'number') this.sendTo(id, { t: 'pong', c: m.c, f: this.race ? this.race.frame : 0 });
+        break;
+      case 'ready':
+        if (this.state !== 'racing') { p.ready = !!m.v; this.broadcastLobby(); }
+        break;
+      case 'name':
+        p.name = cleanName(m.v); this.broadcastLobby();
+        break;
+      case 'settings':
+        if (!p.host || this.state === 'racing') return;
+        if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
+        if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
+        this.broadcastLobby();
+        break;
+      case 'start':
+        if (p.host && this.state !== 'racing') this.startRace();
+        break;
+      case 'lobby': // l'hôte ramène tout le monde au salon
+        if (p.host && this.state === 'results') { this.state = 'lobby'; this.race = null; this.broadcastLobby(); }
+        break;
+    }
+  }
+
+  startRace() {
+    const T = getTrack(this.settings.track);
+    const humans = [...this.players.values()];
+    const entrants = [];
+    const nAI = this.settings.ai;
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i], cfg: { ...CARS.solstice, color: AI_LIVERIES[i] }, ai: true, skill: 0.9 + i * 0.018 });
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: { ...CARS.solstice, color: h.color }, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
+    this.race = createRace(T, 'race', entrants);
+    this.race.laps = this.settings.laps;
+    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, ai: e.ai }));
+    this.state = 'racing';
+    this.finishDeadline = 0;
+    this.broadcast(this.startMsg());
+  }
+
+  startMsg() {
+    return { t: 'start', track: this.settings.track, mode: this.settings.mode, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame };
+  }
+
+  /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
+  tick() {
+    if (this.state !== 'racing' || !this.race) return;
+    const R = this.race;
+    const inputs = new Map();
+    for (const p of this.players.values()) inputs.set(p.id, p.input);
+    stepRace(R, inputs);
+
+    if (R.events.length) { this.broadcast({ t: 'ev', f: R.frame, l: R.events.map((e) => ({ ...e, time: e.time != null ? r3(e.time) : undefined })) }); R.events.length = 0; }
+    if (R.frame % SNAPSHOT_EVERY === 0) this.broadcast(this.snapshot());
+
+    // Fin : tous les humains arrivés, ou 30 s après le premier arrivé
+    const humans = R.cars.filter((c) => !c.isAI);
+    const first = R.cars.find((c) => c.finished);
+    if (first && !this.finishDeadline) this.finishDeadline = R.t + 30;
+    if ((humans.length && humans.every((c) => c.finished)) || (this.finishDeadline && R.t > this.finishDeadline) || !humans.length) this.endRace();
+  }
+
+  snapshot() {
+    const R = this.race;
+    const acks = {};
+    // Pour chaque joueur : n° de pas CLIENT correspondant à cet état (sert à la réconciliation)
+    for (const p of this.players.values()) if (p.seq) acks[p.id] = p.seq + (R.frame - (p.recvFrame || 0));
+    return {
+      t: 'snap', f: R.frame, tt: r3(R.t), acks,
+      c: R.cars.map((c) => [
+        c.id, r2(c.x), r2(c.z), r3(c.h), r2(c.vx), r2(c.vz), r3(c.steer), r3(c.boost),
+        (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0),
+        c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
+        Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
+      ]),
+    };
+  }
+
+  endRace() {
+    const R = this.race;
+    this.state = 'results';
+    const res = [...R.cars].sort((a, b) => a.place - b.place).map((c) => ({
+      id: c.id, name: c.name, place: c.place, finished: c.finished, time: c.finished ? r3(c.finishTime) : null,
+      best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI,
+    }));
+    this.broadcast({ t: 'results', res });
+    this.broadcastLobby();
+  }
+
+  broadcastLobby() {
+    this.broadcast({
+      t: 'lobby', state: this.state, settings: this.settings, max: this.maxPlayers,
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, ready: p.ready, host: p.host, spec: p.spectator })),
+    });
+  }
+
+  sendTo(id, msg) { this.io.send(id, JSON.stringify(msg)); }
+
+  broadcast(msg) {
+    const s = JSON.stringify(msg);
+    for (const id of this.players.keys()) this.io.send(id, s);
+  }
+}
+
+/** Code de salon aléatoire (crypto), sans lettres ambiguës. */
+export function makeCode(exists) {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  for (let k = 0; k < 50; k++) {
+    const b = new Uint8Array(5);
+    crypto.getRandomValues(b);
+    const code = [...b].map((x) => A[x % A.length]).join('');
+    if (!exists(code)) return code;
+  }
+  throw new Error('Plus de codes disponibles');
+}
