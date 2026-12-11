@@ -8,7 +8,7 @@ import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
 import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
-import { readInput, consumePress, clearPresses } from './input.js';
+import { readInput, consumePress, clearPresses, readMenuPad } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 
@@ -238,10 +238,34 @@ function frame() {
     world.sun.position.copy(SUN_DIR).multiplyScalar(300).add(tmpV.set(world.center[0], 0, world.center[1]));
     world.sun.target.position.set(world.center[0], 0, world.center[1]);
   }
+  menuPad(dt);
   smoke.update(dt);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   renderer.render(scene, camera);
   autoQuality(dt);
+}
+
+// Menus pilotables à la manette (le panneau visible reçoit le focus)
+function menuPad(dt) {
+  const panel = ['opts', 'results', 'pause', 'menu'].map($).find((el) => el.classList.contains('show'));
+  const m = readMenuPad(dt);
+  if (!panel) return;
+  const items = [...panel.querySelectorAll('button, select, input')];
+  let i = items.indexOf(document.activeElement);
+  if ((m.up || m.down) && items.length) {
+    i = i < 0 ? 0 : (i + (m.down ? 1 : -1) + items.length) % items.length;
+    items[i].focus();
+  }
+  if (m.ok && i >= 0) {
+    const el = items[i];
+    if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }
+    else if (el.tagName === 'INPUT') { el.value = (+el.value + 0.25 > 1.001 ? 0 : +el.value + 0.25); el.dispatchEvent(new Event('input')); }
+    else el.click();
+  } else if (m.ok && items.length) items[0].focus();
+  if (m.back) {
+    const back = panel.querySelector('[data-act=back],[data-act=resume]');
+    if (back) back.click();
+  }
 }
 
 function resetCar(c) {

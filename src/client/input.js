@@ -69,3 +69,20 @@ export function readInput(autoDrift) {
 }
 
 export function clearPresses() { pressed.clear(); }
+
+// Navigation des menus à la manette : haut/bas (croix ou stick), A valider, B retour.
+let menuPrev = {}, menuHold = 0;
+export function readMenuPad(dt) {
+  const out = { up: false, down: false, ok: false, back: false };
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const p = [...pads].find((x) => x && x.connected);
+  if (!p) return out;
+  const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+  const ay = p.axes[1] || 0;
+  const cur = { up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, ok: b(0), back: b(1) };
+  menuHold = cur.up || cur.down ? menuHold + dt : 0;
+  const repeat = menuHold > 0.4;
+  for (const k in cur) out[k] = cur[k] && (!menuPrev[k] || (repeat && (k === 'up' || k === 'down') && (menuHold % 0.15) < dt));
+  menuPrev = cur;
+  return out;
+}
