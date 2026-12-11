@@ -29,17 +29,31 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 4000);
 
+// budget : nombre max de pixels rendus (millions). Sur très grand écran (ex. 5120×1440 = 7,4 Mpx),
+// on rend moins de pixels que l'écran et le navigateur agrandit l'image : fluidité d'abord.
 const QUALITY = {
-  low: { ratio: 0.85, shadow: 0 },
-  med: { ratio: 1.0, shadow: 1024 },
-  high: { ratio: 1.5, shadow: 2048 },
+  low: { ratio: 0.85, shadow: 0, budget: 1.6 },
+  med: { ratio: 1.0, shadow: 1024, budget: 2.6 },
+  high: { ratio: 1.5, shadow: 2048, budget: 3.7 },
 };
+// Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
+const ratioCap = () => {
+  const q = QUALITY[qualityName()];
+  return Math.min(window.devicePixelRatio || 1, q.ratio, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
+};
+// Champ de vision : sur écran ultra-large, on limite l'angle horizontal (sinon image déformée
+// sur les bords et beaucoup plus d'objets à dessiner).
+function setFov(v) {
+  const t = Math.tan((v * Math.PI) / 360), maxAspect = 2.4;
+  camera.fov = camera.aspect > maxAspect ? (Math.atan((t * maxAspect) / camera.aspect) * 360) / Math.PI : v;
+  camera.updateProjectionMatrix();
+}
 let pixelRatio = 1;
 const qualityName = () => (settings.quality === 'auto' ? 'high' : settings.quality);
 const world = buildWorld(scene, track, qualityName());
 function applyQuality() {
   const q = QUALITY[qualityName()];
-  pixelRatio = Math.min(window.devicePixelRatio || 1, q.ratio);
+  pixelRatio = ratioCap();
   renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = q.shadow > 0;
   world.sun.castShadow = q.shadow > 0;
@@ -57,6 +71,8 @@ function applyQuality() {
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
+  pixelRatio = Math.min(pixelRatio, ratioCap());
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
@@ -396,7 +412,7 @@ function frame() {
     const a = time * 0.05;
     camera.position.set(world.center[0] + Math.cos(a) * 360, 110, world.center[1] + Math.sin(a) * 360);
     camera.lookAt(world.center[0], 0, world.center[1]);
-    camera.fov = 55; camera.updateProjectionMatrix();
+    setFov(55);
     world.sun.position.copy(SUN_DIR).multiplyScalar(300).add(tmpV.set(world.center[0], 0, world.center[1]));
     world.sun.target.position.set(world.center[0], 0, world.center[1]);
   }
@@ -522,7 +538,7 @@ function renderRace(dt) {
   camera.lookAt(pos.x + fx * ahead, lookH, pos.z + fz * ahead);
   const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0) + (settings.camera === 2 ? 6 : 0);
   fov += (fovT - fov) * Math.min(1, dt * 4);
-  camera.fov = fov; camera.updateProjectionMatrix();
+  setFov(fov);
   models[R.cars.indexOf(me)].root.visible = settings.camera !== 2;
 
   // Ombres centrées sur le joueur
@@ -565,12 +581,14 @@ function showResults() {
 function autoQuality(dt) {
   if (settings.quality !== 'auto') return;
   frameTimes.push(dt);
-  if (frameTimes.length < 120) return;
-  const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
+  if (frameTimes.length < 45) return;
+  // On regarde les images lentes (pas seulement la moyenne) : ce sont elles qu'on ressent comme des saccades.
+  const sorted = frameTimes.slice().sort((a, b) => a - b);
+  const p90 = sorted[Math.floor(sorted.length * 0.9)];
   frameTimes = [];
-  const cap = Math.min(window.devicePixelRatio || 1, 1.5);
-  if (avg > 1 / 50 && pixelRatio > 0.6) pixelRatio = Math.max(0.6, pixelRatio - 0.15);
-  else if (avg < 1 / 58 && pixelRatio < cap && (qualityTimer += 1) > 3) { pixelRatio = Math.min(cap, pixelRatio + 0.1); qualityTimer = 0; }
+  const cap = ratioCap(), floor = 0.45;
+  if (p90 > 1 / 52 && pixelRatio > floor) { pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
+  else if (p90 < 1 / 62 && pixelRatio < cap && (qualityTimer += 1) > 6) { pixelRatio = Math.min(cap, pixelRatio + 0.05); qualityTimer = 0; }
   else return;
   renderer.setPixelRatio(pixelRatio); resize();
 }
