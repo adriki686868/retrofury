@@ -239,7 +239,6 @@ function setState(s) {
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
-  if (s !== 'garage') syncVitrine(); else vitCam = null;
   if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') $('pause').classList.add('show');
@@ -398,6 +397,8 @@ document.addEventListener('click', (e) => {
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; renderGarageScreen(); }
+  if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
+  if (a === 'garCard') { garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -593,30 +594,60 @@ function drawTrackPreview() {
 // Voiture verrouillée : silhouette sombre, sans couleur ni phares
 const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
 let garageCar = 'solstice', garCust = null, garView = 'vit';
-// Vitrine du garage : les voitures alignées sur la route, la caméra glisse de l'une à l'autre
-const VIT_GAP = 7, VIT_WIN = 4, vitModels = new Map();
-let vitCam = null;
-function vitSlot(i) {
-  const k = ((Math.round(i * VIT_GAP / track.ds)) % track.N + track.N) % track.N;
-  return { x: track.px[k], z: track.pz[k], h: track.heading[k] };
+// Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
+let garSort = 'mode';
+const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
+function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
+const thumbs = new Map(), thumbReady = [];
+let thumbScene = null, thumbCam = null;
+function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
+function requestThumb(id) {
+  const key = thumbKey(id);
+  if (thumbs.has(key)) return thumbs.get(key);
+  thumbs.set(key, null);
+  const locked = key.endsWith(':l'), cu = customOf(prof.profile, id);
+  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
+  if (locked) m.root.userData.silhouette = silhouetteMat;
+  Promise.resolve(m.ready).then(() => {
+    if (locked) m.root.traverse((o) => { if (o.isMesh) o.material = silhouetteMat; if (o.isLight) o.visible = false; });
+    thumbReady.push({ key, m });
+  });
+  return null;
 }
-function clearVitrine() { for (const m of vitModels.values()) scene.remove(m.root); vitModels.clear(); }
-function syncVitrine() {
-  if (state !== 'garage' || garView !== 'vit') { clearVitrine(); vitCam = null; return; }
-  const ci = CAR_IDS.indexOf(garageCar), keep = new Set();
-  for (let j = Math.max(0, ci - VIT_WIN); j <= Math.min(CAR_IDS.length - 1, ci + VIT_WIN); j++) {
-    if (j === ci) continue;
-    const id = CAR_IDS[j], locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '');
-    keep.add(key);
-    if (vitModels.has(key)) continue;
-    const cu = customOf(prof.profile, id);
-    const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
-    if (locked) { m.root.userData.silhouette = silhouetteMat; m.root.traverse((o) => { if (o.isMesh) o.material = silhouetteMat; if (o.isLight) o.visible = false; }); }
-    const S = vitSlot(j);
-    m.root.position.set(S.x, hAt(S.x, S.z), S.z); m.root.rotation.y = S.h + 0.5;
-    scene.add(m.root); vitModels.set(key, m);
+const thumbCanvas = document.createElement('canvas'); thumbCanvas.width = 320; thumbCanvas.height = 190;
+function renderOneThumb() {
+  const job = thumbReady.shift(); if (!job) return;
+  if (!thumbScene) {
+    thumbScene = new THREE.Scene();
+    thumbScene.add(new THREE.HemisphereLight(0xfff1e6, 0x3a2450, 1.6));
+    const d = new THREE.DirectionalLight(0xffffff, 2.6); d.position.set(4, 6, 5); thumbScene.add(d);
+    thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   }
-  for (const [k, m] of vitModels) if (!keep.has(k)) { scene.remove(m.root); vitModels.delete(k); }
+  thumbScene.environment = scene.environment;
+  thumbScene.add(job.m.root); job.m.root.position.set(0, 0, 0); job.m.root.rotation.y = 0.75;
+  const c = renderer.domElement, asp = c.width / c.height;
+  thumbCam.aspect = asp; thumbCam.position.set(0, 2.1, 10.5); thumbCam.lookAt(0, 0.55, 0); thumbCam.updateProjectionMatrix();
+  const bg = scene.background; renderer.setClearColor(0x000000, 0); thumbScene.background = null;
+  renderer.render(thumbScene, thumbCam);
+  // recadrage au centre (rapport 320×190)
+  const hh = c.height * 0.42, ww = hh * 320 / 190;
+  const g = thumbCanvas.getContext('2d'); g.clearRect(0, 0, 320, 190);
+  g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2 - c.height * 0.02, ww, hh, 0, 0, 320, 190);
+  thumbScene.remove(job.m.root);
+  const url = thumbCanvas.toDataURL('image/png');
+  thumbs.set(job.key, url);
+  for (const img of document.querySelectorAll(`img[data-thumb="${job.key}"]`)) { img.src = url; img.classList.add('ok'); }
+}
+function renderGarGrid() {
+  const card = (id) => {
+    const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}" data-act="garCard" data-id="${id}"><img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${car.name}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+  };
+  const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button></div>`;
+  let body;
+  if (garSort === 'all') body = `<div class="garGridIn">${CAR_IDS.map(card).join('')}</div>`;
+  else body = CAR_GROUPS.map(([g, label]) => { const ids = CAR_IDS.filter((id) => carGroup(id) === g); if (!ids.length) return ''; const n = ids.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${ids.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
+  $('garGrid').innerHTML = sortBtns + body;
 }
 function setPreviewCar() {
   const id = state === 'garage' ? garageCar : settings.car;
@@ -627,8 +658,7 @@ function setPreviewCar() {
   const cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
   previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
-  if (state === 'garage' && garView === 'vit') { const S = vitSlot(CAR_IDS.indexOf(id)); previewModel.root.position.set(S.x, hAt(S.x, S.z), S.z); }
-  else previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
+  previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
 }
 function showPreview(on) {
@@ -689,8 +719,9 @@ function renderGarageScreen() {
   renderCustom(open);
   $('garage').classList.toggle('vit', garView === 'vit');
   for (const b of document.querySelectorAll('#garage .garTabs button')) b.classList.toggle('on', b.dataset.v === garView);
+  if (garView === 'vit') renderGarGrid();
+  if (state === 'garage') showPreview(garView !== 'vit');
   if (previewOn) setPreviewCar();
-  syncVitrine();
 }
 const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
 function renderCustom(open) {
@@ -1121,20 +1152,7 @@ function frame() {
       if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
       if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
-    if (state === 'garage' && garView === 'vit' && previewModel) {
-      // vitrine : vue de côté, la caméra glisse le long de la rangée
-      const ci = CAR_IDS.indexOf(garageCar);
-      vitCam = vitCam == null ? ci : vitCam + (ci - vitCam) * Math.min(1, dt * 5);
-      const i0 = Math.floor(vitCam), t = vitCam - i0, A = vitSlot(i0), B = vitSlot(i0 + 1);
-      const x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t, y = hAt(x, z);
-      const h = A.h, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, d = Math.max(6.5, Math.min(10, track.half - 0.8));
-      previewModel.root.rotation.y = time * 0.5;
-      camera.position.set(x + rx * d - fx * 1.5, y + 2.4, z + rz * d - fz * 1.5);
-      camera.lookAt(x - fx * 1.6, y + 0.7, z - fz * 1.6);
-      setFov(46);
-      world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(previewModel.root.position);
-      world.sun.target.position.copy(previewModel.root.position);
-    } else if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
+    if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6;
@@ -1157,6 +1175,7 @@ function frame() {
   smoke.update(dt);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
+  if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
   else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);

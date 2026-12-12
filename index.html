@@ -217,7 +217,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #garage #garLock{min-height:1.3em;margin:4px 0}
 #garage .btns{margin-top:auto}
 .garTabs{grid-template-columns:1fr 1fr}
-#garage.vit .card{height:auto}#garage.vit #garStats,#garage.vit #garCustom{display:none}#garage.vit{place-items:end start}#garage.vit{background:linear-gradient(90deg,rgba(42,20,51,.6),transparent 45%)}
+#garage.vit{place-items:start center;background:rgba(30,14,40,.78)}#garage.vit .card{width:min(1180px,96vw)}
+#garage.vit #garStats,#garage.vit #garCustom,#garage.vit .pick,#garage.vit #garLock,#garage.vit .btns{display:none}
+#garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
+#garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
+.garSort{display:flex;gap:6px;margin-bottom:6px}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
+.garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.garCard{display:flex;flex-direction:column;align-items:center;padding:6px 6px 8px;min-height:0;background:rgba(255,255,255,.06);color:inherit;border:2px solid transparent}
+.garCard.sel{border-color:var(--sun)}.garCard img{width:100%;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .3s}.garCard img.ok{opacity:1}
+.garCard b{font-size:13px;margin-top:4px}.garCard small{font-size:11px;opacity:.7}
 .carstat .perf>div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px;text-align:center}
 .carstat .perf b{display:block;font-size:18px;color:var(--sun,#ffc93c)}
 .carstat .perf small{font-size:11px;opacity:.7}
@@ -420,6 +428,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="tabs garTabs"><button data-act="garView" data-v="vit">Vitrine</button><button data-act="garView" data-v="det">Détails</button></div>
   <p class="sub" id="garCount"></p>
   <div class="pick"><button data-act="garPrev" aria-label="Voiture précédente">◀</button><div id="garName"></div><button data-act="garNext" aria-label="Voiture suivante">▶</button></div>
+  <div id="garGrid"></div>
   <div class="carstat" id="garStats"></div>
   <div id="garCustom"></div>
   <p class="lock" id="garLock"></p>

@@ -236,7 +236,7 @@ let flames = [];
   if (!ghost && modelSpec(id)) {
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
-    attachModel(m, id).finally(() => { m.root.scale.setScalar(1); });
+    m.ready = attachModel(m, id).finally(() => { m.root.scale.setScalar(1); });
   }
   return m;
 }
@@ -297,7 +297,14 @@ async function attachRims(m, A, rimId) {
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 // Pneu de monoplace : tore épais et large (flanc arrondi), axe le long de X ; rayon 0.39 comme les roues de base
-const SLICK = (() => { const pts = []; for (let i = 0; i <= 16; i++) { const a = -Math.PI / 2 + (i / 16) * Math.PI; pts.push(new THREE.Vector2(0.25 + 0.14 * Math.cos(a), 0.22 * Math.sin(a))); } const g = new THREE.LatheGeometry(pts, 40); g.rotateZ(Math.PI / 2); return g; })();
+// Slick : flanc droit, bande de roulement plate, épaules à petit rayon (pas un boudin)
+const SLICK = (() => {
+  const R = 0.39, r0 = 0.25, W = 0.23, e = 0.035, pts = [new THREE.Vector2(r0, -W)];
+  for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new THREE.Vector2(R - e + e * Math.sin(a), -W + e - e * Math.cos(a))); }
+  for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new THREE.Vector2(R - e + e * Math.cos(a), W - e + e * Math.sin(a))); }
+  pts.push(new THREE.Vector2(r0, W));
+  const g = new THREE.LatheGeometry(pts, 48); g.rotateZ(Math.PI / 2); return g;
+})();
 const SLICK_MAT = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.82, metalness: 0 });
 // Place les roues dans les passages de roue du modèle : on cherche, sur les flancs, les zones où la carrosserie remonte.
 const archCache = new Map();
