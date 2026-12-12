@@ -115,6 +115,30 @@ export async function upgradeSingle(obj, url, height) {
   m.position.copy(obj.position); m.rotation.y = obj.rotation.y;
   obj.parent.add(m); obj.parent.remove(obj);
 }
+/** Monument : chargé, mesuré (rayon au sol), puis posé à l'endroit que findSpot(rayon) trouve libre. */
+export async function placeLandmark(root, url, height, findSpot) {
+  const got = await propGeometry(url);
+  if (!got || !root.parent) return false;
+  const g = got.g.clone(); g.scale(height, height, height); g.computeBoundingBox();
+  const b = g.boundingBox, r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+  const p = findSpot(r);
+  if (!p) return false;
+  const m = new THREE.Mesh(g, got.mat); m.castShadow = true; m.receiveShadow = true;
+  m.position.set(p[0], p[1], p[2]); m.rotation.y = p[3]; m.userData.landmark = url;
+  // on fait de la place : immeubles, arbres et autres décors répétés sous le monument sont retirés
+  const v = new THREE.Vector3(), M = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+  root.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    let hit = false;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, M); v.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
+      if (Math.hypot(v.x - p[0], v.z - p[2]) < r + 8) { o.setMatrixAt(i, Z); hit = true; }
+    }
+    if (hit) o.instanceMatrix.needsUpdate = true;
+  });
+  root.add(m);
+  return true;
+}
 /** Pose des copies d'un modèle aux points donnés [x, y, z, cap]. */
 export async function placeProps(root, url, height, pts) {
   const got = await propGeometry(url);

@@ -32,3 +32,18 @@ export const DEFAULT_RIM = { solstice: 'sport5', tempete: 'deep', lynx: 'mesh', 
 // Décors : même principe (arbres, bâtiments, monuments…), utilisés par les scènes.
 export const PROP_MODELS = {
 };
+
+// Monuments propres à chaque carte du Tour (Meshy) : hauteur en mètres
+const L = (f, height) => ({ url: `assets/landmarks/${f}.glb`, height });
+export const LANDMARKS = {
+  w_route_des_chateaux: [L('paris_eiffel', 160), L('paris_arc', 38), L('paris_notredame', 48), L('paris_louvre', 26), L('paris_sacrecoeur', 55)],
+  corniche: [L('fr_corniche', 22)],
+  w_champs_de_lavande: [L('fr_lavande', 16)],
+  w_col_du_mont_blanc: [L('fr_montblanc', 12)],
+  l_grand_circuit_de_provence: [L('fr_pontdugard', 40)],
+  w_cote_amalfitaine: [L('it_amalfi', 40)],
+  w_colisee_express: [L('it_colisee', 42)],
+  w_canaux_de_venise: [L('it_venise', 12)],
+  w_collines_de_toscane: [L('it_toscane', 14)],
+  l_anneau_des_apennins: [L('it_apennins', 36)],
+};

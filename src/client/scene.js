@@ -71,6 +71,22 @@ export function buildWorld(scene, T, quality) {
     const H2 = { gradins: 9, pneus: 2.2, panneau: 8 };
     for (const [k, list] of Object.entries(spots)) if (list.length) await A.placeProps(root, `assets/props/${k}.glb`, H2[k], list.map(([x, z, h]) => [x, H.at(x, z), z, h]));
     if (spots.panneau.length && root.parent) A.placePosters(root, H2.panneau, spots.panneau.map(([x, z, h]) => [x, H.at(x, z), z, h]));
+    // Monuments de la carte : répartis le long du tour, côté libre, tournés vers la route
+    const { LANDMARKS } = await import('./models.js');
+    const lms = LANDMARKS[T.def.id] || [];
+    for (let j = 0; j < lms.length && root.parent; j++) {
+      const base = Math.floor(T.N * ((0.12 + j / lms.length) % 1));
+      await A.placeLandmark(root, lms[j].url, lms[j].height, (r) => {
+        for (let tries = 0; tries < 40; tries++) {
+          const i = (base + tries * Math.floor(T.N / 40)) % T.N;
+          for (const sd of [(j % 2) ? 1 : -1, (j % 2) ? -1 : 1]) {
+            const p = at(i, sd, T.limit + 8 + r);
+            if (clear(p[0], p[1], r + 4) && clear(p[0] + r, p[1], 4) && clear(p[0] - r, p[1], 4) && clear(p[0], p[1] + r, 4) && clear(p[0], p[1] - r, 4)) return [p[0], H.at(p[0], p[1]), p[1], p[2]];
+          }
+        }
+        return null;
+      });
+    }
   }).catch((e) => console.warn('décor', e));
   w.dispose = () => {
     scene.remove(root);
