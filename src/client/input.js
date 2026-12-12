@@ -5,11 +5,11 @@ import { settings, saveSettings } from './settings.js';
 
 export const ACTIONS = [
   ['up', 'Accélérer'], ['down', 'Freiner, marche arrière'], ['left', 'Tourner à gauche'], ['right', 'Tourner à droite'],
-  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['pause', 'Pause'],
+  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['ghost', 'Afficher / masquer le fantôme'], ['pause', 'Pause'],
 ];
 export const DEFAULT_BINDINGS = {
-  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], pause: ['Escape', 'p'] },
-  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], pause: [9, null] },
+  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], ghost: ['g', null], pause: ['Escape', 'p'] },
+  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], ghost: [12, null], pause: [9, null] },
 };
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'];
 const KEY_NAMES = { ' ': 'Espace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Shift: 'Maj', Escape: 'Échap', Control: 'Ctrl', Enter: 'Entrée', Tab: 'Tab', Backspace: 'Retour' };

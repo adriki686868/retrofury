@@ -10,7 +10,7 @@ export function buildSnow(scene, root, T, quality) {
   const rand = rng(31);
   const dense = quality !== 'low';
   const FOG = 0xc9d6ee;
-  scene.fog = new THREE.Fog(FOG, 160, 1250);
+  scene.fog = new THREE.Fog(FOG, 240, 1600);
   scene.background = new THREE.Color(FOG);
 
   // Lumière froide, soleil bas et rosé
@@ -138,7 +138,7 @@ export function buildSnow(scene, root, T, quality) {
           gl_PointSize = clamp(90.0 / -mv.z, 1.0, 6.0);
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: 'void main(){ vec2 d = gl_PointCoord - 0.5; if (dot(d,d) > 0.25) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, 0.85); }',
+      fragmentShader: 'void main(){ vec2 d = gl_PointCoord - 0.5; if (dot(d,d) > 0.25) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, 0.6); }',
     });
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; root.add(pts);
   }

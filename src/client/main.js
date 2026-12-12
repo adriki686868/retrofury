@@ -630,7 +630,7 @@ function renderCtrl() {
   const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
   const rows = [
     ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (rempli en driftant et par les cristaux)', 'boost'],
-    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Pause', 'pause'],
+    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Fantôme (contre-la-montre)', 'ghost'], ['Pause', 'pause'],
   ].map(([label, a]) => [label, both(B.kb[a], keyName), both(B.pad[a], padName)]);
   rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);
   rows.push(['Menus', 'Souris', 'Croix/stick, A valider, B retour']);
@@ -966,6 +966,7 @@ function frame() {
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
     if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 3; saveSettings(); }
+    if (consumePress('ghost')) { settings.ghost = settings.ghost === false; saveSettings(); toast(settings.ghost ? 'Fantôme affiché' : 'Fantôme masqué'); }
     if (state !== 'paused' || mode === 'online') {
       const inp = state === 'paused' || spectating ? emptyInput() : readInput(settings.autoDrift);
       if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
@@ -1176,7 +1177,7 @@ function renderRace(dt) {
   R.pickups.forEach((p, i) => { pickupMeshes[i].g.visible = mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t); });
 
   // Fantôme (contre-la-montre)
-  if (mode === 'tt' && ghostBest && me.lap >= 1 && ghostBest.pts.length) {
+  if (mode === 'tt' && settings.ghost !== false && ghostBest && me.lap >= 1 && ghostBest.pts.length) {
     const lt = R.t - me.lapStart, f = lt * 20, i = Math.floor(f) * 3, P = ghostBest.pts;
     if (i + 5 < P.length) {
       const t = f - Math.floor(f);
@@ -1463,7 +1464,7 @@ setupGoogle();
 // Outils de test (seulement avec #debug dans l'adresse)
 // Préchargement discret du globe une fois le jeu prêt
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe()), 3000);
-if (location.hash === '#debug') window.__rf = { get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0) };
+if (location.hash === '#debug') window.__rf = { get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {

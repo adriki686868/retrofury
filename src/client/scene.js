@@ -19,9 +19,9 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
   const v3 = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(',')})`;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR } },
+    uniforms: { sunDir: { value: SUN_DIR }, sunK: { value: 1 } },
     vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vW; uniform vec3 sunDir;
+    fragmentShader: `varying vec3 vW; uniform vec3 sunDir; uniform float sunK;
       void main(){
         vec3 vP = normalize(vW);
         float h = clamp(vP.y, -0.2, 1.0);
@@ -29,7 +29,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.15, 0.75, h));
         float s = max(dot(vP, sunDir), 0.0);
-        c += ${v3(sunGlow)} * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s);
+        c += (${v3(sunGlow)} * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
         // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
         gl_FragColor = vec4(pow(min(c, vec3(0.92)), vec3(2.2)), 1.0);
@@ -237,7 +237,7 @@ function buildCoast(scene, root, T, quality) {
     c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
   });
   // Collines au centre de l'île
-  const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80); // base des collines (rayon ≤ 63 m) jamais sur la route
+  const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80).filter(([x, z]) => { for (let i = 0; i < T.N; i += 3) if (Math.hypot(T.px[i] - x, T.pz[i] - z) < 62 + T.limit) return false; return true; }); // base des collines (rayon ≤ 58 m) jamais sur la route
   instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
     const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
     c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
@@ -251,9 +251,15 @@ function buildCoast(scene, root, T, quality) {
   });
   // Îlots au large (silhouettes)
   const isles = [];
-  for (let j = 0; j < 10; j++) { const a = (j / 10) * Math.PI * 2 + rand(); const r = (650 + rand() * 300) * W; isles.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
-  instanced(new THREE.ConeGeometry(60, 70, 6), new THREE.MeshLambertMaterial({ flatShading: true }), isles, (o, [x, z], i, c) => {
-    const s = 0.5 + rand(); o.position.set(x, 10, z); o.scale.set(s * 1.6, s, s); c.setHex(0x8a6aa8);
+  // jamais sur la route : la base d'un îlot peut faire ~150 m de rayon (grands circuits comme l'Autobahn)
+  const roadFar = (x, z, d) => { for (let i = 0; i < T.N; i += 4) if (Math.hypot(T.px[i] - x, T.pz[i] - z) < d) return false; return true; };
+  for (let j = 0, tries = 0; j < 10 && tries < 200; tries++) {
+    const a = (j / 10) * Math.PI * 2 + rand(), r = (650 + rand() * 300) * W, s = 0.5 + rand();
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (roadFar(x, z, 60 * s * 1.6 + T.limit + 25)) { isles.push([x, z, s]); j++; }
+  }
+  instanced(new THREE.ConeGeometry(60, 70, 6), new THREE.MeshLambertMaterial({ flatShading: true }), isles, (o, [x, z, s], i, c) => {
+    o.position.set(x, 10, z); o.scale.set(s * 1.6, s, s); c.setHex(0x8a6aa8);
   }, false);
 
   // Phare (repère visuel)
@@ -298,7 +304,7 @@ export function buildRoad(T, theme = {}) {
   };
   const h = T.half, pal = paletteOf(T.def);
   const parts = [
-    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xbfe4ff).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xc4ccdc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
+    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xa6d4f2).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xaab6cc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
     strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
     strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(0xf3ede0)),
