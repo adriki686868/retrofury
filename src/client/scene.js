@@ -68,7 +68,8 @@ export function buildWorld(scene, T, quality) {
     }
     const H2 = { gradins: 9, pneus: 2.2, panneau: 8 };
     for (const [k, list] of Object.entries(spots)) if (list.length) await A.placeProps(root, `assets/props/${k}.glb`, H2[k], list.map(([x, z, h]) => [x, H.at(x, z), z, h]));
-  }).catch(() => {});
+    if (spots.panneau.length && root.parent) A.placePosters(root, H2.panneau, spots.panneau.map(([x, z, h]) => [x, H.at(x, z), z, h]));
+  }).catch((e) => console.warn('décor', e));
   w.dispose = () => {
     scene.remove(root);
     root.traverse((o) => {

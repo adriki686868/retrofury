@@ -124,3 +124,47 @@ export async function placeProps(root, url, height, pts) {
   pts.forEach(([x, y, z, h], i) => { _q.setFromEuler(_e.set(0, h, 0)); im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1))); });
   im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im);
 }
+
+// Affiches des panneaux publicitaires : marques inventées pour le jeu, dessinées une fois dans un atlas
+const ADS = [
+  ['BRASSERIE GSUNDGO BIER', 'La bière du Sundgau', '#ffcf4a', '#3b1d06', 'gsundgo'], ['RC TANGWILLER', 'Allez les verts !', '#ffffff', '#0f5f2a', 'tangwiller'],
+  ['CHALOUZ FESTIVAL', 'Musique · Soleil · Amis', '#ff4fa3', '#24083a', 'chalouz'], ['NÉON COLA', 'Le goût qui brille', '#ff2d78', '#2a0a3c'],
+  ['BRASSERIE GSUNDGO BIER', 'Santé les pilotes !', '#ffcf4a', '#14141c', 'gsundgo'], ['RC TANGWILLER', 'Supporters depuis toujours', '#7cff6b', '#0b1f12', 'tangwiller'],
+  ['CHALOUZ FESTIVAL', 'Cet été, on y sera', '#3ae0ff', '#120a30', 'chalouz'], ['RETRO FM 88.8', 'La radio des pilotes', '#ffe9a8', '#1d4ed8'],
+];
+let adAtlas = null;
+function adTexture() {
+  if (adAtlas) return adAtlas;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d');
+  ADS.forEach(([name, tag, fg, bg], i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 256;
+    const gr = g.createLinearGradient(x, y, x + 512, y + 256); gr.addColorStop(0, bg); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(x, y, 512, 256);
+    g.strokeStyle = fg; g.lineWidth = 10; g.strokeRect(x + 12, y + 12, 488, 232);
+    g.fillStyle = fg; g.textAlign = 'center'; g.font = 'bold 64px system-ui, sans-serif'; g.shadowColor = fg; g.shadowBlur = 18;
+    g.fillText(name, x + 256, y + 128, 460); g.shadowBlur = 0; g.font = '28px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(tag, x + 256, y + 190, 440);
+  });
+  adAtlas = new THREE.CanvasTexture(c); adAtlas.colorSpace = THREE.SRGBColorSpace; adAtlas.anisotropy = 8;
+  // Images fournies par Adrien (assets/ads/<nom>.png ou .jpg) : remplacent l'affiche texte si elles existent
+  ADS.forEach(([, , , , file], i) => {
+    if (!file) return;
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 256, tryLoad = (exts) => { if (!exts.length) return; const im = new Image();
+      im.onload = () => { const k = Math.max(512 / im.width, 256 / im.height), w = im.width * k, h = im.height * k; g.save(); g.beginPath(); g.rect(x, y, 512, 256); g.clip(); g.drawImage(im, x + (512 - w) / 2, y + (256 - h) / 2, w, h); g.restore(); adAtlas.needsUpdate = true; };
+      im.onerror = () => tryLoad(exts.slice(1)); im.src = `assets/ads/${file}.${exts[0]}`; };
+    tryLoad(['png', 'jpg']);
+  });
+  return adAtlas;
+}
+export function placePosters(root, height, pts) {
+  const tex = adTexture(), mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.5, side: THREE.DoubleSide });
+  const w = height * 0.86, h = height * 0.43, cy = height * 0.71, dz = height * 0.125;
+  pts.forEach(([x, y, z, yaw], n) => {
+    const i = n % ADS.length, u0 = (i % 2) * 0.5, v0 = 1 - (Math.floor(i / 2) + 1) * 0.25;
+    for (const sgn of [1, -1]) {
+      const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + (sgn > 0 ? uv.getX(k) : 1 - uv.getX(k)) * 0.5, v0 + uv.getY(k) * 0.25);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x + Math.sin(yaw) * dz * sgn, y + cy, z + Math.cos(yaw) * dz * sgn); m.rotation.y = yaw + (sgn > 0 ? 0 : Math.PI);
+      root.add(m);
+    }
+  });
+}
