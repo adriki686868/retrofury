@@ -20,6 +20,7 @@ import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
+import { perfOf } from '../shared/carStats.js';
 import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shared/custom.js';
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
@@ -154,7 +155,7 @@ function startRace(m, opts = {}) {
   mode = m; lastOpts = opts;
   loadTrack(opts.track || settings.track);
   ghostBest = loadJSON(ghostKey(), null);
-  const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint)), ai: false };
+  const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint, customOf(prof.profile, settings.car))), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
@@ -174,7 +175,7 @@ function setupRace() {
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) scene.remove(md.root);
   const myC = customOf(prof.profile, me.cfg.id); audio.setEngine(myC.engine);
-  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); return md; });
+  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); return md; });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
@@ -364,6 +365,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
   if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
+  if (a === 'paintPick') pickPaint(b.dataset.id);
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -564,7 +566,7 @@ function setPreviewCar() {
   if (previewModel) scene.remove(previewModel.root);
   previewId = key;
   const cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
-  previewModel = createCarModel(paintColor(cu.paint) ?? CARS[id].color, { id, custom: locked ? null : cu });
+  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
@@ -593,7 +595,7 @@ function renderGarage() {
   $('diffRow').style.display = 'none'; // le niveau se choisit dans la pop-up du mode
   lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
   lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
-  $('lCarStat').innerHTML = $('carstat').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
+  $('lCarStat').innerHTML = $('carstat').innerHTML = perfLine(settings.car, carLocked) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
 }
 function lockUI(kind, id, lockEl, buyEl, goEl) {
   const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
@@ -608,12 +610,17 @@ function lockUI(kind, id, lockEl, buyEl, goEl) {
   $(buyEl).textContent = `Débloquer (${u.price} crédits)`;
   $(buyEl).disabled = prof.profile.credits < u.price;
 }
+// Vitesse max et 0-100 km/h mesurés avec la vraie physique du jeu
+function perfLine(id, locked) {
+  const p = perfOf(id), f = (v) => String(v).replace('.', ',');
+  return `<div class="perf"><div><b>${locked ? '?' : p.top}</b><small>km/h max</small></div><div><b>${locked || p.t100 == null ? '?' : f(p.t100) + ' s'}</b><small>0 à 100 km/h</small></div></div>`;
+}
 function renderGarageScreen() {
   const id = garageCar, car = CARS[id], open = prof.unlocked('car', id);
   const owned = CAR_IDS.filter((c) => prof.unlocked('car', c)).length;
   $('garCount').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length} · voiture ${CAR_IDS.indexOf(id) + 1} / ${CAR_IDS.length}`;
   $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${car.name}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
-  $('garStats').innerHTML = Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
+  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
   lockUI('car', id, 'garLock', 'garBuy', 'garPick');
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
   $('garPick').disabled = id === settings.car;
@@ -627,11 +634,32 @@ function renderCustom(open) {
   const el = $('garCustom');
   if (!open) { el.innerHTML = ''; return; }
   const w = totalWins(prof.profile);
-  el.innerHTML = Object.entries(CUSTOM_PARTS).map(([k, list]) => {
+  const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
+  const sw = CUSTOM_PARTS.paint.map((p) => {
+    const ok = w >= p.wins, bg = p.id === 'origine' ? hexCss(CARS[garCust.car].color) : p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
+    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${p.wins} victoires)`}" aria-label="${p.name}">${ok ? (p.id === 'origine' ? '★' : '') : '🔒'}</button>`;
+  }).join('');
+  const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = w >= cur.wins;
+  const hsl = new THREE.Color(garCust.hex).getHSL({});
+  const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${cur.wins} victoires`}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = w >= p.wins;
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${p.wins} victoire${p.wins > 1 ? 's' : ''}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
 }
+function pickPaint(id) {
+  garCust.paint = id;
+  if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint', id);
+  renderCustom(true);
+  if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, paintColor(id, garCust) ?? CARS[garCust.car].color));
+}
+function persoChanged() {
+  const h = +$('pHue').value / 360, l = +$('pLum').value / 100;
+  garCust.hex = new THREE.Color().setHSL(h, 0.85, l).getHex();
+  prof.setCustom(garCust.car, 'hex', garCust.hex);
+  if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, garCust.hex));
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'pHue' || e.target.id === 'pLum') persoChanged(); });
 async function stepCustom(k, d) {
   const list = CUSTOM_PARTS[k], i = list.findIndex((x) => x.id === garCust[k]);
   const p = list[(i + d + list.length) % list.length];

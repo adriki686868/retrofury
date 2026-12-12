@@ -15,6 +15,7 @@ export const PAINTS = [
   { id: 'violet', name: 'Violet nuit', color: 0x7a2cff, wins: 15 },
   { id: 'argent', name: 'Argent liquide', color: 0xb9bfcc, wins: 20 },
   { id: 'or', name: 'Or', color: 0xd9a92a, wins: 30 },
+  { id: 'perso', name: 'Couleur personnalisée', color: null, wins: 15 },
 ];
 export const RIM_LIST = [
   { id: 'auto', name: 'Jantes d’origine', wins: 0 },
@@ -53,6 +54,7 @@ export function customOf(profile, carId) {
   const c = profile?.custom?.[carId] || {};
   const out = {};
   for (const [k, list] of Object.entries(CUSTOM_PARTS)) out[k] = list.some((x) => x.id === c[k]) ? c[k] : DEFAULT_CUSTOM[k];
+  out.hex = Number.isInteger(c.hex) ? c.hex : 0xff3c6e;
   return out;
 }
 /** Nettoie l'objet custom reçu d'un client (côté serveur). */
@@ -63,8 +65,10 @@ export function cleanCustom(obj) {
     if (!/^[a-z0-9_]{1,24}$/.test(car) || !c || typeof c !== 'object') continue;
     const e = {};
     for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (list.some((x) => x.id === c[k])) e[k] = c[k];
+    if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) e.hex = c.hex;
     out[car] = e;
   }
   return out;
 }
-export const paintColor = (id) => PAINTS.find((p) => p.id === id)?.color ?? null;
+/** Couleur de peinture (null = couleur d'origine de la voiture). cu = personnalisation, pour la couleur perso. */
+export const paintColor = (id, cu) => (id === 'perso' ? cu?.hex ?? null : PAINTS.find((p) => p.id === id)?.color ?? null);
