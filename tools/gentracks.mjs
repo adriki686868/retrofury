@@ -11,7 +11,7 @@ const diff = (ci, name) => Math.min(1, ci / 19 + (COUNTRY_LIST[ci][3].findIndex(
 
 // [index du pays dans le Tour (0..19), nom, style] ; style : coast, fast, city, snow, ice
 const SPECS = [
-  [0, 'Champs de Lavande', 'coast'], [0, 'Route des Châteaux', 'fast'], [0, 'Col du Mont-Blanc', 'snow'],
+  [0, 'Champs de Lavande', 'coast'], [0, 'Boulevards de Paris', 'city'], [0, 'Col du Mont-Blanc', 'snow'],
   [1, 'Côte Amalfitaine', 'coast'], [1, 'Colisée Express', 'city'], [1, 'Canaux de Venise', 'city'], [1, 'Collines de Toscane', 'coast'],
   [2, 'Sierra Andalouse', 'coast'], [2, 'Ramblas de Minuit', 'city'], [2, 'Plaza Flamenca', 'city'], [2, 'Costa Brava', 'coast'],
   [3, 'Brouillard de Londres', 'city'], [3, 'Lacs des Highlands', 'coast'], [3, 'Falaises Blanches', 'coast'], [3, 'Docks de Liverpool', 'city'],

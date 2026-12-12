@@ -24,7 +24,7 @@ const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 
 // Tour du monde : 20 pays dans l'ordre du voyage, 4 circuits chacun (validé par Adrien le 2026-12-11).
 // Circuits pas encore construits : tracé provisoire d'un circuit existant (temp: true), thème à venir.
 export const COUNTRY_LIST = [
-  ['ambre', 'FR', 'France', [['Corniche Ambrée', 'corniche'], ['Champs de Lavande', 'corniche_inv'], ['Route des Châteaux', 'autobahn'], ['Col du Mont-Blanc', 'givre']]],
+  ['ambre', 'FR', 'France', [['Corniche Ambrée', 'corniche'], ['Champs de Lavande', 'corniche_inv'], ['Boulevards de Paris', 'autobahn'], ['Col du Mont-Blanc', 'givre']]],
   ['italie', 'IT', 'Italie', [['Côte Amalfitaine', 'corniche_inv'], ['Colisée Express', 'neon'], ['Canaux de Venise', 'neon_inv'], ['Collines de Toscane', 'corniche']]],
   ['espagne', 'ES', 'Espagne', [['Sierra Andalouse', 'corniche'], ['Ramblas de Minuit', 'neon'], ['Plaza Flamenca', 'neon_inv'], ['Costa Brava', 'corniche_inv']]],
   ['royaumeuni', 'GB', 'Royaume-Uni', [['Brouillard de Londres', 'neon'], ['Lacs des Highlands', 'givre_inv'], ['Falaises Blanches', 'corniche'], ['Docks de Liverpool', 'carnaval']]],
