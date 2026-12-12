@@ -154,7 +154,7 @@ export class Room {
     const humans = [...this.players.values()];
     const entrants = [];
     const nAI = M === 'tt' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai;
-    const off = ev ? ev.aiOff : 0;
+    const off = 0; // même force d'IA dans tous les modes
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: AI_LEVELS[this.settings.aiLevel].skill + off + i * 0.012 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';

@@ -426,7 +426,7 @@ function updateTTRef() {
 let tourEv = null, champ = null; // épreuve du Tour du monde en cours, championnat en cours
 
 function startEvent(ev) {
-  const ai = Math.min(1, levelSkill() + (ev.aiOff || 0));
+  const ai = levelSkill(); // même force d'IA que les autres modes pour un niveau donné
   if (ev.mode === 'champ') return startChamp({ tracks: ev.tracks, laps: ev.laps, ai }, ev);
   startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars });
 }
