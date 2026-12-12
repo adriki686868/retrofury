@@ -38,7 +38,7 @@ export function puddleMap() {
 
 export function wetRoadMaterial(pal) {
   // Neige / glace : pas de flaques miroir (le soleil rasant éblouissait), surface mate
-  if (pal.wet < 0.4) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  if (pal.wet < 0.4) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   return new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, roughnessMap: puddleMap(), metalness: 0.05,
     envMapIntensity: 0.25 + pal.wet * 0.45,
@@ -128,7 +128,7 @@ export function skyEnvironment(renderer, root) {
   const sky = []; root.traverse((m) => { if (m.userData.flat && m.isMesh) sky.push(m); });
   if (!sky.length) return null;
   const tmp = new THREE.Scene();
-  for (const s of sky) { const m = s.material.clone(); if (m.uniforms?.sunK) m.uniforms.sunK = { value: 0 }; tmp.add(new THREE.Mesh(s.geometry, m)); }
+  for (const s of sky) { const m = s.material.clone(); if (m.uniforms?.sunK) m.uniforms.sunK = { value: 0.3 }; /* soleil atténué dans les reflets */ tmp.add(new THREE.Mesh(s.geometry, m)); }
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(tmp, 0.02, 1, 5000);
   pm.dispose();
