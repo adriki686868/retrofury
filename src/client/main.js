@@ -1191,10 +1191,11 @@ function menuPad(dt) {
   const scope = panel.id === 'tour' ? $('tourPop') : panel;
   const items = [...scope.querySelectorAll('button, select, input:not([type=hidden]), .field')].filter((el) => el.offsetParent !== null && !el.disabled && el.tabIndex !== -1);
   let cur = items.includes(document.activeElement) ? document.activeElement : null;
+  const first = items.find((e) => e.classList.contains('primary')) || items[0]; // par défaut : l'action principale (ex. épreuve suivante)
   const dirs = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
   for (const [k, dx, dy] of dirs) {
     if (!m[k] || !items.length) continue;
-    if (!cur) { padFocus(items[0]); cur = items[0]; continue; }
+    if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
     let nxt = spatialNext(items, cur, dx, dy);
     if (!nxt && dx) { const arrow = [...panel.querySelectorAll(dx > 0 ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null); if (arrow) { arrow.click(); continue; } }
@@ -1202,7 +1203,7 @@ function menuPad(dt) {
     if (nxt) { padFocus(nxt); cur = nxt; }
   }
   if (m.ok) {
-    if (!cur) { if (items.length) padFocus(items[0]); }
+    if (!cur) { if (items.length) padFocus(first); }
     else if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('change', { bubbles: true })); }
     else if (cur.tagName === 'SELECT' || cur.type === 'range') stepValue(cur, 1);
     else if (cur.tagName === 'INPUT') cur.focus();
@@ -1410,7 +1411,7 @@ function showResPage(n) {
     revealTimers.push(setTimeout(() => countUp(false), t * 1000)); t += 1.1;
     $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; const cv = u.querySelector('canvas'); if (cv) startMiniCar(cv, cv.dataset.car, t); revealTimers.push(setTimeout(() => audio.sfx('best'), t * 1000)); t += cv ? 1.2 : 0.6; });
     $('resBtns').style.animationDelay = t + 's';
-    revealTimers.push(setTimeout(() => { const b = $('resBtns').querySelector('button'); if (b) b.focus(); }, t * 1000));
+    revealTimers.push(setTimeout(() => { const b = $('resBtns').querySelector('button'); if (b) padFocus(b); }, t * 1000));
   }
 }
 // Aperçu 3D de la voiture débloquée : elle apparaît en « pop » puis tourne
