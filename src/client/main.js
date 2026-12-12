@@ -186,7 +186,7 @@ function nameTag(root, name, human) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d'); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = Math.min(250, g.measureText(name).width + 28);
-  g.fillStyle = human ? 'rgba(255,60,140,.85)' : 'rgba(20,12,36,.7)'; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 22); g.fill();
+  g.fillStyle = human ? 'rgba(255,60,140,.85)' : 'rgba(20,12,36,.7)'; g.beginPath(); if (g.roundRect) g.roundRect((256 - w) / 2, 8, w, 48, 22); else g.rect((256 - w) / 2, 8, w, 48); g.fill();
   g.fillStyle = '#fff'; g.fillText(name, 128, 33);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));

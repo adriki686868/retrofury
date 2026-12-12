@@ -237,6 +237,18 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script>
+// Si le chargement échoue (navigateur trop ancien, erreur), on l'affiche au lieu de charger à l'infini
+(function () {
+  var shown = false;
+  function show(msg) { if (shown) return; var el = document.getElementById('loadMsg'); if (!el || !document.getElementById('loading')) return; shown = true; el.innerHTML = 'Le jeu n’a pas pu démarrer : ' + String(msg).slice(0, 160) + '<br><small>Mets ton navigateur à jour (Safari 16.4 ou plus, ou Chrome), puis recharge avec Cmd+Maj+R.</small>'; }
+  window.addEventListener('error', function (e) { show(e.message || 'erreur de script'); });
+  window.addEventListener('unhandledrejection', function (e) { show((e.reason && e.reason.message) || e.reason); });
+  setTimeout(function () { if (document.getElementById('loading')) show('le chargement prend trop de temps (connexion lente ou navigateur incompatible)'); }, 45000);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
