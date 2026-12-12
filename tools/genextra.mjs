@@ -38,6 +38,18 @@ function shape(kind, r) {
   const radii = P.map((_, i) => (deepIdx.has(i) ? K.rad[0] : lerp(K.rad[0], K.rad[1], r())));
   return { P, radii };
 }
+// Silhouettes très différentes (30 % des circuits) : déformations sans croisement possible
+// (chaque point ne bouge que perpendiculairement à l'axe long, d'une quantité qui ne dépend que de x).
+function warp(P, fam, r) {
+  const W = Math.max(...P.map((p) => Math.abs(p[0])));
+  for (const p of P) {
+    const u = p[0] / W; // -1..1 le long du circuit
+    if (fam === 'banane') p[1] += 55 * (u * u - 0.4);
+    if (fam === 's') p[1] += 38 * Math.sin(u * Math.PI);
+    if (fam === 'serpent') { p[0] *= 1.6; p[1] = p[1] * 0.55 + 34 * Math.sin(u * Math.PI * 2); }
+    if (fam === 'fleur') { const a = Math.atan2(p[1], p[0]), d = Math.hypot(p[0], p[1]) * (1 + 0.28 * Math.cos(a * 5)); p[0] = Math.cos(a) * d * 0.7; p[1] = Math.sin(a) * d * 1.25; }
+  }
+}
 // Enchaînement en S : deux sommets décalés de part et d'autre d'une ligne droite assez longue
 function addEsses(P, radii, off, r) {
   const edges = P.map((p, i) => [i, Math.hypot(P[(i + 1) % P.length][0] - p[0], P[(i + 1) % P.length][1] - p[1])]).sort((x, y) => y[1] - x[1]);
@@ -77,6 +89,7 @@ function makeDef(spec, tryN) {
   if (snowy) def.surface = 'snow';
   if (def.theme === 'coast') def.seaSide = r() < 0.5 ? -1 : 1;
   const { P, radii } = shape(kind, r);
+  if (spec.family) warp(P, spec.family, r);
   const unit = KINDS[kind].len / perim(P);
   for (let e = 0; e < KINDS[kind].esses; e++) addEsses(P, radii, (def.width * (1.6 + r() * 1.4)) / unit, r);
   for (let c = 0; c < KINDS[kind].chicane; c++) addChicane(P, radii, (def.width * 1.1) / unit);
@@ -141,6 +154,8 @@ const SPECS = [
   ...Object.entries(MODE_SPECS).flatMap(([mode, list]) => list.map(([name, kind, style]) => ({ name, kind, style, region: { simple: 'Simple', court: 'Court', mixte: 'Mixte', technique: 'Technique', long: 'Long' }[kind], modes: [mode], d: 0.4 }))),
 ];
 
+const FAMS = ['banane', 's', 'serpent', 'fleur'];
+SPECS.forEach((sp, i) => { if (i % 10 === 1 || i % 10 === 4 || i % 10 === 7) sp.family = FAMS[(i / 3 | 0) % 4]; });
 const out = {}, ref = {}, longMaps = [], modeTracks = {};
 for (const spec of SPECS) {
   let res = null, why = '';
@@ -154,11 +169,12 @@ for (const spec of SPECS) {
     if (!s.ok) { why = `sim hors ${s.off} murs ${s.walls}`; continue; }
     res = { def, s, g, tryN };
   }
+  if (!res && spec.family) { console.log('forme', spec.family, 'impossible pour', spec.name, '→ forme classique'); delete spec.family; SPECS.splice(SPECS.indexOf(spec) + 1, 0, spec); continue; }
   if (!res) { console.log('ÉCHEC', spec.name, why); continue; }
   out[res.def.id] = res.def; ref[res.def.id] = +res.s.best.toFixed(1);
   if (spec.tourOnly) longMaps[spec.ci] = [spec.name, res.def.id];
   else for (const m of spec.modes) (modeTracks[m] || (modeTracks[m] = [])).push(res.def.id);
-  console.log((spec.modes?.[0] || 'tour').padEnd(6), spec.name.padEnd(34), spec.kind.padEnd(9), 'L', res.s.len.toFixed(0), 'Rmin', res.g.minR.toFixed(1), 'tour', res.s.best.toFixed(1), 'hors', res.s.off, 'murs', res.s.walls, 'essai', res.tryN);
+  console.log((spec.modes?.[0] || 'tour').padEnd(6), (spec.family || '').padEnd(8), spec.name.padEnd(34), spec.kind.padEnd(9), 'L', res.s.len.toFixed(0), 'Rmin', res.g.minR.toFixed(1), 'tour', res.s.best.toFixed(1), 'hors', res.s.off, 'murs', res.s.walls, 'essai', res.tryN);
 }
 writeFileSync(new URL('../src/shared/extraTracks.js', import.meta.url),
   '// Généré par tools/genextra.mjs : circuits longs du Tour (1 par pays) et circuits propres à chaque mode.\n' +

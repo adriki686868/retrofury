@@ -170,12 +170,24 @@ function startRace(m, opts = {}) {
   setupRace();
 }
 
+// Pseudo au-dessus des voitures (joueurs en ligne surlignés, IA plus discrètes)
+function nameTag(root, name, human) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(250, g.measureText(name).width + 28);
+  g.fillStyle = human ? 'rgba(255,60,140,.85)' : 'rgba(20,12,36,.7)'; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 22); g.fill();
+  g.fillStyle = '#fff'; g.fillText(name, 128, 33);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(3.2, 0.8, 1); s.position.y = 2.3; s.renderOrder = 10; root.add(s);
+  return s;
+}
 function setupRace() {
   const m = mode;
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) scene.remove(md.root);
   const myC = customOf(prof.profile, me.cfg.id); audio.setEngine(myC.engine);
-  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); return md; });
+  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
@@ -1218,6 +1230,7 @@ function renderRace(dt) {
     let rxp = p[0] + (c.x - p[0]) * alpha, rzp = p[1] + (c.z - p[1]) * alpha, ryaw = p[2] + dh * alpha;
     if (mode === 'online' && c === me && net) { const k = net.smooth(dt); rxp += k.x; rzp += k.z; ryaw += k.h; }
     md.root.rotation.y = ryaw; seat(md.root, rxp, rzp, ryaw);
+    if (md.tag) { const dx = md.root.position.x - camera.position.x, dz = md.root.position.z - camera.position.z; md.tag.visible = dx * dx + dz * dz < 220 * 220; }
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     animateCar(md, c, vf, dt, time);
     // Traces et fumée quand ça glisse
