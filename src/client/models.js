@@ -5,6 +5,8 @@
 // procédurales quand le modèle n'a pas de roues séparées), lift (décalage vertical en mètres).
 // Roues animées automatiquement si les objets du GLB s'appellent « wheel… » (avant : « wheel_f… » ou « …front… »).
 export const CAR_MODELS = {
+  // clés : id de voiture ou silhouette (toutes les voitures de cette silhouette)
+  solstice: { url: 'assets/cars/solstice.glb', rotY: Math.PI / 2, tint: true, bakedWheels: true },
 };
 // Décors : même principe (arbres, bâtiments, monuments…), utilisés par les scènes.
 export const PROP_MODELS = {

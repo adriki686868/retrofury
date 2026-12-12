@@ -232,14 +232,15 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood };
-  if (!ghost && CAR_MODELS[id]) attachModel(m, id);
+  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color };
+  if (!ghost && modelSpec(id)) attachModel(m, id);
   return m;
 }
 
 // Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
+const modelSpec = (id) => CAR_MODELS[id] || CAR_MODELS[CARS[id]?.shape];
 async function attachModel(m, id) {
-  const spec = CAR_MODELS[id];
+  const spec = modelSpec(id);
   const A = await import('./assets.js');
   const o = await A.instance(spec.url);
   if (!o) return;
@@ -247,6 +248,9 @@ async function attachModel(m, id) {
   const glbWheels = [];
   o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
   m.body.visible = false;
+  // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
+  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.set(m.color); } });
+  if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   if (glbWheels.length && !spec.keepWheels) {
     for (const w of m.wheels) w.parent.visible = false;
