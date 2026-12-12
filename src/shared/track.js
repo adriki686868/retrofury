@@ -90,6 +90,7 @@ export const TRACKS = {
     laps: 3,
     scale: 1,
     theme: 'city',
+    da: { night: true }, // Boulevard Néon : de nuit, route mouillée
     // Autour des blocs d'immeubles : une chicane et une épingle. Rayon de chaque virage (m) : courbes larges ou plus serrées, jamais des angles.
     points: roundedPoly(
       [[0, 0], [420, 0], [420, 180], [260, 180], [260, 320], [480, 320], [480, 480], [-120, 480], [-120, 300], [60, 300], [60, 150], [-120, 150], [-120, 0]],

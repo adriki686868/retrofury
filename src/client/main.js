@@ -9,6 +9,7 @@ import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
+import { skyEnvironment } from './da.js';
 // Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
@@ -63,6 +64,10 @@ function setFov(v) {
 let pixelRatio = 1;
 const qualityName = () => (settings.quality === 'auto' ? 'high' : settings.quality);
 let world = buildWorld(scene, track, qualityName());
+// Reflets : carte d'environnement tirée du ciel du circuit (route mouillée, carrosseries)
+let envRT = null;
+function setEnv() { if (envRT) envRT.dispose(); envRT = skyEnvironment(renderer, world.root); scene.environment = envRT ? envRT.texture : null; }
+setEnv();
 let appliedShadow = null, appliedSun = null;
 function applyQuality() {
   const q = QUALITY[qualityName()];
@@ -96,7 +101,7 @@ function resize() {
 // Lueur néon (post-traitement) : module chargé seulement quand l'option est active
 let post = null;
 function setupPost() {
-  if (!settings.bloom) { if (post) { post.dispose(); post = null; } return; }
+  if (!settings.bloom || qualityName() === 'low') { if (post) { post.dispose(); post = null; } return; }
   if (post) return;
   import('./post.js').then((m) => { if (!settings.bloom || post) return; post = m.createPost(renderer, scene, camera); resize(); });
 }
@@ -111,6 +116,7 @@ function loadTrack(id) {
   for (const p of pickupMeshes) scene.remove(p.g);
   track = buildTrack(TRACKS[id]);
   world = buildWorld(scene, track, qualityName());
+  setEnv();
   pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
   liftPickups();
   skids.heightAt = hAt;
@@ -395,7 +401,7 @@ $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.auto
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
-$('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); });
+$('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
 
@@ -722,7 +728,7 @@ function renderLobby() {
   $('lPlayers').innerHTML = lobby.players.map((p) => {
     const li = document.createElement('li');
     const dot = document.createElement('i'); dot.style.background = '#' + p.color.toString(16).padStart(6, '0');
-    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === myId ? ' (toi)' : '') + (CARS[p.car] ? ' · ' + CARS[p.car].name : '');
+    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === myId ? ' (toi)' : '');
     const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = p.host ? 'Hôte' : p.spec ? 'Spectateur' : '';
     li.append(dot, nm, tag);
     return li.outerHTML;

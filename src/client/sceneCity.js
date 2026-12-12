@@ -30,18 +30,27 @@ function facadeTextures() {
 export function buildCity(scene, root, T, quality) {
   const rand = rng(23);
   const dense = quality !== 'low';
-  scene.fog = new THREE.Fog(FOG, 180, 1300);
-  scene.background = new THREE.Color(FOG);
+  const night = !!T.def.da?.night;
+  const fogC = night ? 0x1c0f33 : FOG;
+  scene.fog = new THREE.Fog(fogC, night ? 120 : 180, night ? 1000 : 1300);
+  scene.background = new THREE.Color(fogC);
 
-  // Lumière de fin de journée : soleil bas orangé, ciel bleu-violet
-  root.add(new THREE.HemisphereLight(0xc9b6ff, 0x3a3050, 1.15));
-  const sun = new THREE.DirectionalLight(0xffa070, 2.6);
+  let sun;
+  if (night) {
+    // Nuit néon : lune froide, ambiance violette, l'essentiel de la lumière vient des néons et lampadaires
+    root.add(new THREE.HemisphereLight(0x6a58b8, 0x140a24, 0.75));
+    sun = new THREE.DirectionalLight(0x9db0ff, 0.9);
+    const fill = new THREE.DirectionalLight(0xff3cc8, 0.35); fill.position.set(0.5, 0.5, 0.7); root.add(fill);
+    root.add(makeSky([0.42, 0.14, 0.46], [0.13, 0.05, 0.25], [0.02, 0.02, 0.07], [0.06, 0.03, 0.1], [0.55, 0.35, 0.8]));
+  } else {
+    // Lumière de fin de journée : soleil bas orangé, ciel bleu-violet
+    root.add(new THREE.HemisphereLight(0xc9b6ff, 0x3a3050, 1.15));
+    sun = new THREE.DirectionalLight(0xffa070, 2.6);
+    const fill = new THREE.DirectionalLight(0x6a8cff, 0.7); fill.position.set(0.5, 0.6, 0.7); root.add(fill);
+    root.add(makeSky([1.0, 0.55, 0.42], [0.72, 0.36, 0.6], [0.14, 0.12, 0.36], [0.3, 0.22, 0.4], [1.0, 0.6, 0.35]));
+  }
   sun.position.copy(SUN_DIR).multiplyScalar(200);
   root.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight(0x6a8cff, 0.7);
-  fill.position.set(0.5, 0.6, 0.7);
-  root.add(fill);
-  root.add(makeSky([1.0, 0.55, 0.42], [0.72, 0.36, 0.6], [0.14, 0.12, 0.36], [0.3, 0.22, 0.4], [1.0, 0.6, 0.35]));
 
   let cx = 0, cz = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (let i = 0; i < T.N; i++) {
@@ -111,12 +120,12 @@ export function buildCity(scene, root, T, quality) {
   }
   {
     const tex = facadeTextures();
-    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: 0.9 });
+    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: night ? 2.2 : 0.9 });
     const roof = new THREE.MeshLambertMaterial({ color: 0x3c3448 });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
     instanced(g, [side, side, roof, roof, side, side], blds, (o, [x, z, w, d, h, , rot], i, c) => {
       o.position.set(x, 0, z); o.scale.set(w, h, d); o.rotation.set(0, rot, 0);
-      c.setHex([0xffd6c2, 0xc8b8ff, 0xa8e6e0, 0xffe3a3, 0xf2c4de, 0xd8d0e8][i % 6]);
+      c.setHex([0xffd6c2, 0xc8b8ff, 0xa8e6e0, 0xffe3a3, 0xf2c4de, 0xd8d0e8][i % 6]); if (night) c.multiplyScalar(0.42);
     });
   }
 
@@ -127,25 +136,9 @@ export function buildCity(scene, root, T, quality) {
       const s = i % 2 ? 1 : -1, lat = s * (T.limit + 2.6);
       signs.push([T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, T.heading[i], 5 + (i % 5) * 2]);
     }
-    instanced(new THREE.BoxGeometry(5, 1.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), signs, (o, [x, z, h, y], i, c) => {
+    instanced(new THREE.BoxGeometry(5, 1.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), signs, (o, [x, z, h, y], i, c) => {
       o.position.set(x, y, z); o.rotation.set(0, h + Math.PI / 2, 0); o.scale.set(1, 1, 1);
-      c.setHex([0xff3c8a, 0x3cf0ff, 0xffc93c, 0x9d5cff, 0x5cff9d][i % 5]);
-    }, false);
-  }
-
-  // Lampadaires (poteau + lampe), en quinconce
-  {
-    const lamps = [];
-    for (let i = 0; i < T.N; i += 15) {
-      const s = (i / 15) % 2 ? 1 : -1, lat = s * (T.half + 2.2);
-      lamps.push([T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, s, i]);
-    }
-    const pole = new THREE.CylinderGeometry(0.12, 0.16, 7, 6); pole.translate(0, 3.5, 0);
-    instanced(pole, new THREE.MeshLambertMaterial({ color: 0x2a1433 }), lamps, (o, [x, z]) => { o.position.set(x, 0, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }, false)
-      .instanceColor = null;
-    const bulb = new THREE.BoxGeometry(0.5, 0.25, 1.4);
-    instanced(bulb, new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), lamps, (o, [x, z, s, i], k, c) => {
-      o.position.set(x - T.rx[i] * s * 0.6, 7, z - T.rz[i] * s * 0.6); o.rotation.set(0, T.heading[i] + Math.PI / 2, 0); o.scale.set(1, 1, 1); c.setHex(0xffe2a8);
+      c.setHex([0xff3c8a, 0x3cf0ff, 0xffc93c, 0x9d5cff, 0x5cff9d][i % 5]).multiplyScalar(night ? 2 : 1.4);
     }, false);
   }
 

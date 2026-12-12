@@ -41,7 +41,9 @@ export function createSmoke(scene, max = 180) {
     vertexShader: `attribute float alpha; attribute float size; varying float vA; uniform float scale;
       void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; uniform vec3 color;
-      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(color, vA * smoothstep(0.5, 0.1, d)); }`,
+      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(pow(color, vec3(2.2)), vA * smoothstep(0.5, 0.1, d));
+      #include <colorspace_fragment>
+      }`,
   });
   const pts = new THREE.Points(g, m);
   pts.frustumCulled = false;

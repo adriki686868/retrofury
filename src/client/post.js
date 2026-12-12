@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /** Réglages de la lueur : seuil haut = seuls les néons, feux et boosts brillent. */
-export const BLOOM = { strength: 0.55, radius: 0.5, threshold: 0.82 };
+export const BLOOM = { strength: 0.6, radius: 0.45, threshold: 1.0 };
 
 export function createPost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);

@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
+import { paletteOf, wetRoadMaterial, addNeonDressing } from './da.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
@@ -30,7 +31,9 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         float s = max(dot(vP, sunDir), 0.0);
         c += ${v3(sunGlow)} * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s);
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
-        gl_FragColor = vec4(c, 1.0);
+        // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
+        gl_FragColor = vec4(pow(min(c, vec3(0.92)), vec3(2.2)), 1.0);
+        #include <colorspace_fragment>
       }`,
   }));
   sky.frustumCulled = false;
@@ -277,21 +280,23 @@ function buildCoast(scene, root, T, quality) {
 export function buildRoad(T, theme = {}) {
   const group = new THREE.Group();
   const strip = (latA, latB, y, colorFn, every = 1) => {
-    const pos = [], col = [], idx = [];
+    const pos = [], col = [], idx = [], uv = [];
     const c = new THREE.Color();
     for (let i = 0; i <= T.N; i++) {
-      const k = i % T.N;
+      const k = i % T.N, v = (i * (T.ds || 2)) / 24;
       pos.push(T.px[k] + T.rx[k] * latA, y, T.pz[k] + T.rz[k] * latA, T.px[k] + T.rx[k] * latB, y, T.pz[k] + T.rz[k] * latB);
+      uv.push(latA / 24, v, latB / 24, v);
       colorFn(c, Math.floor(i / every)); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
       if (i < T.N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   };
-  const h = T.half;
+  const h = T.half, pal = paletteOf(T.def);
   const parts = [
     strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xbfe4ff).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xc4ccdc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
     strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
@@ -310,10 +315,11 @@ export function buildRoad(T, theme = {}) {
   dg.setAttribute('position', new THREE.Float32BufferAttribute(dashes, 3));
   const cols = new Float32Array(dashes.length).fill(0.95);
   dg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  dg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((dashes.length / 3) * 2), 2));
   dg.computeVertexNormals();
   parts.push(dg);
   // Décalage de profondeur : la route passe toujours devant le sol (sinon de l'herbe « perce » au loin).
-  const road = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const road = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), wetRoadMaterial(pal));
   road.receiveShadow = true;
   group.add(road);
 
@@ -336,6 +342,7 @@ export function buildRoad(T, theme = {}) {
   const wl = theme.wallLat ?? T.limit + 1.0; // demi-largeur de voiture : la carrosserie touche le mur au moment du choc
   const wall = new THREE.Mesh(mergeGeometries([wallG(wl), wallG(-wl)]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(wall);
+  addNeonDressing(group, T, { pal, wallLat: wl, wallH: theme.wallH ?? 0.9, mergeGeometries });
 
   // Ligne de départ en damier + portique
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32;

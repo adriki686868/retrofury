@@ -1,0 +1,134 @@
+// Direction artistique commune (finition « néon rétro ») : route mouillée qui reflète, néons sur les barrières,
+// lampadaires et halos de lumière au sol. Chaque circuit garde son thème, seule la palette change.
+import * as THREE from 'three';
+
+/** Palettes par thème ; un circuit peut surcharger avec def.da = { neon, neon2, lamp, wet } */
+export const PALETTES = {
+  coast: { neon: 0xff4fa3, neon2: 0xffb347, lamp: 0xffc27a, wet: 0.3 },
+  city: { neon: 0x22e8ff, neon2: 0xff3cc8, lamp: 0xffd8a8, wet: 0.85 },
+  snow: { neon: 0x7fd8ff, neon2: 0xb48cff, lamp: 0xcfe8ff, wet: 0.35 },
+};
+export function paletteOf(def) { return { ...(PALETTES[def.theme] || PALETTES.coast), ...(def.da || {}) }; }
+
+const glow = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
+
+// Carte de rugosité « flaques » : zones lisses (reflets nets) dans un asphalte plus mat
+let puddleTex = null;
+export function puddleMap() {
+  if (puddleTex) return puddleTex;
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  x.fillStyle = 'rgb(200,200,200)'; x.fillRect(0, 0, S, S);
+  let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 26; i++) {
+    const cx = r() * S, cy = r() * S, rad = 10 + r() * 38;
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rad);
+      g.addColorStop(0, 'rgba(30,30,30,0.95)'); g.addColorStop(0.7, 'rgba(60,60,60,0.55)'); g.addColorStop(1, 'rgba(200,200,200,0)');
+      x.fillStyle = g; x.beginPath(); x.ellipse(cx + ox, cy + oy, rad * 1.6, rad, 0, 0, Math.PI * 2); x.fill();
+    }
+  }
+  // grain fin
+  const id = x.getImageData(0, 0, S, S);
+  for (let i = 0; i < id.data.length; i += 4) { const n = (r() - 0.5) * 22; id.data[i] = id.data[i + 1] = id.data[i + 2] = Math.max(0, Math.min(255, id.data[i] + n)); }
+  x.putImageData(id, 0, 0);
+  puddleTex = new THREE.CanvasTexture(cv); puddleTex.wrapS = puddleTex.wrapT = THREE.RepeatWrapping; puddleTex.anisotropy = 8;
+  return puddleTex;
+}
+
+export function wetRoadMaterial(pal) {
+  return new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1, roughnessMap: puddleMap(), metalness: 0.05,
+    envMapIntensity: 0.25 + pal.wet * 0.45,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  });
+}
+
+// Halo lumineux au sol (texture radiale partagée)
+let poolTex = null;
+function poolMap() {
+  if (poolTex) return poolTex;
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d'), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  poolTex = new THREE.CanvasTexture(cv); return poolTex;
+}
+
+/** Néons sur le haut des barrières + lampadaires avec halo au sol. À ajouter AVANT l'application du relief. */
+export function addNeonDressing(group, T, opt) {
+  const pal = opt.pal, wl = opt.wallLat, top = opt.wallH;
+  // 1) Bandeaux néon (deux couleurs alternées par segments) sur les deux barrières
+  const pos = [], col = [];
+  const cA = glow(pal.neon, 3.2), cB = glow(pal.neon2, 3.2);
+  for (const side of [-1, 1]) {
+    const lat = side * (wl + side * 0.02);
+    for (let i = 0; i < T.N; i++) {
+      const a = i, b = (i + 1) % T.N, c = Math.floor(i / 24) % 2 ? cB : cA;
+      const ax = T.px[a] + T.rx[a] * lat, az = T.pz[a] + T.rz[a] * lat, bx = T.px[b] + T.rx[b] * lat, bz = T.pz[b] + T.rz[b] * lat;
+      const y0 = top, y1 = top + 0.16;
+      for (const [x, y, z] of [[ax, y0, az], [bx, y0, bz], [ax, y1, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]]) { pos.push(x, y, z); col.push(c.r, c.g, c.b); }
+    }
+  }
+  const ng = new THREE.BufferGeometry();
+  ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  ng.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const neon = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, fog: true }));
+  neon.userData.noShadow = true;
+  group.add(neon);
+
+  // 1b) Reflets des néons sur le sol mouillé : bandeau additif qui s'estompe vers le centre de la piste
+  {
+    const rp = [], rc = [], k = (pal.night ? 0.16 : 0.05) * (0.5 + pal.wet);
+    for (const side of [-1, 1]) for (let i = 0; i < T.N; i++) {
+      const a = i, b = (i + 1) % T.N, c = (Math.floor(i / 24) % 2 ? cB : cA).clone().multiplyScalar(k / 3.2);
+      const P = (j, lat) => [T.px[j] + T.rx[j] * side * lat, 0.08, T.pz[j] + T.rz[j] * side * lat];
+      const o0 = wl - 0.05, i0 = Math.max(T.half * 0.5, wl - 4.5);
+      const q = [[P(a, o0), 1], [P(b, o0), 1], [P(a, i0), 0], [P(b, o0), 1], [P(b, i0), 0], [P(a, i0), 0]];
+      for (const [[x, y, z], f] of q) { rp.push(x, y, z); rc.push(c.r * f, c.g * f, c.b * f); }
+    }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+    rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
+    const refl = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    refl.userData.noShadow = true;
+    group.add(refl);
+  }
+
+  // 2) Lampadaires (instanciés) en alternance de chaque côté, tous les ~55 m
+  const every = Math.max(8, Math.round(55 / (T.ds || 2)));
+  const spots = [];
+  for (let i = 0, k = 0; i < T.N; i += every, k++) spots.push([i, k % 2 ? 1 : -1]);
+  const n = spots.length;
+  const poleG = new THREE.CylinderGeometry(0.16, 0.22, 7.5, 6); poleG.translate(0, 3.75, 0);
+  const armG = new THREE.BoxGeometry(0.18, 0.18, 3.2); armG.translate(0, 7.4, -1.5);
+  const headG = new THREE.BoxGeometry(0.55, 0.22, 1.3); headG.translate(0, 7.28, -2.9);
+  const { mergeGeometries } = opt;
+  const poles = new THREE.InstancedMesh(mergeGeometries([poleG, armG]), new THREE.MeshStandardMaterial({ color: 0x2a2436, roughness: 0.5, metalness: 0.6, flatShading: true }), n);
+  const heads = new THREE.InstancedMesh(headG, new THREE.MeshBasicMaterial({ color: glow(pal.lamp, 4), toneMapped: false }), n);
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: poolMap(), color: new THREE.Color(pal.lamp).multiplyScalar(pal.night ? 0.9 : 0.45), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), n);
+  const o = new THREE.Object3D();
+  spots.forEach(([i, s], k) => {
+    const lat = s * (wl + 1.6);
+    o.position.set(T.px[i] + T.rx[i] * lat, 0, T.pz[i] + T.rz[i] * lat);
+    o.rotation.set(0, Math.atan2(T.rx[i] * s, T.rz[i] * s), 0); o.scale.set(1, 1, 1); o.updateMatrix();
+    poles.setMatrixAt(k, o.matrix); heads.setMatrixAt(k, o.matrix);
+    const pl = s * Math.max(0, wl - 3);
+    o.position.set(T.px[i] + T.rx[i] * pl, 0.09, T.pz[i] + T.rz[i] * pl); o.rotation.set(0, T.heading[i], 0); o.scale.set(pal.night ? 20 : 16, 1, pal.night ? 30 : 22); o.updateMatrix();
+    pools.setMatrixAt(k, o.matrix);
+  });
+  poles.castShadow = true;
+  group.add(poles, heads, pools);
+}
+
+/** Carte d'environnement tirée du ciel du circuit : reflets sur la route mouillée et les carrosseries. */
+export function skyEnvironment(renderer, root) {
+  const sky = []; root.traverse((m) => { if (m.userData.flat && m.isMesh) sky.push(m); });
+  if (!sky.length) return null;
+  const tmp = new THREE.Scene();
+  for (const s of sky) tmp.add(new THREE.Mesh(s.geometry, s.material));
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(tmp, 0.02, 1, 5000);
+  pm.dispose();
+  return rt;
+}
