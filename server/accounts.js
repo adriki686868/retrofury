@@ -309,13 +309,18 @@ function sanitizeProfile(p) {
   const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 32).slice(0, 64) : []);
   const tour = {};
   if (p.tour && typeof p.tour === 'object') for (const [k, v] of Object.entries(p.tour).slice(0, 400)) if (/^[a-z]+\.\d$/.test(k)) tour[k] = Math.max(0, Math.min(3, v | 0));
+  const tourL = {};
+  if (p.tourL && typeof p.tourL === 'object') for (const l of ['debutant', 'intermediaire', 'expert', 'allstar']) {
+    const src = p.tourL[l], o = (tourL[l] = {});
+    if (src && typeof src === 'object') for (const [k, v] of Object.entries(src).slice(0, 400)) if (/^[a-z_]+\.\d$/.test(k)) o[k] = Math.max(0, Math.min(3, v | 0));
+  }
   const done = {}; // succès mode:niveau (et épreuves du Tour par niveau)
   if (p.done && typeof p.done === 'object') for (const k of Object.keys(p.done).slice(0, 600)) if (/^[a-z]+:[a-z]+(:[a-z]+\.\d)?$/.test(k)) done[k] = 1;
   const ach = {};
   if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9]{1,12}$/.test(k)) ach[k] = 1;
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
-    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, stats: cleanStats(p.stats), done, ach,
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, tourL, stats: cleanStats(p.stats), done, ach,
   };
 }
 function cleanStats(st) {
@@ -332,10 +337,15 @@ function mergeProfile(a, b) {
   if (!a) return b; if (!b) return a;
   const tour = { ...a.tour };
   for (const [k, v] of Object.entries(b.tour)) tour[k] = Math.max(tour[k] || 0, v);
+  const tourL = {};
+  for (const l of new Set([...Object.keys(a.tourL || {}), ...Object.keys(b.tourL || {})])) {
+    tourL[l] = { ...((a.tourL || {})[l] || {}) };
+    for (const [k, v] of Object.entries((b.tourL || {})[l] || {})) tourL[l][k] = Math.max(tourL[l][k] || 0, v);
+  }
   return {
     done: { ...(a.done || {}), ...(b.done || {}) }, ach: { ...(a.ach || {}), ...(b.ach || {}) },
     xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
-    owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])] }, tour,
+    owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])] }, tour, tourL,
     stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),
   };
 }

@@ -1,6 +1,6 @@
 // Succès : objectifs qui rapportent XP et crédits (versés une seule fois, automatiquement).
 import { levelOf, UNLOCKS, isUnlocked, countryDone, LEVEL_IDS } from './progression.js';
-import { REGIONS, totalStars } from './tour.js';
+import { REGIONS, totalStars, bestTour } from './tour.js';
 
 const wins = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.wins || 0), 0);
 const podiums = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.podiums || 0), 0);
@@ -28,8 +28,8 @@ const LIST = [
   ['c5', 'Globe-trotteur', 'Termine 5 pays', countries, 5, 900, 700],
   ['c10', 'Grand voyageur', 'Termine 10 pays', countries, 10, 1800, 1400],
   ['c20', 'Tour du monde bouclé', 'Termine les 20 pays', countries, 20, 5000, 4000],
-  ['s60', 'Pluie d’étoiles', '60 étoiles dans le Tour', (p) => totalStars(p.tour), 60, 800, 600],
-  ['s240', 'Constellation', 'Toutes les étoiles du Tour (240)', (p) => totalStars(p.tour), 240, 6000, 5000],
+  ['s60', 'Pluie d’étoiles', '60 étoiles dans le Tour', (p) => totalStars(bestTour(p)), 60, 800, 600],
+  ['s240', 'Constellation', 'Toutes les étoiles du Tour (240)', (p) => totalStars(bestTour(p)), 240, 6000, 5000],
   ['lv5', 'Niveau 5', 'Atteins le niveau 5', (p) => levelOf(p.xp), 5, 0, 500],
   ['lv10', 'Niveau 10', 'Atteins le niveau 10', (p) => levelOf(p.xp), 10, 0, 1200],
   ['lv20', 'Niveau 20', 'Atteins le niveau 20', (p) => levelOf(p.xp), 20, 0, 3000],

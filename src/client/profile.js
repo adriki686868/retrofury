@@ -15,12 +15,22 @@ function legacy(p) {
 }
 let onSave = null; // compte connecté : envoi au serveur
 export const setSaveHook = (fn) => { onSave = fn; };
+// Tour du monde : une progression par niveau d'IA ; profile.tour pointe sur celle du niveau courant.
+const TL = ['debutant', 'intermediaire', 'expert', 'allstar'];
+let tourLvl = (() => { try { return JSON.parse(localStorage.getItem('retrofury.settings.v1'))?.aiLevel || 'intermediaire'; } catch { return 'intermediaire'; } })();
+function pointTour(p) {
+  if (!p.tourL || typeof p.tourL !== 'object') p.tourL = { [tourLvl]: p.tour || {} }; // ancienne progression -> niveau en cours
+  for (const l of TL) p.tourL[l] = p.tourL[l] || {};
+  p.tour = p.tourL[tourLvl];
+}
+export function setTourLevel(l) { if (TL.includes(l)) { tourLvl = l; pointTour(profile); } }
+pointTour(profile);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} if (onSave) onSave(profile); };
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {} });
-  legacy(profile);
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {} });
+  legacy(profile); pointTour(profile);
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
 // Statistiques : courses (hors contre-la-montre), victoires, podiums, par mode.

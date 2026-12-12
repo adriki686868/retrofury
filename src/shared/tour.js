@@ -1,5 +1,11 @@
 import { WORLD_REF, WORLD_MAPS } from './worldTracks.js';
 // Tour du monde : régions, épreuves par mode, étoiles, et voitures exclusives gagnées par mode.
+// Meilleur résultat de chaque épreuve, tous niveaux confondus (déblocages « quel que soit le niveau »).
+export const bestTour = (p) => {
+  const o = { ...(p.tour || {}) };
+  for (const l of Object.values(p.tourL || {})) for (const [k, v] of Object.entries(l || {})) o[k] = Math.max(o[k] || 0, v);
+  return o;
+};
 export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat' };
 
 // Points de championnat par place (1er -> 6e)

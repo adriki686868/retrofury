@@ -293,7 +293,7 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
-  if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); startMode(lvlFor); }
+  if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); startMode(lvlFor); }
   if (a === 'lvlBack') setState('offline');
   if (onlineGlobe && ['country', 'globeBack', 'ev', 'toOffline'].includes(a)) { globeAct(a, b); return; }
   if (a === 'country') openCountry(b.dataset.c);
@@ -480,7 +480,7 @@ function renderTour() {
   if (!globe && createGlobe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
   if (globe) globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
   if (globe) globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
-  $('tourSum').textContent = `★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
+  $('tourSum').textContent = `${onlineGlobe ? '' : (LEVEL_NAMES[settings.aiLevel || 'intermediaire'] + ' · ')}★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
   $('tourLabels').innerHTML = REGIONS.map((r) => {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
     // Pays verrouillés : simple cadenas (nom au survol) pour ne pas surcharger l'Europe.
@@ -781,7 +781,7 @@ function lobbyGo(d) {
 }
 function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
-$('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); });
+$('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
 for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces', 'lTourE']) $(id).addEventListener('change', sendLobbySettings);
 $('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.id === $('lTourC').value); $('lTourE').innerHTML = `<option value="${rg.events[0].id}"></option>`; $('lTourE').value = rg.events[0].id; sendLobbySettings(); });

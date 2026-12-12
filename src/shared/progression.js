@@ -1,4 +1,4 @@
-import { REGIONS, COUNTRY_LIST } from './tour.js';
+import { REGIONS, COUNTRY_LIST, bestTour } from './tour.js';
 import { COUNTRY_CARS } from './cars.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
@@ -37,7 +37,7 @@ UNLOCKS.car.apex = { final: true };
 // Pays terminé : ses 4 épreuves ont au moins 1 étoile (quel que soit le niveau joué).
 export const countryDone = (profile, countryId) => {
   const r = REGIONS.find((x) => x.id === countryId);
-  return !!r && r.events.every((e) => (profile.tour?.[e.id] || 0) > 0);
+  return !!r && r.events.every((e) => (bestTour(profile)[e.id] || 0) > 0);
 };
 
 export function isUnlocked(profile, kind, id) {
