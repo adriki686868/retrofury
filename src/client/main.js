@@ -1126,6 +1126,7 @@ function frame() {
   time += dt;
   world.seaUniforms.uTime.value = time;
   if (world.snowUniforms) world.snowUniforms.uCam.value.copy(camera.position);
+  if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
   for (const p of pickupMeshes) { p.m.rotation.y = time * 2; p.m.position.y = 1.5 + Math.sin(time * 3) * 0.25; }
 
   if (state === 'race' || state === 'paused' || state === 'results') {
