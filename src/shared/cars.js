@@ -161,3 +161,9 @@ export const AI_LEVELS = {
 };
 // 9 adversaires par défaut hors ligne (voulu par Adrien) ; en ligne, l'hôte en ajoute jusqu'à 5
 export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco'];
+
+// Noms choisis par Adrien dans le document récap (12/12)
+const RENAME = { fleche: 'Velocidad', laurier: 'Birdie', podium: 'Famillemobile', escale: 'Tangmobile', marathon: 'Reichmobile', riviera: 'Aircrotte Turbo', vesuvio: 'La Terri-fiante', baobab: 'Manahmobile', samba: 'Samba Samba', kaze: 'Microtte GT', apex: 'La flèche' };
+for (const [id, n] of Object.entries(RENAME)) if (CARS[id]) CARS[id].name = n;
+if (CARS.laurier) CARS.laurier.style = 'Voiture de golf';
+if (CARS.apex) CARS.apex.style = 'La voiture ultime';
