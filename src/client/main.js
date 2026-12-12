@@ -1804,3 +1804,9 @@ function renderFracas(dt) {
   });
 }
 document.addEventListener('pointerdown', () => padFocus(null));
+
+// Précharge les modèles 3D des voitures et des jantes dès l'ouverture du jeu (évite l'attente au départ d'une course)
+setTimeout(async () => {
+  const [A, Mo] = await Promise.all([import('./assets.js'), import('./models.js')]);
+  for (const spec of [...Object.values(Mo.CAR_MODELS), ...Object.values(Mo.RIMS)]) if (spec.url) A.loadGLB(spec.url);
+}, 300);
