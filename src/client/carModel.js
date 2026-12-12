@@ -181,7 +181,7 @@ function glowMap() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(cv); return glowTex;
 }
 
-export function createCarModel(color, { ghost = false, id = 'solstice' } = {}) {
+export function createCarModel(color, { ghost = false, id = 'solstice', custom = null } = {}) {
   const S = shapeOf(id);
   const G = sharedGeo(id);
   const root = new THREE.Group();
@@ -232,7 +232,7 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color };
+  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
   if (!ghost && modelSpec(id)) attachModel(m, id);
   return m;
 }
@@ -252,6 +252,7 @@ async function attachModel(m, id) {
   if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.set(m.color); n.material.envMapIntensity = 1.8; } });
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
+  m.model = o;
   if (glbWheels.length && !spec.keepWheels) {
     for (const w of m.wheels) w.parent.visible = false;
     m.wheels.length = 0; m.fronts.length = 0;
@@ -263,6 +264,8 @@ async function attachModel(m, id) {
     }
   }
   if (spec.rims) { fitWheels(m, o); await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
+  m.defaultRim = DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5';
+  if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
 }
 // Remplace le pneu + jante procéduraux de chaque roue par la jante GLB choisie (diamètre 0,78 m, axe sur X).
@@ -324,8 +327,74 @@ function fitWheels(m, o) {
   }
   m.wheelR = Math.min(0.39, Math.max(0.3, Math.min(res.f.top, res.r.top) * 0.62));
 }
-/** Change la jante d'une voiture déjà affichée (garage). */
-export async function setRim(m, rimId) { const A = await import('./assets.js'); await attachRims(m, A, rimId); }
+/** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
+export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
+/** Change la peinture d'une voiture déjà affichée. */
+export function setPaint(m, color) {
+  m.color = color;
+  if (m.model) m.model.traverse((n) => { if (n.isMesh && n.material.color) n.material.color.set(color); });
+  else if (m.paint) m.paint.color.set(color);
+}
+
+// Stickers : textures dessinées à la volée, projetées sur les flancs (ou le capot et le toit pour les bandes).
+const stickerTex = new Map();
+function drawSticker(id) {
+  if (stickerTex.has(id)) return stickerTex.get(id);
+  const top = id === 'bandes', c = document.createElement('canvas');
+  c.width = top ? 256 : 512; c.height = top ? 512 : 256;
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  const star = (cx, cy, r1, r2, n = 5) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1, a = -Math.PI / 2 + (i * Math.PI) / n; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); };
+  if (id === 'bandes') { g.fillStyle = '#ffffff'; g.fillRect(52, 0, 58, H); g.fillRect(146, 0, 58, H); }
+  if (id === 'numero') {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(W / 2, H / 2, 112, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 10; g.strokeStyle = '#111'; g.stroke();
+    g.fillStyle = '#111'; g.font = 'bold 150px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('7', W / 2, H / 2 + 8);
+  }
+  if (id === 'flammes') {
+    const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#fff36a'); gr.addColorStop(0.5, '#ff8a1c'); gr.addColorStop(1, 'rgba(230,30,30,0)');
+    g.fillStyle = gr;
+    for (let k = 0; k < 5; k++) { const y = 40 + k * 44; g.beginPath(); g.moveTo(0, y - 18); g.bezierCurveTo(W * 0.4, y - 40, W * 0.55, y + 10, W * (0.75 + 0.05 * (k % 2)), y - 6); g.bezierCurveTo(W * 0.5, y + 30, W * 0.3, y + 26, 0, y + 22); g.fill(); }
+  }
+  if (id === 'eclair') {
+    g.fillStyle = '#ffe14a'; g.strokeStyle = '#1a1020'; g.lineWidth = 8;
+    g.beginPath(); [[30, 150], [250, 70], [230, 125], [480, 60], [270, 190], [290, 135], [30, 200]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke();
+  }
+  if (id === 'etoile') { g.fillStyle = '#ffffff'; star(W / 2, H / 2 + 6, 120, 50); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1a1020'; g.stroke(); }
+  if (id === 'soleil') {
+    const gr = g.createLinearGradient(0, 20, 0, H - 10); gr.addColorStop(0, '#ffe25a'); gr.addColorStop(1, '#ff2f8a');
+    g.fillStyle = gr; g.beginPath(); g.arc(W / 2, H / 2 + 20, 110, Math.PI, 0); g.fill();
+    g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 5; k++) g.fillRect(0, H / 2 - 30 + k * 12 + k * k * 1.5, W, 4 + k * 1.4); g.globalCompositeOperation = 'source-over';
+  }
+  if (id === 'damier') { for (let x = 0; x < 16; x++) for (let y = 0; y < 3; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 32, 80 + y * 32, 32, 32); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  stickerTex.set(id, t);
+  return t;
+}
+let DecalGeometry = null;
+/** Applique (ou retire) le sticker de la voiture sur le modèle 3D. */
+export async function applySticker(m, id = m.sticker) {
+  m.sticker = id;
+  for (const d of m.decals || []) d.parent?.remove(d);
+  m.decals = [];
+  if (!m.model || !id || id === 'aucun') return;
+  if (!DecalGeometry) DecalGeometry = (await import('three/addons/geometries/DecalGeometry.js')).DecalGeometry;
+  const o = m.model, parent = o.parent;
+  parent.remove(o); o.updateMatrixWorld(true); // projection dans le repère de la carrosserie
+  const box = new THREE.Box3().setFromObject(o), hw = (box.max.x - box.min.x) / 2, L = box.max.z - box.min.z, H = box.max.y - box.min.y;
+  const mat = new THREE.MeshStandardMaterial({ map: drawSticker(id), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.3, metalness: 0.1 });
+  const shots = id === 'bandes'
+    ? [[new THREE.Vector3(0, box.max.y, 0), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(hw * 0.9, L * 1.02, H * 0.9)]]
+    : [1, -1].map((s) => [new THREE.Vector3(s * hw * 0.8, box.min.y + H * 0.42, 0), new THREE.Euler(0, s * Math.PI / 2, 0), new THREE.Vector3(id === 'damier' || id === 'flammes' ? L * 0.6 : L * 0.3, H * 0.32, hw * 0.8)]);
+  o.traverse((n) => {
+    if (!n.isMesh) return;
+    for (const [p, e, sz] of shots) {
+      const d = new THREE.Mesh(new DecalGeometry(n, p, e, sz), mat);
+      d.renderOrder = 2; m.decals.push(d);
+    }
+  });
+  parent.add(o);
+  for (const d of m.decals) parent.add(d);
+}
 
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */
 export function animateCar(m, c, vf, dt, time) {

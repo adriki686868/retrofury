@@ -20,6 +20,7 @@ import * as inputMod from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shared/custom.js';
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
@@ -153,7 +154,7 @@ function startRace(m, opts = {}) {
   mode = m; lastOpts = opts;
   loadTrack(opts.track || settings.track);
   ghostBest = loadJSON(ghostKey(), null);
-  const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car), ai: false };
+  const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint)), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
@@ -172,7 +173,8 @@ function setupRace() {
   const m = mode;
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) scene.remove(md.root);
-  models = R.cars.map((c) => { const md = createCarModel(c.cfg.color, { id: c.cfg.id }); scene.add(md.root); return md; });
+  const myC = customOf(prof.profile, me.cfg.id); audio.setEngine(myC.engine);
+  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); return md; });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
@@ -359,8 +361,9 @@ document.addEventListener('click', (e) => {
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
   if (a === 'toPlay') setState('play');
-  if (a === 'garage') { garageCar = settings.car; setState('garage'); }
-  if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
+  if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
+  if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
+  if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -553,14 +556,15 @@ function drawTrackPreview() {
 // Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
 // Voiture verrouillée : silhouette sombre, sans couleur ni phares
 const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
-let garageCar = 'solstice';
+let garageCar = 'solstice', garCust = null;
 function setPreviewCar() {
   const id = state === 'garage' ? garageCar : settings.car;
-  const locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '');
+  const locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' : '');
   if (previewModel && previewId === key) return;
   if (previewModel) scene.remove(previewModel.root);
   previewId = key;
-  previewModel = createCarModel(CARS[id].color, { id });
+  const cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
+  previewModel = createCarModel(paintColor(cu.paint) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
@@ -614,7 +618,32 @@ function renderGarageScreen() {
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
   $('garPick').disabled = id === settings.car;
   $('garSum').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length}`;
+  if (!garCust || garCust.car !== id) garCust = { car: id, ...customOf(prof.profile, id) };
+  renderCustom(open);
   if (previewOn) setPreviewCar();
+}
+const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
+function renderCustom(open) {
+  const el = $('garCustom');
+  if (!open) { el.innerHTML = ''; return; }
+  const w = totalWins(prof.profile);
+  el.innerHTML = Object.entries(CUSTOM_PARTS).map(([k, list]) => {
+    const p = list.find((x) => x.id === garCust[k]), ok = w >= p.wins;
+    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${p.wins} victoire${p.wins > 1 ? 's' : ''}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
+  }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
+}
+async function stepCustom(k, d) {
+  const list = CUSTOM_PARTS[k], i = list.findIndex((x) => x.id === garCust[k]);
+  const p = list[(i + d + list.length) % list.length];
+  garCust[k] = p.id;
+  if (partOpen(prof.profile, k, p.id)) prof.setCustom(garCust.car, k, p.id); // l'aperçu montre aussi les options verrouillées
+  renderCustom(true);
+  const M = await import('./carModel.js'), m = previewModel;
+  if (!m) return;
+  if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
+  if (k === 'rim') M.setRim(m, p.id);
+  if (k === 'sticker') M.applySticker(m, p.id);
+  if (k === 'engine') { audio.initAudio(settings); audio.previewEngine(p.id); }
 }
 function renderProfile() {
   const p = prof.levelProgress();

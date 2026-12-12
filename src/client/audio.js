@@ -29,14 +29,14 @@ export function initAudio(vol) {
   shaper.curve = curve;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
   const g = ctx.createGain(); g.gain.value = 0;
-  const oscs = [['sawtooth', 1], ['square', 0.5], ['sawtooth', 1.007]].map(([type, mul]) => {
-    const o = ctx.createOscillator(); o.type = type; o.mul = mul;
-    const og = ctx.createGain(); og.gain.value = type === 'square' ? 0.35 : 0.25;
-    o.connect(og).connect(shaper); o.start();
+  const oscs = [0, 1, 2].map(() => {
+    const o = ctx.createOscillator(); o.og = ctx.createGain();
+    o.connect(o.og).connect(shaper); o.start();
     return o;
   });
   shaper.connect(lp).connect(g).connect(sfxBus);
   eng = { oscs, lp, g };
+  setEngine(engId);
 
   const loop = (type, f, q) => {
     const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
@@ -50,6 +50,30 @@ export function initAudio(vol) {
   boostG = loop('highpass', 2200, 0.5);
 }
 
+// Sons de moteur au choix (garage) : type et rapport de chaque oscillateur, régime de base et plage.
+const ENGINE_SOUNDS = {
+  v8: { base: 42, span: 170, oscs: [['sawtooth', 1, 0.25], ['square', 0.5, 0.35], ['sawtooth', 1.007, 0.25]], vol: 1 },
+  v6: { base: 58, span: 200, oscs: [['sawtooth', 1, 0.28], ['square', 1.5, 0.18], ['sawtooth', 0.5, 0.22]], vol: 0.95 },
+  turbo4: { base: 75, span: 240, oscs: [['square', 1, 0.22], ['triangle', 2, 0.2], ['sawtooth', 4.02, 0.06]], vol: 0.9 },
+  v12: { base: 62, span: 260, oscs: [['sawtooth', 1, 0.2], ['sawtooth', 1.5, 0.16], ['sawtooth', 2.003, 0.14]], vol: 0.9 },
+  electrique: { base: 140, span: 520, oscs: [['sine', 1, 0.5], ['sine', 2.01, 0.25], ['triangle', 3, 0.08]], vol: 0.75 },
+};
+let engId = 'v8', engCfg = ENGINE_SOUNDS.v8;
+export function setEngine(id) {
+  engId = ENGINE_SOUNDS[id] ? id : 'v8'; engCfg = ENGINE_SOUNDS[engId];
+  if (!eng) return;
+  eng.oscs.forEach((o, i) => { const [type, mul, gain] = engCfg.oscs[i]; o.type = type; o.mul = mul; o.og.gain.value = gain; });
+}
+/** Petit aperçu du moteur au garage : montée en régime d'une seconde et demie. */
+export function previewEngine(id) {
+  if (!ctx || !eng) return;
+  setEngine(id);
+  const t = ctx.currentTime, c = engCfg;
+  for (const o of eng.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime((c.base + 0.15 * c.span) * o.mul, t); o.frequency.linearRampToValueAtTime((c.base + 0.95 * c.span) * o.mul, t + 1.2); }
+  eng.lp.frequency.setTargetAtTime(2800, t, 0.1);
+  eng.g.gain.cancelScheduledValues(t); eng.g.gain.setValueAtTime(0.0, t); eng.g.gain.linearRampToValueAtTime(0.17 * c.vol, t + 0.15); eng.g.gain.setValueAtTime(0.17 * c.vol, t + 1.2); eng.g.gain.linearRampToValueAtTime(0, t + 1.6);
+}
+
 export function setVolumes(music, sfx) {
   if (!ctx) return;
   musicBus.gain.value = music * 0.55;
@@ -60,10 +84,10 @@ export function setVolumes(music, sfx) {
 export function updateCarAudio({ rpm, throttle, slip, offroad, boosting, speed, active }) {
   if (!ctx) return;
   const t = ctx.currentTime;
-  const f = 42 + rpm * 170;
+  const f = engCfg.base + rpm * engCfg.span;
   for (const o of eng.oscs) o.frequency.setTargetAtTime(f * o.mul, t, 0.03);
   eng.lp.frequency.setTargetAtTime(500 + rpm * 2400 + throttle * 900, t, 0.05);
-  eng.g.gain.setTargetAtTime(active ? 0.1 + throttle * 0.09 : 0, t, 0.08);
+  eng.g.gain.setTargetAtTime(active ? (0.1 + throttle * 0.09) * engCfg.vol : 0, t, 0.08);
   const sk = active && !offroad ? Math.max(0, Math.min(1, (slip - 3.5) / 7)) : 0;
   skidG.gain.setTargetAtTime(sk * 0.22, t, 0.05);
   grassG.gain.setTargetAtTime(active && offroad ? Math.min(1, speed / 25) * 0.5 : 0, t, 0.08);

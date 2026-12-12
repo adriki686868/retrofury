@@ -29,7 +29,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); }
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {} });
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {} });
   legacy(profile); pointTour(profile);
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
@@ -86,4 +86,11 @@ export function claimAchievements() {
   for (const a of got) { profile.ach[a.id] = 1; profile.xp += a.xp; profile.credits += a.cr; }
   if (got.length) save();
   return got;
+}
+
+/** Enregistre un choix de personnalisation pour une voiture. */
+export function setCustom(carId, kind, id) {
+  const c = profile.custom || (profile.custom = {});
+  (c[carId] || (c[carId] = {}))[kind] = id;
+  save();
 }

@@ -1,0 +1,70 @@
+// Personnalisation des voitures (garage) : peinture, jantes, sticker, son du moteur.
+// Chaque élément se débloque avec le nombre total de victoires (tous modes confondus).
+
+export const PAINTS = [
+  { id: 'origine', name: 'Couleur d’origine', color: null, wins: 0 },
+  { id: 'blanc', name: 'Blanc nacré', color: 0xf2f0ea, wins: 0 },
+  { id: 'noir', name: 'Noir profond', color: 0x15131a, wins: 0 },
+  { id: 'rouge', name: 'Rouge course', color: 0xd81e2c, wins: 1 },
+  { id: 'bleu', name: 'Bleu électrique', color: 0x1f5bff, wins: 2 },
+  { id: 'jaune', name: 'Jaune soleil', color: 0xffc21a, wins: 3 },
+  { id: 'vert', name: 'Vert acide', color: 0x6fe01c, wins: 5 },
+  { id: 'orange', name: 'Orange brûlé', color: 0xff6a13, wins: 7 },
+  { id: 'rose', name: 'Rose néon', color: 0xff2fa8, wins: 9 },
+  { id: 'cyan', name: 'Cyan lagon', color: 0x18d6d0, wins: 12 },
+  { id: 'violet', name: 'Violet nuit', color: 0x7a2cff, wins: 15 },
+  { id: 'argent', name: 'Argent liquide', color: 0xb9bfcc, wins: 20 },
+  { id: 'or', name: 'Or', color: 0xd9a92a, wins: 30 },
+];
+export const RIM_LIST = [
+  { id: 'auto', name: 'Jantes d’origine', wins: 0 },
+  { id: 'sport5', name: 'Sport 5 branches', wins: 0 },
+  { id: 'mesh', name: 'Croisillons', wins: 2 },
+  { id: 'deep', name: 'Jante creuse', wins: 5 },
+  { id: 'turbine', name: 'Turbine', wins: 10 },
+  { id: 'rally', name: 'Rallye', wins: 15 },
+  { id: 'aero', name: 'Aéro', wins: 25 },
+];
+export const STICKERS = [
+  { id: 'aucun', name: 'Aucun', wins: 0 },
+  { id: 'numero', name: 'Numéro de course', wins: 1 },
+  { id: 'bandes', name: 'Bandes racing', wins: 3 },
+  { id: 'flammes', name: 'Flammes', wins: 6 },
+  { id: 'eclair', name: 'Éclair', wins: 8 },
+  { id: 'etoile', name: 'Étoile', wins: 12 },
+  { id: 'soleil', name: 'Soleil rétro', wins: 18 },
+  { id: 'damier', name: 'Damier', wins: 30 },
+];
+export const ENGINES = [
+  { id: 'v8', name: 'V8 rageur', wins: 0 },
+  { id: 'v6', name: 'V6 nerveux', wins: 4 },
+  { id: 'turbo4', name: '4 cylindres turbo', wins: 9 },
+  { id: 'v12', name: 'V12 hurlant', wins: 20 },
+  { id: 'electrique', name: 'Électrique', wins: 35 },
+];
+export const CUSTOM_PARTS = { paint: PAINTS, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
+export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'v8' };
+
+export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce((s, m) => s + (m?.wins || 0), 0);
+export const partOpen = (profile, kind, id) => { const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); return !!p && totalWins(profile) >= p.wins; };
+
+/** Personnalisation d'une voiture (valeurs par défaut pour ce qui manque ou n'est pas valide). */
+export function customOf(profile, carId) {
+  const c = profile?.custom?.[carId] || {};
+  const out = {};
+  for (const [k, list] of Object.entries(CUSTOM_PARTS)) out[k] = list.some((x) => x.id === c[k]) ? c[k] : DEFAULT_CUSTOM[k];
+  return out;
+}
+/** Nettoie l'objet custom reçu d'un client (côté serveur). */
+export function cleanCustom(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [car, c] of Object.entries(obj).slice(0, 80)) {
+    if (!/^[a-z0-9_]{1,24}$/.test(car) || !c || typeof c !== 'object') continue;
+    const e = {};
+    for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (list.some((x) => x.id === c[k])) e[k] = c[k];
+    out[car] = e;
+  }
+  return out;
+}
+export const paintColor = (id) => PAINTS.find((p) => p.id === id)?.color ?? null;

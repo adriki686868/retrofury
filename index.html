@@ -189,6 +189,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
 .lstep{display:none}.lstep.on{display:block}#lobby h3{margin:6px 0 10px;color:var(--sun)}
 .trkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.trkGrid button{min-height:0;padding:10px 12px;text-align:left}.trkGrid button.sel{background:var(--sun);color:var(--plum)}.trkGrid small{display:block;opacity:.7}
+#garCustom{margin:10px 0 4px;display:grid;gap:6px}
+#garCustom .crow{display:grid;grid-template-columns:84px 34px 1fr 34px;align-items:center;gap:6px}
+#garCustom .crow>span{font-size:13px;opacity:.75}
+#garCustom .crow button{padding:6px 0;min-width:0}
+#garCustom .crow b{text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#garCustom .crow b.lk{opacity:.55;font-weight:500}
+#garCustom .wins{font-size:12px;opacity:.6;text-align:center}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
@@ -388,6 +395,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p class="sub" id="garCount"></p>
   <div class="pick"><button data-act="garPrev" aria-label="Voiture précédente">◀</button><div id="garName"></div><button data-act="garNext" aria-label="Voiture suivante">▶</button></div>
   <div class="carstat" id="garStats"></div>
+  <div id="garCustom"></div>
   <p class="lock" id="garLock"></p>
   <div class="btns"><button class="primary" data-act="garBuy" id="garBuy"></button><button class="primary" data-act="garPick" id="garPick">Choisir cette voiture</button></div>
   <button class="backBtn" data-act="toMenu">Retour</button>
