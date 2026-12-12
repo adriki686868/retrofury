@@ -216,11 +216,14 @@ function setupRace() {
   setState('race');
   audio.setMusicIntensity(2);
   // Compile tous les shaders avant le départ : évite les à-coups quand une voiture ou un décor apparaît
-  try { renderer.compile(scene, camera); } catch (e) { /* rendu quand même */ }
+  // (en tâche de fond : le navigateur compile en parallèle pendant le compte à rebours, sans geler l’image)
+  renderer.compileAsync?.(scene, camera).catch(() => {});
 }
 
 function setState(s) {
   state = s;
+  // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
+  if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
   for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
@@ -371,6 +374,8 @@ document.addEventListener('click', (e) => {
   if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
+  // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
+  if (a === 'restart' && champ && (state === 'paused' || b.id === 'pRestart')) { startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champ.ai }); return; }
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
@@ -399,6 +404,8 @@ document.addEventListener('click', (e) => {
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
   if (a === 'mpLeave') leaveOnline();
+  if (a === 'lReady' && net && lobby) { const meP = lobby.players.find((p) => p.id === myId); net.send({ t: 'ready', v: !meP?.ready }); }
+  if (a === 'champLobby' && net) { net.send({ t: 'champLobby' }); setState('lobby'); }
   if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
   if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
@@ -812,10 +819,18 @@ function renderLobby() {
     const li = document.createElement('li');
     const dot = document.createElement('i'); dot.style.background = '#' + p.color.toString(16).padStart(6, '0');
     const nm = document.createElement('span'); nm.textContent = p.name + (p.id === myId ? ' (toi)' : '');
-    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = p.host ? 'Hôte' : p.spec ? 'Spectateur' : '';
+    const tag = document.createElement('span'); tag.className = 'tag' + (p.ready ? ' ok' : ''); tag.textContent = [p.host ? 'Hôte' : p.spec ? 'Spectateur' : '', p.ready ? 'Prêt ✓' : 'Pas prêt'].filter(Boolean).join(' · ');
     li.append(dot, nm, tag);
     return li.outerHTML;
   }).join('');
+  // Prêt / pas prêt, et championnat en pause entre deux courses (classement + course suivante)
+  const nReady = lobby.players.filter((p) => p.ready).length;
+  for (const id of ['lReady', 'lReady2']) { $(id).classList.toggle('on', !!meP?.ready); $(id).firstChild.textContent = meP?.ready ? 'Prêt ✓ ' : 'Je suis prêt '; }
+  $('lInfo').textContent += ` ${nReady} sur ${lobby.players.length} prêts.`;
+  const CW = lobby.champ;
+  $('lChamp').innerHTML = CW ? `<table><tr><td class="lbl" colspan="2">${CW.endur ? 'Endurance' : 'Championnat'} · ${CW.idx + 1} course${CW.idx ? 's' : ''} sur ${CW.total} · suivante : ${escapeHtml(TRACKS[CW.next]?.name || '')}</td><td class="lbl num">Points</td></tr>` + CW.table.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num">${r.pts}</td></tr>`).join('') + '</table>' : '';
+  $('lStartChamp').hidden = !CW || !host; $('lToMode').hidden = !!CW;
+  $('lStart').textContent = CW ? 'Course suivante' : 'Lancer la course';
   $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
   for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
   $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
@@ -912,9 +927,12 @@ function showOnlineResults(res, ch = null, group = null) {
   const g = applyGain(mine && mine.gain);
   const btns = [];
   if (ch && !ch.last) btns.push(host ? { act: 'mpNext', label: `Course suivante : ${TRACKS[ch.next]?.name || ''}` } : { act: 'toLobby', label: 'L’hôte lancera la course suivante' });
+  // championnat en cours : retour au salon sans perdre le classement (changer de voiture, se mettre prêt)
+  if (ch && !ch.last && host) btns.push({ act: 'champLobby', label: 'Salon (classement, changer de voiture)' });
   if (host && (!ch || ch.last)) btns.unshift({ act: 'mpRematch', label: 'Revanche (mêmes réglages)' });
   if (lobby && lobby.save && (!ch || ch.last)) btns.unshift(host ? { act: 'mpGlobe', label: 'Retour au globe (choisir la suite)' } : { act: 'toLobby', label: 'Salon : le chef choisit la suite' });
-  btns.push({ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' }, { act: 'mpLeave', label: 'Menu principal (quitter le salon)' });
+  if (!(ch && !ch.last && host)) btns.push({ act: 'toLobby', label: host ? 'Salon : choisir la suite' : 'Salon' });
+  btns.push({ act: 'mpLeave', label: 'Menu principal (quitter le salon)' });
   revealResults({
     title: ch && ch.last ? (myRank === 1 ? 'Champion !' : `${ch.endur ? 'Endurance' : 'Championnat'} : ${myRank}e`) : mine ? (mode === 'online' && R && R.mode === 'tt' ? `Meilleur tour : ${mine.place}e` : mine.place === 1 ? 'Victoire !' : mine.out ? `Éliminé : ${mine.place}e` : `Arrivée : ${mine.place}e`) : 'Résultats',
     stars, gain: g.html, unlocks: [...g.unlocks, ...tourUnl, ...achUnlocks()],
@@ -1040,6 +1058,7 @@ function frame() {
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
+  if (state === 'lobby' && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
   if (dt > 0.1) dt = 0.1;
   time += dt;
   world.seaUniforms.uTime.value = time;
@@ -1648,6 +1667,8 @@ function joinInvite(code) {
 }
 function acceptInviteFromKey() { if (inviteToastEl && state !== 'race' && state !== 'paused') { const c = inviteToastEl.dataset.code; inviteToastEl.close(); joinInvite(c); return true; } return false; }
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyY' && !e.target.closest?.('input')) acceptInviteFromKey(); });
+// Salon : R (clavier) pour se dire prêt / pas prêt
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && !e.target.closest?.('input,select')) { e.preventDefault(); $('lReady').click(); } });
 async function answerRequest(name, yes) {
   const r = await (yes ? Acc.acceptFriend(name) : Acc.declineFriend(name));
   notif.requests = notif.requests.filter((x) => x !== name); updateFrBtn();
@@ -1822,5 +1843,8 @@ document.addEventListener('pointerdown', () => padFocus(null));
 // Précharge les modèles 3D des voitures et des jantes dès l'ouverture du jeu (évite l'attente au départ d'une course)
 setTimeout(async () => {
   const [A, Mo] = await Promise.all([import('./assets.js'), import('./models.js')]);
-  for (const spec of [...Object.values(Mo.CAR_MODELS), ...Object.values(Mo.RIMS)]) if (spec.url) A.loadGLB(spec.url);
+  // une texture envoyée à la carte graphique à la fois, quand le navigateur est libre : plus d'à-coup au premier affichage en course
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
+  const upload = (root) => root.traverse((m) => { if (!m.isMesh) return; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) { const t = m.material?.[k]; if (t && !t.userData.up) { t.userData.up = 1; idle(() => renderer.initTexture(t)); } } });
+  for (const spec of [...Object.values(Mo.CAR_MODELS), ...Object.values(Mo.RIMS)]) if (spec.url) A.loadGLB(spec.url).then(upload).catch(() => {});
 }, 300);

@@ -109,3 +109,23 @@ test('sauvegarde de groupe : membres fixés, tous présents requis, étoiles com
   assert.equal(room.state, 'lobby');
   assert.match(sent.find(([, m]) => m.t === 'note')[1].msg, /Lulu/);
 });
+
+test('championnat en ligne : pause au salon entre deux courses (classement gardé, voiture changeable, prêt)', () => {
+  const { room, sent } = setup({ mode: 'champ', races: 3, laps: 1, ai: 2 });
+  msg(room, 'p1', { t: 'start' });
+  runToResults(room, sent);
+  msg(room, 'p1', { t: 'champLobby' });
+  assert.equal(room.state, 'lobby');
+  const lob = [...sent].reverse().find((m) => m.t === 'lobby');
+  assert.equal(lob.champ.idx, 0); assert.equal(lob.champ.total, 3); assert.equal(lob.champ.table.length, 3);
+  msg(room, 'p1', { t: 'car', v: 'tempete' }); msg(room, 'p1', { t: 'ready', v: true });
+  const lob2 = [...sent].reverse().find((m) => m.t === 'lobby');
+  assert.equal(lob2.players[0].car, 'tempete'); assert.equal(lob2.players[0].ready, true);
+  msg(room, 'p1', { t: 'settings', mode: 'race' }); // figé pendant le championnat
+  assert.equal(room.settings.mode, 'champ');
+  msg(room, 'p1', { t: 'start' });
+  assert.equal(room.state, 'racing'); assert.equal(room.champ.idx, 1);
+  const r2 = runToResults(room, sent);
+  assert.equal(r2.champ.idx, 1);
+  assert.equal(r2.champ.standings.reduce((s, x) => s + x.pts, 0), 2 * (15 + 12 + 10));
+});

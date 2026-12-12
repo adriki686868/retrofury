@@ -100,7 +100,7 @@ export class Room {
         if (this.state !== 'racing' && typeof m.v === 'string' && CARS[m.v]) { p.car = m.v; this.broadcastLobby(); }
         break;
       case 'settings':
-        if (!p.host || this.state === 'racing') return;
+        if (!p.host || this.state === 'racing' || this.champ?.waiting) return; // réglages figés pendant un championnat
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
         if (!this.save && ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'].includes(m.mode)) this.settings.mode = m.mode;
         if (typeof m.tourEv === 'string' && Object.hasOwn(EVENTS, m.tourEv)) this.settings.tourEv = m.tourEv;
@@ -114,6 +114,7 @@ export class Room {
         if (p.host && this.state !== 'racing') {
           const why = this.saveBlock();
           if (why) { this.sendTo(id, { t: 'note', msg: why }); break; }
+          if (this.champ && this.champ.waiting) { this.champ.waiting = false; this.champ.idx++; this.startRace(); break; } // championnat : course suivante
           this.champ = null; this.startRace();
         }
         break;
@@ -131,6 +132,9 @@ export class Room {
         break;
       case 'next': // championnat : course suivante
         if (p.host && this.state === 'results' && this.champ && this.champ.idx < this.champ.tracks.length - 1) { this.champ.idx++; this.startRace(); }
+        break;
+      case 'champLobby': // championnat : l'hôte ramène tout le monde au salon entre deux courses (classement gardé)
+        if (p.host && this.state === 'results' && this.champ && this.champ.idx < this.champ.tracks.length - 1) { this.state = 'lobby'; this.race = null; this.champ.waiting = true; this.broadcastLobby(); }
         break;
       case 'lobby': // l'hôte ramène tout le monde au salon
         if (p.host && this.state === 'results') { this.state = 'lobby'; this.race = null; this.champ = null; this.broadcastLobby(); }
@@ -294,6 +298,8 @@ export class Room {
     const S = this.save;
     this.broadcast({
       t: 'lobby', state: this.state, settings: this.settings, max: this.maxPlayers,
+      champ: this.champ && this.champ.waiting ? { idx: this.champ.idx, total: this.champ.tracks.length, next: this.champ.tracks[this.champ.idx + 1], endur: this.champ.endur,
+        table: Object.keys(this.champ.pts).sort((a, b) => this.champ.pts[b] - this.champ.pts[a]).map((k) => ({ name: this.champ.names[k], pts: this.champ.pts[k] })) } : null,
       save: S ? { id: S.id, name: S.name, started: S.started, tour: S.tour, members: (S.started ? S.members : [S.owner]).map((u) => ({ name: S.names[u] || '?', here: here.has(u) })) } : null,
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, host: p.host, spec: p.spectator, acc: !!p.uid })),
     });
