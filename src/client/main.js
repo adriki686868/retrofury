@@ -63,13 +63,16 @@ function setFov(v) {
 let pixelRatio = 1;
 const qualityName = () => (settings.quality === 'auto' ? 'high' : settings.quality);
 let world = buildWorld(scene, track, qualityName());
+let appliedShadow = null, appliedSun = null;
 function applyQuality() {
   const q = QUALITY[qualityName()];
   pixelRatio = ratioCap();
   renderer.setPixelRatio(pixelRatio);
+  // Ombres : ne recompiler les matériaux et recréer la carte d'ombre que si le réglage change
+  const shadowChanged = q.shadow !== appliedShadow, newSun = world.sun !== appliedSun; appliedShadow = q.shadow; appliedSun = world.sun;
   renderer.shadowMap.enabled = q.shadow > 0;
   world.sun.castShadow = q.shadow > 0;
-  if (q.shadow) {
+  if (q.shadow && (shadowChanged || newSun)) {
     const s = world.sun.shadow;
     if (s.map) { s.map.dispose(); s.map = null; }
     s.mapSize.set(q.shadow, q.shadow);
@@ -78,7 +81,7 @@ function applyQuality() {
     s.camera.updateProjectionMatrix();
     s.bias = -0.0005; s.normalBias = 0.4; s.radius = 3;
   }
-  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  if (shadowChanged) scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   resize();
 }
 function resize() {
