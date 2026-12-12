@@ -140,6 +140,8 @@ const PAYS = [
 ];
 export const COUNTRY_CARS = PAYS.map(([id]) => id);
 PAYS.forEach(([id, shape, name, color, tw], i) => variant(id, shape, name, 'Voiture du pays · Tour du monde', color, 0.15 + 0.85 * i / 19, tw));
+// Monoplace (voulue par Adrien, niveau 20) : la plus rapide sur route, collée au sol, mais pas faite pour le hors-piste ni le drift
+variant('fulgur', 'phenix', 'Fulgur Monoplace', 'Monoplace', 0xe10600, 1.25, { grip: 10.6, turnRate: 2.6, highSpeedTurn: 0.5, driftCharge: 0.46, driftMaxAngle: 0.5, offroadMax: 0.4, snowGrip: 0.9 });
 variant('apex', 'phenix', 'Apex Légende', 'La voiture ultime', 0xffd700, 1.15);
 export const CAR_IDS = Object.keys(CARS);
 // Voitures prises par les adversaires IA : les trois de base.
