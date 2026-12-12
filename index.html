@@ -243,7 +243,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 // Si le chargement échoue (navigateur trop ancien, erreur), on l'affiche au lieu de charger à l'infini
 (function () {
   var shown = false;
-  function show(msg) { if (shown) return; var el = document.getElementById('loadMsg'); if (!el || !document.getElementById('loading')) return; shown = true; el.innerHTML = 'Le jeu n’a pas pu démarrer : ' + String(msg).slice(0, 160) + '<br><small>Mets ton navigateur à jour (Safari 16.4 ou plus, ou Chrome), puis recharge avec Cmd+Maj+R.</small>'; }
+  function show(msg) { if (shown) return; var el = document.getElementById('loadMsg'); if (!el || !document.getElementById('loading')) return; shown = true; el.innerHTML = 'Le jeu n’a pas pu démarrer : ' + String(msg).slice(0, 220) + '<br><small>' + (/webgl/i.test(String(msg)) ? 'Ta carte graphique est bloquée pour la 3D. Dans Chrome : Réglages, Système, active « Utiliser l’accélération graphique si disponible », relance Chrome. Sinon, essaie Safari.' : 'Mets ton navigateur à jour (Safari 16.4 ou plus, ou Chrome), puis recharge avec Cmd+Maj+R.') + '</small>'; }
   window.addEventListener('error', function (e) { show(e.message || 'erreur de script'); });
   window.addEventListener('unhandledrejection', function (e) { show((e.reason && e.reason.message) || e.reason); });
   setTimeout(function () { if (document.getElementById('loading')) show('le chargement prend trop de temps (connexion lente ou navigateur incompatible)'); }, 45000);

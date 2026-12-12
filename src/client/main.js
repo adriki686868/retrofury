@@ -36,7 +36,18 @@ let track = buildTrack(TRACKS[settings.track]);
 const ghostKey = () => `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
 // ---------- Rendu ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
+function makeRenderer() {
+  const tries = [
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
+  ];
+  let err;
+  for (const o of tries) { try { const r = new THREE.WebGLRenderer({ canvas, ...o }); r.userData = { safe: o !== tries[0] }; return r; } catch (e) { err = e; } }
+  throw new Error('WebGL indisponible : active « Utiliser l\'accélération graphique » dans les réglages de Chrome, puis relance Chrome (' + (err?.message || err) + ')');
+}
+const renderer = makeRenderer();
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
