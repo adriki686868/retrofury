@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildWeather } from './weather.js';
 import { biomeFor } from '../shared/biome.js';
+import { addFeatures } from './features.js';
 import { heightField, applyRelief } from './relief.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
@@ -49,6 +50,7 @@ export function buildWorld(scene, T, quality) {
   scene.add(root);
   const w = ({ city: buildCity, snow: buildSnow }[T.def.theme] || buildCoast)(scene, root, T, quality);
   w.root = root;
+  w.features = addFeatures(root, T, quality);
   w.weather = buildWeather(scene, root, T.def, quality);
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
