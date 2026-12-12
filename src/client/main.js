@@ -25,7 +25,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shar
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
-import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX } from '../shared/tour.js';
+import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -413,7 +413,6 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null;
-const TT_LEVEL_K = { debutant: 1.07, intermediaire: 1.035, expert: 1, allstar: 0.98 }; // chronos de référence selon le niveau
 const levelSkill = () => (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
 let endurN = 15, onlineChamp = null, onlineTour = null;
 let ttT = [0, 0, 0], ttGain = { xp: 0, cr: 0, laps: 0 }; // gains du contre-la-montre, versés à la fin
@@ -507,7 +506,7 @@ function renderTourPop() {
   $('tpEvents').innerHTML = r.events.map((e) => {
     const where = e.track ? e.name || TRACKS[e.track].name : `${e.tracks.length} courses`;
     const temp = e.track && r.maps && r.maps.find((m) => m.track === e.track && m.name === e.name)?.temp;
-    const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
+    const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
     return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${e.long ? 'Course longue' : MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}${temp ? ' · tracé provisoire' : ''}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
   }).join('');
 }
@@ -873,7 +872,7 @@ function showOnlineResults(res, ch = null, group = null) {
   let stars = null; const tourUnl = [];
   const OT = onlineTour && onlineTour.ev;
   if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
-    const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best });
+    const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
     const r = prof.recordStars(OT.id, n);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
@@ -1465,7 +1464,7 @@ function showResults() {
   else if (!champ && (mode === 'race' || mode === 'elim' || mode === 'fracas')) prof.recordResult(mode === 'fracas' ? 'race' : mode, me.place, R.cars.length);
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
-    const n = eventStars(tourEv, { place: starsPlace, bestLap: best });
+    const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, settings.aiLevel || 'intermediaire');
     const r = prof.recordStars(tourEv.id, n);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });

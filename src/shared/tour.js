@@ -82,8 +82,10 @@ export const TOUR_LEVELS = ['debutant', 'intermediaire', 'expert', 'allstar'];
 export const tourLevelOpen = (tourL, l) => { const i = TOUR_LEVELS.indexOf(l); return i <= 0 || tourDone((tourL || {})[TOUR_LEVELS[i - 1]]); };
 
 // Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
-export function eventStars(ev, { place, bestLap }) {
-  if (ev.mode === 'tt') return bestLap ? ev.targets.filter((t) => bestLap <= t).length : 0;
+// Chronos du contre-la-montre selon le niveau (Expert = chronos de référence)
+export const TT_LEVEL_K = { debutant: 1.2, intermediaire: 1.1, expert: 1, allstar: 0.92 };
+export function eventStars(ev, { place, bestLap }, level = 'expert') {
+  if (ev.mode === 'tt') { const k = TT_LEVEL_K[level] || 1; return bestLap ? ev.targets.filter((t) => bestLap <= +(t * k).toFixed(2)).length : 0; }
   return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
 }
 

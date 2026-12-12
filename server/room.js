@@ -282,7 +282,7 @@ export class Room {
     const isMember = (id) => S.members.includes(uidOf.get(id));
     let n = 0;
     if (ev.mode === 'champ') champ.standings.forEach((s, i) => { if (isMember(s.id)) n = Math.max(n, eventStars(ev, { place: i + 1 })); });
-    else for (const r of res) if (!r.ai && isMember(r.id)) n = Math.max(n, eventStars(ev, { place: r.place, bestLap: r.best }));
+    else for (const r of res) if (!r.ai && isMember(r.id)) n = Math.max(n, eventStars(ev, { place: r.place, bestLap: r.best }, this.settings.aiLevel));
     const prev = S.tour[ev.id] || 0;
     if (n > prev) { S.tour[ev.id] = n; upd.tour = { [ev.id]: n }; }
     this.saves.call(upd).catch(() => {});
