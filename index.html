@@ -210,6 +210,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #garCustom .persoRow label{display:grid;grid-template-columns:60px 1fr;align-items:center;font-size:12px;gap:6px}
 #garCustom .wins{font-size:12px;opacity:.6;text-align:center}
 .carstat .perf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+/* Garage : mise en page fixe, les boutons restent au même endroit d'une voiture à l'autre */
+#garage .card{display:flex;flex-direction:column;height:min(720px,92vh)}
+#garage .pick div{min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#garage #garCustom{flex:1 1 auto;min-height:0;overflow-y:auto}
+#garage #garLock{min-height:1.3em;margin:4px 0}
+#garage .btns{margin-top:auto}
 .carstat .perf>div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px;text-align:center}
 .carstat .perf b{display:block;font-size:18px;color:var(--sun,#ffc93c)}
 .carstat .perf small{font-size:11px;opacity:.7}
