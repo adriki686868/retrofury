@@ -4,10 +4,22 @@
 // Options : rotY (radians, si le modèle ne regarde pas vers +Z), keepWheels (garder les roues
 // procédurales quand le modèle n'a pas de roues séparées), lift (décalage vertical en mètres).
 // Roues animées automatiquement si les objets du GLB s'appellent « wheel… » (avant : « wheel_f… » ou « …front… »).
+const meshy = (id, extra = {}) => ({ url: `assets/cars/${id}.glb`, rotY: Math.PI / 2, tint: true, rims: true, ...extra });
 export const CAR_MODELS = {
   // clés : id de voiture ou silhouette (toutes les voitures de cette silhouette)
-  solstice: { url: 'assets/cars/solstice.glb', rotY: Math.PI / 2, tint: true, bakedWheels: true },
+  solstice: meshy('solstice'), tempete: meshy('tempete'), lynx: meshy('lynx'), mistral: meshy('mistral'),
+  kodiak: meshy('kodiak'), phenix: meshy('phenix'), comete: meshy('comete'),
 };
+// Jantes (Meshy) : roue complète, axe le long de Z dans le fichier. Interchangeables au garage.
+export const RIMS = {
+  sport5: { name: 'Sport 5 branches', url: 'assets/rims/sport5.glb' },
+  mesh: { name: 'Croisillons', url: 'assets/rims/mesh.glb' },
+  deep: { name: 'Jante creuse', url: 'assets/rims/deep.glb' },
+  turbine: { name: 'Turbine', url: 'assets/rims/turbine.glb' },
+  rally: { name: 'Rallye', url: 'assets/rims/rally.glb' },
+  aero: { name: 'Aéro', url: 'assets/rims/aero.glb' },
+};
+export const DEFAULT_RIM = { solstice: 'sport5', tempete: 'deep', lynx: 'mesh', mistral: 'aero', kodiak: 'rally', phenix: 'turbine', comete: 'sport5' };
 // Décors : même principe (arbres, bâtiments, monuments…), utilisés par les scènes.
 export const PROP_MODELS = {
 };

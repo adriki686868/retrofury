@@ -1,7 +1,7 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
-import { CAR_MODELS } from './models.js';
+import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const shape = (pts) => {
@@ -262,12 +262,74 @@ async function attachModel(m, id) {
       }
     }
   }
+  if (spec.rims) { fitWheels(m, o); await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
 }
+// Remplace le pneu + jante procéduraux de chaque roue par la jante GLB choisie (diamètre 0,78 m, axe sur X).
+async function attachRims(m, A, rimId) {
+  const r = RIMS[rimId] || RIMS.sport5;
+  const src = await A.instance(r.url);
+  if (!src) return;
+  src.rotation.y = Math.PI / 2; src.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(src), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 0.78 / Math.max(size.y, size.z);
+  const proto = new THREE.Group(); src.position.sub(c); proto.add(src); proto.scale.setScalar(k);
+  m.wheels.forEach((w, i) => {
+    for (const ch of [...w.children]) w.remove(ch);
+    w.material = INVISIBLE; w.castShadow = false;
+    const g = proto.clone(true);
+    if (w.parent.position.x < 0) g.rotation.y = Math.PI; // face extérieure de chaque côté
+    if (m.root.userData.silhouette) g.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
+    w.add(g);
+  });
+  m.rim = rimId;
+}
+const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
+// Place les roues dans les passages de roue du modèle : on cherche, sur les flancs, les zones où la carrosserie remonte.
+const archCache = new Map();
+function fitWheels(m, o) {
+  const key = o.children[0]?.uuid || o.uuid;
+  let res = archCache.get(o.userData.src || key);
+  if (!res) {
+    o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(o), hw = (box.max.x - box.min.x) / 2, z0 = box.min.z, L = box.max.z - box.min.z;
+    const N = 60, low = new Array(N).fill(Infinity), side = new Array(N).fill(0), v = new THREE.Vector3();
+    o.traverse((n) => {
+      if (!n.isMesh) return;
+      const pos = n.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 40000));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(n.matrixWorld);
+        if (Math.abs(v.x) < hw * 0.72) continue;
+        const b = Math.min(N - 1, Math.max(0, Math.floor(((v.z - z0) / L) * N)));
+        if (v.y < low[b]) low[b] = v.y;
+        if (Math.abs(v.x) > side[b]) side[b] = Math.abs(v.x);
+      }
+    });
+    const arch = (from, to) => { // zone la plus haute (passage de roue) dans une moitié de la voiture
+      let best = -1, bi = -1;
+      for (let i = from; i < to; i++) if (low[i] !== Infinity && low[i] > best) { best = low[i]; bi = i; }
+      let a = bi, c = bi; const th = best * 0.8;
+      while (a > from && low[a - 1] > th) a--;
+      while (c < to - 1 && low[c + 1] > th) c++;
+      return { z: z0 + ((a + c + 1) / 2 / N) * L, top: best, x: Math.max(...side.slice(a, c + 1)) };
+    };
+    res = { f: arch(Math.floor(N * 0.5), N - 2), r: arch(2, Math.floor(N * 0.5)) };
+    archCache.set(o.userData.src || key, res);
+  }
+  for (const w of m.wheels) {
+    const piv = w.parent, A = piv.position.z > 0 ? res.f : res.r;
+    const r = Math.min(0.39, Math.max(0.3, A.top * 0.62));
+    piv.position.set(Math.sign(piv.position.x) * Math.max(0.6, A.x - 0.17), r, A.z);
+    w.scale.setScalar(r / 0.39);
+  }
+  m.wheelR = Math.min(0.39, Math.max(0.3, Math.min(res.f.top, res.r.top) * 0.62));
+}
+/** Change la jante d'une voiture déjà affichée (garage). */
+export async function setRim(m, rimId) { const A = await import('./assets.js'); await attachRims(m, A, rimId); }
 
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */
 export function animateCar(m, c, vf, dt, time) {
-  for (const w of m.wheels) w.rotation.x += (vf / 0.39) * dt;
+  for (const w of m.wheels) w.rotation.x += (vf / (m.wheelR || 0.39)) * dt;
   for (const f of m.fronts) f.rotation.y = c.steer * 0.42;
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   const vl = c.vx * -fz + c.vz * fx;
