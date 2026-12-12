@@ -23,7 +23,7 @@ import * as prof from './profile.js';
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
-import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars } from '../shared/tour.js';
+import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -276,6 +276,7 @@ function openLevel(a) {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
     const prize = car ? (got ? `✓ ${CARS[car].name} gagnée` : `🔒 À gagner : ${CARS[car].name}`) : '';
+    if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
     return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
   }).join('');
   setState('lvl');

@@ -71,6 +71,11 @@ export const starsOf = (tour, id) => (tour && tour[id]) || 0;
 export const totalStars = (tour) => Object.values(tour || {}).reduce((s, v) => s + v, 0);
 export const modeStars = (tour, mode) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id]?.mode === mode ? v : 0), 0);
 export const regionOpen = (tour, r) => totalStars(tour) >= r.need;
+/** Tour terminé = au moins 1 étoile sur chacune des épreuves du dernier pays (la Grande Finale). */
+export const tourDone = (tour) => REGIONS[REGIONS.length - 1].events.every((e) => starsOf(tour, e.id) > 0);
+/** Niveaux du Tour dans l'ordre : chacun s'ouvre quand le Tour est terminé au niveau précédent. */
+export const TOUR_LEVELS = ['debutant', 'intermediaire', 'expert', 'allstar'];
+export const tourLevelOpen = (tourL, l) => { const i = TOUR_LEVELS.indexOf(l); return i <= 0 || tourDone((tourL || {})[TOUR_LEVELS[i - 1]]); };
 
 // Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
 export function eventStars(ev, { place, bestLap }) {
