@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { queryTrack } from '../shared/track.js';
 import { SUN_DIR, makeSky, buildRoad } from './scene.js';
+import { cityStyle } from '../shared/biome.js';
 
 const FOG = 0x8a5a8c;
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
 // Texture de façade : fenêtres, certaines allumées (sert aussi de carte d'émission)
-function facadeTextures() {
-  const W = 128, H = 256, cols = 6, rows = 14;
+function facadeTextures(old = false) {
+  const W = 128, H = 256, cols = old ? 5 : 6, rows = old ? 7 : 14;
   const mk = (lit) => {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const x = cv.getContext('2d');
@@ -18,8 +19,12 @@ function facadeTextures() {
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const on = r() < 0.38;
       const px = 8 + i * (W - 16) / cols, py = 8 + j * (H - 16) / rows;
-      if (lit) { if (on) { x.fillStyle = r() < 0.7 ? '#ffd9a0' : '#a0f0ff'; x.fillRect(px + 2, py + 2, (W - 16) / cols - 6, (H - 16) / rows - 7); } }
-      else { x.fillStyle = on ? '#ffe9c8' : '#5a5272'; x.fillRect(px + 2, py + 2, (W - 16) / cols - 6, (H - 16) / rows - 7); }
+      const ww = (W - 16) / cols - (old ? 10 : 6), wh = (H - 16) / rows - (old ? 12 : 7), ox = old ? 5 : 2;
+      if (lit) { if (on && (!old || r() < 0.5)) { x.fillStyle = old ? '#ffd08a' : r() < 0.7 ? '#ffd9a0' : '#a0f0ff'; x.fillRect(px + ox, py + 2, ww, wh); } }
+      else {
+        x.fillStyle = on ? '#ffe9c8' : old ? '#4a4a5a' : '#5a5272'; x.fillRect(px + ox, py + 2, ww, wh);
+        if (old) { x.fillStyle = '#2c2c34'; x.fillRect(px + ox - 2, py + wh + 1, ww + 4, 3); x.fillStyle = '#d9cdb4'; x.fillRect(0, py - 3, W, 2); } // balcons en fer et corniches
+      }
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
@@ -29,6 +34,13 @@ function facadeTextures() {
 
 export function buildCity(scene, root, T, quality) {
   const rand = rng(23);
+  const CS = cityStyle(T.def), ST = CS.style;
+  const OLD = ST === 'paris' || ST === 'old' || ST === 'tile' || ST === 'color' || ST === 'bazaar';
+  const BI = { paris: ST === 'paris' };
+  // hauteur des immeubles selon le style : gratte-ciel, haussmannien, vieille ville, bazar bas
+  const bh = () => ST === 'tower' ? (rand() < 0.35 ? 70 + rand() * 120 : 25 + rand() * 45) : ST === 'paris' ? 17 + rand() * 5 : ST === 'old' ? 12 + rand() * 10 : ST === 'tile' || ST === 'color' ? 9 + rand() * 9 : ST === 'bazaar' ? 6 + rand() * 7 : 10 + rand() * (rand() < 0.2 ? 70 : 30);
+  const FACADE = { paris: [0xf1e6cf, 0xece0c4, 0xf5ecd8, 0xe8dabd], old: [0xc9b8a4, 0xb59c88, 0xd8c8b4, 0x9c7a64, 0xe2d4c0], tile: [0xf0dcc0, 0xe8c9a0, 0xf3e3c8, 0xd9b48c, 0xeed2b0], color: [0xff8fab, 0x7fd8e8, 0xffd166, 0x9de08a, 0xc9a0ff, 0xff9f68], bazaar: [0xdcc196, 0xd2b482, 0xe6cfa6, 0xc9a674], tower: [0x9fb4c8, 0xb8c4d0, 0x8a9cb4, 0xc8ccd4, 0x7f93ab] };
+  const ROOF = { paris: () => 0x5b6676, old: (i) => [0x4a4a52, 0x5a4a44, 0x3e434c][i % 3], tile: (i) => [0xb4583c, 0xa8503a, 0xc0664a][i % 3], color: (i) => [0xb4583c, 0xa8503a][i % 2] };
   const dense = quality !== 'low';
   const night = !!T.def.da?.night;
   const fogC = night ? 0x1c0f33 : FOG;
@@ -108,7 +120,7 @@ export function buildCity(scene, root, T, quality) {
   };
   for (let i = 0; i < T.N; i += 7) {
     for (const s of [-1, 1]) {
-      const w = 10 + rand() * 10, d = 10 + rand() * 12, h = 10 + rand() * (rand() < 0.2 ? 70 : 30);
+      const w = 10 + rand() * 10, d = 10 + rand() * 12, h = bh();
       const lat = s * (T.limit + 3 + d / 2 + rand() * 3);
       tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i]);
     }
@@ -116,27 +128,56 @@ export function buildCity(scene, root, T, quality) {
   const fillN = dense ? 900 : 400;
   for (let j = 0; j < fillN; j++) {
     const x = minX - 160 + rand() * (maxX - minX + 320), z = minZ - 160 + rand() * (maxZ - minZ + 320);
-    tryAdd(x, z, 12 + rand() * 14, 12 + rand() * 14, 8 + rand() * 40, Math.round(rand() * 4) * Math.PI / 2);
+    tryAdd(x, z, 12 + rand() * 14, 12 + rand() * 14, ST === 'neon' ? 8 + rand() * 40 : bh() * (ST === 'tower' ? 0.8 : 0.95), Math.round(rand() * 4) * Math.PI / 2);
   }
   {
-    const tex = facadeTextures();
-    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: night ? 1.3 : 0.9 });
-    const roof = new THREE.MeshLambertMaterial({ color: 0x3c3448 });
+    const tex = facadeTextures(OLD);
+    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: OLD ? (night ? 0.8 : 0.35) : night ? 1.3 : 0.9 });
+    const roof = new THREE.MeshLambertMaterial({ color: OLD ? 0x4a5466 : 0x3c3448 });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
     instanced(g, [side, side, roof, roof, side, side], blds, (o, [x, z, w, d, h, , rot], i, c) => {
       o.position.set(x, 0, z); o.scale.set(w, h, d); o.rotation.set(0, rot, 0);
-      c.setHex([0xffd6c2, 0xc8b8ff, 0xa8e6e0, 0xffe3a3, 0xf2c4de, 0xd8d0e8][i % 6]); if (night) c.multiplyScalar(0.42);
+      const F = FACADE[ST] || [0xffd6c2, 0xc8b8ff, 0xa8e6e0, 0xffe3a3, 0xf2c4de, 0xd8d0e8]; c.setHex(F[i % F.length]); if (night) c.multiplyScalar(0.42);
     });
+    // Vieille ville : toits mansardés en ardoise (Paris) ou toits de tuiles
+    if (ROOF[ST]) {
+      const mg = new THREE.CylinderGeometry(0.36, 0.5, 1, 4, 1); mg.rotateY(Math.PI / 4); mg.translate(0, 0.5, 0);
+      instanced(mg, new THREE.MeshLambertMaterial({ flatShading: true }), blds, (o, [x, z, w, d, h, , rot], i, c) => {
+        o.position.set(x, h, z); o.scale.set(w * 1.41, BI.paris ? 4.5 : ST === 'old' ? 4 : 3, d * 1.41); o.rotation.set(0, rot, 0);
+        c.setHex(ROOF[ST](i)); if (night) c.multiplyScalar(0.5);
+      });
+    }
   }
 
   // Enseignes néon sur les façades côté piste
   {
     const signs = [];
-    for (let i = 3; i < T.N; i += 23) {
+    for (let i = 3; i < T.N; i += OLD ? 41 : ST === 'tower' ? 17 : 23) {
       const s = i % 2 ? 1 : -1, lat = s * (T.limit + 2.6);
       signs.push([T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, T.heading[i], 5 + (i % 5) * 2]);
     }
-    instanced(new THREE.BoxGeometry(5, 1.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), signs, (o, [x, z, h, y], i, c) => {
+    const NEON = ['#ff3c8a', '#3cf0ff', '#ffc93c', '#9d5cff', '#5cff9d'];
+    if (CS.words) {
+      // enseignes écrites dans la langue du pays (une texture et un appel de dessin par mot)
+      CS.words.forEach((word, k) => {
+        const list = signs.filter((_, i) => i % CS.words.length === k);
+        if (!list.length) return;
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+        const x = cv.getContext('2d'), col = NEON[k % NEON.length];
+        x.fillStyle = OLD ? '#2a1c14' : '#10081c'; x.fillRect(0, 0, 512, 128);
+        x.strokeStyle = col; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
+        let fs = 82; x.font = `bold ${fs}px "Noto Sans", "Hiragino Sans", "Microsoft YaHei", "Nirmala UI", sans-serif`;
+        while (x.measureText(word).width > 470 && fs > 30) { fs -= 4; x.font = `bold ${fs}px "Noto Sans", "Hiragino Sans", "Microsoft YaHei", "Nirmala UI", sans-serif`; }
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = col; x.shadowBlur = 18; x.fillStyle = OLD ? '#ffe2a8' : '#ffffff';
+        x.fillText(word, 256, 66); x.shadowBlur = 0; x.fillStyle = col; x.globalAlpha = 0.35; x.fillText(word, 256, 66);
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(night ? 1.5 : 1.15, night ? 1.5 : 1.15, night ? 1.5 : 1.15) });
+        const edge = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+        instanced(new THREE.BoxGeometry(5.6, 1.4, 0.3), [edge, edge, edge, edge, face, face], list, (o, [px, pz, h, y], i, c) => {
+          o.position.set(px, y, pz); o.rotation.set(0, h + Math.PI / 2, 0); o.scale.set(1, 1, 1); c.setHex(0xffffff);
+        }, false);
+      });
+    } else instanced(new THREE.BoxGeometry(5, 1.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), signs, (o, [x, z, h, y], i, c) => {
       o.position.set(x, y, z); o.rotation.set(0, h + Math.PI / 2, 0); o.scale.set(1, 1, 1);
       c.setHex([0xff3c8a, 0x3cf0ff, 0xffc93c, 0x9d5cff, 0x5cff9d][i % 5]).multiplyScalar(night ? 2 : 1.4);
     }, false);
@@ -153,7 +194,8 @@ export function buildCity(scene, root, T, quality) {
     const trunk = new THREE.CylinderGeometry(0.18, 0.3, 8, 5); trunk.translate(0, 4, 0);
     const tIm = instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });
     const crown = new THREE.IcosahedronGeometry(2.2, 0); crown.scale(1.4, 0.45, 1.4); crown.translate(0, 8.2, 0);
-    tIm.userData.prop = { url: 'assets/props/palmier.glb', height: 9.5, upright: true, also: [instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(1, 1, 1); c.setHex(0x3f9b4a); })] };
+    const tk = ['paris', 'old', 'tower'].includes(ST) ? 'arbre' : /colisee|venise/.test(T.def.id) ? 'cypres' : 'palmier';
+    tIm.userData.prop = { url: `assets/props/${tk}.glb`, height: { arbre: 8, cypres: 10, palmier: 9.5 }[tk], upright: true, also: [instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(1, 1, 1); c.setHex(0x3f9b4a); })] };
   }
 
   return { sun, seaUniforms: { uTime: { value: 0 } }, center: [cx, cz] };

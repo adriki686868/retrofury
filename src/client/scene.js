@@ -3,6 +3,7 @@
 // la piste est un seul maillage, les ombres ne couvrent que la zone autour du joueur.
 import * as THREE from 'three';
 import { buildWeather } from './weather.js';
+import { biomeFor } from '../shared/biome.js';
 import { heightField, applyRelief } from './relief.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
@@ -102,6 +103,7 @@ export function buildWorld(scene, T, quality) {
 
 function buildCoast(scene, root, T, quality) {
   const rand = rng(7);
+  const BI = biomeFor(T.def);
   const dense = quality !== 'low';
   scene.fog = new THREE.Fog(FOG, 220, 1700);
   scene.background = new THREE.Color(FOG);
@@ -142,7 +144,7 @@ function buildCoast(scene, root, T, quality) {
   {
     // anneaux intérieurs serrés : le sol suit le relief sans grands triangles
     const SOILS = { sand: [0xd8b56c, 0xdcba72, 0xd2ae64, 0xe0c07a], red: [0xa65a3a, 0xad6140, 0x9c5234, 0xb36a48], black: [0x3b3a40, 0x424148, 0x35343a, 0x48464e] };
-    const greens = SOILS[T.def.soil] || [0x8fbf4a, 0x93c24c, 0x8ab845, 0x9cc552];
+    const greens = SOILS[T.def.soil] || BI.grass || [0x8fbf4a, 0x93c24c, 0x8ab845, 0x9cc552];
     const inner = Array.from({ length: 21 }, (_, i) => [i / 20, 0, greens[i % 4]]);
     const rings = [...inner, [1, 0.25, 0xe9c98a], [1, -0.6, 0xf2d79b], [1, -3.5, 0xb9906a]];
     const extra = [...inner.map(() => 0), 10, 24, 55];
@@ -227,7 +229,7 @@ function buildCoast(scene, root, T, quality) {
   };
 
   // Palmiers
-  const palms = scatter(Math.round((dense ? 150 : 70) * W), 3, 14, 22);
+  const palms = BI.region && !BI.tree ? [] : scatter(Math.round((dense ? 150 : 70) * W * (BI.tree && BI.tree !== 'palmier' ? 0.8 : 1)), 3, 14, 22);
   {
     const trunk = new THREE.CylinderGeometry(0.22, 0.38, 7, 6); trunk.translate(0, 3.5, 0); trunk.rotateZ(0.12);
     const frondsParts = [];
@@ -241,7 +243,8 @@ function buildCoast(scene, root, T, quality) {
     const fmat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
     const place = (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, (i * 2.4) % 6.28, 0); o.scale.setScalar(0.8 + ((i * 37) % 10) / 22); };
     const tIm = instanced(trunk, tmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x9a6a45); });
-    tIm.userData.prop = { url: 'assets/props/palmier.glb', height: 8.5, also: [] };
+    const TREE = { palmier: 8.5, cypres: 11, sapin: 10, arbre: 8 }, tk = BI.tree || 'palmier';
+    tIm.userData.prop = { url: `assets/props/${tk}.glb`, height: TREE[tk] * (BI.treeFlat ? 0.75 : 1), also: [], upright: tk !== 'palmier', ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8, 0xfff0f4] } : {}) };
     tIm.userData.prop.also.push(instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); }));
   }
   // Buissons et arbres ronds à l'intérieur
@@ -250,7 +253,7 @@ function buildCoast(scene, root, T, quality) {
   instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
     c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
-  }).userData.prop = T.def.soil === 'sand' || T.def.soil === 'red' ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true };
+  }).userData.prop = (BI.bush === 'cactus' || (!BI.bush && (T.def.soil === 'sand' || T.def.soil === 'red'))) ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : BI.bush === 'sapin' ? { url: 'assets/props/sapin.glb', height: 9, yBase: -1.4, upright: true } : BI.bush === 'rocher' ? { url: 'assets/props/rocher.glb', height: 2.6, yBase: -1.4, upright: true } : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true, ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8] } : {}) };
   // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
   if (dense) {
     const tufts = [];
@@ -261,14 +264,14 @@ function buildCoast(scene, root, T, quality) {
     const tg = new THREE.ConeGeometry(0.35, 0.9, 3); tg.translate(0, 0.45, 0);
     instanced(tg, new THREE.MeshLambertMaterial({ flatShading: true }), tufts, (o, [x, z], i, c) => {
       const s = 0.6 + ((i * 13) % 10) / 9; o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.set(0, i, 0);
-      c.setHex(i % 9 === 0 ? 0xffd166 : i % 11 === 0 ? 0xff8fab : [0x6aa83a, 0x7fb446, 0x5c9a36][i % 3]);
+      c.setHex(i % 9 === 0 ? 0xffd166 : i % 11 === 0 ? (BI.region === 'ambre' ? 0xb48fe0 : 0xff8fab) : (BI.tuft || [0x6aa83a, 0x7fb446, 0x5c9a36])[i % 3]);
     }, false);
     // taches d'herbe plus sombre/claire au sol
     const pg = new THREE.CircleGeometry(6, 7); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.015, 0);
     const patches = scatter(Math.round(260 * W * W * 0.75), Math.max(2, -T.limit + T.half + 22), 6); // taches assez loin pour ne jamais déborder sur la route
     instanced(pg, new THREE.MeshLambertMaterial({ flatShading: true }), patches, (o, [x, z], i, c) => {
       const s = 0.6 + ((i * 7) % 10) / 6; o.position.set(x, 0, z); o.scale.set(s * 1.4, 1, s); o.rotation.y = i;
-      c.setHex([0x7fae3e, 0xa3c95a, 0x86b84a, 0xc4b45e][i % 4]);
+      c.setHex((BI.grass || [0x7fae3e, 0xa3c95a, 0x86b84a, 0xc4b45e])[(i + 1) % 4]).offsetHSL(0, 0, (i % 2 ? 0.04 : -0.04));
     }, false).receiveShadow = true;
   }
   // Rochers sur la plage
@@ -285,7 +288,7 @@ function buildCoast(scene, root, T, quality) {
   const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80).filter(([x, z]) => { for (let i = 0; i < T.N; i += 3) if (Math.hypot(T.px[i] - x, T.pz[i] - z) < 62 + T.limit) return false; return true; }); // base des collines (rayon ≤ 58 m) jamais sur la route
   instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
     const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
-    c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
+    c.setHex(BI.hill || 0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
   }, false);
   // Village côtier : maisons pastel
   // peu de maisons, espacées : un hameau crédible plutôt qu'une rangée (voulu par Adrien)
