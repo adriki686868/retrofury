@@ -253,7 +253,7 @@ async function attachModel(m, id) {
   o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
   m.body.visible = false;
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
-  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = paintMaterial(n.material, m.color); } });
+  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } });
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
@@ -267,7 +267,7 @@ async function attachModel(m, id) {
       }
     }
   }
-  if (spec.rims) { fitWheels(m, o); await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
+  if (spec.rims) { fitWheels(m, o, spec.wheels); await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
   m.defaultRim = DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
@@ -294,7 +294,14 @@ async function attachRims(m, A, rimId) {
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 // Place les roues dans les passages de roue du modèle : on cherche, sur les flancs, les zones où la carrosserie remonte.
 const archCache = new Map();
-function fitWheels(m, o) {
+function fitWheels(m, o, manual) {
+  // roues découvertes (monoplace) : positions données à la main, pas de passage de roue à détecter
+  if (manual) {
+    const { f, r, x, R, hub } = manual, lift = Math.max(0, R - hub);
+    o.position.y += lift - (o.userData.rfLift || 0); o.userData.rfLift = lift;
+    for (const w of m.wheels) { const piv = w.parent; piv.position.set(Math.sign(piv.position.x) * x, R, piv.position.z > 0 ? f : r); w.scale.setScalar(R / 0.39); }
+    m.wheelR = R; return;
+  }
   const key = o.children[0]?.uuid || o.uuid;
   let res = archCache.get(o.userData.src || key);
   if (!res) {
@@ -336,20 +343,23 @@ function fitWheels(m, o) {
   m.wheelR = R;
 }
 /** Teinte seulement la peinture (zones claires et peu colorées de la texture) : vitres, feux et pièces noires gardent leurs couleurs. */
-function paintMaterial(src, color) {
+function paintMaterial(src, color, dark = false) {
   const mat = src.clone(); mat.envMapIntensity = 1.6; mat.color.set(0xffffff);
+  // carrosserie sombre et métallisée dans la texture (monoplace) : on teinte aussi les gris foncés, moins de reflet chromé
+  if (dark) { mat.metalnessMap = null; mat.metalness = 0.35; }
+  const lo = dark ? '0.07, 0.2' : '0.28, 0.5', boost = dark ? '2.2' : '0.75';
   const tint = { value: new THREE.Color(color) }; mat.userData.tint = tint;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTint = tint;
     sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.299, 0.587, 0.114)), sat = (mx - mn) / max(mx, 1e-3);
-        float k = smoothstep(0.28, 0.5, lum) * (1.0 - smoothstep(0.12, 0.3, sat));
-        diffuseColor.rgb = mix(c, uTint * (0.35 + 0.75 * lum), k); }`)
+        float k = smoothstep(${lo}, lum) * (1.0 - smoothstep(0.12, 0.3, sat));
+        diffuseColor.rgb = mix(c, uTint * min(1.1, 0.35 + ${boost} * lum), k); }`)
       // reflet du soleil sur la carrosserie plafonné : brillant, mais sans halo éblouissant
       .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>');
   };
-  mat.customProgramCacheKey = () => 'rf-paint';
+  mat.customProgramCacheKey = () => 'rf-paint' + (dark ? '-d' : '');
   return mat;
 }
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */

@@ -1198,7 +1198,8 @@ function menuPad(dt) {
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
     let nxt = spatialNext(items, cur, dx, dy);
-    if (!nxt && dx) { const arrow = [...panel.querySelectorAll(dx > 0 ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null); if (arrow) { arrow.click(); continue; } }
+    // au bord d'une rangée d'options (peintures, jantes…), gauche/droite ne doit pas changer de voiture ou de circuit
+    if (!nxt && dx && !cur.closest('#garCustom, .sws, .crow, .persoRow')) { const arrow = [...panel.querySelectorAll(dx > 0 ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null); if (arrow) { arrow.click(); continue; } }
     if (!nxt && dy) nxt = items[(items.indexOf(cur) + dy + items.length) % items.length];
     if (nxt) { padFocus(nxt); cur = nxt; }
   }

@@ -97,6 +97,8 @@ export async function upgradeProps(root) {
       if (P.upright) { _m.decompose(_p, _q, _s); _e.setFromQuaternion(_q); const u = (_s.x + _s.y + _s.z) / 3; _q.setFromEuler(_e.set(0, _e.y + i * 1.3, 0)); _m.compose(_p, _q, _s.set(u, u, u)); }
       nm.setMatrixAt(i, _m);
     }
+    // teintes douces par instance (façades de couleurs différentes)
+    if (P.tints) { const c = new THREE.Color(); for (let i = 0; i < im.count; i++) nm.setColorAt(i, c.setHex(P.tints[(i * 5 + 3) % P.tints.length])); }
     nm.castShadow = im.castShadow; nm.receiveShadow = true; nm.matrix.copy(im.matrix); nm.matrixAutoUpdate = im.matrixAutoUpdate;
     nm.position.copy(im.position); nm.rotation.copy(im.rotation); nm.scale.copy(im.scale);
     nm.computeBoundingSphere();

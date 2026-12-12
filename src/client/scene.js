@@ -226,7 +226,7 @@ function buildCoast(scene, root, T, quality) {
     tIm.userData.prop.also.push(instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); }));
   }
   // Buissons et arbres ronds à l'intérieur
-  const bushes = scatter(Math.round((dense ? 260 : 110) * W * W * 0.75), 5, 30);
+  const bushes = scatter(Math.round((dense ? 170 : 80) * W * W * 0.75), 5, 30);
   // modèle : cactus dans les déserts, arbre ailleurs
   instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
@@ -269,12 +269,14 @@ function buildCoast(scene, root, T, quality) {
     c.setHex(0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
   }, false);
   // Village côtier : maisons pastel
-  const houses = scatter(Math.round((dense ? 46 : 22) * W), 6, 18, 40);
+  // peu de maisons, espacées : un hameau crédible plutôt qu'une rangée (voulu par Adrien)
+  const houses = scatter(Math.round((dense ? 16 : 8) * W), 10, 18, 60).filter((p, i, a) => a.slice(0, i).every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 30));
   const houseGeo = (() => { const b = new THREE.BoxGeometry(5, 4, 6); b.translate(0, 2, 0); const r = new THREE.ConeGeometry(4.6, 2.6, 4); r.rotateY(Math.PI / 4); r.scale(1, 1, 1.25); r.translate(0, 5.3, 0); return mergeGeometries([b.toNonIndexed(), r.toNonIndexed()]); })();
   instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
-    o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z); o.scale.setScalar(0.85 + (i % 4) * 0.12);
+    // orientations variées (pas toutes face au centre), tailles un peu différentes
+    o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z) + ((i * 2.399) % 1.6 - 0.8) + (i % 3 === 0 ? Math.PI / 2 : 0); o.scale.setScalar(0.8 + ((i * 7) % 5) * 0.09);
     c.setHex([0xfff3e0, 0xffd6a5, 0xa0e7e5, 0xffadad, 0xfdffb6][i % 5]);
-  }).userData.prop = { url: 'assets/props/maison.glb', height: 7.5 };
+  }).userData.prop = { url: 'assets/props/maison.glb', height: 7.5, tints: [0xffffff, 0xfff1d6, 0xffe0e0, 0xe3f1ff, 0xf3ffe0, 0xffe9c7] };
   // Îlots au large (silhouettes)
   const isles = [];
   // jamais sur la route : la base d'un îlot peut faire ~150 m de rayon (grands circuits comme l'Autobahn)
