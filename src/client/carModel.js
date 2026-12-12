@@ -321,11 +321,11 @@ function fitWheels(m, o) {
   }
   for (const w of m.wheels) {
     const piv = w.parent, A = piv.position.z > 0 ? res.f : res.r;
-    const r = Math.min(0.39, Math.max(0.3, A.top * 0.62));
-    piv.position.set(Math.sign(piv.position.x) * Math.max(0.6, A.x - 0.17), r, A.z);
+    const r = Math.min(0.42, Math.max(0.25, A.top * 0.49)); // le haut de la roue affleure le haut du passage de roue
+    piv.position.set(Math.sign(piv.position.x) * Math.max(0.6, A.x - 0.12), r, A.z);
     w.scale.setScalar(r / 0.39);
   }
-  m.wheelR = Math.min(0.39, Math.max(0.3, Math.min(res.f.top, res.r.top) * 0.62));
+  m.wheelR = Math.min(0.42, Math.max(0.25, Math.min(res.f.top, res.r.top) * 0.49));
 }
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
 export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
