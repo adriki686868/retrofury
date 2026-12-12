@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
-import { paletteOf, wetRoadMaterial, addNeonDressing } from './da.js';
+import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
@@ -102,7 +102,8 @@ function buildCoast(scene, root, T, quality) {
   };
   {
     // anneaux intérieurs serrés : le sol suit le relief sans grands triangles
-    const greens = [0x8fbf4a, 0x93c24c, 0x8ab845, 0x9cc552];
+    const SOILS = { sand: [0xd8b56c, 0xdcba72, 0xd2ae64, 0xe0c07a], red: [0xa65a3a, 0xad6140, 0x9c5234, 0xb36a48], black: [0x3b3a40, 0x424148, 0x35343a, 0x48464e] };
+    const greens = SOILS[T.def.soil] || [0x8fbf4a, 0x93c24c, 0x8ab845, 0x9cc552];
     const inner = Array.from({ length: 21 }, (_, i) => [i / 20, 0, greens[i % 4]]);
     const rings = [...inner, [1, 0.25, 0xe9c98a], [1, -0.6, 0xf2d79b], [1, -3.5, 0xb9906a]];
     const extra = [...inner.map(() => 0), 10, 24, 55];
@@ -124,7 +125,7 @@ function buildCoast(scene, root, T, quality) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
     const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    ground.receiveShadow = true;
+    ground.receiveShadow = true; ground.userData.groundStep = 45;
     root.add(ground);
   }
 
@@ -140,6 +141,9 @@ function buildCoast(scene, root, T, quality) {
         `#include <begin_vertex>
          vec4 wp = modelMatrix * vec4(position,1.);
          transformed.y += sin(wp.x*0.045 + uTime*1.1)*0.45 + cos(wp.z*0.06 + uTime*0.8)*0.35 + sin((wp.x+wp.z)*0.11 + uTime*1.7)*0.15;`);
+      // reflet du soleil sur la mer plafonné (réglable) : plus d'éblouissement
+      sh.uniforms.uGlare = ROAD_GLARE;
+      sh.fragmentShader = 'uniform float uGlare;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(uGlare));\n#include <dithering_fragment>');
     };
     const sea = new THREE.Mesh(g, m);
     sea.position.set(cx, -0.9, cz); sea.userData.flat = true;

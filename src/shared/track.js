@@ -178,6 +178,18 @@ for (const id of Object.keys(TRACKS)) {
 Object.assign(TRACKS, WORLD_TRACKS);
 // Circuits longs du Tour (1 par pays) et circuits propres à chaque mode (tools/genextra.mjs)
 Object.assign(TRACKS, EXTRA_TRACKS);
+// Cohérence avec le pays : plaques de glace sur les circuits des pays froids, sol adapté (sable, terre rouge, sable noir)
+for (const id of ['w_geysers', 'l_route_circulaire', 'fjord', 'l_route_du_cap_nord', 'w_rocheuses', 'l_transcanadienne', 'w_fjords_du_sud', 'l_alpes_du_sud', 'w_patagonie', 'l_route_des_andes']) {
+  const d = TRACKS[id]; if (!d || d.ice) continue;
+  const sc = d.scale || 1, n = d.points.length, at = (f) => d.points[Math.floor(n * f) % n];
+  d.ice = [0.2, 0.55, 0.85].map((f) => [at(f)[0] * sc, at(f)[1] * sc, 55]);
+}
+const SOIL = {
+  sand: ['pyramides', 'pyramides_inv', 'w_delta_du_nil', 'w_dunes_du_sinai', 'l_traversee_du_desert', 'l_boucle_du_karoo', 'w_route_66', 'l_carrera_del_sol', 'm_marathon_des_dunes', 'w_piste_du_safari'],
+  red: ['w_allee_des_baobabs', 'l_grand_raid_de_l_ile_rouge', 'w_outback_rouge', 'w_rocher_sacre', 'l_nullarbor_infini'],
+  black: ['w_plages_noires'],
+};
+for (const [soil, ids] of Object.entries(SOIL)) for (const id of ids) if (TRACKS[id]) TRACKS[id].soil = soil;
 export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly);
 /** Circuits jouables dans un mode : ceux du mode + les circuits classiques communs à tous les modes. */
 export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };

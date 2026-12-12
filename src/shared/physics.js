@@ -27,15 +27,17 @@ export function stepCar(c, inp, T, dt = DT) {
 
   // Volant lissé : plus réactif au retour au centre
   const target = clamp(inp.steer, -1, 1);
-  const rate = Math.abs(target) < Math.abs(c.steer) ? 9 : 6;
+  const rate = Math.abs(target) < Math.abs(c.steer) ? 14 : 11; // plus réactif (≈ 90 ms pour braquer)
   c.steer += (target - c.steer) * Math.min(1, rate * dt);
 
   // Drift : touche dédiée, ou automatique si braquage fort à haute vitesse
   const wantsAuto = inp.autoDrift && Math.abs(inp.steer) > 0.85 && vf > k.maxSpeed * 0.55 && inp.throttle > 0;
   c.autoT = wantsAuto ? c.autoT + dt : 0;
   const driftKey = inp.drift || c.autoT > 0.18;
-  if (!c.drifting && driftKey && vf > 15 && Math.abs(c.steer) > 0.2) {
-    c.drifting = true; c.driftDir = Math.sign(c.steer); if (c.driftAmt < 0.1) c.driftAxis = c.driftDir;
+  // touches pressées en même temps (drift + direction) : on lit l'intention, pas le volant encore en train de tourner
+  const steerIn = Math.abs(target) > Math.abs(c.steer) ? target : c.steer;
+  if (!c.drifting && driftKey && vf > 15 && Math.abs(steerIn) > 0.2) {
+    c.drifting = true; c.driftDir = Math.sign(steerIn); if (c.driftAmt < 0.1) c.driftAxis = c.driftDir;
     c.driftV = Math.hypot(c.vx, c.vz); // vitesse d'entrée : le drift ne pourra ni la dépasser ni freiner
   }
   // Changement de côté sans relâcher le drift : braquer franchement de l'autre côté

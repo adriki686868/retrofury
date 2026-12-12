@@ -48,7 +48,12 @@ export function heightField(T) {
     return (grid[k] * (1 - u) + grid[k + 1] * u) * (1 - v) + (grid[k + nx] * (1 - u) + grid[k + nx + 1] * u) * v;
   };
   // sur la route elle-même : hauteur exacte du profil (pas d'interpolation de grille)
-  return { at, flat: false };
+  const dist = (x, z) => { // distance approximative à la route (grille)
+    const i = Math.round((x - x0) / cell), j = Math.round((z - z0) / cell);
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return Infinity;
+    return Math.sqrt(nd[i + j * nx]);
+  };
+  return { at, dist, flat: false };
 }
 
 const v = new THREE.Vector3(), inv = new THREE.Matrix4(), mtx = new THREE.Matrix4(), w = new THREE.Matrix4();
@@ -73,9 +78,14 @@ export function applyRelief(root, H) {
     seen.add(o.geometry);
     const pos = o.geometry.attributes.position;
     inv.copy(o.matrixWorld).invert();
+    const gs = o.userData.groundStep; // sol à grandes mailles : près de la route, on le pose sous le relief
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-      v.y += H.at(v.x, v.z);
+      if (gs && H.dist && H.dist(v.x, v.z) < gs * 2.5 + 40) {
+        let h = H.at(v.x, v.z);
+        for (let a = 0; a < 8; a++) for (const f of [0.5, 1]) h = Math.min(h, H.at(v.x + Math.cos(a * 0.785) * gs * f, v.z + Math.sin(a * 0.785) * gs * f));
+        v.y += h - 0.35;
+      } else v.y += H.at(v.x, v.z);
       v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
     }
     pos.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();

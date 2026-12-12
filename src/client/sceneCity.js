@@ -63,7 +63,7 @@ export function buildCity(scene, root, T, quality) {
   {
     const g = new THREE.PlaneGeometry(3200, 3200, 240, 240); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4a4258 }));
-    m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
+    m.userData.groundStep = 14; m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
   }
   // Trottoirs (entre le vibreur et le mur)
   {

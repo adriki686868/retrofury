@@ -24,7 +24,7 @@ const GradeShader = {
 };
 
 /** Réglages de la lueur : seuil haut = seuls les néons, feux et boosts brillent. */
-export const BLOOM = { strength: 0.85, radius: 0.5, threshold: 1.0 };
+export const BLOOM = { strength: 0.8, radius: 0.45, threshold: 1.5 };
 
 export function createPost(renderer, scene, camera) {
   // anticrénelage (MSAA x4) dans le rendu intermédiaire : sans lui, la lueur rend les contours des voitures crénelés

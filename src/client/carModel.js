@@ -345,7 +345,9 @@ function paintMaterial(src, color) {
       { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.299, 0.587, 0.114)), sat = (mx - mn) / max(mx, 1e-3);
         float k = smoothstep(0.28, 0.5, lum) * (1.0 - smoothstep(0.12, 0.3, sat));
-        diffuseColor.rgb = mix(c, uTint * (0.35 + 0.75 * lum), k); }`);
+        diffuseColor.rgb = mix(c, uTint * (0.35 + 0.75 * lum), k); }`)
+      // reflet du soleil sur la carrosserie plafonné : brillant, mais sans halo éblouissant
+      .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>');
   };
   mat.customProgramCacheKey = () => 'rf-paint';
   return mat;

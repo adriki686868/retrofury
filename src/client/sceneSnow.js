@@ -31,7 +31,7 @@ export function buildSnow(scene, root, T, quality) {
   {
     const g = new THREE.PlaneGeometry(3400, 3400, 240, 240); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xdbe4f4 }));
-    m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
+    m.userData.groundStep = 14; m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
   }
   // Lacs gelés sous les zones de glace (disques bleutés)
   for (const [x, z, half] of T.def.ice || []) {

@@ -18,7 +18,15 @@ const cache = new Map();
 export function loadGLB(url) {
   if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => {
     // textures plus nettes vues de biais (filtrage anisotrope)
-    g.scene.traverse((m) => { if (m.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (m.material?.[k]) m.material[k].anisotropy = 8; });
+    g.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (m.material?.[k]) m.material[k].anisotropy = 8;
+      // reflets du soleil plafonnés (jantes chromées, carrosseries) : brillant, sans halo éblouissant
+      if (m.material && !m.material.onBeforeCompile.toString().includes('min(')) {
+        m.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>'); };
+        m.material.customProgramCacheKey = () => 'rf-cap';
+      }
+    });
     return g.scene;
   }).catch((e) => { console.warn('Modèle introuvable', url, e?.message || e); return null; }));
   return cache.get(url);

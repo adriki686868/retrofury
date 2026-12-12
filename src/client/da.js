@@ -38,13 +38,19 @@ export function puddleMap() {
 
 export function wetRoadMaterial(pal) {
   // Neige / glace : pas de flaques miroir (le soleil rasant éblouissait), surface mate
-  if (pal.wet < 0.4) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  return new THREE.MeshStandardMaterial({
+  const m = pal.wet < 0.4 ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) : new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, roughnessMap: puddleMap(), metalness: 0.05,
     envMapIntensity: 0.25 + pal.wet * 0.45,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });
+  // reflet du soleil dans les flaques plafonné (réglable avec l'intensité du soleil) : plus d'éblouissement
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlare = ROAD_GLARE;
+    sh.fragmentShader = 'uniform float uGlare;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(uGlare));\n#include <dithering_fragment>');
+  };
+  return m;
 }
+export const ROAD_GLARE = { value: 0.85 };
 
 // Halo lumineux au sol (texture radiale partagée)
 let poolTex = null;
@@ -128,7 +134,7 @@ export function skyEnvironment(renderer, root) {
   const sky = []; root.traverse((m) => { if (m.userData.flat && m.isMesh) sky.push(m); });
   if (!sky.length) return null;
   const tmp = new THREE.Scene();
-  for (const s of sky) { const m = s.material.clone(); if (m.uniforms?.sunK) m.uniforms.sunK = { value: 0.3 }; /* soleil atténué dans les reflets */ tmp.add(new THREE.Mesh(s.geometry, m)); }
+  for (const s of sky) { const m = s.material.clone(); if (m.uniforms?.sunK) m.uniforms.sunK = { value: 0.12 }; /* soleil très atténué dans les reflets (moins éblouissant) */ tmp.add(new THREE.Mesh(s.geometry, m)); }
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(tmp, 0.02, 1, 5000);
   pm.dispose();

@@ -9,7 +9,7 @@ import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
-import { skyEnvironment } from './da.js';
+import { skyEnvironment, ROAD_GLARE } from './da.js';
 // Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
@@ -53,10 +53,11 @@ const QUALITY = {
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
 const ratioCap = () => {
-  const q = QUALITY[qualityName()];
-  // en Haute, on suréchantillonne même sur un écran standard (image plus nette, moins d'escaliers)
-  const dpr = window.devicePixelRatio || 1, base = qualityName() === 'high' ? Math.max(dpr, q.ratio) : dpr;
-  return Math.min(base, q.ratio > dpr && qualityName() === 'high' ? q.ratio : Math.min(dpr, q.ratio), Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
+  const q = QUALITY[qualityName()], dpr = window.devicePixelRatio || 1;
+  // Suréchantillonnage (au-delà de l'écran) seulement en qualité auto, et seulement si la machine a de la marge :
+  // la résolution démarre à celle de l'écran et ne monte que si les images restent rapides.
+  const top = settings.quality === 'auto' ? Math.max(dpr, q.ratio) : Math.min(dpr, q.ratio);
+  return Math.min(top, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
 };
 // Champ de vision : sur écran ultra-large, on limite l'angle horizontal (sinon image déformée
 // sur les bords et beaucoup plus d'objets à dessiner).
@@ -68,6 +69,14 @@ function setFov(v) {
 let pixelRatio = 1;
 const qualityName = () => (settings.quality === 'auto' ? 'high' : settings.quality);
 let world = buildWorld(scene, track, qualityName());
+// Soleil réglable (Paramètres) : halo du ciel et intensité de la lumière du soleil
+function applySun() {
+  const k = settings.sun ?? 0.6;
+  ROAD_GLARE.value = 0.45 + 0.7 * k;
+  world.root.traverse((o) => { if (o.material?.uniforms?.sunK) o.material.uniforms.sunK.value = k; });
+  if (world.sun) { world.sun.userData.base ??= world.sun.intensity; world.sun.intensity = world.sun.userData.base * (0.6 + 0.5 * k); }
+}
+applySun();
 // Reflets : carte d'environnement tirée du ciel du circuit (route mouillée, carrosseries)
 let envRT = null;
 function setEnv() { if (envRT) envRT.dispose(); envRT = skyEnvironment(renderer, world.root); scene.environment = envRT ? envRT.texture : null; }
@@ -75,7 +84,7 @@ setEnv();
 let appliedShadow = null, appliedSun = null;
 function applyQuality() {
   const q = QUALITY[qualityName()];
-  pixelRatio = ratioCap();
+  pixelRatio = Math.min(ratioCap(), window.devicePixelRatio || 1);
   renderer.setPixelRatio(pixelRatio);
   // Ombres : ne recompiler les matériaux et recréer la carte d'ombre que si le réglage change
   const shadowChanged = q.shadow !== appliedShadow, newSun = world.sun !== appliedSun; appliedShadow = q.shadow; appliedSun = world.sun;
@@ -119,7 +128,7 @@ function loadTrack(id) {
   world.dispose();
   for (const p of pickupMeshes) scene.remove(p.g);
   track = buildTrack(TRACKS[id]);
-  world = buildWorld(scene, track, qualityName());
+  world = buildWorld(scene, track, qualityName()); applySun();
   setEnv();
   pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
   liftPickups();
@@ -206,6 +215,8 @@ function setupRace() {
   $('delta').textContent = '';
   setState('race');
   audio.setMusicIntensity(2);
+  // Compile tous les shaders avant le départ : évite les à-coups quand une voiture ou un décor apparaît
+  try { renderer.compile(scene, camera); } catch (e) { /* rendu quand même */ }
 }
 
 function setState(s) {
@@ -414,6 +425,7 @@ function syncOpts() {
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
+  $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
   $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
   $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
 }
@@ -422,7 +434,7 @@ $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; 
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
-for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
+for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
@@ -1506,6 +1518,7 @@ function showResults() {
 }
 
 // Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon.
+let slowWins = 0;
 function autoQuality(dt) {
   if (settings.quality !== 'auto') return;
   frameTimes.push(dt);
@@ -1515,9 +1528,10 @@ function autoQuality(dt) {
   const p90 = sorted[Math.floor(sorted.length * 0.9)];
   frameTimes = [];
   const cap = ratioCap(), floor = 0.45;
-  if (p90 > 1 / 52 && pixelRatio > floor) { pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
-  else if (p90 < 1 / 62 && pixelRatio < cap && (qualityTimer += 1) > 6) { pixelRatio = Math.min(cap, pixelRatio + 0.05); qualityTimer = 0; }
-  else return;
+  // une seule fenêtre lente (chargement, compilation) ne suffit pas : il en faut deux d'affilée
+  if (p90 > 1 / 52 && pixelRatio > floor && (slowWins += 1) >= 2) { slowWins = 0; pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
+  else if (p90 < 1 / 62 && pixelRatio < cap && (qualityTimer += 1) > 6) { slowWins = 0; pixelRatio = Math.min(cap, pixelRatio + 0.1); qualityTimer = 0; }
+  else { if (p90 <= 1 / 52) slowWins = 0; return; }
   renderer.setPixelRatio(pixelRatio); resize();
 }
 
@@ -1536,7 +1550,7 @@ setupGoogle();
 // Outils de test (seulement avec #debug dans l'adresse)
 // Préchargement discret du globe une fois le jeu prêt
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe()), 3000);
-if (location.hash === '#debug') window.__rf = { startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get track() { return track; } };
+if (location.hash === '#debug') window.__rf = { startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get cam() { return camera; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
