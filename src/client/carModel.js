@@ -267,8 +267,8 @@ async function attachModel(m, id) {
       }
     }
   }
-  if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
-  m.defaultRim = DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5';
+  if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5'); }
+  m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
 }

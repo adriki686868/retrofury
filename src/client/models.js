@@ -8,7 +8,12 @@ const meshy = (id, extra = {}) => ({ url: `assets/cars/${id}.glb`, rotY: Math.PI
 export const CAR_MODELS = {
   // clés : id de voiture ou silhouette (toutes les voitures de cette silhouette)
   solstice: meshy('solstice'), tempete: meshy('tempete'), lynx: meshy('lynx'), mistral: meshy('mistral'),
-  kodiak: meshy('kodiak'), phenix: meshy('phenix'), comete: meshy('comete'),
+  kodiak: meshy('kodiak', { rims: false, bakedWheels: true }), phenix: meshy('phenix'), comete: meshy('comete'),
+  // voitures à carrosserie propre (choisies par Adrien, copies fidèles, 12/12)
+  vortex: meshy('vortex'), belier: meshy('belier', { rims: false, bakedWheels: true }), laurier: meshy('laurier'), podium: meshy('podium'), globetrotter: meshy('globetrotter'),
+  escale: meshy('escale'), equateur: meshy('equateur'), marathon: meshy('marathon'), sentinelle: meshy('sentinelle'), riviera: meshy('riviera'),
+  vesuvio: meshy('vesuvio'), brume: meshy('brume'), bahn: meshy('bahn', { wheels: { f: 1.33, r: -1.24, x: 0.87, R: 0.37, hub: 0.37 } }), baobab: meshy('baobab'), kaze: meshy('kaze'), apex: meshy('apex'),
+  samba: meshy('samba', { tint: false }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
@@ -21,7 +26,9 @@ export const RIMS = {
   rally: { name: 'Rallye', url: 'assets/rims/rally.glb' },
   aero: { name: 'Aéro', url: 'assets/rims/aero.glb' },
 };
-export const DEFAULT_RIM = { solstice: 'sport5', tempete: 'deep', lynx: 'mesh', mistral: 'aero', kodiak: 'rally', phenix: 'turbine', comete: 'sport5' };
+export const DEFAULT_RIM = { solstice: 'sport5', tempete: 'deep', lynx: 'mesh', mistral: 'aero', kodiak: 'rally', phenix: 'turbine', comete: 'sport5',
+  vortex: 'turbine', belier: 'rally', laurier: 'mesh', podium: 'sport5', globetrotter: 'rally', escale: 'sport5', equateur: 'aero', marathon: 'mesh', sentinelle: 'sport5',
+  riviera: 'deep', vesuvio: 'mesh', brume: 'deep', bahn: 'turbine', baobab: 'mesh', kaze: 'sport5', apex: 'deep', samba: 'aero' };
 // Décors : même principe (arbres, bâtiments, monuments…), utilisés par les scènes.
 export const PROP_MODELS = {
 };
