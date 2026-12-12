@@ -626,13 +626,13 @@ function renderOneThumb() {
   thumbScene.environment = scene.environment;
   thumbScene.add(job.m.root); job.m.root.position.set(0, 0, 0); job.m.root.rotation.y = 0.75;
   const c = renderer.domElement, asp = c.width / c.height;
-  thumbCam.aspect = asp; thumbCam.position.set(0, 2.1, 10.5); thumbCam.lookAt(0, 0.55, 0); thumbCam.updateProjectionMatrix();
+  thumbCam.aspect = asp; thumbCam.position.set(0, 2.4, 12.5); thumbCam.lookAt(0, 0.6, 0); thumbCam.updateProjectionMatrix();
   const bg = scene.background; renderer.setClearColor(0x000000, 0); thumbScene.background = null;
   renderer.render(thumbScene, thumbCam);
   // recadrage au centre (rapport 320×190)
-  const hh = c.height * 0.42, ww = hh * 320 / 190;
+  const hh = c.height * 0.5, ww = hh * 320 / 190;
   const g = thumbCanvas.getContext('2d'); g.clearRect(0, 0, 320, 190);
-  g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2 - c.height * 0.02, ww, hh, 0, 0, 320, 190);
+  g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2 - c.height * 0.01, ww, hh, 0, 0, 320, 190);
   thumbScene.remove(job.m.root);
   const url = thumbCanvas.toDataURL('image/png');
   thumbs.set(job.key, url);
@@ -729,19 +729,20 @@ function renderCustom(open) {
   if (!open) { el.innerHTML = ''; return; }
   const w = totalWins(prof.profile);
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
-  const sw = CUSTOM_PARTS.paint.map((p) => {
+  const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
     const ok = w >= p.wins, bg = p.id === 'origine' ? hexCss(CARS[garCust.car].color) : p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
-    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${p.wins} victoires)`}" aria-label="${p.name}">${ok ? (p.id === 'origine' ? '★' : '') : '🔒'}</button>`;
+    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${p.wins} victoires)`}" aria-label="${p.name}">${ok ? '' : '🔒'}</button>`;
   }).join('');
   const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = w >= cur.wins;
   const hsl = new THREE.Color(garCust.hex).getHSL({});
   const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${cur.wins} victoires`}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${cur.wins} victoires`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = w >= p.wins;
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${p.wins} victoire${p.wins > 1 ? 's' : ''}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
 }
 function pickPaint(id) {
+  if (id === garCust.paint) id = 'origine'; // re-cliquer la teinte choisie rend la couleur d'origine
   garCust.paint = id;
   if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint', id);
   renderCustom(true);

@@ -193,12 +193,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .players .tag.ok{color:#2fbf71;font-weight:700}
 #lChamp table{width:100%;margin:6px 0 10px}
 #garCustom{margin:6px 0 2px;display:grid;gap:4px}
-#garCustom .crow{display:grid;grid-template-columns:84px 34px 1fr 34px;align-items:center;gap:6px}
+#garCustom{display:grid;gap:8px;align-content:start;scrollbar-width:none}#garCustom::-webkit-scrollbar{display:none}
+#garCustom .crow{display:grid;grid-template-columns:74px 34px 1fr 34px;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:6px 8px}
 #garCustom .crow>span{font-size:13px;opacity:.75}
-#garCustom .crow button{padding:0;min-width:0;min-height:0;height:28px;margin:0}
+#garCustom .crow button{padding:0;min-width:0;min-height:0;width:34px;height:34px;margin:0;border-radius:50%;display:grid;place-items:center;font-size:12px;line-height:1}
 #garCustom .crow b{text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #garCustom .crow b.lk{opacity:.55;font-weight:500}
-#garCustom .paintRow{display:grid;gap:4px}
+#garCustom .paintRow{display:grid;gap:6px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
 #garCustom .paintRow>span{font-size:13px;opacity:.75}
 #garCustom .sws{display:flex;flex-wrap:wrap;gap:6px}
 #garCustom .sw{width:26px;height:26px;flex:0 0 26px;min-width:0;min-height:0;padding:0;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.25);font-size:12px;line-height:1;color:#fff;text-shadow:0 0 3px #000}
@@ -211,18 +212,20 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #garCustom .wins{font-size:12px;opacity:.6;text-align:center}
 .carstat .perf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 /* Garage : mise en page fixe, les boutons restent au même endroit d'une voiture à l'autre */
-#garage .card{display:flex;flex-direction:column;height:min(680px,calc(100vh - 104px));margin-top:84px;margin-bottom:12px}
+#garage:not(.vit) .card{width:min(540px,100%)}
+#garage:not(.vit) #garCount{display:none}
+#garage .card{display:flex;flex-direction:column;height:min(780px,calc(100vh - 100px));margin-top:84px;margin-bottom:12px}
 #garage .pick div{min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #garage #garCustom{flex:1 1 auto;min-height:0;overflow-y:auto}
 #garage #garLock{min-height:1.3em;margin:4px 0}
 #garage .btns{margin-top:auto}
 .garTabs{grid-template-columns:1fr 1fr}
-#garage.vit{place-items:start center;background:rgba(30,14,40,.78)}#garage.vit .card{width:min(1180px,96vw)}
+#garage.vit{place-items:start center;background:rgba(30,14,40,.78)}#garage.vit .card{width:min(1560px,98vw);max-width:none}
 #garage.vit #garStats,#garage.vit #garCustom,#garage.vit .pick,#garage.vit #garLock,#garage.vit .btns{display:none}
 #garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
 #garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
 .garSort{display:flex;gap:6px;margin-bottom:6px}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
-.garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .garCard{display:flex;flex-direction:column;align-items:center;padding:6px 6px 8px;min-height:0;background:rgba(255,255,255,.06);color:inherit;border:2px solid transparent}
 .garCard.sel{border-color:var(--sun)}.garCard img{width:100%;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .3s}.garCard img.ok{opacity:1}
 .garCard b{font-size:13px;margin-top:4px}.garCard small{font-size:11px;opacity:.7}
