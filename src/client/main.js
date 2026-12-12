@@ -349,7 +349,7 @@ document.addEventListener('click', (e) => {
   if (a === 'lbTab') { lbTab = b.dataset.t; drawLeaderboard(); }
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
-    else if (pendingMode === 'champ') startChamp({ tracks: tracksFor('champ').filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0 });
+    else if (pendingMode === 'champ') startChamp({ tracks: tracksFor('champ').filter((id) => prof.unlocked('track', id)).slice(0, 5), laps: 2, ai: 0 }); // 5 courses (les circuits du championnat)
     else if (pendingMode === 'endur') { const pool = tracksFor('endur').filter((id) => prof.unlocked('track', id)); startChamp({ tracks: champTracks(pool[Math.floor(Math.random() * pool.length)], pool, endurN), laps: 2, ai: 0, endur: true }); }
     else if (prof.unlocked('track', settings.track)) startRace(pendingMode);
   }
@@ -1536,7 +1536,7 @@ setupGoogle();
 // Outils de test (seulement avec #debug dans l'adresse)
 // Préchargement discret du globe une fois le jeu prêt
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe()), 3000);
-if (location.hash === '#debug') window.__rf = { get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get track() { return track; } };
+if (location.hash === '#debug') window.__rf = { startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
