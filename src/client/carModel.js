@@ -311,7 +311,7 @@ const archCache = new Map();
 function fitWheels(m, o, manual) {
   // roues découvertes (monoplace) : positions données à la main, pas de passage de roue à détecter
   if (manual) {
-    const { f, r, x, R, hub } = manual, lift = Math.max(0, R - hub);
+    const { f, r, x, R, hub } = manual, lift = R - hub; // négatif : la caisse descend (roues dessinées du modèle cachées sous les nôtres)
     o.position.y += lift - (o.userData.rfLift || 0); o.userData.rfLift = lift;
     for (const w of m.wheels) { const piv = w.parent; piv.position.set(Math.sign(piv.position.x) * x, R, piv.position.z > 0 ? f : r); w.scale.setScalar(R / 0.39); }
     m.wheelR = R; return;
@@ -346,7 +346,7 @@ function fitWheels(m, o, manual) {
   }
   // roues à taille réaliste (≈ 0,7 m de diamètre au moins) ; la caisse est relevée pour que la roue
   // remplisse le passage de roue et que le bas de caisse ne touche plus le sol
-  const R = Math.min(0.42, Math.max(0.37, Math.min(res.f.top, res.r.top) * 0.53));
+  const R = Math.min(0.37, Math.max(0.32, Math.min(res.f.top, res.r.top) * 0.47)); // ≈ 15 % de la longueur, comme une vraie voiture
   const lift = Math.max(0, Math.max(...[res.f, res.r].map((A) => 2 * R + 0.03 - A.top)));
   o.position.y += lift - (o.userData.rfLift || 0); o.userData.rfLift = lift;
   for (const w of m.wheels) {
