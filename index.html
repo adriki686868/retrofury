@@ -211,11 +211,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #garCustom .wins{font-size:12px;opacity:.6;text-align:center}
 .carstat .perf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 /* Garage : mise en page fixe, les boutons restent au même endroit d'une voiture à l'autre */
-#garage .card{display:flex;flex-direction:column;height:min(720px,92vh)}
+#garage .card{display:flex;flex-direction:column;height:min(680px,calc(100vh - 104px));margin-top:84px;margin-bottom:12px}
 #garage .pick div{min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #garage #garCustom{flex:1 1 auto;min-height:0;overflow-y:auto}
 #garage #garLock{min-height:1.3em;margin:4px 0}
 #garage .btns{margin-top:auto}
+.garTabs{grid-template-columns:1fr 1fr}
+#garage.vit .card{height:auto}#garage.vit #garStats,#garage.vit #garCustom{display:none}#garage.vit{place-items:end start}#garage.vit{background:linear-gradient(90deg,rgba(42,20,51,.6),transparent 45%)}
 .carstat .perf>div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px;text-align:center}
 .carstat .perf b{display:block;font-size:18px;color:var(--sun,#ffc93c)}
 .carstat .perf small{font-size:11px;opacity:.7}
@@ -415,6 +417,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 <div class="panel side" id="garage"><div class="card">
   <h2>Garage</h2>
+  <div class="tabs garTabs"><button data-act="garView" data-v="vit">Vitrine</button><button data-act="garView" data-v="det">Détails</button></div>
   <p class="sub" id="garCount"></p>
   <div class="pick"><button data-act="garPrev" aria-label="Voiture précédente">◀</button><div id="garName"></div><button data-act="garNext" aria-label="Voiture suivante">▶</button></div>
   <div class="carstat" id="garStats"></div>

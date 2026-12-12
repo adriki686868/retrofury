@@ -239,6 +239,7 @@ function setState(s) {
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
   if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
+  if (s !== 'garage') syncVitrine(); else vitCam = null;
   if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') $('pause').classList.add('show');
@@ -396,6 +397,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
+  if (a === 'garView') { garView = b.dataset.v; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -590,17 +592,43 @@ function drawTrackPreview() {
 // Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
 // Voiture verrouillée : silhouette sombre, sans couleur ni phares
 const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
-let garageCar = 'solstice', garCust = null;
+let garageCar = 'solstice', garCust = null, garView = 'vit';
+// Vitrine du garage : les voitures alignées sur la route, la caméra glisse de l'une à l'autre
+const VIT_GAP = 7, VIT_WIN = 4, vitModels = new Map();
+let vitCam = null;
+function vitSlot(i) {
+  const k = ((Math.round(i * VIT_GAP / track.ds)) % track.N + track.N) % track.N;
+  return { x: track.px[k], z: track.pz[k], h: track.heading[k] };
+}
+function clearVitrine() { for (const m of vitModels.values()) scene.remove(m.root); vitModels.clear(); }
+function syncVitrine() {
+  if (state !== 'garage' || garView !== 'vit') { clearVitrine(); vitCam = null; return; }
+  const ci = CAR_IDS.indexOf(garageCar), keep = new Set();
+  for (let j = Math.max(0, ci - VIT_WIN); j <= Math.min(CAR_IDS.length - 1, ci + VIT_WIN); j++) {
+    if (j === ci) continue;
+    const id = CAR_IDS[j], locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '');
+    keep.add(key);
+    if (vitModels.has(key)) continue;
+    const cu = customOf(prof.profile, id);
+    const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
+    if (locked) { m.root.userData.silhouette = silhouetteMat; m.root.traverse((o) => { if (o.isMesh) o.material = silhouetteMat; if (o.isLight) o.visible = false; }); }
+    const S = vitSlot(j);
+    m.root.position.set(S.x, hAt(S.x, S.z), S.z); m.root.rotation.y = S.h + 0.5;
+    scene.add(m.root); vitModels.set(key, m);
+  }
+  for (const [k, m] of vitModels) if (!keep.has(k)) { scene.remove(m.root); vitModels.delete(k); }
+}
 function setPreviewCar() {
   const id = state === 'garage' ? garageCar : settings.car;
-  const locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' : '');
+  const locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' + garView : '');
   if (previewModel && previewId === key) return;
   if (previewModel) scene.remove(previewModel.root);
   previewId = key;
   const cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
   previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
-  previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
+  if (state === 'garage' && garView === 'vit') { const S = vitSlot(CAR_IDS.indexOf(id)); previewModel.root.position.set(S.x, hAt(S.x, S.z), S.z); }
+  else previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
 }
 function showPreview(on) {
@@ -659,7 +687,10 @@ function renderGarageScreen() {
   $('garSum').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length}`;
   if (!garCust || garCust.car !== id) garCust = { car: id, ...customOf(prof.profile, id) };
   renderCustom(open);
+  $('garage').classList.toggle('vit', garView === 'vit');
+  for (const b of document.querySelectorAll('#garage .garTabs button')) b.classList.toggle('on', b.dataset.v === garView);
   if (previewOn) setPreviewCar();
+  syncVitrine();
 }
 const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
 function renderCustom(open) {
@@ -1090,7 +1121,20 @@ function frame() {
       if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
       if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
-    if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
+    if (state === 'garage' && garView === 'vit' && previewModel) {
+      // vitrine : vue de côté, la caméra glisse le long de la rangée
+      const ci = CAR_IDS.indexOf(garageCar);
+      vitCam = vitCam == null ? ci : vitCam + (ci - vitCam) * Math.min(1, dt * 5);
+      const i0 = Math.floor(vitCam), t = vitCam - i0, A = vitSlot(i0), B = vitSlot(i0 + 1);
+      const x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t, y = hAt(x, z);
+      const h = A.h, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, d = Math.max(6.5, Math.min(10, track.half - 0.8));
+      previewModel.root.rotation.y = time * 0.5;
+      camera.position.set(x + rx * d - fx * 1.5, y + 2.4, z + rz * d - fz * 1.5);
+      camera.lookAt(x - fx * 1.6, y + 0.7, z - fz * 1.6);
+      setFov(46);
+      world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(previewModel.root.position);
+      world.sun.target.position.copy(previewModel.root.position);
+    } else if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6;
