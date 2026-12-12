@@ -27,7 +27,10 @@ const GradeShader = {
 export const BLOOM = { strength: 0.85, radius: 0.5, threshold: 1.0 };
 
 export function createPost(renderer, scene, camera) {
-  const composer = new EffectComposer(renderer);
+  // anticrénelage (MSAA x4) dans le rendu intermédiaire : sans lui, la lueur rend les contours des voitures crénelés
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, rt);
   const pass = new RenderPass(scene, camera);
   // demi-résolution pour la lueur : quasi invisible à l'œil, 4 fois moins de pixels à traiter
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
