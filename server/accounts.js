@@ -28,7 +28,7 @@ const ONLINE_MS = 90_000;
 const today = () => new Date().toISOString().slice(0, 10); // jour UTC
 // Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
 // Tour le plus rapide plausible : 82 % du meilleur tour d'une IA rapide (les meilleures voitures vont ~13 % plus vite).
-const minLap = (track) => (TRACKS[track] ? Math.max(20, (REF[track] || 60) * 0.82) : Infinity);
+const minLap = (track) => (TRACKS[track] ? Math.max(20, (REF[track] || 60) * 0.5) : Infinity);
 // Code de récupération : 12 caractères lisibles, affiché une seule fois au joueur.
 const recoveryCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => A[x % A.length] + (i % 4 === 3 && i < 11 ? '-' : '')).join(''); };
 const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

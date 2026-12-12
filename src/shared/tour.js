@@ -16,7 +16,7 @@ export const REF = { autobahn: 67.4, autobahn_inv: 67.5, corniche: 65.1, cornich
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;
-export const ttTargets = (track) => [1.09, 1.045, 1.0].map((k) => +((REF[track] || 65) * k).toFixed(1));
+export const ttTargets = (track) => [0.745, 0.69, 0.636].map((k) => +((REF[track] || 65) * k).toFixed(1));
 const tt = (track) => ({ mode: 'tt', track, laps: TT_LAPS, targets: ttTargets(track) });
 
 const REAL_MAPS = new Set(['Autobahn Infinie', 'Boulevard Néon', 'Col Givré', 'Corniche Ambrée', 'Lac Cristal', 'Oktoberfest', 'Plateau des Pyramides', 'Carnaval de Rio', 'Fjords d\'Argent']);
