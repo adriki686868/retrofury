@@ -14,8 +14,10 @@ export function createRace(T, mode, entrants) {
   const cars = entrants.map((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
     const p = pointAt(T, -8 - row * 10 - (i % 2) * 4, side * 3.6);
-    const m = T.def.speedMul || 1; // circuits rapides : vitesses multipliées
-    const cfg = m === 1 ? e.cfg : { ...e.cfg, speedMul: m, maxSpeed: e.cfg.maxSpeed * m, accel: e.cfg.accel * m, boostAccel: e.cfg.boostAccel * m, brake: e.cfg.brake * m };
+    // circuits rapides : vitesses multipliées ; IA de haut niveau (force > 1) : moteur un peu plus puissant (style arcade)
+    const pace = e.ai && e.skill > 1 ? 1 + (e.skill - 1) * 0.55 : 1, m = (T.def.speedMul || 1) * pace;
+    const base0 = pace === 1 ? e.cfg : { ...e.cfg, grip: e.cfg.grip * pace * pace, turnRate: e.cfg.turnRate * pace, highSpeedTurn: e.cfg.highSpeedTurn / pace };
+    const cfg = m === 1 ? base0 : { ...base0, speedMul: m, aiPace: pace, maxSpeed: e.cfg.maxSpeed * m, accel: e.cfg.accel * m, boostAccel: e.cfg.boostAccel * m, brake: e.cfg.brake * m };
     const c = createCar(e.id, cfg, p.x, p.z, p.h);
     c.idx = queryTrack(T, p.x, p.z).idx;
     Object.assign(c, {

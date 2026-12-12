@@ -54,12 +54,19 @@ export function think(brain, car, T, cars, t) {
   for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
   // vitesse de passage : dépend de la vitesse max et de la maniabilité de la voiture
   const base = 60 * (k.speedMul || 1); // circuits rapides : la référence de vitesse suit le multiplicateur
-  const vTarget = Math.min(k.maxSpeed * brain.skill, base * brain.skill / (1 + bend * 26 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / base) ** 0.3);
+  // boost : décidé sur la courbure proche (les 30 prochains mètres), pas sur tout l'horizon de freinage
+  let near = 0; for (let i = 0, n = Math.round(30 / T.ds); i < n; i++) near = Math.max(near, Math.abs(T.curv[(car.idx + i) % N]));
+  const boostOn = car.boost > 0.08 && near < 0.02;
+  const vTarget = Math.min(k.maxSpeed * Math.min(1, brain.skill) * (boostOn ? k.boostMax : 1), base * Math.min(brain.skill, 1.3) * (boostOn ? k.boostMax : 1) / (1 + bend * 10 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / (k.aiPace || 1) / base) ** 0.3);
   const vT = vTarget * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
   const vT2 = Math.min(vT, capV);
   if (vf < vT2) inp.throttle = 1;
   else if (capV < vT && vf > capV + 1.5) inp.brake = Math.min(1, (vf - capV) / 8);
   else if (vf > vT + 5 && capV === Infinity) inp.brake = Math.min(1, (vf - vT) / 12);
-  inp.boost = car.boost > 0.3 && bend < 0.006 && vf > k.maxSpeed * 0.7;
+  // Les IA ne dérapent pas comme un joueur : on leur donne l'équivalent de la recharge de boost d'un drift
+  // dans les virages (plus le niveau est haut, plus elles « driftent » bien), et elles l'utilisent en sortie de virage.
+  const q = Math.min(1.6, Math.max(0.15, (brain.skill - 0.8) * 2.4));
+  if (vf > 12 && !car.offroad && bend > 0.003) car.boost = Math.min(1, car.boost + (k.driftCharge || 0.5) * 1.2 * q * (1 / 60));
+  inp.boost = boostOn && vf > k.maxSpeed * 0.5;
   return inp;
 }

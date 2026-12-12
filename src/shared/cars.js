@@ -150,9 +150,9 @@ export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(colo
 export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff];
 // Niveaux des IA (habileté de base ; chaque IA a un petit écart en plus)
 export const AI_LEVELS = {
-  debutant: { name: 'Débutant', skill: 0.95, reward: 0.7 },
-  intermediaire: { name: 'Intermédiaire', skill: 0.985, reward: 1 },
-  expert: { name: 'Expert', skill: 1.03, reward: 1.25 },
-  allstar: { name: 'All Star', skill: 1.1, reward: 1.5 },
+  debutant: { name: 'Débutant', skill: 0.97, reward: 0.7 },
+  intermediaire: { name: 'Intermédiaire', skill: 1.02, reward: 1 },
+  expert: { name: 'Expert', skill: 1.12, reward: 1.25 },
+  allstar: { name: 'All Star', skill: 1.28, reward: 1.5 },
 };
 export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar'];
