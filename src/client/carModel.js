@@ -267,7 +267,7 @@ async function attachModel(m, id) {
       }
     }
   }
-  if (spec.rims) { fitWheels(m, o, spec.wheels); await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
+  if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5'); }
   m.defaultRim = DEFAULT_RIM[CARS[id]?.shape || id] || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
@@ -286,12 +286,19 @@ async function attachRims(m, A, rimId) {
     w.material = INVISIBLE; w.castShadow = false;
     const g = proto.clone(true);
     if (w.parent.position.x < 0) g.rotation.y = Math.PI; // face extérieure de chaque côté
+    if (m.slicks) { // monoplace : gros pneu lisse et large, petite jante au milieu (pas un pneu de vélo)
+      g.scale.multiplyScalar(0.62); g.position.x = (w.parent.position.x < 0 ? -1 : 1) * 0.2;
+      const tire = new THREE.Mesh(SLICK, m.root.userData.silhouette || SLICK_MAT); tire.castShadow = true; w.add(tire);
+    }
     if (m.root.userData.silhouette) g.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
     w.add(g);
   });
   m.rim = rimId;
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
+// Pneu de monoplace : tore épais et large (flanc arrondi), axe le long de X ; rayon 0.39 comme les roues de base
+const SLICK = (() => { const pts = []; for (let i = 0; i <= 16; i++) { const a = -Math.PI / 2 + (i / 16) * Math.PI; pts.push(new THREE.Vector2(0.25 + 0.14 * Math.cos(a), 0.22 * Math.sin(a))); } const g = new THREE.LatheGeometry(pts, 40); g.rotateZ(Math.PI / 2); return g; })();
+const SLICK_MAT = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.82, metalness: 0 });
 // Place les roues dans les passages de roue du modèle : on cherche, sur les flancs, les zones où la carrosserie remonte.
 const archCache = new Map();
 function fitWheels(m, o, manual) {

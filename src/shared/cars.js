@@ -139,7 +139,9 @@ const PAYS = [
   ['geysir', 'tempete', 'Geysir Blanc', 0xedf6f9, { snowGrip: 1.4 }], ['liberty', 'tempete', 'Liberty V8', 0x1d3557],
 ];
 export const COUNTRY_CARS = PAYS.map(([id]) => id);
-PAYS.forEach(([id, shape, name, color, tw], i) => variant(id, shape, name, 'Voiture du pays · Tour du monde', color, 0.15 + 0.85 * i / 19, tw));
+// même ordre que les pays du Tour du monde
+const PAYS_NOMS = ['France', 'Italie', 'Espagne', 'Royaume-Uni', 'Allemagne', 'Norvège', 'Égypte', 'Madagascar', 'Afrique du Sud', 'Brésil', 'Argentine', 'Mexique', 'Canada', 'Japon', 'Chine', 'Inde', 'Australie', 'Nouvelle-Zélande', 'Islande', 'États-Unis'];
+PAYS.forEach(([id, shape, name, color, tw], i) => variant(id, shape, name, `Voiture ${PAYS_NOMS[i]}`, color, 0.15 + 0.85 * i / 19, tw));
 // Monoplace (voulue par Adrien, niveau 20) : la plus rapide sur route, collée au sol, mais pas faite pour le hors-piste ni le drift
 variant('fulgur', 'phenix', 'Fulgur Monoplace', 'Monoplace', 0xe10600, 1.25, { grip: 10.6, turnRate: 2.6, highSpeedTurn: 0.5, driftCharge: 0.46, driftMaxAngle: 0.5, offroadMax: 0.4, snowGrip: 0.9 });
 variant('apex', 'phenix', 'Apex Légende', 'La voiture ultime', 0xffd700, 1.15);
