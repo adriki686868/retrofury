@@ -149,7 +149,7 @@ export const AI_CAR_IDS = ['solstice', 'tempete', 'lynx'];
 export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(color != null ? { color } : {}) });
 
 // Couleurs des adversaires IA.
-export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff];
+export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0xff7b00, 0x80ffdb, 0xb5179e, 0xe0e1dd];
 // Niveaux des IA (habileté de base ; chaque IA a un petit écart en plus)
 export const AI_LEVELS = {
   debutant: { name: 'Débutant', skill: 0.97, reward: 0.7 },
@@ -157,4 +157,5 @@ export const AI_LEVELS = {
   expert: { name: 'Expert', skill: 1.12, reward: 1.25 },
   allstar: { name: 'All Star', skill: 1.28, reward: 1.5 },
 };
-export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar'];
+// 9 adversaires par défaut hors ligne (voulu par Adrien) ; en ligne, l'hôte en ajoute jusqu'à 5
+export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco'];

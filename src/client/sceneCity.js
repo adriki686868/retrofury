@@ -91,7 +91,7 @@ export function buildCity(scene, root, T, quality) {
   const instanced = (geo, mat, spots, fn, shadow = true) => {
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
     const c = new THREE.Color();
-    spots.forEach((p, i) => { fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
+    spots.forEach((p, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
     im.castShadow = shadow && quality !== 'low'; im.receiveShadow = true;
     root.add(im);
     return im;

@@ -170,7 +170,7 @@ function startRace(m, opts = {}) {
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.012 }));
+    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.006 }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   R = createRace(track, m, entrants);

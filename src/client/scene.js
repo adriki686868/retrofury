@@ -54,6 +54,20 @@ export function buildWorld(scene, T, quality) {
     await A.upgradeProps(root);
     const singles = []; root.traverse((o) => { if (o.userData.single) singles.push(o); });
     for (const o of singles) { const y = o.position.y; o.position.y = y + H.at(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
+    // Habillage de circuit : gradins au départ, piles de pneus à l'extérieur des virages serrés, panneaux le long des lignes droites
+    if (!root.parent) return;
+    const spots = { gradins: [], pneus: [], panneau: [] };
+    const clear = (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + r;
+    const at = (i, side, lat) => { const x = T.px[i] + T.rx[i] * side * lat, z = T.pz[i] + T.rz[i] * side * lat; return [x, z, Math.atan2(-T.rx[i] * side, -T.rz[i] * side)]; };
+    for (const sd of [-1, 1]) { const p = at(Math.floor(T.N * 0.985) % T.N, sd, T.limit + 16); if (clear(p[0], p[1], 12)) spots.gradins.push(p); }
+    let lastT = -99, lastB = -99;
+    for (let i = 0; i < T.N; i++) {
+      const k = T.curv[i], d = i * T.ds;
+      if (Math.abs(k) > 0.022 && d - lastT > 60) { const p = at(i, k > 0 ? 1 : -1, T.limit + 3.5); if (clear(p[0], p[1], 2.5)) { spots.pneus.push(p); lastT = d; } } // extérieur du virage
+      if (Math.abs(k) < 0.002 && d - lastB > 260) { const sd = (i >> 3) % 2 ? 1 : -1, p = at(i, sd, T.limit + 9); if (clear(p[0], p[1], 6)) { spots.panneau.push(p); lastB = d; } }
+    }
+    const H2 = { gradins: 9, pneus: 2.2, panneau: 8 };
+    for (const [k, list] of Object.entries(spots)) if (list.length) await A.placeProps(root, `assets/props/${k}.glb`, H2[k], list.map(([x, z, h]) => [x, H.at(x, z), z, h]));
   }).catch(() => {});
   w.dispose = () => {
     scene.remove(root);
@@ -187,7 +201,7 @@ function buildCoast(scene, root, T, quality) {
   const instanced = (geo, mat, spots, fn, shadow = true) => {
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
     const c = new THREE.Color();
-    spots.forEach((p, i) => { fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
+    spots.forEach((p, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
     im.castShadow = shadow && quality !== 'low'; im.receiveShadow = false;
     root.add(im);
     return im;

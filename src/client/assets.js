@@ -2,6 +2,7 @@
 // Chargé à la demande (import dynamique) pour ne rien coûter tant qu'aucun modèle externe n'est utilisé.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -66,10 +67,14 @@ async function propGeometry(url) {
     src.updateMatrixWorld(true);
     const parts = []; let mat = null;
     // attributs compressés (entiers normalisés, meshopt) remis en flottants : sinon déplacer/agrandir la géométrie l'écrase
-    const toFloat = (g) => { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (a.array instanceof Float32Array && !a.normalized) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
+    const toFloat = (g) => { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized) continue; const f = new Float32Array(a.count * a.itemSize); const get = [(i) => a.getX(i), (i) => a.getY(i), (i) => a.getZ(i), (i) => a.getW(i)]; for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = get[j](i); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
     src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mat = mat || m.material; } });
     if (!parts.length) return null;
-    const g = parts[0]; // les modèles Meshy n'ont qu'un maillage
+    // un modèle peut être découpé en plusieurs maillages (murs, toit…) : on les réunit tous
+    for (const q of parts) { if (q.index) continue; q.setIndex([...Array(q.attributes.position.count).keys()]); }
+    const keys = Object.keys(parts[0].attributes).filter((k) => parts.every((q) => q.attributes[k]));
+    for (const q of parts) for (const k of Object.keys(q.attributes)) if (!keys.includes(k)) q.deleteAttribute(k);
+    const g = parts.length > 1 ? mergeGeometries(parts) : parts[0];
     g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(new THREE.Vector3());
     g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s.y, 1 / s.y, 1 / s.y); // hauteur 1, posé à y = 0
     mat.userData.shared = true;
@@ -107,4 +112,13 @@ export async function upgradeSingle(obj, url, height) {
   const m = new THREE.Mesh(g, got.mat); m.castShadow = true; m.receiveShadow = true;
   m.position.copy(obj.position); m.rotation.y = obj.rotation.y;
   obj.parent.add(m); obj.parent.remove(obj);
+}
+/** Pose des copies d'un modèle aux points donnés [x, y, z, cap]. */
+export async function placeProps(root, url, height, pts) {
+  const got = await propGeometry(url);
+  if (!got || !root.parent) return;
+  const g = got.g.clone(); g.scale(height, height, height);
+  const im = new THREE.InstancedMesh(g, got.mat, pts.length);
+  pts.forEach(([x, y, z, h], i) => { _q.setFromEuler(_e.set(0, h, 0)); im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1))); });
+  im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im);
 }
