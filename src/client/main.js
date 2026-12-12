@@ -1012,31 +1012,101 @@ function frame() {
 }
 
 // Menus pilotables à la manette (le panneau visible reçoit le focus)
+// Croix = valider, Rond = retour, croix directionnelle / stick = se déplacer (haut/bas/gauche/droite), L1-L2 / R1-R2 = onglets
+function padFocus(el) {
+  document.querySelectorAll('.padf').forEach((e) => e.classList.remove('padf'));
+  if (!el) return;
+  el.classList.add('padf'); el.focus({ preventScroll: false });
+  el.scrollIntoView?.({ block: 'nearest' });
+}
+// Élément le plus proche dans la direction voulue (gère les grilles et les lignes de boutons)
+function spatialNext(items, from, dx, dy) {
+  const r0 = from.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  let best = null, bs = Infinity;
+  for (const el of items) {
+    if (el === from) continue;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const along = (x - cx) * dx + (y - cy) * dy, side = Math.abs((x - cx) * dy) + Math.abs((y - cy) * dx);
+    if (along <= 4) continue;
+    if (dx && side > Math.max(r0.height, r.height) * 0.8) continue; // gauche/droite : même ligne seulement
+    const sc = along + side * 2.2;
+    if (sc < bs) { bs = sc; best = el; }
+  }
+  return best;
+}
+function stepValue(el, d) {
+  if (el.tagName === 'SELECT') { const n = el.options.length; el.selectedIndex = (el.selectedIndex + d + n) % n; el.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+  if (el.tagName === 'INPUT' && el.type === 'range') {
+    const lo = +el.min || 0, hi = +(el.max || 100), st = +el.step || (hi - lo) / 20;
+    el.value = Math.min(hi, Math.max(lo, +el.value + d * Math.max(st, (hi - lo) / 20))); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  }
+  return false;
+}
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
-  if (panel.id === 'lb' && (m.prevTab || m.nextTab)) { lbStep(m.nextTab ? 1 : -1); return; }
-  if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down) nextResPage(); return; }
-  const items = [...panel.querySelectorAll('button, select, input')].filter((el) => el.offsetParent !== null && !el.disabled);
-  let i = items.indexOf(document.activeElement);
-  if ((m.up || m.down) && items.length) {
-    i = i < 0 ? 0 : (i + (m.down ? 1 : -1) + items.length) % items.length;
-    items[i].focus();
+  // Nouveau panneau avec une manette branchée : focus direct sur le premier bouton
+  if (panel !== lastPadPanel) {
+    lastPadPanel = panel;
+    if ([...(navigator.getGamepads?.() || [])].some(Boolean) && panel.id !== 'tour') setTimeout(() => { const f = [...panel.querySelectorAll('button, select, input')].find((el) => el.offsetParent !== null && !el.disabled); if (f && !panel.contains(document.activeElement)) padFocus(f); }, 30);
   }
-  if (m.ok && i >= 0) {
-    const el = items[i];
-    if (el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('change')); }
-    else if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }
-    else if (el.tagName === 'INPUT') { const lo = +el.min || 0, hi = +el.max || 1, st = (hi - lo) / 4; el.value = +el.value + st > hi + 1e-6 ? lo : +el.value + st; el.dispatchEvent(new Event('input')); }
-    else el.click();
-  } else if (m.ok && items.length) items[0].focus();
+  // Onglets (L1/L2, R1/R2)
+  if (m.prevTab || m.nextTab) {
+    const d = m.nextTab ? 1 : -1;
+    if (panel.id === 'lb') { lbStep(d); return; }
+    const tabs = [...panel.querySelectorAll('.tabs button')].filter((b) => b.offsetParent !== null);
+    if (tabs.length) { const i = Math.max(0, tabs.findIndex((b) => b.classList.contains('on'))); tabs[(i + d + tabs.length) % tabs.length].click(); return; }
+    // Carrousels (voiture, circuit) : L/R font défiler
+    const arrow = [...panel.querySelectorAll(m.nextTab ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null);
+    if (arrow) { arrow.click(); return; }
+  }
+  if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down || m.left || m.right) nextResPage(); return; }
+  // Globe du Tour du monde : stick (gauche ou droit) pour tourner, croix pour ouvrir le pays au centre
+  if (panel.id === 'tour' && globe && !tourCountry && !(onlineGlobe && !isHost())) {
+    const gx = m.sx || m.rx, gy = m.sy || m.ry;
+    if (gx || gy) globe.drag(-gx * 900 * dt, -gy * 600 * dt);
+    if (m.left || m.right) { const list = REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked'); if (list.length) { globeSel = (globeSel + (m.right ? 1 : -1) + list.length) % list.length; globe.focus(list[globeSel].country, false); } }
+    if (m.ok) {
+      const open = REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked');
+      const c = globe.pick(0, 0.05), hit = c && open.find((r) => r.country === c);
+      const code = hit ? c : (open[globeSel] || REGIONS[0]).country;
+      if (regionOf(code)) { openCountry(code); setTimeout(() => { const bs = [...$('tourPop').querySelectorAll('button')]; padFocus(bs.find((b) => !b.disabled) || bs[0]); }, 80); }
+      return;
+    }
+    if (m.back) { const b = visibleBack(); if (b) b.click(); }
+    return;
+  }
+  if (panel.id === 'tour' && tourCountry && m.back) { closeCountry(); return; }
+  const scope = panel.id === 'tour' ? $('tourPop') : panel;
+  const items = [...scope.querySelectorAll('button, select, input:not([type=hidden]), .field')].filter((el) => el.offsetParent !== null && !el.disabled && el.tabIndex !== -1);
+  let cur = items.includes(document.activeElement) ? document.activeElement : null;
+  const dirs = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+  for (const [k, dx, dy] of dirs) {
+    if (!m[k] || !items.length) continue;
+    if (!cur) { padFocus(items[0]); cur = items[0]; continue; }
+    if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
+    let nxt = spatialNext(items, cur, dx, dy);
+    if (!nxt && dx) { const arrow = [...panel.querySelectorAll(dx > 0 ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null); if (arrow) { arrow.click(); continue; } }
+    if (!nxt && dy) nxt = items[(items.indexOf(cur) + dy + items.length) % items.length];
+    if (nxt) { padFocus(nxt); cur = nxt; }
+  }
+  if (m.ok) {
+    if (!cur) { if (items.length) padFocus(items[0]); }
+    else if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('change', { bubbles: true })); }
+    else if (cur.tagName === 'SELECT' || cur.type === 'range') stepValue(cur, 1);
+    else if (cur.tagName === 'INPUT') cur.focus();
+    else cur.click();
+  }
   if (m.back) {
-    const back = panel.querySelector('[data-act=bindBack],[data-act=back],[data-act=resume],[data-act=toMenu],[data-act=toTrack]');
+    if (document.activeElement?.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'range') { document.activeElement.blur(); return; }
+    const back = visibleBack() || panel.querySelector('[data-act=bindBack],[data-act=back],[data-act=resume],[data-act=toMenu],[data-act=toTrack]');
     if (back) back.click();
+    else if (panel.id === 'pause') setState('race');
   }
 }
+let globeSel = 0, lastPadPanel = null;
 
 // Pas réseau : prédiction de ma voiture, réconciliation, interpolation des autres
 function onlineStep(inp) {
@@ -1654,3 +1724,4 @@ function renderFracas(dt) {
     md.root.visible = !(c.safe > 0) || Math.floor(time * 10) % 2 === 0; // clignote pendant l'invulnérabilité
   });
 }
+document.addEventListener('pointerdown', () => padFocus(null));

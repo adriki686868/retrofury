@@ -66,6 +66,7 @@ button,select{font:700 17px "Chakra Petch",sans-serif;color:var(--plum);backgrou
 button.primary{background:var(--cor);color:#fff}
 button:hover,button.sel{background:var(--sun);color:var(--plum)}
 button:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.padf:focus,button.padf,select.padf,input.padf{outline:3px solid var(--sun)!important;outline-offset:3px;box-shadow:0 0 18px rgba(255,200,90,.55)}
 button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,243,224,.14)}
 .row select{min-height:40px;padding:6px 10px}
@@ -413,7 +414,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <button class="backBtn" data-act="globeBack">Retour au globe</button>
   </div>
   <button class="backBtn" data-act="toOffline">Retour</button>
-  <p class="tourHint">Fais glisser pour tourner le globe · molette pour zoomer · clique sur un pays</p>
+  <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel side" id="selCar"><div class="card">
