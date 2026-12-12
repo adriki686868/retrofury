@@ -151,9 +151,9 @@ export function buildCity(scene, root, T, quality) {
       if (clearOf(x, z, -1.5)) palms.push([x, z]);
     }
     const trunk = new THREE.CylinderGeometry(0.18, 0.3, 8, 5); trunk.translate(0, 4, 0);
-    instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });
+    const tIm = instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });
     const crown = new THREE.IcosahedronGeometry(2.2, 0); crown.scale(1.4, 0.45, 1.4); crown.translate(0, 8.2, 0);
-    instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(1, 1, 1); c.setHex(0x3f9b4a); });
+    tIm.userData.prop = { url: 'assets/props/palmier.glb', height: 9.5, upright: true, also: [instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(1, 1, 1); c.setHex(0x3f9b4a); })] };
   }
 
   return { sun, seaUniforms: { uTime: { value: 0 } }, center: [cx, cz] };

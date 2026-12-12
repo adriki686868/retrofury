@@ -54,3 +54,57 @@ export function fitTo(o, { length, rotY = 0, lift = 0 }) {
 }
 /** Précharge en tâche de fond une liste de fichiers (sans bloquer le jeu). */
 export function preload(urls) { for (const u of urls) loadGLB(u); }
+
+// ---- Décor : remplace les objets instanciés procéduraux par des modèles GLB (Meshy) quand ils sont chargés ----
+// Dans les scènes, un InstancedMesh porte userData.prop = { url, height, yBase, upright, also: [autres InstancedMesh à retirer] }.
+// height : hauteur du modèle à l'échelle 1 de l'instance ; yBase : décalage vertical (unités locales) ;
+// upright : garde seulement la position, le cap et une échelle uniforme (rochers tournés dans tous les sens, etc.).
+const geoCache = new Map();
+async function propGeometry(url) {
+  if (!geoCache.has(url)) geoCache.set(url, loadGLB(url).then((src) => {
+    if (!src) return null;
+    src.updateMatrixWorld(true);
+    const parts = []; let mat = null;
+    // attributs compressés (entiers normalisés, meshopt) remis en flottants : sinon déplacer/agrandir la géométrie l'écrase
+    const toFloat = (g) => { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (a.array instanceof Float32Array && !a.normalized) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
+    src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mat = mat || m.material; } });
+    if (!parts.length) return null;
+    const g = parts[0]; // les modèles Meshy n'ont qu'un maillage
+    g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(new THREE.Vector3());
+    g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s.y, 1 / s.y, 1 / s.y); // hauteur 1, posé à y = 0
+    mat.userData.shared = true;
+    return { g, mat };
+  }));
+  return geoCache.get(url);
+}
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _k = new THREE.Matrix4();
+export async function upgradeProps(root) {
+  const todo = [];
+  root.traverse((o) => { if (o.userData.prop) todo.push(o); });
+  await Promise.all(todo.map((o) => propGeometry(o.userData.prop.url))); // tous les modèles en parallèle
+  for (const im of todo) {
+    const P = im.userData.prop, got = await propGeometry(P.url);
+    if (!got || !im.parent || !root.parent) continue; // modèle absent (ou circuit déjà quitté) : on garde le décor procédural
+    const g = got.g.clone(); g.scale(P.height, P.height, P.height); if (P.yBase) g.translate(0, P.yBase, 0);
+    const nm = new THREE.InstancedMesh(g, got.mat, im.count);
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, _m);
+      if (P.upright) { _m.decompose(_p, _q, _s); _e.setFromQuaternion(_q); const u = (_s.x + _s.y + _s.z) / 3; _q.setFromEuler(_e.set(0, _e.y + i * 1.3, 0)); _m.compose(_p, _q, _s.set(u, u, u)); }
+      nm.setMatrixAt(i, _m);
+    }
+    nm.castShadow = im.castShadow; nm.receiveShadow = true; nm.matrix.copy(im.matrix); nm.matrixAutoUpdate = im.matrixAutoUpdate;
+    nm.position.copy(im.position); nm.rotation.copy(im.rotation); nm.scale.copy(im.scale);
+    nm.computeBoundingSphere();
+    im.parent.add(nm);
+    for (const x of [im, ...(P.also || [])]) { x.parent?.remove(x); x.geometry.dispose(); }
+  }
+}
+/** Remplace un objet unique (ex. le phare) par un modèle, à la hauteur voulue. */
+export async function upgradeSingle(obj, url, height) {
+  const got = await propGeometry(url);
+  if (!got || !obj.parent) return;
+  const g = got.g.clone(); g.scale(height, height, height);
+  const m = new THREE.Mesh(g, got.mat); m.castShadow = true; m.receiveShadow = true;
+  m.position.copy(obj.position); m.rotation.y = obj.rotation.y;
+  obj.parent.add(m); obj.parent.remove(obj);
+}

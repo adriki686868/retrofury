@@ -74,11 +74,12 @@ export function buildSnow(scene, root, T, quality) {
     // couleur par sommet : vert sombre, pointes blanches (neige sur les branches)
     const col = []; for (let i = 0; i < pos.length; i += 3) { const top = (pos[i + 1] % 3.2) > 2.2 || pos[i + 1] > 11; col.push(...(top ? [0.95, 0.97, 1] : [0.16, 0.36, 0.3])); }
     tree.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); tree.computeVertexNormals();
-    instanced(tree, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), pines, (o, [x, z], i, c) => {
+    const tIm = instanced(tree, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), pines, (o, [x, z], i, c) => {
       const s = 0.7 + ((i * 37) % 10) / 14; o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(s, s, s); c.setHex(0xffffff);
     });
     const trunk = new THREE.CylinderGeometry(0.3, 0.4, 2.4, 5); trunk.translate(0, 1.2, 0);
-    instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x5a3c2c }), pines, (o, [x, z], i, c) => { const s = 0.7 + ((i * 37) % 10) / 14; o.position.set(x, 0, z); o.rotation.set(0, 0, 0); o.scale.set(s, s, s); c.setHex(0x5a3c2c); }, false);
+    tIm.userData.prop = { url: 'assets/props/sapin.glb', height: 12.5, also: [] };
+    tIm.userData.prop.also.push(instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x5a3c2c }), pines, (o, [x, z], i, c) => { const s = 0.7 + ((i * 37) % 10) / 14; o.position.set(x, 0, z); o.rotation.set(0, 0, 0); o.scale.set(s, s, s); c.setHex(0x5a3c2c); }, false));
   }
   // Congères et rochers enneigés au bord de la route
   {
@@ -115,9 +116,9 @@ export function buildSnow(scene, root, T, quality) {
       if (!onIce(x, z)) chalets.push([x, z, T.heading[i]]);
     }
     const body = new THREE.BoxGeometry(7, 4, 6); body.translate(0, 2, 0);
-    instanced(body, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex([0x9a5a3c, 0xb06a44, 0x7a4a34][i % 3]); });
+    const bIm = instanced(body, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex([0x9a5a3c, 0xb06a44, 0x7a4a34][i % 3]); });
     const roof = new THREE.ConeGeometry(6.2, 3.2, 4); roof.rotateY(Math.PI / 4); roof.scale(1.1, 1, 1); roof.translate(0, 5.6, 0);
-    instanced(roof, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex(0xffffff); });
+    bIm.userData.prop = { url: 'assets/props/chalet.glb', height: 8.5, also: [instanced(roof, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex(0xffffff); })] };
   }
 
   // Neige qui tombe : un seul nuage de points qui suit la caméra (le mouvement est fait dans le shader)

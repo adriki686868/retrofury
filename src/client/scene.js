@@ -49,12 +49,18 @@ export function buildWorld(scene, T, quality) {
   w.root = root;
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
+  // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
+  import('./assets.js').then(async (A) => {
+    await A.upgradeProps(root);
+    const singles = []; root.traverse((o) => { if (o.userData.single) singles.push(o); });
+    for (const o of singles) { const y = o.position.y; o.position.y = y + H.at(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
+  }).catch(() => {});
   w.dispose = () => {
     scene.remove(root);
     root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const m of ms) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
+      for (const m of ms) { if (m.userData.shared) continue; if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
     });
     if (w.sun && w.sun.shadow && w.sun.shadow.map) w.sun.shadow.map.dispose();
   };
@@ -201,15 +207,17 @@ function buildCoast(scene, root, T, quality) {
     const tmat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     const fmat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
     const place = (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, (i * 2.4) % 6.28, 0); o.scale.setScalar(0.8 + ((i * 37) % 10) / 22); };
-    instanced(trunk, tmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x9a6a45); });
-    instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); });
+    const tIm = instanced(trunk, tmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x9a6a45); });
+    tIm.userData.prop = { url: 'assets/props/palmier.glb', height: 8.5, also: [] };
+    tIm.userData.prop.also.push(instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); }));
   }
   // Buissons et arbres ronds à l'intérieur
   const bushes = scatter(Math.round((dense ? 260 : 110) * W * W * 0.75), 5, 30);
+  // modèle : cactus dans les déserts, arbre ailleurs
   instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
     c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
-  });
+  }).userData.prop = T.def.soil === 'sand' || T.def.soil === 'red' ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true };
   // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
   if (dense) {
     const tufts = [];
@@ -239,7 +247,7 @@ function buildCoast(scene, root, T, quality) {
   instanced(new THREE.DodecahedronGeometry(2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z], i, c) => {
     const s = 0.6 + ((i * 17) % 10) / 6; o.position.set(x, -0.4, z); o.scale.set(s * 1.3, s, s); o.rotation.set(i, i * 1.7, i * 0.3);
     c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
-  });
+  }).userData.prop = { url: 'assets/props/rocher.glb', height: 2.6, upright: true };
   // Collines au centre de l'île
   const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80).filter(([x, z]) => { for (let i = 0; i < T.N; i += 3) if (Math.hypot(T.px[i] - x, T.pz[i] - z) < 62 + T.limit) return false; return true; }); // base des collines (rayon ≤ 58 m) jamais sur la route
   instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
@@ -252,7 +260,7 @@ function buildCoast(scene, root, T, quality) {
   instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
     o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z); o.scale.setScalar(0.85 + (i % 4) * 0.12);
     c.setHex([0xfff3e0, 0xffd6a5, 0xa0e7e5, 0xffadad, 0xfdffb6][i % 5]);
-  });
+  }).userData.prop = { url: 'assets/props/maison.glb', height: 7.5 };
   // Îlots au large (silhouettes)
   const isles = [];
   // jamais sur la route : la base d'un îlot peut faire ~150 m de rayon (grands circuits comme l'Autobahn)
@@ -279,7 +287,7 @@ function buildCoast(scene, root, T, quality) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.4, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }));
     lamp.position.y = 21.2; g.add(lamp);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.2, 8), new THREE.MeshLambertMaterial({ color: 0x2a1433 })); cap.position.y = 23.5; g.add(cap);
-    g.position.set(x, -0.5, z);
+    g.position.set(x, -0.5, z); g.userData.single = { url: 'assets/props/phare.glb', height: 25 };
     root.add(g);
   }
 
