@@ -64,7 +64,7 @@ export class Accounts {
         if (mu && !(mu.saves || []).includes(id)) { mu.saves = [...(mu.saves || []), id]; await this.store.put('user:' + uid, mu); }
       }
     }
-    for (const [ev, n] of Object.entries(tour || {})) if (Number.isInteger(n) && n >= 0 && n <= 3 && /^[a-z]+\.[0-3]$/.test(ev)) sv.tour[ev] = Math.max(sv.tour[ev] || 0, n);
+    for (const [ev, n] of Object.entries(tour || {})) if (Number.isInteger(n) && n >= 0 && n <= 3 && /^[a-z]+\.[0-4]$/.test(ev)) sv.tour[ev] = Math.max(sv.tour[ev] || 0, n);
     sv.played = Date.now();
     await this.store.put('save:' + id, sv);
     return sv;

@@ -1,4 +1,5 @@
 import { WORLD_TRACKS } from './worldTracks.js';
+import { EXTRA_TRACKS } from './extraTracks.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
 // à pas constant. Toutes les requêtes (position sur la piste, bord, progression) passent ici.
@@ -175,7 +176,11 @@ for (const id of Object.keys(TRACKS)) {
 }
 // Circuits du Tour du monde générés (tools/gentracks.mjs), réservés au Tour
 Object.assign(TRACKS, WORLD_TRACKS);
+// Circuits longs du Tour (1 par pays) et circuits propres à chaque mode (tools/genextra.mjs)
+Object.assign(TRACKS, EXTRA_TRACKS);
 export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly);
+/** Circuits jouables dans un mode : ceux du mode + les circuits classiques communs à tous les modes. */
+export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;

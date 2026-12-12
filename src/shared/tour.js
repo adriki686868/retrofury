@@ -1,4 +1,5 @@
 import { WORLD_REF, WORLD_MAPS } from './worldTracks.js';
+import { EXTRA_REF, LONG_MAPS } from './extraTracks.js';
 // Tour du monde : régions, épreuves par mode, étoiles, et voitures exclusives gagnées par mode.
 // Meilleur résultat de chaque épreuve, tous niveaux confondus (déblocages « quel que soit le niveau »).
 export const bestTour = (p) => {
@@ -12,7 +13,7 @@ export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la
 export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
-export const REF = { autobahn: 67.4, autobahn_inv: 67.5, corniche: 65.1, corniche_inv: 64.4, neon: 64.5, neon_inv: 63.7, givre: 70.1, givre_inv: 68.7, cristal: 66.2, cristal_inv: 65.4, oktoberfest: 52.3, oktoberfest_inv: 52.7, pyramides: 46.3, pyramides_inv: 46.0, carnaval: 53.9, carnaval_inv: 53.2, fjord: 83.6, fjord_inv: 82.8, ...WORLD_REF };
+export const REF = { autobahn: 67.4, autobahn_inv: 67.5, corniche: 65.1, corniche_inv: 64.4, neon: 64.5, neon_inv: 63.7, givre: 70.1, givre_inv: 68.7, cristal: 66.2, cristal_inv: 65.4, oktoberfest: 52.3, oktoberfest_inv: 52.7, pyramides: 46.3, pyramides_inv: 46.0, carnaval: 53.9, carnaval_inv: 53.2, fjord: 83.6, fjord_inv: 82.8, ...WORLD_REF, ...EXTRA_REF };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;
@@ -47,6 +48,7 @@ export const COUNTRY_LIST = [
 export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) => {
   // Chaque circuit a son tracé propre (WORLD_MAPS : générés, de plus en plus techniques au fil du Tour)
   const maps = list.map(([name, track]) => ({ name, track: WORLD_MAPS[name] || track, temp: !REAL_MAPS.has(name) && !WORLD_MAPS[name] }));
+  if (LONG_MAPS[i]) maps.push({ name: LONG_MAPS[i][0], track: LONG_MAPS[i][1], long: true }); // 5e circuit : le grand circuit long du pays
   const laps = i < 6 ? 2 : 3;
   return {
     id, country, countryName, name: countryName, maps,
@@ -56,7 +58,8 @@ export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) =>
       { mode: 'race', track: maps[0].track, name: maps[0].name, laps },
       { ...tt(maps[1].track), name: maps[1].name },
       { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: Math.min(6, 4 + Math.floor(i / 5)) },
-      { mode: 'champ', tracks: maps.map((m) => m.track), names: maps.map((m) => m.name), laps: 2 },
+      { mode: 'champ', tracks: maps.slice(0, 4).map((m) => m.track), names: maps.slice(0, 4).map((m) => m.name), laps: 2 },
+      ...(maps[4] ? [{ mode: 'race', track: maps[4].track, name: maps[4].name, laps: 2, long: true }] : []),
     ],
   };
 });
@@ -68,6 +71,7 @@ export const EVENTS = Object.fromEntries(REGIONS.flatMap((r) => r.events.map((e)
 export const TOUR_CARS = { race: { car: 'mistral', stars: 6 }, elim: { car: 'kodiak', stars: 6 }, tt: { car: 'phenix', stars: 6 }, champ: { car: 'comete', stars: 6 } };
 
 export const starsOf = (tour, id) => (tour && tour[id]) || 0;
+export const TOUR_MAX = REGIONS.reduce((s, r) => s + r.events.length * 3, 0);
 export const totalStars = (tour) => Object.values(tour || {}).reduce((s, v) => s + v, 0);
 export const modeStars = (tour, mode) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id]?.mode === mode ? v : 0), 0);
 export const regionOpen = (tour, r) => totalStars(tour) >= r.need;

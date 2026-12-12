@@ -2,7 +2,7 @@
 // de 60 Hz et le rendu interpole entre deux pas : fluide à 60, 120 ou 144 Hz.
 import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
-import { TRACKS, TRACK_IDS, buildTrack, queryTrack } from '../shared/track.js';
+import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput, collidePair } from '../shared/physics.js';
 import { NetClient, applyState } from './net.js';
@@ -24,7 +24,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shar
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
-import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS } from '../shared/tour.js';
+import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -208,7 +208,7 @@ function setState(s) {
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
-  if (s === 'selTrack') { tourEv = null; loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
+  if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
   if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
@@ -334,8 +334,8 @@ document.addEventListener('click', (e) => {
   if (a === 'lbTab') { lbTab = b.dataset.t; drawLeaderboard(); }
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
-    else if (pendingMode === 'champ') startChamp({ tracks: TRACK_IDS.filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0 });
-    else if (pendingMode === 'endur') { const pool = TRACK_IDS.filter((id) => prof.unlocked('track', id)); startChamp({ tracks: champTracks(pool[Math.floor(Math.random() * pool.length)], pool, endurN), laps: 2, ai: 0, endur: true }); }
+    else if (pendingMode === 'champ') startChamp({ tracks: tracksFor('champ').filter((id) => prof.unlocked('track', id)), laps: 2, ai: 0 });
+    else if (pendingMode === 'endur') { const pool = tracksFor('endur').filter((id) => prof.unlocked('track', id)); startChamp({ tracks: champTracks(pool[Math.floor(Math.random() * pool.length)], pool, endurN), laps: 2, ai: 0, endur: true }); }
     else if (prof.unlocked('track', settings.track)) startRace(pendingMode);
   }
   if (a === 'buyTrack' || a === 'buyCar') {
@@ -343,7 +343,7 @@ document.addEventListener('click', (e) => {
     if (prof.buy(kind, id)) { audio.sfx('best'); renderGarage(); renderProfile(); }
   }
   if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
-  if (a === 'trkPrev' || a === 'trkNext') { settings.track = TRACK_IDS[(TRACK_IDS.indexOf(settings.track) + (a === 'trkNext' ? 1 : TRACK_IDS.length - 1)) % TRACK_IDS.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
+  if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
@@ -352,7 +352,7 @@ document.addEventListener('click', (e) => {
   if (a === 'lNext') lobbyGo(1);
   if (a === 'lPrev') lobbyGo(-1);
   if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); }
-  if (a === 'lTrk' && net) { const id = b.dataset.id === 'random' ? TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); }
+  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); }
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -367,7 +367,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
-  if (a === 'trkRandom') { const ids = TRACK_IDS.filter((id) => prof.unlocked('track', id)); settings.track = ids[Math.floor(Math.random() * ids.length)]; saveSettings(); loadTrack(settings.track); setState('selCar'); }
+  if (a === 'trkRandom') { const ids = tracksFor(pendingMode).filter((id) => prof.unlocked('track', id)); settings.track = ids[Math.floor(Math.random() * ids.length)]; saveSettings(); loadTrack(settings.track); setState('selCar'); }
   if (a === 'mpCreate' || a === 'mpJoin') goOnline(a === 'mpJoin' ? $('mpCode').value.trim().toUpperCase() : '');
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
@@ -469,7 +469,7 @@ async function renderSaves() {
   $('saveList').innerHTML = '<p class="sub">Chargement…</p>';
   const r = await Acc.api('GET', '/api/saves');
   if (r.err) { $('saveList').innerHTML = ''; $('saveErr').textContent = r.err; return; }
-  $('saveList').innerHTML = r.saves.length ? r.saves.map((sv) => `<button data-act="savePlay" data-id="${sv.id}"><b>${escapeHtml(sv.name)}</b> · ★ ${totalStars(sv.tour)} / ${REGIONS.length * 12}<small>${sv.members.map((m) => escapeHtml(m.name)).join(', ')}${sv.started ? '' : ' (pas encore commencée)'}</small></button>`).join('')
+  $('saveList').innerHTML = r.saves.length ? r.saves.map((sv) => `<button data-act="savePlay" data-id="${sv.id}"><b>${escapeHtml(sv.name)}</b> · ★ ${totalStars(sv.tour)} / ${TOUR_MAX}<small>${sv.members.map((m) => escapeHtml(m.name)).join(', ')}${sv.started ? '' : ' (pas encore commencée)'}</small></button>`).join('')
     : '<p class="sub">Aucune sauvegarde pour l’instant. Crée la première ci-dessous.</p>';
 }
 $('saveForm').addEventListener('submit', async (e) => {
@@ -484,7 +484,7 @@ function renderTour() {
   if (!globe && createGlobe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
   if (globe) globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
   if (globe) globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
-  $('tourSum').textContent = `${onlineGlobe ? '' : (LEVEL_NAMES[settings.aiLevel || 'intermediaire'] + ' · ')}★ ${totalStars(T)} étoiles sur ${REGIONS.length * 12}`;
+  $('tourSum').textContent = `${onlineGlobe ? '' : (LEVEL_NAMES[settings.aiLevel || 'intermediaire'] + ' · ')}★ ${totalStars(T)} étoiles sur ${TOUR_MAX}`;
   $('tourLabels').innerHTML = REGIONS.map((r) => {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
     // Pays verrouillés : simple cadenas (nom au survol) pour ne pas surcharger l'Europe.
@@ -506,7 +506,7 @@ function renderTourPop() {
     const where = e.track ? e.name || TRACKS[e.track].name : `${e.tracks.length} courses`;
     const temp = e.track && r.maps && r.maps.find((m) => m.track === e.track && m.name === e.name)?.temp;
     const extra = e.mode === 'tt' ? `Or : ${fmt(e.targets[2])}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
-    return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}${temp ? ' · tracé provisoire' : ''}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
+    return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${e.long ? 'Course longue' : MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}${temp ? ' · tracé provisoire' : ''}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
   }).join('');
 }
 function openCountry(code) {
@@ -587,7 +587,7 @@ function renderGarage() {
   const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas' };
   $('stMode').textContent = MODES[pendingMode] || '';
   $('scSum').textContent = tourEv ? `Tour du monde · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? tourEv.name || TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
-    : pendingMode === 'endur' ? `Endurance · ${endurN || 'tous les'} ${endurN ? 'courses' : 'circuits'}` : pendingMode === 'champ' ? `Championnat · ${TRACK_IDS.filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
+    : pendingMode === 'endur' ? `Endurance · ${endurN || 'tous les'} ${endurN ? 'courses' : 'circuits'}` : pendingMode === 'champ' ? `Championnat · ${tracksFor('champ').filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
   drawTrackPreview();
   if (previewOn) setPreviewCar();
   $('diffRow').style.display = 'none'; // le niveau se choisit dans la pop-up du mode
@@ -780,13 +780,13 @@ function renderLobby() {
   $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
   // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
   const SV = lobby.save;
-  $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${REGIONS.length * 12}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
+  $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${TOUR_MAX}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
     + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button></div>' : '<p class="sub">Le chef choisit l’épreuve sur le globe.</p>') : '';
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
   if (SV) { $('lStart').style.display = 'none'; for (const b of $('lobby').querySelectorAll('[data-act=lNext]')) b.style.display = 'none'; for (const b of $('lobby').querySelectorAll('.lstep[data-s="0"] [data-act=lToCar]')) b.style.display = ''; }
   // Circuits : grille de boutons (étape 3)
-  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + TRACK_IDS.map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === lobby.settings.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(lobby.settings.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === lobby.settings.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
   showLobbyStep();
 }
 // Salon en étapes : 0 salon et invitations, 1 mode et réglages (chef), 2 circuit (chef), 3 voiture avec aperçu
@@ -1389,7 +1389,7 @@ function resultButtons({ last = true } = {}) {
   if (champ && !last) B.push({ act: 'nextRace', label: `Course suivante (${champ.idx + 2} sur ${champ.tracks.length})` });
   else if (tourEv) { const nx = nextTourEvent(tourEv); if (nx) B.push({ act: 'nextEv', id: nx.id, label: `Épreuve suivante : ${MODE_NAMES[nx.mode]}` }); }
   else if (!champ && mode !== 'online') {
-    const ids = TRACK_IDS.filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
+    const ids = tracksFor(mode).filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
     if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
   }
   if (!(champ && !last)) B.push({ act: 'restart', label: champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
@@ -1657,7 +1657,7 @@ function renderStats() {
   const NAMES = { race: 'Course', elim: 'Élimination', champ: 'Championnat', online: 'En ligne' };
   $('stBody').innerHTML = `<h3>Progression</h3><div class="stgrid">
       ${box(`Niv. ${lv.level}`, `${p.xp} XP · encore ${lv.toNext} XP`)}${box(p.credits, 'crédits')}
-      ${box(`${totalStars(p.tour)} / ${REGIONS.length * 12}`, 'étoiles du Tour du monde')}${box(`${cars} / ${Object.keys(CARS).length}`, 'voitures')}
+      ${box(`${totalStars(p.tour)} / ${TOUR_MAX}`, 'étoiles du Tour du monde')}${box(`${cars} / ${Object.keys(CARS).length}`, 'voitures')}
       ${box(`${tracks} / ${TRACK_IDS.length}`, 'circuits')}${box(races, 'courses terminées')}</div>
     <h3>Résultats</h3><div class="stgrid">${box(pct(sum('wins'), races), `de 1res places (${sum('wins')})`)}${box(pct(sum('podiums'), races), `de podiums (${sum('podiums')})`)}</div>
     <table class="lbt" style="margin-top:12px"><tr><td class="lbl">Mode</td><td class="lbl num">Courses</td><td class="lbl num">1re place</td><td class="lbl num">Podium</td></tr>

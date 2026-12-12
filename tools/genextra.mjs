@@ -1,0 +1,150 @@
+// Génère les circuits supplémentaires :
+//  - 1 circuit LONG par pays du Tour du monde (5e circuit du pays) ;
+//  - 4 à 5 circuits propres à chaque mode hors Tour (simples, techniques, longs, courts, mixtes).
+// Tracés originaux en polygone « étoilé » (jamais croisé), virages arrondis à rayons variés, chicanes
+// dans les longues lignes droites. Chaque tracé est vérifié (rayon mini, pas de chevauchement, IA qui finit
+// sans sortir) puis écrit dans src/shared/extraTracks.js.
+import { writeFileSync } from 'node:fs';
+import { buildTrack, roundedPoly } from '../src/shared/track.js';
+import { CARS, AI_NAMES } from '../src/shared/cars.js';
+import { createRace, stepRace } from '../src/shared/race.js';
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const perim = (P) => P.reduce((a, p, i) => a + Math.hypot(P[(i + 1) % P.length][0] - p[0], P[(i + 1) % P.length][1] - p[1]), 0);
+const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+function rng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const hash = (str) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+// Profils de tracé : nombre de sommets, creusement (épingles), longueur visée, rayons, chicane
+const KINDS = {
+  simple: { n: [6, 7], pull: 0.12, deep: 0, len: 2700, rad: [70, 120], chicane: 0, aspect: 1.5 },
+  court: { n: [5, 6], pull: 0.15, deep: 1, len: 1700, rad: [35, 60], chicane: 0, aspect: 1.3 },
+  mixte: { n: [8, 10], pull: 0.25, deep: 1, len: 3400, rad: [30, 90], chicane: 1, aspect: 1.7 },
+  technique: { n: [14, 16], pull: 0.3, deep: 4, len: 4800, rad: [20, 70], chicane: 1, aspect: 2.2 },
+  long: { n: [10, 12], pull: 0.22, deep: 2, len: 5800, rad: [35, 110], chicane: 1, aspect: 2.0 },
+};
+
+function shape(kind, r) {
+  const K = KINDS[kind], n = K.n[0] + Math.floor(r() * (K.n[1] - K.n[0] + 1));
+  // angles un peu irréguliers, rayon d'une ellipse allongée, quelques sommets tirés vers le centre (épingles)
+  const ang = [...Array(n)].map((_, i) => (i + 0.5 + (r() - 0.5) * 0.5) / n * Math.PI * 2).sort((a, b) => a - b);
+  const deepIdx = new Set(); while (deepIdx.size < K.deep) deepIdx.add(1 + Math.floor(r() * (n - 2)));
+  const P = ang.map((a, i) => {
+    let k = 1 + (r() - 0.5) * 2 * K.pull;
+    if (deepIdx.has(i)) k *= 0.38 + r() * 0.15;
+    return [Math.cos(a) * K.aspect * 50 * k, Math.sin(a) * 50 * k];
+  });
+  const radii = P.map((_, i) => (deepIdx.has(i) ? K.rad[0] : lerp(K.rad[0], K.rad[1], r())));
+  return { P, radii };
+}
+// Chicane : petit décrochement latéral au milieu de la plus longue ligne droite
+function addChicane(P, radii, off) {
+  let best = 0, bi = 0;
+  for (let i = 0; i < P.length; i++) { const b = P[(i + 1) % P.length], L = Math.hypot(b[0] - P[i][0], b[1] - P[i][1]); if (L > best) { best = L; bi = i; } }
+  if (best < perim(P) * 0.14) return;
+  const a = P[bi], b = P[(bi + 1) % P.length], ux = (b[0] - a[0]) / best, uz = (b[1] - a[1]) / best, nx = -uz, nz = ux;
+  const at = (t, o) => [a[0] + ux * best * t + nx * o, a[1] + uz * best * t + nz * o];
+  const pts = [at(0.47, 0), at(0.5, off), at(0.53, 0)];
+  P.splice(bi + 1, 0, ...pts); radii.splice(bi + 1, 0, 26, 30, 26);
+}
+// (défini plus haut pour addChicane)
+const perim0 = (P) => P.reduce((a, p, i) => a + Math.hypot(P[(i + 1) % P.length][0] - p[0], P[(i + 1) % P.length][1] - p[1]), 0);
+
+function makeDef(spec, tryN) {
+  const { name, kind, style, region, tourOnly, modes, d = 0.5 } = spec;
+  const r = rng(hash(name) + tryN * 977);
+  const city = style === 'city', snowy = style === 'snow' || style === 'ice';
+  const def = {
+    id: (tourOnly ? 'l_' : 'm_') + slug(name), name, region, laps: kind === 'long' ? 2 : kind === 'court' ? 4 : 3,
+    relief: +(kind === 'technique' ? 0.6 : kind === 'long' ? 0.5 : 0.3).toFixed(2),
+    width: Math.round(city ? lerp(19, 17, d) : lerp(22, 18, d)),
+    grassWidth: city ? 2.5 : snowy ? 9 : Math.round(lerp(13, 9, d)),
+    edge: city ? 'wall' : snowy ? 'snow' : 'grass',
+    theme: city ? 'city' : snowy ? 'snow' : 'coast',
+    pickups: [[0.1, -4], [0.1, 4], [0.33, 0], [0.55, -4], [0.55, 4], [0.8, 0]],
+  };
+  if (tourOnly) { def.tourOnly = true; def.world = true; } else def.modes = modes;
+  if (snowy) def.surface = 'snow';
+  if (def.theme === 'coast') def.seaSide = r() < 0.5 ? -1 : 1;
+  const { P, radii } = shape(kind, r);
+  if (KINDS[kind].chicane) addChicane(P, radii, (def.width * 1.1) / (KINDS[kind].len / perim(P)));
+  const rk = 1 + 0.25 * (tryN & 3);
+  let k = KINDS[kind].len / perim(P);
+  const build = () => roundedPoly(P.map(([x, y]) => [x * k, y * k]), radii.map((v) => v * rk));
+  for (let it = 0; it < 3; it++) k *= KINDS[kind].len / buildTrack({ ...def, points: build(), scale: 1 }).length;
+  def.points = build().map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+  def.scale = 1;
+  return def;
+}
+function geomOk(def) {
+  const T = buildTrack(def);
+  let maxC = 0; for (let i = 0; i < T.N; i++) maxC = Math.max(maxC, Math.abs(T.curv[i]));
+  const minR = 1 / maxC;
+  if (minR < (def.edge === 'wall' ? 15 : 16)) return { ok: false, why: 'rayon ' + minR.toFixed(1) };
+  const clear = def.width + 2 * def.grassWidth + 8, gap = Math.ceil(80 / T.ds);
+  for (let i = 0; i < T.N; i += 3) for (let j = i + gap; j < T.N - (gap - i > 0 ? gap - i : 0); j += 3) {
+    if ((T.px[i] - T.px[j]) ** 2 + (T.pz[i] - T.pz[j]) ** 2 < clear * clear) return { ok: false, why: 'chevauchement' };
+  }
+  return { ok: true, T, minR };
+}
+function simOk(def) {
+  const T = buildTrack(def);
+  const ent = AI_NAMES.slice(0, 4).map((n, i) => ({ id: 'ai' + i, name: n, cfg: CARS[['solstice', 'tempete', 'lynx'][i % 3]], ai: true, skill: 0.95 }));
+  const R = createRace(T, 'race', ent); R.laps = 2;
+  let off = 0, walls = 0;
+  for (let f = 0; f < 60 * 420 && !R.cars.every((c) => c.finished); f++) {
+    stepRace(R, new Map());
+    for (const c of R.cars) { if (c.offroad) off++; if (c.hit > 0.29) walls++; }
+    R.events.length = 0;
+  }
+  const done = R.cars.every((c) => c.finished);
+  const best = Math.min(...R.cars.map((c) => c.lapTimes[1] ?? 999));
+  return { ok: done && off < 40 && walls < 10, off, walls, best, len: T.length };
+}
+
+// --- Circuits longs du Tour : un par pays (style selon le pays) ---
+const LONG = [
+  ['Grand Circuit de Provence', 'coast'], ['Anneau des Apennins', 'coast'], ['Ruta de la Meseta', 'coast'], ['Grand Prix des Landes Écossaises', 'coast'],
+  ['Ring des Forêts', 'coast'], ['Route du Cap Nord', 'snow'], ['Traversée du Désert', 'coast'], ['Grand Raid de l’Île Rouge', 'coast'],
+  ['Boucle du Karoo', 'coast'], ['Circuit de l’Amazonie', 'coast'], ['Route des Andes', 'snow'], ['Carrera del Sol', 'coast'],
+  ['Transcanadienne', 'snow'], ['Grand Ring de Honshū', 'coast'], ['Route de la Soie', 'coast'], ['Grand Trunk Road', 'coast'],
+  ['Nullarbor Infini', 'coast'], ['Alpes du Sud', 'snow'], ['Route Circulaire', 'snow'], ['Grand Prix d’Amérique', 'coast'],
+];
+const COUNTRY = ['France', 'Italie', 'Espagne', 'Royaume-Uni', 'Allemagne', 'Norvège', 'Égypte', 'Madagascar', 'Afrique du Sud', 'Brésil', 'Argentine', 'Mexique', 'Canada', 'Japon', 'Chine', 'Inde', 'Australie', 'Nouvelle-Zélande', 'Islande', 'États-Unis'];
+// --- Circuits par mode (hors Tour) ---
+const MODE_SPECS = {
+  race: [['Baie des Mouettes', 'simple', 'coast'], ['Corso Néon', 'mixte', 'city'], ['Circuit du Grand Phare', 'technique', 'coast'], ['Route des Sommets', 'long', 'snow'], ['Petit Port', 'court', 'coast']],
+  elim: [['Arène Rouge', 'court', 'city'], ['Dédale des Docks', 'technique', 'city'], ['Plateau Venteux', 'mixte', 'coast'], ['Lac Gelé du Nord', 'simple', 'snow']],
+  tt: [['Ligne Droite d’Or', 'simple', 'coast'], ['Épingles du Col', 'technique', 'snow'], ['Chrono Express', 'court', 'city'], ['Grand Anneau', 'long', 'coast'], ['Lacets de Corail', 'mixte', 'coast']],
+  champ: [['Circuit des Pins', 'simple', 'coast'], ['Autodrome de la Rade', 'technique', 'coast'], ['Ville Haute', 'mixte', 'city'], ['Grand Prix des Neiges', 'long', 'snow']],
+  endur: [['Marathon des Dunes', 'long', 'coast'], ['Boucle des Cols', 'long', 'snow'], ['Anneau de Vitesse', 'simple', 'coast'], ['Grande Ceinture', 'mixte', 'city']],
+  fracas: [['Boulevard du Chaos', 'mixte', 'city'], ['Autoroute Rouge', 'long', 'coast'], ['Carrefours Fous', 'court', 'city'], ['Rocade des Glaces', 'simple', 'snow']],
+};
+const SPECS = [
+  ...LONG.map(([name, style], i) => ({ name, kind: 'long', style, region: COUNTRY[i], tourOnly: true, d: Math.min(1, i / 19), ci: i })),
+  ...Object.entries(MODE_SPECS).flatMap(([mode, list]) => list.map(([name, kind, style]) => ({ name, kind, style, region: { simple: 'Simple', court: 'Court', mixte: 'Mixte', technique: 'Technique', long: 'Long' }[kind], modes: [mode], d: 0.4 }))),
+];
+
+const out = {}, ref = {}, longMaps = [], modeTracks = {};
+for (const spec of SPECS) {
+  let res = null, why = '';
+  for (let tryN = 0; tryN < 40 && !res; tryN++) {
+    const def = makeDef(spec, tryN), g = geomOk(def);
+    if (!g.ok) { why = g.why; continue; }
+    if (spec.style === 'ice') def.ice = [[Math.round(g.T.px[Math.floor(g.T.N * 0.4)]), Math.round(g.T.pz[Math.floor(g.T.N * 0.4)]), 80]];
+    const s = simOk(def);
+    if (!s.ok) { why = `sim hors ${s.off} murs ${s.walls}`; continue; }
+    res = { def, s, g, tryN };
+  }
+  if (!res) { console.log('ÉCHEC', spec.name, why); continue; }
+  out[res.def.id] = res.def; ref[res.def.id] = +res.s.best.toFixed(1);
+  if (spec.tourOnly) longMaps[spec.ci] = [spec.name, res.def.id];
+  else for (const m of spec.modes) (modeTracks[m] || (modeTracks[m] = [])).push(res.def.id);
+  console.log((spec.modes?.[0] || 'tour').padEnd(6), spec.name.padEnd(34), spec.kind.padEnd(9), 'L', res.s.len.toFixed(0), 'Rmin', res.g.minR.toFixed(1), 'tour', res.s.best.toFixed(1), 'hors', res.s.off, 'murs', res.s.walls, 'essai', res.tryN);
+}
+writeFileSync(new URL('../src/shared/extraTracks.js', import.meta.url),
+  '// Généré par tools/genextra.mjs : circuits longs du Tour (1 par pays) et circuits propres à chaque mode.\n' +
+  'export const EXTRA_TRACKS = ' + JSON.stringify(out) + ';\n' +
+  'export const EXTRA_REF = ' + JSON.stringify(ref) + ';\n' +
+  'export const LONG_MAPS = ' + JSON.stringify(longMaps) + ';\n' +
+  'export const MODE_TRACKS = ' + JSON.stringify(modeTracks) + ';\n');

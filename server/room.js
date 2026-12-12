@@ -2,7 +2,7 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // Un salon de jeu. Indépendant du transport : le même code sert au serveur Node de dev
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
-import { TRACKS, TRACK_IDS, buildTrack } from '../src/shared/track.js';
+import { TRACKS, TRACK_IDS, tracksFor, buildTrack } from '../src/shared/track.js';
 import { CHAMP_POINTS, champTracks, EVENTS, REGIONS, eventStars, regionOpen } from '../src/shared/tour.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
@@ -147,7 +147,7 @@ export class Room {
     const multi = M === 'champ' || M === 'endur';
     if (multi && !this.champ) {
       const n = S.mode === 'endur' ? S.races : Math.max(2, Math.min(8, S.races || 4));
-      this.champ = { tracks: champTracks(S.track, TRACK_IDS, n), idx: 0, pts: {}, names: {}, endur: S.mode === 'endur' };
+      this.champ = { tracks: champTracks(tracksFor(S.mode).includes(S.track) ? S.track : tracksFor(S.mode)[0], tracksFor(S.mode), n), idx: 0, pts: {}, names: {}, endur: S.mode === 'endur' };
     }
     const trackId = this.champ ? this.champ.tracks[this.champ.idx] : ev ? ev.track : S.track;
     const T = getTrack(trackId);
