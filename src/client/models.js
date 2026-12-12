@@ -11,7 +11,7 @@ export const CAR_MODELS = {
   kodiak: meshy('kodiak', { rims: false, bakedWheels: true }), phenix: meshy('phenix'), comete: meshy('comete'),
   // voitures à carrosserie propre (choisies par Adrien, copies fidèles, 12/12)
   vortex: meshy('vortex'), belier: meshy('belier', { rims: false, bakedWheels: true }), laurier: meshy('laurier'), podium: meshy('podium'), globetrotter: meshy('globetrotter'),
-  escale: meshy('escale'), equateur: meshy('equateur'), marathon: meshy('marathon'), sentinelle: meshy('sentinelle'), riviera: meshy('riviera'),
+  escale: meshy('escale'), equateur: meshy('equateur'), marathon: meshy('marathon'), sentinelle: meshy('sentinelle', { wheels: { f: 1.36, r: -1.5, x: 0.93, R: 0.37, hub: 0.37 } }), riviera: meshy('riviera'),
   vesuvio: meshy('vesuvio'), brume: meshy('brume'), bahn: meshy('bahn', { wheels: { f: 1.33, r: -1.24, x: 0.87, R: 0.37, hub: 0.37 } }), baobab: meshy('baobab'), kaze: meshy('kaze'), apex: meshy('apex'),
   samba: meshy('samba', { tint: false }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
