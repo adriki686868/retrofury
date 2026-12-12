@@ -16,12 +16,13 @@ function rng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s * 
 const hash = (str) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 // Profils de tracé : nombre de sommets, creusement (épingles), longueur visée, rayons, chicane
+// Tous dans l'esprit « Autodrome de la Rade » (choisi par Adrien) : beaucoup de sommets, épingles, chicane.
 const KINDS = {
-  simple: { n: [6, 7], pull: 0.12, deep: 0, len: 2700, rad: [70, 120], chicane: 0, aspect: 1.5 },
-  court: { n: [5, 6], pull: 0.15, deep: 1, len: 1700, rad: [35, 60], chicane: 0, aspect: 1.3 },
-  mixte: { n: [8, 10], pull: 0.25, deep: 1, len: 3400, rad: [30, 90], chicane: 1, aspect: 1.7 },
-  technique: { n: [14, 16], pull: 0.3, deep: 4, len: 4800, rad: [20, 70], chicane: 1, aspect: 2.2 },
-  long: { n: [10, 12], pull: 0.22, deep: 2, len: 5800, rad: [35, 110], chicane: 1, aspect: 2.0 },
+  simple: { n: [13, 14], pull: 0.28, deep: 3, len: 3600, rad: [24, 80], chicane: 1, esses: 0, aspect: 2.1 },
+  court: { n: [11, 12], pull: 0.3, deep: 3, len: 2500, rad: [20, 60], chicane: 1, esses: 0, aspect: 2.0 },
+  mixte: { n: [14, 16], pull: 0.3, deep: 4, len: 4400, rad: [20, 70], chicane: 1, esses: 0, aspect: 2.2 },
+  technique: { n: [16, 17], pull: 0.32, deep: 5, len: 5000, rad: [20, 65], chicane: 1, esses: 0, aspect: 2.3 },
+  long: { n: [17, 18], pull: 0.3, deep: 5, len: 6000, rad: [20, 80], chicane: 2, esses: 0, aspect: 2.3 },
 };
 
 function shape(kind, r) {
@@ -31,20 +32,29 @@ function shape(kind, r) {
   const deepIdx = new Set(); while (deepIdx.size < K.deep) deepIdx.add(1 + Math.floor(r() * (n - 2)));
   const P = ang.map((a, i) => {
     let k = 1 + (r() - 0.5) * 2 * K.pull;
-    if (deepIdx.has(i)) k *= 0.38 + r() * 0.15;
+    if (deepIdx.has(i)) k *= 0.5 + r() * 0.15;
     return [Math.cos(a) * K.aspect * 50 * k, Math.sin(a) * 50 * k];
   });
   const radii = P.map((_, i) => (deepIdx.has(i) ? K.rad[0] : lerp(K.rad[0], K.rad[1], r())));
   return { P, radii };
 }
+// Enchaînement en S : deux sommets décalés de part et d'autre d'une ligne droite assez longue
+function addEsses(P, radii, off, r) {
+  const edges = P.map((p, i) => [i, Math.hypot(P[(i + 1) % P.length][0] - p[0], P[(i + 1) % P.length][1] - p[1])]).sort((x, y) => y[1] - x[1]);
+  const [bi, L] = edges[1 + Math.floor(r() * 2)] || edges[0];
+  if (L < perim(P) * 0.08) return;
+  const a = P[bi], b = P[(bi + 1) % P.length], ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux, s = r() < 0.5 ? 1 : -1;
+  const at = (t, o) => [a[0] + ux * L * t + nx * o, a[1] + uz * L * t + nz * o];
+  P.splice(bi + 1, 0, at(0.35, s * off), at(0.65, -s * off)); radii.splice(bi + 1, 0, 30, 30);
+}
 // Chicane : petit décrochement latéral au milieu de la plus longue ligne droite
 function addChicane(P, radii, off) {
   let best = 0, bi = 0;
   for (let i = 0; i < P.length; i++) { const b = P[(i + 1) % P.length], L = Math.hypot(b[0] - P[i][0], b[1] - P[i][1]); if (L > best) { best = L; bi = i; } }
-  if (best < perim(P) * 0.14) return;
+  if (best < perim(P) * 0.09) return;
   const a = P[bi], b = P[(bi + 1) % P.length], ux = (b[0] - a[0]) / best, uz = (b[1] - a[1]) / best, nx = -uz, nz = ux;
   const at = (t, o) => [a[0] + ux * best * t + nx * o, a[1] + uz * best * t + nz * o];
-  const pts = [at(0.47, 0), at(0.5, off), at(0.53, 0)];
+  const pts = [at(0.44, 0), at(0.5, off), at(0.56, 0)];
   P.splice(bi + 1, 0, ...pts); radii.splice(bi + 1, 0, 26, 30, 26);
 }
 // (défini plus haut pour addChicane)
@@ -67,7 +77,9 @@ function makeDef(spec, tryN) {
   if (snowy) def.surface = 'snow';
   if (def.theme === 'coast') def.seaSide = r() < 0.5 ? -1 : 1;
   const { P, radii } = shape(kind, r);
-  if (KINDS[kind].chicane) addChicane(P, radii, (def.width * 1.1) / (KINDS[kind].len / perim(P)));
+  const unit = KINDS[kind].len / perim(P);
+  for (let e = 0; e < KINDS[kind].esses; e++) addEsses(P, radii, (def.width * (1.6 + r() * 1.4)) / unit, r);
+  for (let c = 0; c < KINDS[kind].chicane; c++) addChicane(P, radii, (def.width * 1.1) / unit);
   const rk = 1 + 0.25 * (tryN & 3);
   let k = KINDS[kind].len / perim(P);
   const build = () => roundedPoly(P.map(([x, y]) => [x * k, y * k]), radii.map((v) => v * rk));
@@ -75,6 +87,10 @@ function makeDef(spec, tryN) {
   def.points = build().map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
   def.scale = 1;
   return def;
+}
+function smooth(P, n) {
+  for (let k = 0; k < n; k++) P = P.map((p, i) => { const a = P[(i - 1 + P.length) % P.length], b = P[(i + 1) % P.length]; return [Math.round((a[0] + 2 * p[0] + b[0]) * 2.5) / 10, Math.round((a[1] + 2 * p[1] + b[1]) * 2.5) / 10]; });
+  return P;
 }
 function geomOk(def) {
   const T = buildTrack(def);
@@ -128,8 +144,10 @@ const SPECS = [
 const out = {}, ref = {}, longMaps = [], modeTracks = {};
 for (const spec of SPECS) {
   let res = null, why = '';
-  for (let tryN = 0; tryN < 40 && !res; tryN++) {
-    const def = makeDef(spec, tryN), g = geomOk(def);
+  for (let tryN = 0; tryN < 80 && !res; tryN++) {
+    let def = makeDef(spec, tryN), g = geomOk(def);
+    // virages trop serrés : on adoucit un peu le tracé (lissage) jusqu'au rayon minimum
+    for (let pass = 0; !g.ok && g.why.startsWith('rayon') && pass < 12; pass++) { def = { ...def, points: smooth(def.points, 4) }; g = geomOk(def); }
     if (!g.ok) { why = g.why; continue; }
     if (spec.style === 'ice') def.ice = [[Math.round(g.T.px[Math.floor(g.T.N * 0.4)]), Math.round(g.T.pz[Math.floor(g.T.N * 0.4)]), 80]];
     const s = simOk(def);
