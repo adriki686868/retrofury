@@ -1479,13 +1479,20 @@ function withGarage(B, unlocks) {
   return B;
 }
 
-function showResults() {
-  const rows = [...R.cars].sort((a, b) => a.place - b.place).map((c) => {
+// Classement de fin : les IA encore en course continuent ; leur temps n'apparaît qu'au moment où elles passent la ligne
+function resultRows() {
+  return [...R.cars].sort((a, b) => a.place - b.place).map((c) => {
     const best = c.lapTimes.length ? Math.min(...c.lapTimes) : 0;
     const t = c.out ? 'éliminé' : c.finished ? fmt(c.finishTime) : 'en course';
     return `<tr class="${c === me ? 'me' : ''}"><td class="num">${c.place}</td><td>${c.name}</td><td class="num">${best ? fmt(best) : ''}</td><td class="num">${t}</td></tr>`;
   }).join('');
-  $('resTable').innerHTML = `<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>${rows}`;
+}
+let resLive = 0;
+function refreshResTable() { $('resTable').innerHTML = `<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>${resultRows()}`; }
+function showResults() {
+  refreshResTable();
+  clearInterval(resLive);
+  resLive = setInterval(() => { if (state !== 'results' || mode === 'online' || !R) { clearInterval(resLive); return; } refreshResTable(); if (R.cars.every((c) => c.finished || c.out)) clearInterval(resLive); }, 400);
   let gain = null, champHtml = '', stars = null;
   const unlocks = [];
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
