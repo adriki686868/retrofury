@@ -323,13 +323,17 @@ function fitWheels(m, o) {
     res = { f: arch(Math.floor(N * 0.5), N - 2), r: arch(2, Math.floor(N * 0.5)) };
     archCache.set(o.userData.src || key, res);
   }
+  // roues à taille réaliste (≈ 0,7 m de diamètre au moins) ; la caisse est relevée pour que la roue
+  // remplisse le passage de roue et que le bas de caisse ne touche plus le sol
+  const R = Math.min(0.42, Math.max(0.37, Math.min(res.f.top, res.r.top) * 0.53));
+  const lift = Math.max(0, Math.max(...[res.f, res.r].map((A) => 2 * R + 0.03 - A.top)));
+  o.position.y += lift - (o.userData.rfLift || 0); o.userData.rfLift = lift;
   for (const w of m.wheels) {
     const piv = w.parent, A = piv.position.z > 0 ? res.f : res.r;
-    const r = Math.min(0.42, Math.max(0.25, A.top * 0.49)); // le haut de la roue affleure le haut du passage de roue
-    piv.position.set(Math.sign(piv.position.x) * Math.max(0.6, A.x - 0.12), r, A.z);
-    w.scale.setScalar(r / 0.39);
+    piv.position.set(Math.sign(piv.position.x) * Math.max(0.6, A.x - 0.1), R, A.z);
+    w.scale.setScalar(R / 0.39);
   }
-  m.wheelR = Math.min(0.42, Math.max(0.25, Math.min(res.f.top, res.r.top) * 0.49));
+  m.wheelR = R;
 }
 /** Teinte seulement la peinture (zones claires et peu colorées de la texture) : vitres, feux et pièces noires gardent leurs couleurs. */
 function paintMaterial(src, color) {
