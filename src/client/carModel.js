@@ -249,7 +249,7 @@ async function attachModel(m, id) {
   o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
   m.body.visible = false;
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
-  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.set(m.color); } });
+  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.set(m.color); n.material.envMapIntensity = 1.8; } });
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   if (glbWheels.length && !spec.keepWheels) {
