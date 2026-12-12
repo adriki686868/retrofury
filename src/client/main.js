@@ -49,12 +49,14 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 4000);
 const QUALITY = {
   low: { ratio: 0.85, shadow: 0, budget: 1.6 },
   med: { ratio: 1.0, shadow: 1024, budget: 2.6 },
-  high: { ratio: 1.5, shadow: 2048, budget: 3.7 },
+  high: { ratio: 1.5, shadow: 2048, budget: 4.2 },
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
 const ratioCap = () => {
   const q = QUALITY[qualityName()];
-  return Math.min(window.devicePixelRatio || 1, q.ratio, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
+  // en Haute, on suréchantillonne même sur un écran standard (image plus nette, moins d'escaliers)
+  const dpr = window.devicePixelRatio || 1, base = qualityName() === 'high' ? Math.max(dpr, q.ratio) : dpr;
+  return Math.min(base, q.ratio > dpr && qualityName() === 'high' ? q.ratio : Math.min(dpr, q.ratio), Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
 };
 // Champ de vision : sur écran ultra-large, on limite l'angle horizontal (sinon image déformée
 // sur les bords et beaucoup plus d'objets à dessiner).

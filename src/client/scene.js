@@ -29,7 +29,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.15, 0.75, h));
         float s = max(dot(vP, sunDir), 0.0);
-        c += (${v3(sunGlow)} * pow(s, 18.0) * 0.6 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
+        c += (${v3(sunGlow)} * pow(s, 24.0) * 0.42 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
         // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
         gl_FragColor = vec4(pow(min(c, vec3(0.92)), vec3(2.2)), 1.0);

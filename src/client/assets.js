@@ -16,7 +16,11 @@ loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 /** Scène d'origine du fichier (partagée, ne pas modifier). null si le chargement échoue. */
 export function loadGLB(url) {
-  if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => g.scene).catch((e) => { console.warn('Modèle introuvable', url, e?.message || e); return null; }));
+  if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => {
+    // textures plus nettes vues de biais (filtrage anisotrope)
+    g.scene.traverse((m) => { if (m.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (m.material?.[k]) m.material[k].anisotropy = 8; });
+    return g.scene;
+  }).catch((e) => { console.warn('Modèle introuvable', url, e?.message || e); return null; }));
   return cache.get(url);
 }
 /** Copie prête à placer : ombres activées, géométries et matériaux partagés avec l'original. */

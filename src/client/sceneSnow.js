@@ -21,7 +21,7 @@ export function buildSnow(scene, root, T, quality) {
   const fill = new THREE.DirectionalLight(0x8fb0ff, 0.6);
   fill.position.set(0.5, 0.6, 0.7);
   root.add(fill);
-  root.add(makeSky([1.0, 0.72, 0.78], [0.55, 0.55, 0.92], [0.12, 0.16, 0.48], [0.7, 0.75, 0.92], [1.0, 0.7, 0.75]));
+  root.add(makeSky([1.0, 0.72, 0.78], [0.55, 0.55, 0.92], [0.12, 0.16, 0.48], [0.7, 0.75, 0.92], [0.7, 0.5, 0.55]));
 
   let cx = 0, cz = 0;
   for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; }
@@ -35,9 +35,10 @@ export function buildSnow(scene, root, T, quality) {
   }
   // Lacs gelés sous les zones de glace (disques bleutés)
   for (const [x, z, half] of T.def.ice || []) {
-    const g = new THREE.CircleGeometry(half * 1.5 + 30, 40); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x9fd0f0, roughness: 0.08, metalness: 0.2 }));
-    m.position.set(x, 0.01, z); m.receiveShadow = true; root.add(m);
+    // anneaux fins : le lac épouse le relief au lieu de le traverser
+    const g = new THREE.RingGeometry(0.5, half * 1.5 + 30, 128, 64); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x9fd0f0, roughness: 0.25, metalness: 0.1 }));
+    m.position.set(x, 0.03, z); m.receiveShadow = true; root.add(m);
   }
   // Route (neige tassée / glace) + talus de neige
   root.add(buildRoad(T, { wallA: 0xffffff, wallB: 0x9fc4ff, wallH: 1.0 }));
