@@ -77,7 +77,7 @@ function buildCoast(scene, root, T, quality) {
   fill.position.set(0.5, 0.6, 0.7);
   root.add(fill);
 
-  root.add(makeSky([1.0, 0.63, 0.45], [0.98, 0.45, 0.52], [0.30, 0.20, 0.52], [0.42, 0.28, 0.55]));
+  root.add(makeSky([1.0, 0.55, 0.38], [0.92, 0.3, 0.55], [0.14, 0.07, 0.36], [0.36, 0.2, 0.5]));
 
   // Échelle du décor par rapport au circuit d'origine (scale 0.8) : densités et distances suivent la taille de la carte.
   const W = (T.def.scale || 0.8) / 0.8;

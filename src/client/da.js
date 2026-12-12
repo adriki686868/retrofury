@@ -62,7 +62,7 @@ export function addNeonDressing(group, T, opt) {
   const pal = opt.pal, wl = opt.wallLat, top = opt.wallH;
   // 1) Bandeaux néon (deux couleurs alternées par segments) sur les deux barrières
   const pos = [], col = [];
-  const cA = glow(pal.neon, 3.2), cB = glow(pal.neon2, 3.2);
+  const cA = glow(pal.neon, 4.6), cB = glow(pal.neon2, 4.6);
   for (const side of [-1, 1]) {
     const lat = side * (wl + side * 0.02);
     for (let i = 0; i < T.N; i++) {
@@ -83,7 +83,7 @@ export function addNeonDressing(group, T, opt) {
   {
     const rp = [], rc = [], k = (pal.night ? 0.16 : 0.05) * (0.5 + pal.wet);
     for (const side of [-1, 1]) for (let i = 0; i < T.N; i++) {
-      const a = i, b = (i + 1) % T.N, c = (Math.floor(i / 24) % 2 ? cB : cA).clone().multiplyScalar(k / 3.2);
+      const a = i, b = (i + 1) % T.N, c = (Math.floor(i / 24) % 2 ? cB : cA).clone().multiplyScalar(k / 4.6);
       const P = (j, lat) => [T.px[j] + T.rx[j] * side * lat, 0.08, T.pz[j] + T.rz[j] * side * lat];
       const o0 = wl - 0.05, i0 = Math.max(T.half * 0.5, wl - 4.5);
       const q = [[P(a, o0), 1], [P(b, o0), 1], [P(a, i0), 0], [P(b, o0), 1], [P(b, i0), 0], [P(a, i0), 0]];

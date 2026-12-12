@@ -9,19 +9,19 @@ function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2
 export function buildSnow(scene, root, T, quality) {
   const rand = rng(31);
   const dense = quality !== 'low';
-  const FOG = 0xc9d6ee;
+  const FOG = 0xb4b8e4;
   scene.fog = new THREE.Fog(FOG, 240, 1600);
   scene.background = new THREE.Color(FOG);
 
   // Lumière froide, soleil bas et rosé
-  root.add(new THREE.HemisphereLight(0xdfe9ff, 0x8a96b8, 1.5));
+  root.add(new THREE.HemisphereLight(0xc8d4ff, 0x6a6aa8, 1.2));
   const sun = new THREE.DirectionalLight(0xffd0b8, 2.4);
   sun.position.copy(SUN_DIR).multiplyScalar(200);
   root.add(sun, sun.target);
   const fill = new THREE.DirectionalLight(0x8fb0ff, 0.6);
   fill.position.set(0.5, 0.6, 0.7);
   root.add(fill);
-  root.add(makeSky([0.98, 0.82, 0.8], [0.72, 0.78, 0.95], [0.32, 0.42, 0.72], [0.8, 0.85, 0.95], [1.0, 0.8, 0.7]));
+  root.add(makeSky([1.0, 0.72, 0.78], [0.55, 0.55, 0.92], [0.12, 0.16, 0.48], [0.7, 0.75, 0.92], [1.0, 0.7, 0.75]));
 
   let cx = 0, cz = 0;
   for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; }

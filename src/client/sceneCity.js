@@ -47,7 +47,7 @@ export function buildCity(scene, root, T, quality) {
     root.add(new THREE.HemisphereLight(0xc9b6ff, 0x3a3050, 1.15));
     sun = new THREE.DirectionalLight(0xffa070, 2.6);
     const fill = new THREE.DirectionalLight(0x6a8cff, 0.7); fill.position.set(0.5, 0.6, 0.7); root.add(fill);
-    root.add(makeSky([1.0, 0.55, 0.42], [0.72, 0.36, 0.6], [0.14, 0.12, 0.36], [0.3, 0.22, 0.4], [1.0, 0.6, 0.35]));
+    root.add(makeSky([1.0, 0.55, 0.42], [0.72, 0.28, 0.62], [0.06, 0.05, 0.26], [0.3, 0.22, 0.4], [1.0, 0.6, 0.35]));
   }
   sun.position.copy(SUN_DIR).multiplyScalar(200);
   root.add(sun, sun.target);
@@ -120,7 +120,7 @@ export function buildCity(scene, root, T, quality) {
   }
   {
     const tex = facadeTextures();
-    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: night ? 2.2 : 0.9 });
+    const side = new THREE.MeshLambertMaterial({ map: tex.map, emissive: 0xffc890, emissiveMap: tex.emissive, emissiveIntensity: night ? 1.3 : 0.9 });
     const roof = new THREE.MeshLambertMaterial({ color: 0x3c3448 });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
     instanced(g, [side, side, roof, roof, side, side], blds, (o, [x, z, w, d, h, , rot], i, c) => {
