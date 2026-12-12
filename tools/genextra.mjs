@@ -43,8 +43,11 @@ function shape(kind, r) {
 // (chaque point ne bouge que perpendiculairement à l'axe long, d'une quantité qui ne dépend que de x).
 function warp(P, fam, r) {
   const W = Math.max(...P.map((p) => Math.abs(p[0])));
+  const f1 = 1.5 + r() * 1.5, f2 = 3.5 + r() * 3, ph1 = r() * 6.3, ph2 = r() * 6.3, a1 = 14 + r() * 18, a2 = 6 + r() * 12, sk = (r() - 0.5) * 70;
   for (const p of P) {
     const u = p[0] / W; // -1..1 le long du circuit
+    if (fam === 'tordu') p[1] += a1 * Math.sin(u * f1 + ph1) + a2 * Math.sin(u * f2 + ph2);
+    if (fam === 'biais') p[1] += sk * u + a2 * Math.sin(u * f2 + ph2);
     if (fam === 'banane') p[1] += 55 * (u * u - 0.4);
     if (fam === 's') p[1] += 38 * Math.sin(u * Math.PI);
     if (fam === 'serpent') { p[0] *= 1.6; p[1] = p[1] * 0.55 + 34 * Math.sin(u * Math.PI * 2); }
@@ -111,7 +114,12 @@ function makeDef(spec, tryN) {
   if (snowy) def.surface = 'snow';
   if (def.theme === 'coast') def.seaSide = r() < 0.5 ? -1 : 1;
   const { P, radii } = shape(kind, r);
-  if (spec.family) warp(P, spec.family, r);
+  // Proportions très variées (de très plat à presque carré) + déformation irrégulière, fixées par le nom du circuit
+  const hr = rng(hash(name) * 7 + 3), ASP = [0.55, 0.75, 1, 1.5, 2, 2.6];
+  const ky = ASP[Math.floor(hr() * ASP.length)];
+  if (!spec.plain) for (const p of P) p[1] *= ky / (KINDS[kind].aspect > 1.8 ? 1.2 : 1);
+  const fam = spec.plain ? null : spec.family || ['tordu', 'biais', 'tordu', 'banane', null, 's', 'tordu'][Math.floor(hr() * 7)];
+  if (fam) warp(P, fam, hr);
   if (kind === 'complexe') { // en mètres : S, zigzags et chicanes enchaînés sur les lignes droites
     const u0 = KINDS[kind].len / perim(P) * 0.8;
     for (const p of P) { p[0] *= u0; p[1] *= u0; }
@@ -201,6 +209,7 @@ for (const spec of SPECS) {
     res = { def, s, g, tryN };
   }
   if (!res && spec.family) { console.log('forme', spec.family, 'impossible pour', spec.name, '→ forme classique'); delete spec.family; SPECS.splice(SPECS.indexOf(spec) + 1, 0, spec); continue; }
+  if (!res && !spec.plain) { console.log('déformation impossible pour', spec.name, '→ sans déformation'); spec.plain = true; SPECS.splice(SPECS.indexOf(spec) + 1, 0, spec); continue; }
   if (!res) { console.log('ÉCHEC', spec.name, why); continue; }
   out[res.def.id] = res.def; ref[res.def.id] = +res.s.best.toFixed(1);
   if (spec.tourOnly) longMaps[spec.ci] = [spec.name, res.def.id];
