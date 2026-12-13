@@ -22,6 +22,8 @@ import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
 import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shared/custom.js';
+// Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
+const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? '<b class="sTag">S</b>' : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
@@ -318,7 +320,7 @@ function openLevel(a) {
   $('lvlList').innerHTML = LEVEL_IDS.map((l) => {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
-    const prize = car ? (got ? `✓ ${CARS[car].name} gagnée` : `🔒 À gagner : ${CARS[car].name}`) : '';
+    const prize = car ? (got ? `✓ ${carNameHTML(car)} gagnée` : `🔒 À gagner : ${carNameHTML(car)}`) : '';
     if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
     return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
   }).join('');
@@ -610,7 +612,7 @@ let garageCar = 'solstice', garCust = null, garView = 'vit';
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
-function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
+function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.countryS ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
@@ -654,7 +656,7 @@ function renderOneThumb() {
 function renderGarGrid() {
   const card = (id) => {
     const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
-    return `<button class="garCard${id === garageCar ? ' sel' : ''}" data-act="garCard" data-id="${id}"><img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${car.name}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}" data-act="garCard" data-id="${id}"><img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
   const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button></div>`;
   let body;
@@ -682,8 +684,8 @@ function showPreview(on) {
 function renderGarage() {
   const car = CARS[settings.car], T = TRACKS[settings.track];
   const carLocked = !prof.unlocked('car', settings.car);
-  $('carName').innerHTML = `<b>${carLocked ? '🔒 ' : ''}${car.name}</b><small>${car.style.split(' · ')[0]}</small>`;
-  $('lCar').innerHTML = `<b>${car.name}</b><small>${car.style.split(' · ')[0]}</small>`;
+  $('carName').innerHTML = `<b>${carLocked ? '🔒 ' : ''}${carNameHTML(car.id)}</b><small>${car.style.split(' · ')[0]}</small>`;
+  $('lCar').innerHTML = `<b>${carNameHTML(car.id)}</b><small>${car.style.split(' · ')[0]}</small>`;
   $('trkName').innerHTML = `<b>${T.name}</b><small>${T.region}</small>`;
   const len = (track.def.id === settings.track ? track.length : buildTrack(T).length) / 1000;
   const SPECIAL = { oktoberfest: 'Le tracé dessine une chope de bière : anse à droite, mousse en haut', pyramides: 'Grand triangle autour des pyramides, chicane dans la ligne droite', carnaval: 'Serpentins entre les blocs de la ville, murs', fjord: 'Route sinueuse et enneigée le long d’un fjord, épingles' };
@@ -722,7 +724,7 @@ function renderGarageScreen() {
   const id = garageCar, car = CARS[id], open = prof.unlocked('car', id);
   const owned = CAR_IDS.filter((c) => prof.unlocked('car', c)).length;
   $('garCount').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length} · voiture ${CAR_IDS.indexOf(id) + 1} / ${CAR_IDS.length}`;
-  $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${car.name}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
+  $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
   $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
   lockUI('car', id, 'garLock', 'garBuy', 'garPick');
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
@@ -992,13 +994,13 @@ function showOnlineResults(res, ch = null, group = null) {
     const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
     const r = prof.recordStars(OT.id, n);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
-    for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+    for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
     const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [OT.id]: r.prev }) >= rg.need).length;
     for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) tourUnl.push({ kind: 'Région ouverte', name: rg.name });
     const L = onlineTour.level;
     let won = n > 0 ? prof.markDone([`tev:${L}:${OT.id}`]) : [];
     if (n > 0 && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
-    for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+    for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
   }
   const g = applyGain(mine && mine.gain);
   const btns = [];
@@ -1474,7 +1476,7 @@ function applyGain(g) {
   const r = prof.grant(g.xp, g.cr);
   const unlocks = [];
   if (r.levelUp) unlocks.push({ kind: 'Niveau supérieur', name: `Niveau ${r.levelUp}` });
-  for (const f of r.fresh) unlocks.push(f.kind === 'car' ? { kind: 'Voiture débloquée', name: CARS[f.id].name, carId: f.id } : { kind: 'Circuit débloqué', name: TRACKS[f.id].name });
+  for (const f of r.fresh) unlocks.push(f.kind === 'car' ? { kind: 'Voiture débloquée', name: carNameHTML(f.id), carId: f.id } : { kind: 'Circuit débloqué', name: TRACKS[f.id].name });
   renderProfile(); renderGarage();
   const html = '<table>' + g.lines.map((l) => `<tr><td>${l.label}</td><td class="num">+${l.xp} XP</td><td class="num">+${l.cr} cr</td></tr>`).join('') +
     `<tr class="tot"><td>Total</td><td class="num"><b data-to="${g.xp}">0</b> XP</td><td class="num"><b data-to="${g.cr}">0</b> cr</td></tr></table>`;
@@ -1629,7 +1631,7 @@ function showResults() {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, settings.aiLevel || 'intermediaire');
     const r = prof.recordStars(tourEv.id, n);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
-    for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+    for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
     const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [tourEv.id]: r.prev }) >= rg.need).length;
     for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) unlocks.push({ kind: 'Région ouverte', name: rg.name });
   }
@@ -1642,7 +1644,7 @@ function showResults() {
   else if (mode === 'tt' && best && best <= ttT[2]) keys.push(`tt:${L}`);
   let won = prof.markDone(keys);
   if (tourEv && keys.length && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
-  for (const id of won) unlocks.push({ kind: 'Voiture gagnée', name: CARS[id].name, carId: id });
+  for (const id of won) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
   const g = applyGain(gain);
   unlocks.unshift(...g.unlocks);
   const title = mode === 'tt' ? (best ? `Terminé · meilleur tour ${fmt(best)}` : 'Terminé')

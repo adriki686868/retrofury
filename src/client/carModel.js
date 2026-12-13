@@ -242,7 +242,7 @@ let flames = [];
 }
 
 // Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
-const modelSpec = (id) => CAR_MODELS[id] || CAR_MODELS[CARS[id]?.shape];
+const modelSpec = (id) => CAR_MODELS[id] || CAR_MODELS[CARS[id]?.base] || CAR_MODELS[CARS[id]?.shape];
 async function attachModel(m, id) {
   const spec = modelSpec(id);
   const A = await import('./assets.js');

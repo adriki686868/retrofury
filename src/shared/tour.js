@@ -83,7 +83,7 @@ export const tourLevelOpen = (tourL, l) => { const i = TOUR_LEVELS.indexOf(l); r
 
 // Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
 // Chronos du contre-la-montre selon le niveau (Expert = chronos de référence)
-export const TT_LEVEL_K = { debutant: 1.05, intermediaire: 0.95, expert: 0.84, allstar: 0.7 };
+export const TT_LEVEL_K = { debutant: 0.92, intermediaire: 0.85, expert: 0.77, allstar: 0.7 }; // resserré le 13/12 (Adrien : débutant fini avec 13 s d'avance en faisant des erreurs)
 export function eventStars(ev, { place, bestLap }, level = 'expert') {
   if (ev.mode === 'tt') { const k = TT_LEVEL_K[level] || 1; return bestLap ? ev.targets.filter((t) => bestLap <= +(t * k).toFixed(2)).length : 0; }
   return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;

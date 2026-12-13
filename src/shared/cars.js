@@ -145,7 +145,7 @@ PAYS.forEach(([id, shape, name, color, tw], i) => variant(id, shape, name, `Voit
 // Monoplace (voulue par Adrien, niveau 20) : la plus rapide sur route, collée au sol, mais pas faite pour le hors-piste ni le drift
 variant('fulgur', 'phenix', 'Fulgur Monoplace', 'Monoplace', 0xe10600, 1.25, { grip: 10.6, turnRate: 2.6, highSpeedTurn: 0.5, driftCharge: 0.46, driftMaxAngle: 0.5, offroadMax: 0.4, snowGrip: 0.9 });
 variant('apex', 'phenix', 'Apex Légende', 'La voiture ultime', 0xffd700, 1.15);
-export const CAR_IDS = Object.keys(CARS);
+export const CAR_IDS = []; // rempli en fin de fichier (versions S rangées juste après leur voiture de pays)
 // Voitures prises par les adversaires IA : les trois de base.
 export const AI_CAR_IDS = ['solstice', 'tempete', 'lynx'];
 export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(color != null ? { color } : {}) });
@@ -167,3 +167,13 @@ const RENAME = { fleche: 'Velocidad', laurier: 'Birdie', podium: 'Famillemobile'
 for (const [id, n] of Object.entries(RENAME)) if (CARS[id]) CARS[id].name = n;
 if (CARS.laurier) CARS.laurier.style = 'Voiture de golf';
 if (CARS.apex) CARS.apex.style = 'La voiture ultime';
+
+// Versions S des voitures de pays (voulu par Adrien) : gagnées en finissant le pays en Expert (ou All Star),
+// vitesse max relevée d'environ 11 km/h ; le « S » rose est ajouté à l'affichage (sVer).
+export const S_CARS = {};
+for (const id of COUNTRY_CARS) {
+  const b = CARS[id], sid = id + '_s', maxSpeed = +(b.maxSpeed + 3).toFixed(1);
+  CARS[sid] = { ...b, id: sid, base: id, sVer: true, maxSpeed, stats: { ...b.stats, vitesse: Math.max(1, Math.min(5, Math.round(1 + 4 * (maxSpeed - 56) / 12))) } };
+  S_CARS[sid] = id;
+}
+for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); }
