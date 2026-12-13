@@ -637,7 +637,7 @@ def us_tribune():
 # ---------- Canada : lac turquoise façon Banff (Adrien 13/12) ----------
 @build
 def ca_lac_banff():
-    Wt=mat('00b8d4',1.4,rough=0.1); Wt2=mat('0097b8',1.0,rough=0.1); Rk=mat('8d8a86'); Rk2=mat('6f6c6a'); Sn=mat('f3f6fa')
+    Wt=mat('00b0d0',0.9,rough=0.7); Wt2=mat('0090b8',0.8,rough=0.7); Rk=mat('8d8a86'); Rk2=mat('6f6c6a'); Sn=mat('f3f6fa')
     Pn=mat('1f5a3e'); Pn2=mat('2a6b48'); Tr=mat('5a3a28'); Rd=mat('d9352b'); Wd=mat('8a5a34'); Sh=mat('b9a98c')
     rnd=random.Random(11)
     # rive et lac (ellipse 70 x 40)
@@ -679,7 +679,8 @@ def peak(x,y,r,h,c1,c2,snow=0.3,v=6,seed=0):
 
 @build
 def rl_fuji():
-    peak(0,0,160,120,mat('5a6a86'),mat('4a5876'),snow=0.34,v=14,seed=1)
+    peak(0,0,160,120,mat('34386e'),mat('2a2d5e'),snow=0.34,v=14,seed=1)
+    cone(55.5,1.4,(0,0,79),NEONP(),v=14,r2=53.5)
     for k in range(10):
         a=k/10*math.tau; cone(12,22,(math.cos(a)*150,math.sin(a)*150,8),mat('2a6b48'),v=6,r2=0)
 

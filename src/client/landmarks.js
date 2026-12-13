@@ -243,7 +243,7 @@ function inukshuk() { const k = new K(); const S = 0x8a8a8e;
   for (const x of [-1.6, 1.6]) k.box(1.4, 3, 1.2, x, 0, 0, S); k.box(5, 1, 1.4, 0, 3, 0, 0x7a7a80); k.box(2.2, 2.4, 1.2, 0, 4, 0, S); k.box(8, 0.9, 1.2, 0, 6.4, 0, 0x7a7a80); k.box(1.8, 1.6, 1.2, 0, 7.3, 0, S);
   return k.done(); }
 // ---------- Japon ----------
-function fuji() { const k = new K(); k.put(new THREE.ConeGeometry(160, 120, 12).translate(0, 60, 0), 0x5a6a86, undefined, 0, -2, 0); k.put(new THREE.ConeGeometry(52, 40, 12).translate(0, 100.2, 0), 0xf4f6fa, undefined, 0, -2, 0); return k.done(); }
+function fuji() { const k = new K(); k.put(new THREE.ConeGeometry(220, 170, 12).translate(0, 85, 0), 0x34386e, undefined, 0, -2, 0); k.put(new THREE.ConeGeometry(74, 57, 12).translate(0, 141.7, 0), 0xf4f6fa, undefined, 0, -2, 0); return k.done(); }
 const honshuStand = () => { const k = new K(); grandstand(k, 50, WHITE, [0xd8382a, WHITE]); return k.done(); };
 
 // ---------- Chine ----------
@@ -694,8 +694,8 @@ export const PROC_LANDMARKS = {
   w_montagne_de_la_table: [P(GLB(tableMountain, 'rl_table'), 200)],
   w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], /* Iguaçu : les chutes sont un fond lointain (src/shared/decorPlans.js) */ w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
   w_patagonie: [P(GLB(granitePeaks, 'rl_patagonie'), 180)], w_glaciers_du_sud: [P(GLB(() => glacierFront(), 'rl_glacier'), 60)], l_route_des_andes: [P(GLB(andesPeak, 'rl_andes'), 120)],
-  w_chutes_du_niagara: [P(GLB(horseshoeFalls, 'rl_niagara'), 30)],
-  w_mont_fuji: [P(GLB(fuji, 'rl_fuji'), 260)],
+  w_chutes_du_niagara: [P(GLB(horseshoeFalls, 'rl_niagara'))],
+  w_mont_fuji: [P(GLB(fuji, 'rl_fuji'), 180)],
   w_pics_de_guilin: [P(GLB(karstPeaks, 'rl_guilin'), 160)],
   w_rocher_sacre: [P(GLB(monolith, 'rl_uluru'), 220)],
   w_fjords_du_sud: [P(GLB(fjordPeak, 'rl_fjord'), 150)], w_glaciers_bleus: [P(GLB(() => glacierFront(60), 'rl_glacier'), 40)],
