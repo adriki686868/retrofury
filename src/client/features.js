@@ -10,6 +10,16 @@ const FEATURES = {
   w_champs_de_lave: ['lave', 'volcan'], w_volcan_de_feu: ['volcan', 'lave'],
   w_dunes_du_sinai: ['dunes'], l_traversee_du_desert: ['dunes'], pyramides: ['dunes'], pyramides_inv: ['dunes'],
   l_ruta_de_la_meseta: ['vignes'], l_grand_circuit_de_provence: ['lavande'],
+  // plages : parasols et serviettes
+  w_copacabana: ['parasols'], w_plages_de_goa: ['parasols'], w_plages_de_nosy_be: ['parasols'], w_lagon_de_cancun: ['parasols'], w_baie_de_sydney: ['parasols'],
+  // grand Nord : aurores boréales dans le ciel
+  w_aurore_boreale: ['aurore'], l_route_du_cap_nord: ['aurore'], w_toundra_polaire: ['aurore'], fjord: ['aurore'], fjord_inv: ['aurore'],
+  // outback et déserts rouges : buttes de roche rouge (mesas)
+  w_outback_rouge: ['mesas'], l_nullarbor_infini: ['mesas'], w_rocher_sacre: ['mesas'],
+  // savane : acacias à cime plate
+  w_piste_du_safari: ['acacias'], l_boucle_du_karoo: ['acacias'], w_allee_des_baobabs: ['acacias'],
+  // jungle maya : pyramide à degrés au loin
+  w_cite_maya: ['maya'],
 };
 export const hasFeatures = (id) => !!FEATURES[id]?.length;
 
@@ -102,11 +112,53 @@ export function addFeatures(root, T, quality) {
       const steam = new THREE.MeshLambertMaterial({ color: 0xf4f6fa, transparent: true, opacity: 0.5, depthWrite: false });
       for (const [x, z] of pts) for (let j = 0; j < 5; j++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + j * 0.9, 1), steam); p.position.set(x, 1.5 + j * 3, z); p.userData.puff = j; p.userData.base = [x, z]; root.add(p); anim.push(p); }
     }
+    if (k === 'parasols') {
+      const pts = []; for (let f = 0; f < (dense ? 70 : 35); f++) { const c = spot(8); if (c) pts.push(c); }
+      const cols = [0xff4f6d, 0xffd23f, 0x3ec1d3, 0xffffff, 0xff8c42, 0x7b61ff];
+      inst(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 4).translate(0, 1.2, 0), new THREE.MeshLambertMaterial({ color: 0xdddddd }), pts, (o, [x, z]) => o.position.set(x, 0, z));
+      inst(new THREE.ConeGeometry(1.5, 0.55, 8, 1, true).translate(0, 2.5, 0), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true }), pts, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(((i % 5) - 2) * 0.06, i, 0); c.setHex(cols[i % cols.length]); });
+      inst(new THREE.PlaneGeometry(0.9, 1.9).rotateX(-Math.PI / 2).translate(1.4, 0.04, 0.3), new THREE.MeshLambertMaterial(), pts, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.y = i * 1.3; c.setHex(cols[(i + 2) % cols.length]); });
+    }
+    if (k === 'mesas') {
+      const pts = []; for (let f = 0; f < (dense ? 14 : 8); f++) { const s = 18 + (f % 5) * 7, c = spot(s * 1.3 + 25, 260); if (c) pts.push([c[0], c[1], s]); }
+      inst(new THREE.CylinderGeometry(0.8, 1, 1, 7).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ flatShading: true }), pts, (o, [x, z, s], i, c) => { o.position.set(x, -1, z); o.rotation.y = i; o.scale.set(s * 1.3, s * (0.55 + (i % 3) * 0.2), s); c.setHex([0xb5532f, 0xc4643a, 0x9e4426][i % 3]); }, true);
+    }
+    if (k === 'acacias') {
+      const pts = []; for (let f = 0; f < (dense ? 45 : 22); f++) { const c = spot(9); if (c) pts.push(c); }
+      inst(new THREE.CylinderGeometry(0.22, 0.35, 5, 5).translate(0, 2.5, 0), new THREE.MeshLambertMaterial({ color: 0x5a3d26, flatShading: true }), pts, (o, [x, z], i) => { o.position.set(x, 0, z); o.rotation.z = ((i % 5) - 2) * 0.08; });
+      inst(new THREE.CylinderGeometry(1, 0.7, 0.7, 8).translate(0, 5.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), pts, (o, [x, z], i, c) => { const s = 3.2 + (i % 4) * 0.6; o.position.set(x, 0, z); o.scale.set(s, 1, s * 0.8); c.setHex([0x6b8e23, 0x7a9a2e, 0x5e7f1f][i % 3]); }, true);
+    }
+    if (k === 'maya') {
+      const far = (() => { for (let t = 0; t < 80; t++) { const a = rand() * Math.PI * 2, r = Math.max(maxX - minX, maxZ - minZ) * 0.5 + 120 + rand() * 80, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (lat(x, z) > 70 && onLand(x, z)) return [x, z]; } return null; })() || spot(70);
+      if (far) {
+        const stone = new THREE.MeshLambertMaterial({ color: 0x9c9078, flatShading: true });
+        for (let j = 0; j < 7; j++) { const w = 56 - j * 7, m = new THREE.Mesh(new THREE.BoxGeometry(w, 5, w).translate(0, 2.5, 0), stone); m.position.set(far[0], -1 + j * 5, far[1]); m.castShadow = quality !== 'low'; m.receiveShadow = true; root.add(m); }
+        const temple = new THREE.Mesh(new THREE.BoxGeometry(10, 7, 10).translate(0, 3.5, 0), new THREE.MeshLambertMaterial({ color: 0x7d7262, flatShading: true }));
+        temple.position.set(far[0], 34, far[1]); root.add(temple);
+        const stairs = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 40), new THREE.MeshLambertMaterial({ color: 0x8a7f6a }));
+        stairs.position.set(far[0], 16, far[1] + 18); stairs.rotation.x = -0.72; root.add(stairs);
+      }
+    }
+    if (k === 'aurore') {
+      // rubans lumineux qui ondulent haut dans le ciel (shader additif, pas d'ombre, coût minime)
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; uniform float uTime; void main(){ vUv = uv; vec3 p = position; p.z += sin(p.x * 0.004 + uTime * 0.3) * 120.0; p.y += sin(p.x * 0.01 + uTime * 0.5) * 25.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+        fragmentShader: 'varying vec2 vUv; uniform float uTime; void main(){ float band = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y)); float flick = 0.6 + 0.4 * sin(vUv.x * 40.0 + uTime * 1.3) * sin(vUv.x * 17.0 - uTime * 0.7); vec3 c = mix(vec3(0.15, 1.0, 0.55), vec3(0.6, 0.3, 1.0), vUv.y); gl_FragColor = vec4(c * band * flick * 0.55, 1.0); }',
+      });
+      for (let j = 0; j < 3; j++) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2600, 160, 80, 1), mat);
+        m.position.set(cx + (j - 1) * 200, 320 + j * 40, cz - 900 + j * 250); m.rotation.y = 0.3 * (j - 1); m.renderOrder = -1; m.frustumCulled = false; root.add(m);
+      }
+      anim.push({ userData: { aurora: mat } });
+    }
   }
   // panaches qui montent et se dissipent en boucle
   return {
     update(t) {
       for (const p of anim) {
+        if (p.userData.aurora) { p.userData.aurora.uniforms.uTime.value = t; continue; }
         const k = ((t * 0.25 + p.userData.puff / 5) % 1);
         if (p.userData.y0 === undefined) p.userData.y0 = p.position.y - (p.userData.base ? 1.5 + p.userData.puff * 3 : 0);
         if (p.userData.base) { p.position.y = p.userData.y0 + 1 + k * 18; p.scale.setScalar(0.6 + k * 1.4); p.position.x = p.userData.base[0] + k * 2; }
