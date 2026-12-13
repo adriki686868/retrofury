@@ -40,6 +40,31 @@ export const FAR = {
     const m = flat(new THREE.Mesh(g, farMat(o.c || 0x8a7c84))); m.scale.set(w, h, w * 0.25); m.position.set(x, -2, z); m.rotation.y = -(ctx.a0 + (o.a || 0)) + Math.PI / 2; ctx.root.add(m);
     const nappe = flat(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), farMat(0xf4f0f6, { emissive: 0x4a4050, transparent: true, opacity: 0.85 }))); nappe.scale.set(w * 0.9, 14, w * 0.22); nappe.position.set(x, h + 2, z); nappe.rotation.y = m.rotation.y; ctx.root.add(nappe);
   },
+  /** Volcan conique à cratère, lueur de lave au sommet, panache de fumée : { a, d, h, r, c } */
+  volcan(ctx, o) {
+    const [x, z] = ctx.at(ctx.a0 + (o.a || 0), ctx.R + (o.d || 700)), h = o.h || 320, r = o.r || 420;
+    const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new THREE.Vector2(Math.max(0.09, (1 - u) ** 1.6 * (1 + 0.08 * Math.sin(u * 9))), u)); }
+    const g = new THREE.LatheGeometry(pts, 20), p = g.attributes.position, col = [];
+    const rock = new THREE.Color(o.c || 0x6a5a6a), ash = new THREE.Color(0x3a3040), lava = new THREE.Color(0xff6a2a);
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = THREE.MathUtils.smoothstep(y, 0.55, 0.95); const c = rock.clone().lerp(ash, t); if (y > 0.97) c.copy(lava); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = flat(new THREE.Mesh(g, mat('volcanV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true })))); m.scale.set(r, h, r); m.position.set(x, -2, z); ctx.root.add(m);
+    const glow = flat(new THREE.Mesh(new THREE.CircleGeometry(r * 0.09, 12).rotateX(-Math.PI / 2), farMat(0xff7a30, { emissive: 0xff4a10 }))); glow.position.set(x, h * 0.99, z); ctx.root.add(glow);
+    const smoke = farMat(0x8a7a8a, { transparent: true, opacity: 0.75, emissive: 0x2a2030 });
+    const puffs = [[0, 0.05, 0.09], [0.06, 0.16, 0.12], [-0.05, 0.22, 0.1], [0.14, 0.3, 0.15], [0.05, 0.38, 0.13], [0.26, 0.42, 0.17], [0.2, 0.52, 0.12]];
+    for (const [dx, dy, sz] of puffs) { const b = flat(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), smoke)); const s = r * sz; b.scale.set(s * 1.3, s * 0.8, s * 1.1); b.rotation.set(dx * 9, dy * 7, 0); b.position.set(x + dx * r, h + dy * r, z + dx * r * 0.4); ctx.root.add(b); }
+  },
+  /** Pyramide maya à degrés avec escalier central et temple au sommet : { a, d, h, c } */
+  maya(ctx, o) {
+    const a = ctx.a0 + (o.a || 0), [x, z] = ctx.at(a, ctx.R + (o.d || 160)), h = o.h || 45, n = 9, base = h * 1.9;
+    const stone = farMat(o.c || 0xb8a888, { emissive: 0x1a1410 }), dark = farMat(0x8a7a60), roof = -a + Math.PI / 2;
+    const grp = new THREE.Group(); grp.name = 'pyramideMaya'; grp.position.set(x, -1, z); grp.rotation.y = roof;
+    for (let k = 0; k < n; k++) { const w = base * (1 - k / n * 0.72), b = flat(new THREE.Mesh(new THREE.BoxGeometry(w, h / n, w), k % 2 ? dark : stone)); b.position.y = (k + 0.5) * h / n; grp.add(b); }
+    const st = flat(new THREE.Mesh(new THREE.BoxGeometry(base * 0.16, h * 1.08, base * 0.55), stone)); st.position.set(0, h * 0.5, base * 0.3); st.rotation.x = -0.82; grp.add(st);
+    const tp = flat(new THREE.Mesh(new THREE.BoxGeometry(base * 0.22, h * 0.14, base * 0.2), stone)); tp.position.y = h + h * 0.07; grp.add(tp);
+    const door = flat(new THREE.Mesh(new THREE.BoxGeometry(base * 0.06, h * 0.08, 0.5), farMat(0x1a1020, { emissive: 0xffb04a }))); door.position.set(0, h + h * 0.05, base * 0.1 + 0.3); grp.add(door);
+    ctx.root.add(grp);
+  },
   /** Collines de forêt (canopée lointaine) : { a, span, d, n, h, r, c } */
   canopee(ctx, o) {
     const n = o.n || 9;
