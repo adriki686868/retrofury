@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { instanced, indicesIn, mat, clearCorridor } from '../kit.js';
 import { buildHouses } from '../../scene.js';
 import { biomeFor } from '../../../shared/biome.js';
+import { palmsKit } from './bresil.js';
 
 const L = (k, c, o = {}) => mat(k, () => new THREE.MeshLambertMaterial({ color: c, ...o }));
 const box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
@@ -25,7 +26,7 @@ export function village(ctx, z, o = {}) {
   const T = ctx.T, style = o.house || biomeFor(T.def).house || 'med';
   clearCorridor(ctx.root, T, z.from, z.to, T.limit + 12 + (o.rows || 2) * 13, T.limit + 6);
   const spots = [];
-  for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 13 + row * 13, jitter: 3, r: 6 }).forEach((s) => spots.push(s));
+  for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 15 + row * 13, jitter: 3, r: 6 }).forEach((s) => spots.push(s));
   const rot = new Map(spots.map((s) => [s[0] + ',' + s[1], s[2]]));
   const adapter = (geo, m, list, fn) => { const ims = instanced(ctx.root, geo, m, list.map((D) => [D.x, D.z, D]), (d, s, i, c) => fn(d, s[2], i, c)); return ims[0] || { userData: {} }; };
   buildHouses(style, spots.map(([x, zz]) => [x, zz]), adapter, (x, zz) => rot.get(x + ',' + zz) ?? 0, ctx.rand);
@@ -112,9 +113,11 @@ export function grandeRoue(ctx, z, o = {}) {
 export function animaux(ctx, z, o = {}) {
   const T = ctx.T, pts = [], type = o.type || 'mouton';
   for (const [x, zz, h] of spotsAlong(ctx, z, { every: 60, lat: 18, jitter: 10, r: 8 })) for (let k = 0; k < 6; k++) { const px = x + (ctx.rand() - 0.5) * 14, pz = zz + (ctx.rand() - 0.5) * 14; if (ctx.clear(px, pz, 3)) pts.push([px, pz, ctx.rand() * 6]); }
-  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a] }[type];
-  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : [2, 1.3, 0.9];
+  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a], renne: [0x7a5a42, 0x8a6a4e, 0x6a4a36], dromadaire: [0xc8a06a, 0xd4ac74, 0xb8925e] }[type];
+  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : type === 'renne' ? [1.6, 1.2, 0.7] : type === 'dromadaire' ? [2.4, 2, 0.9] : [2, 1.3, 0.9];
   ground(instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.9, 0), L('bete', 0xffffff, { flatShading: true }), pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(sc[2], sc[1], sc[0]); c.setHex(C[i % C.length]); }));
+  if (type === 'renne') instanced(ctx.root, new THREE.ConeGeometry(0.5, 1.1, 4).translate(0, 2.6, 0), L('bois', 0xd8c8a8), pts, (d, [x, zz, h]) => { d.position.set(x + Math.sin(h) * 1.0, 0, zz + Math.cos(h) * 1.0); d.rotation.y = h; }, { shadow: false });
+  if (type === 'dromadaire') instanced(ctx.root, new THREE.SphereGeometry(0.6, 6, 4).translate(0, 2.4, 0), L('bosse', 0xc8a06a), pts, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false });
   instanced(ctx.root, new THREE.BoxGeometry(0.5, 0.5, 0.6), L('tete', 0x2a2a30), pts, (d, [x, zz, h]) => { d.position.set(x + Math.sin(h) * sc[0] * 0.6, 1.4 * sc[1], zz + Math.cos(h) * sc[0] * 0.6); d.rotation.y = h; }, { shadow: false });
 }
 
@@ -210,4 +213,34 @@ export function phare(ctx, z) {
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.4, 10), mat('phareLampe', () => new THREE.MeshBasicMaterial({ color: 0xfff2b0, toneMapped: false }))); lamp.position.y = 25.2; g.add(lamp);
   const top = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.2, 10), L('phareToit', 0x2a2a34)); top.position.y = 27.5; g.add(top);
   ctx.root.add(g);
+}
+
+/** Felouques : bande d'eau (fleuve) côté o.side / extérieur, voiliers à grande voile triangulaire. o = { w } */
+export function felouques(ctx, z, o = {}) {
+  const T = ctx.T, list = [], boats = [], w = o.w || 26;
+  clearCorridor(ctx.root, T, z.from, z.to, T.limit + 4 + w, T.limit + 2);
+  let lastSd = null;
+  for (const i of indicesIn(T, z.from, z.to, 2)) { const sd = o.side || ctx.outward(i); if (lastSd !== null && sd !== lastSd) list.push([null]); list.push([i, sd]); lastSd = sd;
+    if (i % 16 === 0) { const [bx, bz] = ctx.side(i, sd, T.limit + 6 + ctx.rand() * (w - 8)); boats.push([bx, bz, T.heading[i] + (ctx.rand() - 0.5) * 0.5]); } }
+  ribbon(ctx, list, 3, 3 + w, 0.1, mat('nil', () => new THREE.MeshLambertMaterial({ color: 0x3f8fb0, emissive: 0x0c3040, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
+  ribbon(ctx, list, 1.5, 3.2, 0.14, mat('berge', () => new THREE.MeshLambertMaterial({ color: 0xd8c08a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })));
+  const hull = new THREE.CapsuleGeometry(0.8, 4, 3, 8).rotateX(Math.PI / 2); hull.scale(1, 0.5, 1);
+  instanced(ctx.root, hull, L('felouque', 0xf2eee6), boats, (d, [x, zz, h]) => { d.position.set(x, 0.25, zz); d.rotation.y = h; });
+  const sail = new THREE.BufferGeometry(); sail.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.8, -2, 0, 9, 0.6, 0, 0.8, 2.4], 3)); sail.computeVertexNormals();
+  instanced(ctx.root, sail, mat('voile', () => new THREE.MeshLambertMaterial({ color: 0xf6f0e0, side: THREE.DoubleSide })), boats, (d, [x, zz, h]) => { d.position.set(x, 0.25, zz); d.rotation.y = h; }, { shadow: false });
+}
+
+/** Souk : étals aux auvents colorés au bord de la route, des deux côtés (moins de 3,5 m de haut). o = { colors } */
+export function souk(ctx, z, o = {}) {
+  const sp = spotsAlong(ctx, z, { every: o.every || 9, lat: 3.6, jitter: 0.8, r: 2 }), C = o.colors || [0xd8302a, 0xffd23f, 0x2f8a6a, 0x2f5fc8, 0xe87a2a];
+  instanced(ctx.root, new THREE.BoxGeometry(3, 1, 1.6).translate(0, 0.5, 0), L('etal', 0x8a6a4a), sp, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; });
+  instanced(ctx.root, new THREE.BoxGeometry(3.4, 0.08, 2.2).translate(0, 2.6, 0), L('auvent', 0xffffff), sp, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.set(0.25, h + Math.PI / 2, 0, 'YXZ'); c.setHex(C[i % C.length]); });
+  instanced(ctx.root, new THREE.BoxGeometry(0.5, 0.4, 0.5).translate(0, 1.2, 0), L('marchandise', 0xffffff), sp.flatMap(([x, zz, h], n) => [-1, 0, 1].map((k) => [x + Math.cos(h) * k, zz - Math.sin(h) * k, n + k])), (d, [x, zz, n], i, c) => { d.position.set(x, 0, zz); c.setHex(C[(n + 2) % C.length]); }, { shadow: false });
+}
+
+/** Palmeraie : palmiers dattiers en bosquets des deux côtés (modèle de palmier du jeu). */
+export function palmeraie(ctx, z, o = {}) {
+  const pts = [];
+  for (let row = 0; row < (o.rows || 4); row++) spotsAlong(ctx, z, { every: o.every || 16, lat: 8 + row * 9, jitter: 6, r: 3 }).forEach(([x, zz]) => pts.push([x, zz, ctx.rand()]));
+  palmsKit(ctx, pts);
 }

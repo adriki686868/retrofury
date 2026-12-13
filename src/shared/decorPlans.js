@@ -3,6 +3,30 @@
 // from à to du tour (to < from = passe par la ligne d'arrivée), chacun construit par un kit (src/client/decor/kits).
 // Évaluation complète de tous les circuits : https://claude.ai/artifact/SCRbn77jAd8C8GXEizjA9z
 export const DECOR_PLANS = {
+  // ---------- Norvège (Monts Boréaux) ----------
+  givre: { far: [{ kind: 'chaine', a: 0, span: 3.2, d: 650, n: 9, h: 240, r: 170, snow: true, c: 0x6a6a8a }], zones: [{ kit: 'remontees', from: 0.3, to: 0.4 }, { kit: 'village', from: 0.6, to: 0.7, house: 'nordic' }] },
+  cristal: { zones: [{ kit: 'village', from: 0.2, to: 0.3, house: 'nordic' }, { kit: 'animaux', from: 0.5, to: 0.65, type: 'renne' }] },
+  fjord: { far: [{ kind: 'chaine', a: 0, span: 4, d: 520, n: 12, h: 280, r: 160, snow: true, c: 0x5a6070 }], zones: [{ kit: 'port', from: 0.1, to: 0.28, colors: [0xa8322a, 0xf2eee6, 0x2f5fa0] }, { kit: 'village', from: 0.1, to: 0.28, side: 'terre', house: 'nordic' }, { kit: 'port', from: 0.6, to: 0.74, colors: [0xa8322a, 0xf2eee6] }, { kit: 'animaux', from: 0.8, to: 0.92, type: 'renne' }] },
+  w_aurore_boreale: { far: [{ kind: 'chaine', a: 0, span: 3, d: 700, n: 9, h: 220, r: 180, snow: true, c: 0x4a5a7a }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'renne' }, { kit: 'village', from: 0.6, to: 0.7, house: 'nordic' }] },
+  l_route_du_cap_nord: { far: [{ kind: 'chaine', a: 0, span: 4, d: 700, n: 12, h: 250, r: 180, snow: true, c: 0x5a6070 }], zones: [
+    { kit: 'village', from: 0.1, to: 0.18, house: 'nordic' }, { kit: 'animaux', from: 0.25, to: 0.4, type: 'renne' }, { kit: 'port', from: 0.5, to: 0.6, colors: [0xa8322a, 0xf2eee6] }, { kit: 'remontees', from: 0.7, to: 0.8 }, { kit: 'phare', from: 0.9, to: 0.96 }] },
+  m_route_des_sommets: { far: [{ kind: 'chaine', a: 0, span: 3.4, d: 650, n: 10, h: 260, r: 170, snow: true, c: 0x6a6a8a }], zones: [{ kit: 'remontees', from: 0.2, to: 0.3 }, { kit: 'remontees', from: 0.65, to: 0.75 }] },
+  m_tortillard_des_neiges: { zones: [{ kit: 'village', from: 0.3, to: 0.4, house: 'nordic' }, { kit: 'animaux', from: 0.6, to: 0.8, type: 'renne' }] },
+  c_cirque_de_granit: { far: [{ kind: 'chaine', a: 0, span: 6.2, d: 450, n: 14, h: 230, r: 150, snow: true, c: 0x7a7a8a }], zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 4 }] },
+  c_nuit_blanche: { zones: [{ kit: 'village', from: 0.3, to: 0.4, house: 'nordic' }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'renne' }] },
+  // ---------- Égypte ----------
+  pyramides: { far: [{ kind: 'canopee', a: 2, span: 3, d: 480, n: 12, h: 30, r: 230, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'dromadaire' }, { kit: 'souk', from: 0.6, to: 0.7 }, { kit: 'palmeraie', from: 0.75, to: 0.9 }] },
+  w_delta_du_nil: { zones: [{ kit: 'felouques', from: 0.05, to: 0.4 }, { kit: 'palmeraie', from: 0.44, to: 0.6 }, { kit: 'village', from: 0.64, to: 0.78, house: 'mud' }, { kit: 'felouques', from: 0.82, to: 0.98 }] },
+  w_dunes_du_sinai: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 420, n: 16, h: 40, r: 240, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.35, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.5, to: 0.6, rows: 3 }, { kit: 'animaux', from: 0.7, to: 0.85, type: 'dromadaire' }] },
+  w_bazar_du_caire: { zones: [{ kit: 'souk', from: 0, to: 0.999 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5, bulbs: [0xffb03a, 0xffd23f, 0xff7a2a] }] },
+  l_traversee_du_desert: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 480, n: 18, h: 40, r: 250, c: 0xd8b070 }], zones: [
+    { kit: 'animaux', from: 0.05, to: 0.2, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.24, to: 0.34 }, { kit: 'village', from: 0.36, to: 0.44, house: 'mud' }, { kit: 'felouques', from: 0.5, to: 0.68 }, { kit: 'souk', from: 0.72, to: 0.8 }, { kit: 'animaux', from: 0.84, to: 0.98, type: 'dromadaire' }] },
+  m_ligne_droite_d_or: { zones: [{ kit: 'palmeraie', from: 0.1, to: 0.4, rows: 2 }, { kit: 'banderoles', from: 0.5, to: 0.8, text: 'MASR', colors: ['#c8102e', '#ffffff', '#111111'], every: 120 }] },
+  m_marathon_des_dunes: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 440, n: 16, h: 40, r: 240, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.3, to: 0.5, type: 'dromadaire' }] },
+  c_arene_des_dunes: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 420, n: 14, h: 35, r: 230, c: 0xd8b070 }], zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }] },
+  c_grand_prix_du_nil: { zones: [{ kit: 'felouques', from: 0.2, to: 0.5 }, { kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }, { kit: 'palmeraie', from: 0.55, to: 0.8, rows: 2 }] },
+  c_piste_des_caravanes: { zones: [{ kit: 'animaux', from: 0.1, to: 0.35, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.45, to: 0.55 }, { kit: 'animaux', from: 0.65, to: 0.9, type: 'dromadaire' }] },
+  c_rues_de_la_medina: { zones: [{ kit: 'souk', from: 0, to: 0.999 }] },
   // ---------- Italie ----------
   w_cote_amalfitaine: { far: [{ kind: 'chaine', a: 2.6, span: 1.8, d: 600, n: 7, h: 210, r: 150, c: 0x5a7a5a }], zones: [
     { kit: 'village', from: 0.05, to: 0.22, side: 'terre', house: 'med', rows: 3 }, { kit: 'rangees', from: 0.26, to: 0.42, type: 'citron' },
