@@ -674,16 +674,31 @@ function toriiSakura() { const k = new K(); const R = 0xd8382a;
 
 // Carte → monuments. far : posé loin du circuit (montagnes, ponts géants), tourné vers le centre
 const P = (build, far = 0, sea = false) => ({ build, far, sea });
+// Relief en style maison (tools/blender/monuments.py) : la version en code donne la taille et sert en attendant
+// le modèle ; dès qu'il est chargé, il prend exactement la même boîte (hauteur) et la version en code est masquée.
+const GLB = (build, file) => () => {
+  const g = build(); g.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(g), tz = bb.getSize(new THREE.Vector3());
+  import('./assets.js').then((A) => A.instance(`assets/landmarks/${file}.glb`)).then((o) => {
+    if (!o) return;
+    const ob = new THREE.Box3().setFromObject(o), sz = ob.getSize(new THREE.Vector3()), s = tz.y / Math.max(1e-3, sz.y);
+    o.scale.setScalar(s);
+    o.position.set((bb.min.x + bb.max.x) / 2 - (ob.min.x + ob.max.x) / 2 * s, bb.min.y - ob.min.y * s, (bb.min.z + bb.max.z) / 2 - (ob.min.z + ob.max.z) / 2 * s);
+    for (const c of g.children) c.visible = false;
+    g.add(o);
+  }).catch(() => {});
+  return g;
+};
 export const PROC_LANDMARKS = {
-  w_tsingy_de_pierre: [P(tsingy)],
-  w_montagne_de_la_table: [P(tableMountain, 200)],
+  w_tsingy_de_pierre: [P(GLB(tsingy, 'rl_tsingy'))],
+  w_montagne_de_la_table: [P(GLB(tableMountain, 'rl_table'), 200)],
   w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], /* Iguaçu : les chutes sont un fond lointain (src/shared/decorPlans.js) */ w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
-  w_patagonie: [P(granitePeaks, 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(andesPeak, 120)],
+  w_patagonie: [P(GLB(granitePeaks, 'rl_patagonie'), 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(GLB(andesPeak, 'rl_andes'), 120)],
   w_chutes_du_niagara: [P(horseshoeFalls, 30)],
-  w_mont_fuji: [P(fuji, 260)],
-  w_pics_de_guilin: [P(karstPeaks, 160)],
-  w_rocher_sacre: [P(monolith, 220)],
-  w_fjords_du_sud: [P(fjordPeak, 150)],
-  w_geysers: [P(bigGeyser)], w_plages_noires: [P(basaltColumns)],
+  w_mont_fuji: [P(GLB(fuji, 'rl_fuji'), 260)],
+  w_pics_de_guilin: [P(GLB(karstPeaks, 'rl_guilin'), 160)],
+  w_rocher_sacre: [P(GLB(monolith, 'rl_uluru'), 220)],
+  w_fjords_du_sud: [P(GLB(fjordPeak, 'rl_fjord'), 150)], w_glaciers_bleus: [P(() => glacierFront(60), 40)],
+  w_geysers: [P(bigGeyser)], w_plages_noires: [P(GLB(basaltColumns, 'rl_orgues'))],
 };
 export const procLandmarksFor = (id) => PROC_LANDMARKS[id] || PROC_LANDMARKS[String(id).replace(/_inv$/, '')] || [];
