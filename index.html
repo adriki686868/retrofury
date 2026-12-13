@@ -426,6 +426,12 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 .duo.trio{grid-template-columns:1fr 1fr 1fr}
 /* Salon plus grand (Adrien 13/12 18h38) ; l'étape voiture (.side) garde sa place pour l'aperçu */
 #lobby:not(.side)>.card{width:min(860px,100%);zoom:1.22}
+/* Pause : commandes allégées (2 colonnes, une touche par action) */
+.ctrlMini{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:18px;font-size:14px}
+.ctrlMini>div{display:flex;align-items:center;gap:10px;min-width:0}
+.ctrlMini kbd{flex:none;min-width:44px;text-align:center}
+.ctrlMini span{opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrlMini .ctrlHint{grid-column:1/-1;margin:4px 0 0;font-size:12px;opacity:.65}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -731,7 +737,7 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
     <button data-act="opts">Réglages</button>
     <button data-act="quit">Menu principal</button>
   </div>
-  <table class="ctrl" id="ctrlPause" style="margin-top:16px"></table>
+  <div class="ctrlMini" id="ctrlPause"></div>
 </div></div>
 
 <div class="panel" id="opts"><div class="card">
