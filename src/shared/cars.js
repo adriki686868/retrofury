@@ -181,3 +181,11 @@ for (const id of COUNTRY_CARS) {
   S_CARS[xid] = id;
 }
 for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
+
+// 5e caractéristique « Nitro » (Adrien 13/12) : puissance réelle du boost de la voiture,
+// = gain de vitesse max en boost + poussée du boost, ramenés sur 1..5 entre la plus faible et la plus forte.
+{
+  const pw = (c) => ((c.boostMax ?? 1.3) - 1) * 100 + (c.boostAccel ?? 22) * 0.8;
+  const all = Object.values(CARS).map(pw), lo = Math.min(...all), hi = Math.max(...all);
+  for (const c of Object.values(CARS)) c.stats = { ...(c.stats || {}), nitro: Math.max(1, Math.min(5, Math.round(1 + 4 * (pw(c) - lo) / (hi - lo || 1)))) };
+}
