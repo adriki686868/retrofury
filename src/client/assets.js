@@ -71,7 +71,7 @@ async function propGeometry(url) {
     src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mats.push(Array.isArray(m.material) ? m.material[0] : m.material); } });
     if (!parts.length) return null;
     // Feuillages (arbres Sketchfab : écorce + feuilles en texture découpée) : découpe nette, deux faces, ombre découpée aussi
-    for (const mt of mats) if (mt.transparent || mt.alphaTest > 0 || mt.alphaMap) { mt.transparent = false; mt.depthWrite = true; mt.alphaTest = Math.max(0.5, mt.alphaTest || 0); mt.side = THREE.DoubleSide; }
+    for (const mt of mats) if (mt.transparent || mt.alphaTest > 0 || mt.alphaMap) { mt.transparent = false; mt.depthWrite = true; mt.alphaTest = 0.3; mt.side = THREE.DoubleSide; }
     // un modèle peut être découpé en plusieurs maillages (murs, toit…) : on les réunit tous
     for (const q of parts) { if (q.index) continue; q.setIndex([...Array(q.attributes.position.count).keys()]); }
     const keys = Object.keys(parts[0].attributes).filter((k) => parts.every((q) => q.attributes[k]));

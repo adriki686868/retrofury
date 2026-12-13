@@ -356,7 +356,8 @@ function buildCoast(scene, root, T, quality) {
   const bIm = instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
     c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
-  }).userData.prop = (BI.bush === 'cactus' || (!BI.bush && (T.def.soil === 'sand' || T.def.soil === 'red'))) ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : BI.bush === 'sapin' ? { url: 'assets/props/sapin.glb', height: 9, yBase: -1.4, upright: true } : BI.bush === 'rocher' ? { url: 'assets/props/rocher.glb', height: 2.6, yBase: -2.1, upright: true } /* enfoncé : pas de rocher qui flotte sur une pente */ : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true, ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8] } : {}) };
+  });
+  bIm.userData.prop = (BI.bush === 'cactus' || (!BI.bush && (T.def.soil === 'sand' || T.def.soil === 'red'))) ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : BI.bush === 'sapin' ? { url: 'assets/props/sapin.glb', height: 9, yBase: -1.4, upright: true } : BI.bush === 'rocher' ? { url: 'assets/props/rocher.glb', height: 2.6, yBase: -2.1, upright: true } /* enfoncé : pas de rocher qui flotte sur une pente */ : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true, ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8] } : {}) };
   // intérieur : même essence que le bord de route (plus petite), sauf rochers (Égypte, Islande) gardés
   if (BI.cbush && BI.bush !== 'rocher') Object.assign(bIm.userData.prop, { fallback: bIm.userData.prop.url, url: BI.cbush.file, height: BI.cbush.h * 0.75, upright: true, tints: undefined });
   // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
