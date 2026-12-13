@@ -7,7 +7,7 @@ import { createBrain } from '../src/shared/ai.js';
 // Salon avec un joueur dont la voiture est conduite par l'IA (pour faire tourner la course jusqu'au bout).
 function setup(settings) {
   const sent = [];
-  const room = new Room('ABCDE', { send: (id, s) => sent.push(JSON.parse(s)), close() {} });
+  const room = new Room('ABCDE', { send: (id, s) => sent.push(JSON.parse(s)), close() {} }, { loadWait: false });
   room.join('p1', 'Adri', PROTOCOL_VERSION);
   room.onMessage('p1', JSON.stringify({ t: 'settings', ...settings }));
   return { room, sent };
@@ -95,7 +95,7 @@ test('sauvegarde de groupe : membres fixés, tous présents requis, étoiles com
   const sv = (await acc.handle('POST', '/api/saves', { name: 'Les potes' }, tA, 'x')).body.save;
   assert.equal(sv.name, 'Les potes');
   const sent = [];
-  const room = new Room('ABCDE', { send: (id, s) => sent.push([id, JSON.parse(s)]), close() {} }, { saves: { call: (m) => acc.internal(m) } });
+  const room = new Room('ABCDE', { send: (id, s) => sent.push([id, JSON.parse(s)]), close() {} }, { saves: { call: (m) => acc.internal(m) }, loadWait: false });
   room.join('p1', 'Adri', PROTOCOL_VERSION); room.join('p2', 'Lulu', PROTOCOL_VERSION);
   msg(room, 'p1', { t: 'auth', tok: tA }); msg(room, 'p2', { t: 'auth', tok: tB });
   msg(room, 'p1', { t: 'saveLoad', id: sv.id });
@@ -150,7 +150,7 @@ test('endurance de groupe : sauvegarde après chaque circuit, reprise', async ()
   const tA = (await acc.handle('POST', '/api/register', { name: 'Adri', password: 'motdepasse1' }, '', 'ipA')).body.token;
   const sv = (await acc.handle('POST', '/api/saves', { name: 'Potes' }, tA, 'x')).body.save;
   const sent = [];
-  const mk = () => new Room('ABCDE', { send: (id, s) => sent.push(JSON.parse(s)), close() {} }, { saves: { call: (m) => acc.internal(m) } });
+  const mk = () => new Room('ABCDE', { send: (id, s) => sent.push(JSON.parse(s)), close() {} }, { saves: { call: (m) => acc.internal(m) }, loadWait: false });
   let room = mk();
   room.join('p1', 'Adri', PROTOCOL_VERSION); msg(room, 'p1', { t: 'auth', tok: tA });
   msg(room, 'p1', { t: 'saveLoad', id: sv.id }); await new Promise((r) => setTimeout(r, 20));

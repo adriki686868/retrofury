@@ -9,7 +9,7 @@ import { createRace, stepRace } from '../src/shared/race.js';
 import { ENDUR_LEVELS, endurTracks, endurAiLevel } from '../src/shared/endurance.js';
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
-import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
+import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
 
 const PLAYER_COLORS = [0xff5a3c, 0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0x8ac926, 0xff924c, 0xc77dff, 0xf1faee];
 const tracks = {};
@@ -20,6 +20,7 @@ export class Room {
     this.code = code;
     this.io = transport;          // { send(id, msg), close(id, reason) }
     this.maxPlayers = opts.maxPlayers || MAX_PLAYERS;
+    this.loadWait = opts.loadWait !== false; // attendre que chacun ait chargé le circuit avant le décompte
     this.saves = opts.saves || null; // { call({ op, ... }) } : accès aux sauvegardes de groupe
     this.save = null;               // sauvegarde de groupe chargée
     this.view = null;               // vue du globe partagée par le chef : { c: pays ouvert ou null }
@@ -43,7 +44,7 @@ export class Room {
     const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
     const p = {
       id, name: cleanName(name), color, car: 'solstice', ready: false, host: this.players.size === 0,
-      input: emptyInput(), seq: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
+      input: emptyInput(), seq: 0, q: [], ack: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
     };
     this.players.set(id, p);
     this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
@@ -86,8 +87,19 @@ export class Room {
     if (!m || typeof m !== 'object') return;
 
     switch (m.t) {
-      case 'in': // commandes : [seq, [bits, volant, gaz, frein]]
-        if (Number.isInteger(m.s) && m.s > p.seq && m.s < p.seq + 100000) { p.seq = m.s; p.recvFrame = this.race ? this.race.frame : 0; p.input = unpackInput(m.i); }
+      case 'in': { // commandes des pas s-n+1 … s : [[bits, volant, gaz, frein], …]
+        // Chaque pas de simulation du PC a sa commande, numérotée : le serveur les applique une par une,
+        // dans l'ordre, et rejoue donc exactement la prédiction du joueur (fini les recalages dus au réseau).
+        if (!this.race || this.race.wait || !Number.isInteger(m.s) || !Array.isArray(m.i) || !m.i.length || m.i.length > 8) break;
+        if (m.s <= p.seq || m.s > p.seq + 600) break;
+        const n = m.i.length;
+        for (let k = 0; k < n; k++) { const tick = m.s - n + 1 + k; if (tick > p.seq && tick > p.ack) p.q.push({ k: tick, i: unpackInput(m.i[k]) }); }
+        p.seq = m.s;
+        if (p.q.length > 40) { p.q.splice(0, p.q.length - 40); } // PC bloqué puis rafale : on ne garde que le plus récent
+        break;
+      }
+      case 'loaded': // circuit chargé : le départ attend tout le monde (ou LOAD_TIMEOUT)
+        if (this.race && this.race.wait && this.race.cars.some((c) => c.id === id)) { this.race.wait.loaded.add(id); this.sendWait(); }
         break;
       case 'ping':
         if (typeof m.c === 'number') this.sendTo(id, { t: 'pong', c: m.c, f: this.race ? this.race.frame : 0 });
@@ -180,7 +192,7 @@ export class Room {
     const off = 0; // même force d'IA dans tous les modes
     const lvl = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : this.settings.aiLevel;
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: AI_LEVELS[lvl].skill + off + i * 0.012 });
-    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.recvFrame = 0; h.input = emptyInput(); }
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
     if (!elim) this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
@@ -191,20 +203,49 @@ export class Room {
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai }));
     this.state = 'racing';
     this.finishDeadline = 0;
+    // Attente des joueurs : la course (et son décompte 3, 2, 1) ne démarre qu'une fois tout le monde chargé
+    if (this.loadWait) this.race.wait = { until: Date.now() + LOAD_TIMEOUT * 1000, loaded: new Set(), sent: 0 };
     this.broadcast(this.startMsg());
+    this.sendWait();
+  }
+
+  sendWait() {
+    const W = this.race && this.race.wait; if (!W) return;
+    const ids = this.race.cars.filter((c) => !c.isAI && this.players.has(c.id)).map((c) => c.id);
+    W.sent = Date.now();
+    this.broadcast({ t: 'wait', n: ids.filter((i) => W.loaded.has(i)).length, of: ids.length, left: Math.max(0, Math.ceil((W.until - Date.now()) / 1000)),
+      missing: ids.filter((i) => !W.loaded.has(i)).map((i) => this.players.get(i).name) });
+  }
+
+  /** Commande(s) d'un joueur pour ce pas : la suivante de sa file (0 si son paquet est en retard, 2 pour rattraper un retard accumulé). */
+  consume(p) {
+    const q = p.q;
+    const out = [];
+    if (q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); }
+    // file restée trop pleine pendant 2 s (gigue passée, horloge du PC un peu rapide) : un pas de rattrapage
+    p.minQ = Math.min(p.minQ, q.length);
+    if (++p.win >= 120) { if (p.minQ >= 3 && q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); } p.minQ = Infinity; p.win = 0; }
+    return p.ack ? out : [p.input]; // avant la 1re commande reçue : entrée neutre
   }
 
   startMsg() {
     const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur, L: this.champ.L || null } : null;
-    return { t: 'start', track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, aiLevel: this.race.aiLvl || this.settings.aiLevel };
+    return { t: 'start', wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, aiLevel: this.race.aiLvl || this.settings.aiLevel };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
   tick() {
     if (this.state !== 'racing' || !this.race) return;
     const R = this.race;
+    if (R.wait) { // chargement : tout le monde prêt, ou délai dépassé (les retardataires partent en retard)
+      const W = R.wait, now = Date.now();
+      const ids = R.cars.filter((c) => !c.isAI && this.players.has(c.id)).map((c) => c.id);
+      if (ids.every((i) => W.loaded.has(i)) || now > W.until) { R.wait = null; this.broadcast({ t: 'go', f: R.frame }); }
+      else if (now - W.sent > 1000) this.sendWait();
+      return;
+    }
     const inputs = new Map();
-    for (const p of this.players.values()) inputs.set(p.id, p.input);
+    for (const p of this.players.values()) inputs.set(p.id, this.consume(p));
     stepRace(R, inputs);
 
     if (R.events.length) { this.broadcast({ t: 'ev', f: R.frame, l: R.events.map((e) => ({ ...e, time: e.time != null ? r3(e.time) : undefined })) }); R.events.length = 0; }
@@ -227,7 +268,8 @@ export class Room {
     const R = this.race;
     const acks = {};
     // Pour chaque joueur : n° de pas CLIENT correspondant à cet état (sert à la réconciliation)
-    for (const p of this.players.values()) if (p.seq) acks[p.id] = p.seq + (R.frame - (p.recvFrame || 0));
+    // n° du dernier pas du joueur appliqué (exact) : le client repart de cet état et rejoue la suite
+    for (const p of this.players.values()) if (p.ack) acks[p.id] = p.ack;
     return {
       t: 'snap', f: R.frame, tt: r3(R.t), acks,
       c: R.cars.map((c) => [

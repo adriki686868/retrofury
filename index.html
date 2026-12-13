@@ -168,6 +168,7 @@ body.local .hud{display:none}body.local #banner{display:block}
 #locHud .n2.q0{left:12px;top:12px}#locHud .n2.q1{left:12px;top:calc(50% + 12px)}
 #locHud .n4.q0{left:12px;top:12px}#locHud .n4.q1{left:calc(50% + 12px);top:12px}#locHud .n4.q2{left:12px;top:calc(50% + 12px)}#locHud .n4.q3{left:calc(50% + 12px);top:calc(50% + 12px)}
 body.local #game{background:#000}
+#waitMsg{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:7;pointer-events:none;text-align:center;padding:18px 34px;border-radius:14px;background:rgba(20,10,30,.62);box-shadow:0 0 30px rgba(255,79,216,.35)}#waitMsg[hidden]{display:none}#waitMsg b{display:block;font-family:"Retro Sport","Russo One",sans-serif;font-size:min(5vh,40px);color:#ffd23f;text-transform:uppercase}#waitMsg span{display:block;margin-top:6px;font-size:min(3vh,22px);color:#fff}#waitMsg small{display:block;margin-top:6px;font-size:min(2.2vh,16px);color:#ffc4f2}
 #raceInfo{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;display:none;text-shadow:0 3px 0 rgba(42,20,51,.6),0 0 24px rgba(42,20,51,.5);transition:top .6s ease,transform .6s ease}
 body.racing #raceInfo.show{display:block}
 #raceInfo b{display:block;white-space:nowrap;font-size:min(8vh,64px);color:#ffd23f;animation:riIn .35s ease both}#raceInfo b.wx{font-size:min(5vh,40px);background:linear-gradient(180deg,#fff,#9fd4ff);-webkit-background-clip:text;background-clip:text}
@@ -495,6 +496,7 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 </div>
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
 <div id="banner" class="num"></div>
+<div id="waitMsg" hidden></div>
 <div id="raceInfo"></div>
 <div id="toast" class="hud num"></div>
 <div id="placeBanner"></div>

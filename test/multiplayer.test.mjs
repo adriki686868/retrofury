@@ -39,9 +39,18 @@ test('créer, rejoindre, courir à 2', async () => {
   const st = await b.wait((m) => m.t === 'start');
   assert.equal(st.entrants.length, 4);
 
-  // b triche en envoyant une position : ignorée ; il accélère à fond
+  // départ synchronisé : rien ne bouge tant que tout le monde n'a pas chargé
+  const w0 = await b.wait((m) => m.t === 'wait');
+  assert.equal(w0.of, 2); assert.equal(w0.n, 0);
+  a.send({ t: 'loaded' });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(!b.msgs.some((m) => m.t === 'go' || m.t === 'snap'), 'on attend b');
+  b.send({ t: 'loaded' });
+  await b.wait((m) => m.t === 'go');
+
+  // b triche en envoyant une position : ignorée ; il accélère à fond (2 pas par paquet)
   let seq = 0;
-  const iv = setInterval(() => { b.send({ t: 'in', s: ++seq, i: [1, 0, 100, 0], x: 999, z: 999 }); }, 33);
+  const iv = setInterval(() => { seq += 2; b.send({ t: 'in', s: seq, i: [[1, 0, 100, 0], [1, 0, 100, 0]], x: 999, z: 999 }); }, 33);
   await new Promise((r) => setTimeout(r, 5000)); // 3 s de décompte + 2 s de course
   clearInterval(iv);
   const snaps = b.msgs.filter((m) => m.t === 'snap');
@@ -52,7 +61,7 @@ test('créer, rejoindre, courir à 2', async () => {
   const speed = Math.hypot(car[4], car[5]);
   assert.ok(speed > 20, 'la voiture de b roule : ' + speed);
   assert.ok(Math.abs(car[1]) < 500, 'position calculée par le serveur');
-  assert.ok(lastSnap.acks[bId] >= seq);
+  assert.ok(lastSnap.acks[bId] > 100 && lastSnap.acks[bId] <= seq, 'pas confirmé = pas réellement appliqué');
 
   // b se déconnecte : sa voiture passe en IA, la course continue
   b.ws.close();
@@ -82,7 +91,7 @@ test('salon complet à 10', async () => {
 
 test('élimination : choix voiture/circuit validés, le dernier sort, un vainqueur', () => {
   const sent = [];
-  const room = new Room('ABCDE', { send: (id, m) => sent.push([id, JSON.parse(m)]), close: () => {} });
+  const room = new Room('ABCDE', { send: (id, m) => sent.push([id, JSON.parse(m)]), close: () => {} }, { loadWait: false });
   room.join('h1', 'Hote', PROTOCOL_VERSION);
   room.onMessage('h1', JSON.stringify({ t: 'car', v: 'lynx' }));
   room.onMessage('h1', JSON.stringify({ t: 'car', v: 'fusee-pirate' })); // id inconnu : ignoré
