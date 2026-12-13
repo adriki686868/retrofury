@@ -150,30 +150,30 @@ export function sfx(name) {
 // ---------- Musique : boucles synthwave originales (composées pour le jeu) ----------
 // intensité 1 = menus (sans mélodie), 2 = course, 3 = dernier tour (mélodie doublée, charleston serré).
 const SONGS = {
-  menu: { bpm: 96, bass: 'half', drum: 'soft', lead: 'triangle', arp: 'sine',
+  menu: { bpm: 122, bass: '8th', drum: 'four', lead: 'triangle', arp: 'sine', menuLead: true,
     chords: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]], roots: [41, 40, 38, 36],
-    melody: [[0, 0, 0, 0, 76, 0, 0, 0, 74, 0, 0, 0, 72, 0, 0, 0], [71, 0, 0, 0, 0, 0, 67, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      [69, 0, 0, 0, 72, 0, 0, 0, 74, 0, 0, 0, 77, 0, 0, 0], [76, 0, 0, 0, 0, 0, 0, 0, 71, 0, 0, 0, 0, 0, 0, 0]] },
-  rivage: { bpm: 112, bass: '8th', drum: 'four', lead: 'triangle', arp: 'square',
+    melody: [[72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 0, 0, 76, 0, 77, 0], [76, 0, 74, 0, 71, 0, 74, 0, 76, 0, 0, 0, 79, 0, 0, 0],
+      [77, 0, 74, 0, 69, 0, 74, 0, 77, 0, 0, 0, 81, 0, 79, 0], [76, 0, 0, 0, 72, 0, 71, 0, 67, 0, 0, 0, 0, 0, 0, 0]] },
+  rivage: { bpm: 132, bass: '8th', drum: 'four', lead: 'square', arp: 'triangle',
     chords: [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]], roots: [45, 41, 48, 43],
-    melody: [[76, 0, 0, 0, 74, 0, 72, 0, 0, 0, 69, 0, 72, 0, 0, 0], [72, 0, 0, 0, 69, 0, 0, 0, 65, 0, 67, 0, 69, 0, 0, 0],
-      [67, 0, 0, 0, 72, 0, 0, 0, 76, 0, 79, 0, 76, 0, 0, 0], [74, 0, 0, 0, 0, 0, 71, 0, 74, 0, 0, 0, 79, 0, 0, 0]] },
-  soleil: { bpm: 120, bass: '8th', drum: 'four', lead: 'square', arp: 'triangle',
+    melody: [[76, 0, 76, 0, 79, 0, 76, 0, 74, 0, 72, 0, 74, 0, 76, 0], [77, 0, 77, 0, 76, 0, 72, 0, 69, 0, 72, 0, 74, 0, 0, 0],
+      [76, 0, 76, 0, 79, 0, 76, 0, 81, 0, 79, 0, 76, 0, 74, 0], [74, 0, 74, 0, 71, 0, 67, 0, 71, 0, 74, 0, 79, 0, 0, 0]] },
+  soleil: { bpm: 138, bass: '8th', drum: 'four', lead: 'square', arp: 'triangle',
     chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], roots: [48, 43, 45, 41],
-    melody: [[72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 0, 0, 74, 0, 76, 0], [74, 0, 0, 0, 71, 0, 74, 0, 79, 0, 0, 0, 74, 0, 0, 0],
-      [76, 0, 0, 0, 72, 0, 76, 0, 81, 0, 79, 0, 76, 0, 0, 0], [77, 0, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0, 0, 0, 0, 0]] },
-  nuit: { bpm: 126, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
+    melody: [[79, 0, 79, 76, 0, 76, 72, 0, 74, 0, 76, 0, 79, 0, 0, 0], [79, 0, 79, 74, 0, 74, 71, 0, 74, 0, 76, 0, 74, 0, 0, 0],
+      [81, 0, 81, 76, 0, 76, 72, 0, 76, 0, 79, 0, 81, 0, 0, 0], [77, 0, 76, 0, 74, 0, 72, 0, 74, 0, 72, 0, 67, 0, 0, 0]] },
+  nuit: { bpm: 142, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
     chords: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 60, 64]], roots: [38, 34, 36, 33],
-    melody: [[74, 0, 72, 0, 69, 0, 0, 0, 74, 0, 76, 0, 77, 0, 0, 0], [74, 0, 0, 0, 70, 0, 72, 0, 74, 0, 0, 0, 70, 0, 0, 0],
-      [72, 0, 0, 0, 76, 0, 0, 0, 79, 0, 0, 0, 76, 0, 72, 0], [76, 0, 0, 0, 0, 0, 72, 0, 69, 0, 0, 0, 64, 0, 0, 0]] },
-  givre: { bpm: 100, bass: 'half', drum: 'half', lead: 'sine', arp: 'sine',
+    melody: [[74, 0, 77, 0, 81, 0, 77, 0, 74, 0, 77, 0, 81, 0, 82, 0], [82, 0, 81, 0, 77, 0, 74, 0, 70, 0, 74, 0, 77, 0, 0, 0],
+      [79, 0, 76, 0, 72, 0, 76, 0, 79, 0, 84, 0, 79, 0, 76, 0], [76, 0, 72, 0, 69, 0, 72, 0, 76, 0, 0, 0, 74, 0, 72, 0]] },
+  givre: { bpm: 130, bass: '8th', drum: 'four', lead: 'sine', arp: 'sine',
     chords: [[64, 67, 71], [60, 64, 67], [67, 71, 74], [62, 66, 69]], roots: [40, 36, 43, 38],
-    melody: [[83, 0, 0, 0, 0, 0, 79, 0, 0, 0, 76, 0, 0, 0, 0, 0], [79, 0, 0, 0, 0, 0, 76, 0, 0, 0, 72, 0, 0, 0, 0, 0],
-      [74, 0, 0, 0, 79, 0, 0, 0, 83, 0, 0, 0, 86, 0, 0, 0], [81, 0, 0, 0, 0, 0, 78, 0, 0, 0, 74, 0, 0, 0, 0, 0]] },
-  mirage: { bpm: 116, bass: '8th', drum: 'four', lead: 'sawtooth', arp: 'triangle',
+    melody: [[83, 0, 79, 0, 76, 0, 79, 0, 83, 0, 86, 0, 83, 0, 79, 0], [84, 0, 79, 0, 76, 0, 79, 0, 84, 0, 0, 0, 83, 0, 79, 0],
+      [79, 0, 74, 0, 71, 0, 74, 0, 79, 0, 83, 0, 86, 0, 0, 0], [81, 0, 78, 0, 74, 0, 78, 0, 81, 0, 0, 0, 78, 0, 74, 0]] },
+  mirage: { bpm: 134, bass: '8th', drum: 'four', lead: 'sawtooth', arp: 'triangle',
     chords: [[64, 68, 71], [65, 69, 72], [64, 68, 71], [62, 65, 69]], roots: [40, 41, 40, 38],
-    melody: [[76, 0, 77, 0, 80, 0, 77, 0, 76, 0, 0, 0, 74, 0, 76, 0], [77, 0, 0, 0, 81, 0, 0, 0, 80, 0, 77, 0, 76, 0, 0, 0],
-      [76, 0, 0, 0, 71, 0, 72, 0, 74, 0, 72, 0, 71, 0, 0, 0], [69, 0, 0, 0, 74, 0, 0, 0, 72, 0, 71, 0, 69, 0, 68, 0]] },
+    melody: [[76, 0, 77, 0, 80, 0, 81, 0, 80, 0, 77, 0, 76, 0, 0, 0], [77, 0, 81, 0, 84, 0, 81, 0, 77, 0, 81, 0, 80, 0, 77, 0],
+      [76, 0, 77, 0, 80, 0, 81, 0, 83, 0, 81, 0, 80, 0, 77, 0], [74, 0, 77, 0, 81, 0, 77, 0, 74, 0, 72, 0, 71, 0, 68, 0]] },
 };
 let song = SONGS.menu, pendingSong = null, STEP = 60 / song.bpm / 4;
 let seq = null, step = 0, nextT = 0, intensity = 0;
@@ -224,10 +224,11 @@ function schedule() {
     if (intensity > 0 && (S.drum !== 'soft' || s % 2 === 0)) tone(mtof(chord[s % chord.length] + 12 + (s % 8 >= 4 ? 12 : 0)), t, STEP * 0.9, S.arp, S.arp === 'sine' ? 0.05 : 0.03, delay);
     // Mélodie (en course), doublée à l'octave au dernier tour
     const n = S.melody[bar][s];
-    if (intensity > 1 && n) {
-      const lv = S.lead === 'sawtooth' ? 0.06 : S.lead === 'sine' ? 0.11 : 0.09;
-      tone(mtof(n), t, STEP * 3.5, S.lead, lv, musicBus); tone(mtof(n), t, STEP * 3.5, S.lead, lv * 0.45, delay);
-      if (hot) tone(mtof(n + 12), t, STEP * 2.5, 'triangle', lv * 0.5, musicBus);
+    if ((intensity > 1 || (S.menuLead && intensity > 0)) && n) {
+      let gap = 1; while (gap < 4 && !S.melody[(bar + Math.floor((s + gap) / 16)) % 4][(s + gap) % 16]) gap++; // note tenue jusqu'à la suivante
+      const lv = (S.lead === 'sawtooth' ? 0.06 : S.lead === 'sine' ? 0.11 : 0.08) * (S.menuLead ? 0.7 : 1), d = STEP * (gap - 0.1);
+      tone(mtof(n), t, d, S.lead, lv, musicBus); tone(mtof(n), t, d, S.lead, lv * 0.45, delay);
+      if (hot) tone(mtof(n + 12), t, d, 'triangle', lv * 0.5, musicBus);
     }
     // Batterie
     if (intensity > 0) {
