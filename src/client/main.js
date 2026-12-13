@@ -1242,6 +1242,19 @@ const veilMat = new THREE.ShaderMaterial({
 const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
 { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat); q.frustumCulled = false; veilScene.add(q); }
 const panelEls = [...document.querySelectorAll('.panel')];
+// Contournement d'affichage (cartes NVIDIA + superpositions Windows) : dans les menus, l'image 3D est recopiée
+// dans un canvas 2D et le canvas WebGL est masqué. Test : #c1 = copie à chaque image, #c2 = copie 4 fois par seconde
+const MENU_COPY = +((/#c([12])/.exec(location.hash) || [])[1] || 0);
+const menuBg = $('menuBg'), menuCtx = menuBg.getContext('2d', { alpha: false });
+let menuCopyT = 0, menuCopyOn = false;
+function menuCopy(dt) {
+  const on = MENU_COPY > 0 && panelEls.some((e) => e.classList.contains('show'));
+  if (on !== menuCopyOn) { menuCopyOn = on; menuBg.style.display = on ? 'block' : 'none'; canvas.style.visibility = on ? 'hidden' : 'visible'; menuCopyT = 0; }
+  if (!on) return;
+  menuCopyT -= dt; if (menuCopyT > 0) return; menuCopyT = MENU_COPY === 2 ? 0.25 : 0;
+  if (menuBg.width !== canvas.width || menuBg.height !== canvas.height) { menuBg.width = canvas.width; menuBg.height = canvas.height; }
+  menuCtx.drawImage(canvas, 0, 0);
+}
 function drawVeils() {
   let drawn = false;
   for (const el of panelEls) {
@@ -1341,6 +1354,7 @@ function frame() {
     else renderer.render(scene, camera);
     drawVeils();
   }
+  menuCopy(dt);
   for (const m of hiddenCars) m.root.visible = true;
   endDevFrame();
   fpsMeter(dt);
