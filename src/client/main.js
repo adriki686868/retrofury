@@ -1253,7 +1253,7 @@ const MENU_COPY = +((/#c([0123])/.exec(location.hash) || [])[1] ?? 4);
 const menuImg = document.createElement('img'); menuImg.id = 'menuImg'; menuImg.alt = '';
 menuImg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none';
 canvas.after(menuImg);
-let stillOn = false, stillKey = '', stillN = 0;
+let stillOn = false, stillKey = '', stillN = 0, stillFlip = false;
 function setStill(on) {
   if (on === stillOn) return; stillOn = on;
   if (!on) { canvas.style.display = ''; menuImg.style.display = 'none'; stillKey = ''; }
@@ -1373,6 +1373,9 @@ function frame() {
     if (key !== stillKey) { stillKey = key; stillN = 0; }
   }
   if (MENU_COPY === 3) { const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state; if (key !== menuKey || !menuCopyOn) { menuKey = key; menuFrames = 0; } else menuFrames++; }
+  // Image fixe : on force quand même Chrome à recomposer TOUT l'écran à chaque image (opacité qui alterne
+  // imperceptiblement). Sinon, sur les cartes NVIDIA, des zones gardent une ancienne image (capture d'Adrien 13/12 5h37).
+  if (stillOn) { stillFlip = !stillFlip; menuImg.style.opacity = stillFlip ? '0.999' : '1'; }
   if (stillOn && stillN > 3) { /* fond = image fixe : rien à redessiner */ }
   else if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
   else {
