@@ -8,8 +8,9 @@ import { FAR } from './far.js';
 import * as commun from './kits/commun.js';
 import * as bresil from './kits/bresil.js';
 import * as europe from './kits/europe.js';
+import * as asie from './kits/asie.js';
 
-const KITS = { ...commun, ...bresil, ...europe };
+const KITS = { ...commun, ...bresil, ...europe, ...asie };
 
 export function buildDecor(root, T, quality) {
   const plan = decorPlanFor(T.def.id);

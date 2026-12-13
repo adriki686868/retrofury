@@ -65,6 +65,16 @@ export const FAR = {
     const door = flat(new THREE.Mesh(new THREE.BoxGeometry(base * 0.06, h * 0.08, 0.5), farMat(0x1a1020, { emissive: 0xffb04a }))); door.position.set(0, h + h * 0.05, base * 0.1 + 0.3); grp.add(door);
     ctx.root.add(grp);
   },
+  /** Pitons karstiques (Guilin) : colonnes arrondies, vertes en haut : { a, span, d, n, h, r } */
+  karst(ctx, o) {
+    const n = o.n || 12, g = new THREE.LatheGeometry([0, 0.15, 0.4, 0.7, 0.88, 1].map((u) => new THREE.Vector2(Math.max(0.02, Math.cos(u * Math.PI / 2) ** 0.35 * (1 - u * 0.25)), u)), 10);
+    const p = g.attributes.position, col = [], rk = new THREE.Color(0x6a7a8a), vg = new THREE.Color(o.c || 0x3a7a5a);
+    for (let i = 0; i < p.count; i++) { const c = rk.clone().lerp(vg, THREE.MathUtils.smoothstep(p.getY(i), 0.3, 0.75)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m0 = mat('karstV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true }));
+    for (let j = 0; j < n; j++) { const t = j / Math.max(1, n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 3), [x, z] = ctx.at(a, ctx.R + (o.d || 380) + ((j * 37) % 5) * 70);
+      const h = (o.h || 160) * (0.6 + ((j * 31) % 10) / 14), r = (o.r || 45) * (0.7 + ((j * 13) % 5) / 8), m = flat(new THREE.Mesh(g, m0)); m.scale.set(r, h, r * 0.9); m.position.set(x, -2, z); ctx.root.add(m); }
+  },
   /** Collines de forêt (canopée lointaine) : { a, span, d, n, h, r, c } */
   canopee(ctx, o) {
     const n = o.n || 9;

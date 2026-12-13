@@ -73,15 +73,15 @@ export function terrasses(ctx, z, o = {}) {
 /** Cultures en rangs : tournesols, oliviers, orangers, blé, vignes (o.type). Parcelles des deux côtés. */
 export function rangees(ctx, z, o = {}) {
   const T = ctx.T, type = o.type || 'tournesol', pts = [];
-  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] }, cypres: { gap: 4, h: 9, c: [0x2a5a34, 0x2f6038] }, citron: { gap: 5, h: 3, c: [0x3f7f36, 0x4a8a3a] }, riz: { gap: 1.4, h: 0.5, c: [0x7ac84a, 0x8ad45a, 0x6ab840] }, lavande: { gap: 1.8, h: 0.9, c: [0x8a5cc8, 0x9a6ad6, 0x7c50b8] }, pommier: { gap: 5, h: 3, c: [0x4a8a3a, 0x56963e] } }[type];
+  const P = { the: { gap: 2.2, h: 1.1, c: [0x2f8a3a, 0x3a9a42, 0x26803a] }, tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] }, cypres: { gap: 4, h: 9, c: [0x2a5a34, 0x2f6038] }, citron: { gap: 5, h: 3, c: [0x3f7f36, 0x4a8a3a] }, riz: { gap: 1.4, h: 0.5, c: [0x7ac84a, 0x8ad45a, 0x6ab840] }, lavande: { gap: 1.8, h: 0.9, c: [0x8a5cc8, 0x9a6ad6, 0x7c50b8] }, pommier: { gap: 5, h: 3, c: [0x4a8a3a, 0x56963e] } }[type];
   clearCorridor(ctx.root, T, z.from, z.to, T.limit + 70, T.limit + 6, (oo) => !/Cone|Circle|Dodeca/.test(oo.geometry.type));
-  if (type === 'lavande' || type === 'vigne') { // rangs continus parallèles à la route (vraie lavande de Provence / vignoble)
-    const segs = [], step = 2, len = step * T.ds + 0.4, nRow = ctx.dense ? 9 : 6, gap = type === 'lavande' ? 2.4 : 2.8;
+  if (type === 'lavande' || type === 'vigne' || type === 'the') { // rangs continus parallèles à la route (vraie lavande de Provence / vignoble)
+    const segs = [], step = 2, len = step * T.ds + 0.4, nRow = ctx.dense ? 9 : 6, gap = type === 'lavande' ? 2.4 : type === 'the' ? 2.2 : 2.8;
     for (const i of indicesIn(T, z.from, z.to, step)) for (const sd of [-1, 1]) for (let row = 0; row < nRow; row++) {
       const [x, zz] = ctx.side(i, sd, T.limit + 7 + row * gap); if (ctx.clear(x, zz, 1.5)) segs.push([x, zz, T.heading[i], row]);
     }
     const geo = new THREE.CapsuleGeometry(0.55, 1, 2, 6).rotateX(Math.PI / 2).translate(0, 0.45, 0);
-    ground(instanced(ctx.root, geo, L('rang' + type, 0xffffff, { flatShading: true }), segs, (d, [x, zz, h, row], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(type === 'lavande' ? 1.1 : 0.8, type === 'lavande' ? 0.85 : 1.4, len / 2.1); c.setHex(P.c[row % P.c.length]); }, { cell: 300 }));
+    ground(instanced(ctx.root, geo, L('rang' + type, 0xffffff, { flatShading: true }), segs, (d, [x, zz, h, row], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(type === 'vigne' ? 0.8 : 1.1, type === 'vigne' ? 1.4 : type === 'the' ? 1.1 : 0.85, len / 2.1); c.setHex(P.c[row % P.c.length]); }, { cell: 300 }));
     if (type === 'vigne') instanced(ctx.root, new THREE.CylinderGeometry(0.06, 0.06, 1.9, 4).translate(0, 0.95, 0), L('piquet', 0x6a5a4a), segs.filter((_, k) => k % 3 === 0), (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false, cell: 300 });
     return;
   }
@@ -113,8 +113,8 @@ export function grandeRoue(ctx, z, o = {}) {
 export function animaux(ctx, z, o = {}) {
   const T = ctx.T, pts = [], type = o.type || 'mouton';
   for (const [x, zz, h] of spotsAlong(ctx, z, { every: 60, lat: 18, jitter: 10, r: 8 })) for (let k = 0; k < 6; k++) { const px = x + (ctx.rand() - 0.5) * 14, pz = zz + (ctx.rand() - 0.5) * 14; if (ctx.clear(px, pz, 3)) pts.push([px, pz, ctx.rand() * 6]); }
-  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a], renne: [0x7a5a42, 0x8a6a4e, 0x6a4a36], dromadaire: [0xc8a06a, 0xd4ac74, 0xb8925e], zebre: [0xf2eee6, 0x2a2a30, 0xf2eee6], girafe: [0xd8a050, 0xc89040], elephant: [0x8a8a92, 0x7a7a84], lemurien: [0x9a9aa2, 0x8a8a90], gnou: [0x5a4a3e, 0x4a3e34], lama: [0xe8dcc8, 0xb8926a, 0x8a6a4e], cheval: [0x6a4a36, 0x2a2a30, 0xb8926a, 0xe8dcc8] }[type];
-  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : type === 'renne' ? [1.6, 1.2, 0.7] : type === 'dromadaire' ? [2.4, 2, 0.9] : type === 'elephant' ? [3.6, 2.6, 2] : type === 'girafe' ? [2, 1.8, 0.8] : type === 'lama' ? [1.3, 1, 0.6] : type === 'cheval' ? [2.1, 1.1, 0.7] : type === 'lemurien' ? [0.6, 0.45, 0.35] : [2, 1.3, 0.9];
+  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a], renne: [0x7a5a42, 0x8a6a4e, 0x6a4a36], dromadaire: [0xc8a06a, 0xd4ac74, 0xb8925e], zebre: [0xf2eee6, 0x2a2a30, 0xf2eee6], girafe: [0xd8a050, 0xc89040], elephant: [0x8a8a92, 0x7a7a84], lemurien: [0x9a9aa2, 0x8a8a90], gnou: [0x5a4a3e, 0x4a3e34], tigre: [0xe8862a, 0xd8761e], lama: [0xe8dcc8, 0xb8926a, 0x8a6a4e], cheval: [0x6a4a36, 0x2a2a30, 0xb8926a, 0xe8dcc8] }[type];
+  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : type === 'renne' ? [1.6, 1.2, 0.7] : type === 'dromadaire' ? [2.4, 2, 0.9] : type === 'elephant' ? [3.6, 2.6, 2] : type === 'girafe' ? [2, 1.8, 0.8] : type === 'lama' ? [1.3, 1, 0.6] : type === 'tigre' ? [1.9, 0.9, 0.7] : type === 'cheval' ? [2.1, 1.1, 0.7] : type === 'lemurien' ? [0.6, 0.45, 0.35] : [2, 1.3, 0.9];
   const legH = sc[1] * 0.55, top = legH + sc[1];
   instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), L('bete', 0xffffff, { flatShading: true }), pts, (d, [x, zz, h], i, c) => { d.position.set(x, legH, zz); d.rotation.y = h; d.scale.set(sc[2], sc[1], sc[0]); c.setHex(C[i % C.length]); });
   const legs = []; for (const [x, zz, h] of pts) for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const fx = a * sc[2] * 0.32, fz = b * sc[0] * 0.38; legs.push([x + fx * Math.cos(h) + fz * Math.sin(h), zz - fx * Math.sin(h) + fz * Math.cos(h)]); }
@@ -248,6 +248,6 @@ export function souk(ctx, z, o = {}) {
 /** Palmeraie : palmiers dattiers en bosquets des deux côtés (modèle de palmier du jeu). */
 export function palmeraie(ctx, z, o = {}) {
   const pts = [];
-  for (let row = 0; row < (o.rows || 4); row++) spotsAlong(ctx, z, { every: o.every || 16, lat: 8 + row * 9, jitter: 6, r: 3 }).forEach(([x, zz]) => pts.push([x, zz, ctx.rand()]));
+  for (let row = 0; row < (o.rows || 4); row++) spotsAlong(ctx, z, { every: o.every || 16, lat: (o.lat || (o.key === 'banian' ? 18 : 8)) + row * (o.key === 'banian' ? 16 : 9), jitter: 6, r: 3 }).forEach(([x, zz]) => pts.push([x, zz, ctx.rand()]));
   palmsKit(ctx, pts, o.key || 'cocotier');
 }
