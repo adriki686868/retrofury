@@ -57,11 +57,26 @@ export function heightField(T) {
 }
 
 const v = new THREE.Vector3(), inv = new THREE.Matrix4(), mtx = new THREE.Matrix4(), w = new THREE.Matrix4();
+// La mer reste plate, sauf là où le relief creuse le sol : elle y descend assez pour que la crête des vagues
+// (+0,95) reste sous l'herbe. Sinon elle « perçait » le sol en taches roses près de la route (Iguaçu, 13/12).
+function sinkSea(o, H) {
+  const pos = o.geometry.attributes.position; let moved = false;
+  o.updateMatrixWorld(true);
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    let h = H.at(v.x, v.z);
+    for (let a = 0; a < 8; a++) for (const f of [45, 120]) h = Math.min(h, H.at(v.x + Math.cos(a * 0.785) * f, v.z + Math.sin(a * 0.785) * f));
+    if (h < 1.5) { pos.setY(i, pos.getY(i) + h - 1.5); moved = true; }
+  }
+  if (moved) { pos.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }
+}
+
 export function applyRelief(root, H) {
   if (H.flat) return;
   root.updateMatrixWorld(true);
   const seen = new Set();
   root.traverse((o) => {
+    if (o.userData.seaFollow && o.isMesh) { sinkSea(o, H); return; }
     if (o.userData.flat || o.isPoints || o.isSprite) return;
     if (o.isInstancedMesh) {
       for (let i = 0; i < o.count; i++) {

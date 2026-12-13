@@ -171,7 +171,7 @@ function buildHouses(style, spots, instanced, faceRot, rand) {
   instanced(HG.box, HMAT, dims, (o, D, i, c) => { put(o, D); o.translateZ(D.d / 2 + 0.02); o.scale.set(1.2, 2.2, 0.08); c.setHex(0x3a2a22); }, false);
 }
 // Favelas (Rio) : petits blocs de briques et façades colorées empilés en grappes à flanc de colline
-function buildFavela(spots, instanced, rand) {
+function buildFavela(spots, instanced, rand, keep = null) {
   const blocks = [];
   const COL = [0xe76f51, 0xf4a261, 0xe9c46a, 0x2a9d8f, 0x8ecae6, 0xf2e8cf, 0xb5523b, 0xc8553d, 0xffb4a2, 0x6d9dc5];
   spots.forEach(([x, z, gy = 0], j) => {
@@ -184,6 +184,7 @@ function buildFavela(spots, instanced, rand) {
       for (let f = 0; f < lv; f++) blocks.push({ x: px, z: pz, y: base + f * 3, r: a + (rand() < 0.2 ? 0.2 : 0), w: 3.6 + rand() * 0.8, d: 4 + rand(), brick: rand() < 0.35, c: COL[Math.floor(rand() * COL.length)], tank: f === lv - 1 && rand() < 0.3 });
     }
   });
+  if (keep) { const k2 = blocks.filter((b) => keep(b.x, b.z, Math.hypot(b.w, b.d) / 2)); blocks.length = 0; blocks.push(...k2); }
   instanced(HG.box, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y, B.z); o.rotation.y = B.r; o.scale.set(B.w, 3, B.d); c.setHex(B.brick ? 0xa5523a : B.c); }).userData.houses = true;
   instanced(HG.slab, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y + 3, B.z); o.rotation.y = B.r; o.scale.set(B.w + 0.2, 0.18, B.d + 0.2); c.setHex(0x9a958c); }, false);
   instanced(HG.box, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y + 1, B.z); o.rotation.y = B.r; o.translateZ(B.d / 2 + 0.03); o.scale.set(0.9, 1, 0.06); c.setHex(0x22303a); }, false);
@@ -288,7 +289,7 @@ function buildCoast(scene, root, T, quality) {
       sh.fragmentShader = 'uniform float uGlare;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(uGlare));\n#include <dithering_fragment>');
     };
     const sea = new THREE.Mesh(g, m);
-    sea.position.set(cx, -0.9, cz); sea.userData.flat = true;
+    sea.position.set(cx, -1.2, cz); sea.userData.flat = true; sea.userData.seaFollow = true; // voir applyRelief
     sea.receiveShadow = false;
     root.add(sea);
   }
@@ -458,6 +459,12 @@ function buildCoast(scene, root, T, quality) {
 // ---------- Rio de Janeiro : baie, Pain de Sucre, Corcovado et son Christ (immersion, Adrien 13/12) ----------
 const RIO_MAPS = new Set(['carnaval', 'carnaval_inv', 'w_copacabana', 'w_christ_du_corcovado']);
 export const isRio = (id) => RIO_MAPS.has(id);
+function tintPeak(g, low, high, k0 = 0.45) { // forêt en bas, roche en haut, légère brume rose (réalisme, Adrien 13/12)
+  const p = g.attributes.position, col = [], c = new THREE.Color(), lo = new THREE.Color(low), hi = new THREE.Color(high), haze = new THREE.Color(0xc98aa6);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); const t = THREE.MathUtils.smoothstep(y + 0.12 * Math.sin(a * 5), k0, k0 + 0.25);
+    c.copy(lo).lerp(hi, t).lerp(haze, 0.18 + 0.12 * y); c.offsetHSL(0, 0, 0.04 * Math.sin(a * 9 + y * 7)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+}
 function peakGeo(rTop = 0.18) { // pain de sucre : dôme haut et arrondi, flancs presque verticaux
   const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(Math.max(0.001, Math.cos(t * Math.PI / 2) ** 0.55 * (1 - rTop * t)), Math.sin(t * Math.PI / 2) ** 1.6)); }
   const g = new THREE.LatheGeometry(pts, 22); const p = g.attributes.position;
@@ -471,21 +478,21 @@ export function buildRioBackdrop(root, T, quality, { bay = true, christ = true }
   const a0 = Math.atan2(SUN_DIR.z, SUN_DIR.x); // la baie côté soleil couchant : silhouettes à contre-jour
   const at = (a, d) => [cx + Math.cos(a) * d, cz + Math.sin(a) * d];
   // sans brouillard (silhouettes nettes au loin), teintes déjà adoucies par la distance
-  const rock = new THREE.MeshLambertMaterial({ color: 0x8a7890, fog: false }), forest = new THREE.MeshLambertMaterial({ color: 0x4a6a5a, fog: false });
+  const rock = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }), forest = rock;
+  const GRANITE = [0x2f6a45, 0xb89a9a, 0.35], WOOD = [0x24563a, 0x3f7a4c, 0.8];
   if (bay) { // eau de la baie de Guanabara, au-delà de la ville
     const [x, z] = at(a0, R + 140 + 1400);
     const w = new THREE.Mesh(new THREE.PlaneGeometry(2800, 2800, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5a3f8e, roughness: 0.2, metalness: 0.2 }));
     w.position.set(x, 0.08, z); w.rotation.y = -a0; w.userData.flat = true; root.add(w);
   }
   // Pain de Sucre + Morro da Urca, dans la baie
-  for (const [da, d, h, r, mat] of [[-0.28, R + 700, 220, 95, rock], [-0.2, R + 620, 120, 110, forest]]) {
-    const [x, z] = at(a0 + da, d); const m = new THREE.Mesh(peakGeo(), mat); m.scale.set(r, h, r * 0.8); m.position.set(x, -2, z); m.userData.flat = true; root.add(m);
-    if (mat === rock) { const cap = new THREE.Mesh(peakGeo(0.4), forest); cap.scale.set(r * 0.55, h * 0.35, r * 0.45); cap.position.set(x, h * 0.66, z); cap.userData.flat = true; root.add(cap); }
+  for (const [da, d, h, r, mat, tone] of [[-0.28, R + 700, 220, 95, rock, GRANITE], [-0.2, R + 620, 120, 110, forest, WOOD]]) {
+    const [x, z] = at(a0 + da, d); const m = new THREE.Mesh(tintPeak(peakGeo(), ...tone), mat); m.scale.set(r, h, r * 0.8); m.position.set(x, -2, z); m.userData.flat = true; root.add(m);
   }
   // Corcovado : piton boisé, Christ au sommet (visible de partout)
   const [kx, kz] = at(a0 + 0.75, R + 520), kh = 330;
-  const k = new THREE.Mesh(peakGeo(0.05), forest); k.scale.set(200, kh, 170); k.position.set(kx, -2, kz); k.userData.flat = true; root.add(k);
-  const kr = new THREE.Mesh(peakGeo(0.1), rock); kr.scale.set(70, 90, 60); kr.position.set(kx, kh - 88, kz); kr.userData.flat = true; root.add(kr);
+  const k = new THREE.Mesh(tintPeak(peakGeo(0.05), 0x24563a, 0x4a7a50, 0.7), forest); k.scale.set(200, kh, 170); k.position.set(kx, -2, kz); k.userData.flat = true; root.add(k);
+  const kr = new THREE.Mesh(tintPeak(peakGeo(0.1), 0x6a6a5a, 0xa8908e, 0.2), rock); kr.scale.set(70, 90, 60); kr.position.set(kx, kh - 88, kz); kr.userData.flat = true; root.add(kr);
   if (christ) {
     const st = new THREE.MeshLambertMaterial({ color: 0xf2ece2, emissive: 0x3a3028, fog: false }), g = new THREE.Group();
     const add = (geo, y, sx = 1) => { const m = new THREE.Mesh(geo, st); m.position.y = y; m.scale.x = sx; g.add(m); };
@@ -499,7 +506,49 @@ export function buildRioBackdrop(root, T, quality, { bay = true, christ = true }
   }
   // mornes boisés de la ville, en arc derrière
   const morros = []; for (let j = 0; j < 7; j++) morros.push(at(a0 + 1.2 + j * 0.55, R + 380 + (j % 3) * 90));
-  morros.forEach(([x, z], j) => { const m = new THREE.Mesh(peakGeo(0.1), forest); const h = 110 + (j * 37) % 90; m.scale.set(170, h, 150); m.position.set(x, -2, z); m.userData.flat = true; root.add(m); });
+  morros.forEach(([x, z], j) => { const m = new THREE.Mesh(tintPeak(peakGeo(0.1), 0x24563a, j % 2 ? 0x8a8a7a : 0x3f7a4c, 0.6), forest); const h = 110 + (j * 37) % 90; m.scale.set(170, h, 150); m.position.set(x, -2, z); m.userData.flat = true; root.add(m); });
+}
+
+// Banderoles « BRASIL » et guirlandes lumineuses au-dessus de la piste, dans la DA néon (Adrien 13/12)
+let brasilTex = null;
+function brasilBanner() {
+  if (brasilTex) return brasilTex;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = '#119c49'; g.fillRect(0, 0, 512, 128);
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(256, 10); g.lineTo(500, 64); g.lineTo(256, 118); g.lineTo(12, 64); g.closePath(); g.fill();
+  g.fillStyle = '#1d3f8f'; g.beginPath(); g.arc(256, 64, 40, 0, Math.PI * 2); g.fill();
+  g.font = '900 64px "Russo One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#1d3f8f'; g.strokeText('BRASIL', 256, 66); g.fillStyle = '#fff'; g.fillText('BRASIL', 256, 66);
+  brasilTex = new THREE.CanvasTexture(cv); brasilTex.colorSpace = THREE.SRGBColorSpace; brasilTex.anisotropy = 4; return brasilTex;
+}
+function rioFestive(root, T, quality, rand, from, to) {
+  const i0 = Math.floor(T.N * from), i1 = Math.floor(T.N * to), span = i1 - i0;
+  const bulbs = [], flags = [], banners = [], poles = [];
+  const nG = quality === 'low' ? 4 : 8;
+  for (let g = 0; g < nG; g++) {
+    const i = i0 + Math.floor((g + 0.5) * span / nG), W = T.limit + 2.5;
+    const L = [T.px[i] - T.rx[i] * W, T.pz[i] - T.rz[i] * W], Rr = [T.px[i] + T.rx[i] * W, T.pz[i] + T.rz[i] * W];
+    poles.push([L[0], L[1]], [Rr[0], Rr[1]]);
+    const n = 26;
+    for (let k = 0; k <= n; k++) { const t = k / n, x = L[0] + (Rr[0] - L[0]) * t, z = L[1] + (Rr[1] - L[1]) * t, y = 9.5 - 2.2 * Math.sin(t * Math.PI); // guirlande qui pend
+      bulbs.push([x, y - 0.15, z, k]); if (k % 2 === 1) flags.push([x, y, z, k, T.heading[i]]); }
+    if (g % 2 === 0) banners.push([T.px[i] + T.rx[i] * 0, T.pz[i] + T.rz[i] * 0, T.heading[i], i]);
+  }
+  const dummy = new THREE.Object3D(), col = new THREE.Color();
+  const inst = (geo, mat, list, fn) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, j) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(dummy, p, j); dummy.updateMatrix(); im.setMatrixAt(j, dummy.matrix); if (im.instanceColor || fn.col) { col.setHex(fn.col ? fn.col(p, j) : 0xffffff); im.setColorAt(j, col); } }); root.add(im); return im; };
+  const BUL = [0xffd23f, 0x2fe07a, 0xff4fa3, 0x4fc3ff];
+  const fb = (o, [x, y, z]) => { o.position.set(x, y, z); }; fb.col = (p, j) => BUL[p[3] % 4];
+  inst(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbs, fb);
+  const ff = (o, [x, y, z, k, h]) => { o.position.set(x, y - 0.55, z); o.rotation.y = h; }; ff.col = (p) => (p[3] % 4 < 2 ? 0x18b04f : 0xffd23f);
+  const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.45, 0.5, 0, 0.45, 0.5, 0, 0, -0.5, 0], 3)); tri.computeVertexNormals();
+  inst(tri, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flags, ff);
+  const fp = (o, [x, z]) => { o.position.set(x, 5, z); }; fp.col = () => 0x2a2436;
+  inst(new THREE.CylinderGeometry(0.15, 0.2, 10, 6), new THREE.MeshLambertMaterial(), poles, fp);
+  // banderole tendue sous la guirlande, lisible des deux sens
+  const tex = brasilBanner();
+  const bm = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 });
+  // deux faces dos à dos : le texte se lit dans les deux sens (pas de miroir)
+  const bg = new THREE.PlaneGeometry(12, 3);
+  for (const [x, z, h] of banners) for (const r of [0, Math.PI]) { const m = new THREE.Mesh(bg, bm); m.position.set(x, 6.4, z); m.rotation.y = h + r; root.add(m); }
 }
 export function favelaStrip(root, T, quality, rand, from = 0.55, to = 0.8) {
   // une partie du circuit bordée de favelas (au lieu des immeubles), à flanc de colline
@@ -514,7 +563,9 @@ export function favelaStrip(root, T, quality, rand, from = 0.55, to = 0.8) {
     const lat = sd * (T.limit + 9 + row * 14 + rand() * 4), x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
     if (Math.abs(queryTrack(T, x, z).lat) > T.limit + 7) spots.push([x, z, row * 2.2]);
   }
-  buildFavela(spots, instanced, rand);
+  // jamais sur la piste ni sur le trottoir (certaines débordaient, retour d'Adrien 13/12)
+  buildFavela(spots, instanced, rand, (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 3 + r);
+  rioFestive(root, T, quality, rand, from, to);
   return (x, z) => { const q = queryTrack(T, x, z); const f = (q.i ?? q.idx ?? 0) / T.N; return f >= from - 0.03 && f <= to + 0.03 && Math.abs(q.lat) < T.limit + 70; };
 }
 export function buildFavelaHills(root, cx, cz, R, quality, rand) {
