@@ -1221,8 +1221,37 @@ function handleEvent(ev) {
   if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online' && !local) finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
 }
 
-// Test de diagnostic (#fixe dans l'adresse) : le fond 3D du menu principal ne bouge plus
-const TEST_FIXE = /fixe/.test(location.hash); let menuFrozen = false;
+// Voile sombre des menus dessiné DANS la 3D (et non en CSS par-dessus le canvas) :
+// un calque CSS plein écran sur la 3D animée faisait clignoter des rectangles sombres sous Chrome (vidéos d'Adrien 13/12)
+const veilMat = new THREE.ShaderMaterial({
+  uniforms: { uMode: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform float uMode;
+    void main(){
+      vec4 c;
+      if (uMode < 0.5) { // dégradé radial (centre en haut), comme l'ancien fond CSS
+        float d = length((vUv - vec2(0.5, 0.7)) / vec2(0.707, 0.99));
+        c = mix(vec4(1.0, 0.353, 0.235, 0.25), vec4(0.165, 0.078, 0.2, 0.82), clamp(d / 0.7, 0.0, 1.0));
+      } else if (uMode < 1.5) { // panneau latéral : sombre à gauche, transparent à droite
+        float a = vUv.x < 0.55 ? mix(0.75, 0.15, vUv.x / 0.55) : mix(0.15, 0.0, (vUv.x - 0.55) / 0.45);
+        c = vec4(0.165, 0.078, 0.2, a);
+      } else c = vec4(0.118, 0.055, 0.157, 0.78); // vitrine du garage
+      gl_FragColor = c;
+    }`,
+});
+const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
+{ const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat); q.frustumCulled = false; veilScene.add(q); }
+const panelEls = [...document.querySelectorAll('.panel')];
+function drawVeils() {
+  let drawn = false;
+  for (const el of panelEls) {
+    if (!el.classList.contains('show') || el.id === 'tour' || el.id === 'binds') continue;
+    veilMat.uniforms.uMode.value = el.id === 'garage' && el.classList.contains('vit') ? 2 : el.classList.contains('side') ? 1 : 0;
+    if (!drawn) { renderer.autoClear = false; drawn = true; renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); }
+    renderer.render(veilScene, veilCam);
+  }
+  if (drawn) renderer.autoClear = true;
+}
 function frame() {
   requestAnimationFrame(frame);
   let dt = clock.getDelta();
@@ -1299,15 +1328,18 @@ function frame() {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   drawConfetti(dt);
+  // Paramètres ouverts : seulement la route derrière (voitures masquées, demande d'Adrien 13/12)
+  const hiddenCars = [];
+  if ($('opts').classList.contains('show')) for (const m of [previewModel, previewShown, ghostModel, ...models]) if (m && m.root.visible) { m.root.visible = false; hiddenCars.push(m); }
   if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
   else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
-  else if (TEST_FIXE && state === 'menu' && menuFrozen) { /* test : 3D figée dans le menu principal */ }
   else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);
-  menuFrozen = TEST_FIXE && state === 'menu';
+  drawVeils();
+  for (const m of hiddenCars) m.root.visible = true;
   endDevFrame();
   fpsMeter(dt);
 }
