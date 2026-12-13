@@ -1221,6 +1221,8 @@ function handleEvent(ev) {
   if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online' && !local) finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
 }
 
+// Test de diagnostic (#fixe dans l'adresse) : le fond 3D du menu principal ne bouge plus
+const TEST_FIXE = /fixe/.test(location.hash); let menuFrozen = false;
 function frame() {
   requestAnimationFrame(frame);
   let dt = clock.getDelta();
@@ -1302,8 +1304,10 @@ function frame() {
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
   else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
+  else if (TEST_FIXE && state === 'menu' && menuFrozen) { /* test : 3D figée dans le menu principal */ }
   else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);
+  menuFrozen = TEST_FIXE && state === 'menu';
   endDevFrame();
   fpsMeter(dt);
 }
