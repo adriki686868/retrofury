@@ -104,7 +104,15 @@ export function buildSnow(scene, root, T, quality) {
   // Montagnes au loin : base rocheuse + sommet enneigé
   {
     const peaks = [];
-    for (let j = 0; j < 22; j++) { const a = (j / 22) * Math.PI * 2 + rand() * 0.2, r = 900 + rand() * 500; peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 0.7 + rand() * 0.9]); }
+    // jamais sur le tracé : sur les grands circuits (ex. Route des Andes) une montagne coupait la route ;
+    // on l'éloigne vers l'extérieur jusqu'à laisser la route et ses abords dégagés (Adrien 13/12)
+    const trackGap = (x, z) => { let d = Infinity; for (let i = 0; i < T.N; i += 2) d = Math.min(d, (T.px[i] - x) ** 2 + (T.pz[i] - z) ** 2); return Math.sqrt(d); };
+    for (let j = 0; j < 22; j++) {
+      const a = (j / 22) * Math.PI * 2 + rand() * 0.2; let r = 900 + rand() * 500; const s = 0.7 + rand() * 0.9; // même tirage qu'avant
+      const need = 220 * s + (T.limit || 12) + 60; // rayon du pied de la montagne + route + marge
+      for (let k = 0; k < 40 && trackGap(cx + Math.cos(a) * r, cz + Math.sin(a) * r) < need; k++) r += 60;
+      peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, s]);
+    }
     instanced(new THREE.ConeGeometry(220, 300, 6), new THREE.MeshLambertMaterial({ flatShading: true }), peaks, (o, [x, z, s], i, c) => {
       o.position.set(x, 150 * s - 20, z); o.rotation.set(0, i, 0); o.scale.set(s, s, s); c.setHex(0x7c86a8);
     }, false);
