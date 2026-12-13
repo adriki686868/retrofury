@@ -201,6 +201,8 @@ export function stepCar(c, inp, T, dt = DT) {
       }
       if (vn > 4) c.hit = Math.min(0.6, 0.2 + vn * 0.02);
       c.wallVn = Math.max(c.wallVn || 0, vn);
+      // animation du choc (client) : vitesse perdue et point de contact (côté de la voiture contre le mur)
+      if (vn > 1.5) jolt(c, -nx * vn * 1.35, -nz * vn * 1.35, c.x + nx * (c.cfg.hw || 1), c.z + nz * (c.cfg.hw || 1), vn);
     }
     c.vx *= 0.995; c.vz *= 0.995;
     // Anti-blocage : nez planté dans le mur à basse vitesse -> la voiture pivote d'elle-même
@@ -231,6 +233,12 @@ function corners(c) {
 }
 // Masse approchée (kg) : empreinte au sol (gabarit) ; cfg.mass prioritaire si défini.
 const massOf = (c) => c.cfg.mass || 1350 * ((c.cfg.hw || HW) * (c.cfg.hl || HL)) / (0.97 * 2.28);
+/** Trace d'un choc pour l'animation (caisse qui tangue, étincelles, son) : variation de vitesse (monde)
+ *  et point de contact. Purement visuel : le client le consomme puis le remet à zéro, le serveur l'ignore. */
+function jolt(c, dvx, dvz, px, pz, k) {
+  c.jx = (c.jx || 0) + dvx; c.jz = (c.jz || 0) + dvz;
+  if (k > (c.jk || 0)) { c.jk = k; c.jpx = px; c.jpz = pz; }
+}
 export function collidePair(a, b, onlyA = false) {
   const dx = b.x - a.x, dz = b.z - a.z;
   if (dx * dx + dz * dz > 36) return false; // trop loin (rayon englobant ~2,5 m chacun)
@@ -246,13 +254,25 @@ export function collidePair(a, b, onlyA = false) {
     if (o < pen) { pen = o; const sgn = (dx * ax + dz * az) >= 0 ? 1 : -1; nx = ax * sgn; nz = az * sgn; }
   }
   // Séparation (n va de a vers b)
-  const sa = onlyA ? 1 : 0.5, sb = onlyA ? 0 : 0.5;
+  // la plus lourde bouge moins (Adrien 13/12 : réalisme selon gabarit et poids)
+  const sa = onlyA ? 1 : massOf(b) / (massOf(a) + massOf(b)), sb = onlyA ? 0 : 1 - sa;
   a.x -= nx * pen * sa; a.z -= nz * pen * sa; b.x += nx * pen * sb; b.z += nz * pen * sb;
   // Point de contact approché : coin de b le plus enfoncé vers a (ou l'inverse)
   let px = 0, pz = 0, best = Infinity;
   for (const [x, z] of cb) { const p = x * nx + z * nz; if (p < best) { best = p; px = x; pz = z; } }
   const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+  // Côte à côte sans se rapprocher (tôles qui se frottent) : légère poussée qui les écarte, selon le poids
+  const sideNow = Math.abs(Math.sin(a.h) * nx + Math.cos(a.h) * nz) < 0.5 && Math.abs(Math.sin(b.h) * nx + Math.cos(b.h) * nz) < 0.5;
+  if (rv >= 0 && sideNow && rv < 1.2) {
+    const ma = massOf(a), mb = onlyA ? Infinity : massOf(b), push = 0.05 + Math.min(0.08, pen * 0.5);
+    const wa = onlyA ? 1 : mb / (ma + mb), wb = 1 - wa;
+    a.vx -= nx * push * wa; a.vz -= nz * push * wa;
+    if (!onlyA) { b.vx += nx * push * wb; b.vz += nz * push * wb; }
+    a.rub = 0.2; if (!onlyA) b.rub = 0.2; // frottement en cours (étincelles, son)
+    a.jpx = b.jpx = px; a.jpz = b.jpz = pz;
+  }
   if (rv < 0) {
+    const a0x = a.vx, a0z = a.vz, b0x = b.vx, b0z = b.vz;
     // Masses (Adrien 13/12 : réalisme selon gabarit et poids) : proportionnelles à l'empreinte au sol
     const ma = massOf(a), mb = massOf(b), ia = 1 / ma, ib = onlyA ? 0 : 1 / mb;
     const fax = Math.sin(a.h), faz = Math.cos(a.h), fbx = Math.sin(b.h), fbz = Math.cos(b.h);
@@ -270,20 +290,26 @@ export function collidePair(a, b, onlyA = false) {
       // Tamponnage : celui de DERRIÈRE encaisse (il perd sa vitesse), celui de devant n'est que poussé
       // (une partie de l'énergie part dans la tôle). Derrière = celui dont l'avant fait face à l'autre.
       const aBehind = la > 0; // n va de a vers b : a regarde vers b
-      const kA = aBehind ? 1 : 0.55, kB = aBehind ? 0.55 : 1;
+      const kA = aBehind ? 1 : 0.42, kB = aBehind ? 0.42 : 1; // celui de devant est poussé, sans être catapulté
       a.vx -= nx * j * ia * kA; a.vz -= nz * j * ia * kA;
       if (!onlyA) { b.vx += nx * j * ib * kB; b.vz += nz * j * ib * kB; }
       const back = aBehind ? a : (onlyA ? null : b);
-      if (back) { const loss = Math.min(0.22, 0.025 * -rv); back.vx *= 1 - loss; back.vz *= 1 - loss; }
-      // celui de derrière ne doit jamais rester plus rapide que celui de devant (sinon il le « traverse »)
+      // celui de derrière perd nettement de la vitesse (Adrien 13/12) : capot froissé, il lâche l'accélération un instant
+      if (back) {
+        const loss = Math.min(0.3, 0.038 * -rv); back.vx *= 1 - loss; back.vz *= 1 - loss;
+        back.boosting = false; back.stun = Math.max(back.stun || 0, Math.min(0.3, 0.03 * -rv));
+      }
+      // celui de derrière ne doit jamais rester plus rapide que celui de devant (sinon il le « traverse ») :
+      // il repart avec un petit écart qui l'éloigne de l'arrière de l'autre
+      const gap = Math.min(3, 1.5 + 0.12 * -rv);
       const rv2 = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
-      if (rv2 < 1.5) { const d = 1.5 - rv2; if (aBehind || onlyA) { a.vx -= nx * d; a.vz -= nz * d; } else { b.vx += nx * d; b.vz += nz * d; } }
+      if (rv2 < gap) { const d = gap - rv2; if (aBehind || onlyA) { a.vx -= nx * d; a.vz -= nz * d; } else { b.vx += nx * d; b.vz += nz * d; } }
     } else {
       a.vx -= nx * j * ia; a.vz -= nz * j * ia;
       if (!onlyA) { b.vx += nx * j * ib; b.vz += nz * j * ib; }
       if (side) {
         // côte à côte : les deux s'écartent un peu, la plus légère davantage ; vitesse vers l'avant presque gardée
-        const kick = Math.min(2.2, 0.6 + 0.15 * -rv), tot = ma + (onlyA ? ma : mb);
+        const kick = Math.min(2.6, 0.7 + 0.18 * -rv), tot = ma + (onlyA ? ma : mb);
         a.vx -= nx * kick * (onlyA ? 1 : mb / tot) ; a.vz -= nz * kick * (onlyA ? 1 : mb / tot);
         if (!onlyA) { b.vx += nx * kick * ma / tot; b.vz += nz * kick * ma / tot; }
       }
@@ -299,6 +325,8 @@ export function collidePair(a, b, onlyA = false) {
     if (-rv > 1.5) { a.spin += Math.max(-sm, Math.min(sm, spinOf(a, 1, ia * 1300))); if (!onlyA) b.spin += Math.max(-sm, Math.min(sm, spinOf(b, -1, ib * 1300))); }
     if (-rv > 3) { a.hit = Math.max(a.hit, 0.25); if (!onlyA) b.hit = Math.max(b.hit, 0.25); }
     if (-rv > 6) { a.drifting = false; if (!onlyA) b.drifting = false; }
+    jolt(a, a.vx - a0x, a.vz - a0z, px, pz, -rv);
+    if (!onlyA) jolt(b, b.vx - b0x, b.vz - b0z, px, pz, -rv);
   }
   return true;
 }

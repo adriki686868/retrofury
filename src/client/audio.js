@@ -158,6 +158,7 @@ export function sfx(name) {
   if (name === 'best') [72, 76, 79, 84, 88].forEach((m, i) => tone(mtof(m), t + i * 0.07, 0.35, 'square', 0.12));
   if (name === 'finish') [60, 64, 67, 72, 67, 72, 76].forEach((m, i) => tone(mtof(m), t + i * 0.11, 0.4, 'square', 0.13));
   if (name === 'boostStart') noiseHit(t, 0.4, 900, 0.35, sfxBus, 'bandpass');
+  if (name === 'scrape') noiseHit(t, 0.12, 2600 + Math.random() * 1200, 0.16, sfxBus, 'bandpass'); // tôle qui frotte
   if (name === 'click') tone(1200, t, 0.05, 'square', 0.08);
 }
 

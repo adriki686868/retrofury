@@ -513,11 +513,30 @@ export function animateCar(m, c, vf, dt, time) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   const vl = c.vx * -fz + c.vz * fx;
   const roll = Math.max(-0.09, Math.min(0.09, -vl * 0.012 - c.steer * Math.min(1, vf / 40) * 0.05));
-  m.body.rotation.z += (roll - m.body.rotation.z) * Math.min(1, dt * 8);
+  m.rollS = (m.rollS || 0) + (roll - (m.rollS || 0)) * Math.min(1, dt * 8);
+  // suspension des chocs : ressort amorti (tangage, roulis, petit saut), quelques oscillations puis repos
+  const h = Math.min(dt, 0.05), W = 15, Z = 0.32;
+  m.jpv = ((m.jpv || 0) - (W * W * (m.jp || 0) + 2 * Z * W * (m.jpv || 0)) * h); m.jp = (m.jp || 0) + m.jpv * h;
+  m.jrv = ((m.jrv || 0) - (W * W * (m.jr || 0) + 2 * Z * W * (m.jrv || 0)) * h); m.jr = (m.jr || 0) + m.jrv * h;
+  m.jyv = ((m.jyv || 0) - (W * W * (m.jy || 0) + 2 * 0.5 * W * (m.jyv || 0)) * h); m.jy = (m.jy || 0) + m.jyv * h;
+  const rub = m.rubT > 0 ? (Math.random() - 0.5) * 0.012 : 0; if (m.rubT > 0) m.rubT -= dt;
+  m.body.rotation.z = m.rollS + m.jr + rub;
+  m.body.rotation.x = m.jp;
+  m.body.position.y = Math.max(0, m.jy);
   if (m.tail.emissiveIntensity !== undefined) m.tail.emissiveIntensity = c.braking ? 3 : 1.2;
   if (m.tailGlow && m.night?.visible) for (const s of m.tailGlow) s.scale.setScalar(c.braking ? 0.6 : 0.34);
   for (const f of m.flames) {
     f.visible = c.boosting;
     if (c.boosting) f.scale.set(1, 1, 0.75 + Math.sin(time * 60 + f.position.x * 9) * 0.25 + Math.random() * 0.2);
   }
+}
+
+/** Choc reçu par la voiture (vitesse perdue/gagnée dans le monde, m/s) : la caisse tangue et roule sur ses suspensions.
+ *  Avant enfoncé = le nez plonge ; poussée de côté = la caisse penche à l'opposé ; plus c'est violent, plus ça bouge. */
+export function joltCar(m, dvx, dvz, h) {
+  const fwd = dvx * Math.sin(h) + dvz * Math.cos(h), side = dvx * Math.cos(h) - dvz * Math.sin(h);
+  const cl = (v, a) => Math.max(-a, Math.min(a, v));
+  m.jpv = (m.jpv || 0) + cl(-fwd * 0.21, 2.4);
+  m.jrv = (m.jrv || 0) + cl(side * 0.26, 2.6);
+  m.jyv = (m.jyv || 0) + Math.min(1.6, Math.hypot(fwd, side) * 0.12);
 }

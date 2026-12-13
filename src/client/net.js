@@ -26,6 +26,7 @@ export class NetClient {
     this.jitter = 0.01;    // gigue d'arrivée des paquets (s)
     this.delay = 0.1;
     this.pend = [];        // commandes pas encore envoyées (paquet de INPUT_BATCH pas)
+    this.jolts = new Map(); // animation des chocs que j'ai donnés (par voiture), lue par l'affichage
     this.hits = [];        // chocs que j'ai donnés aux autres voitures, en attendant que le serveur les confirme
     this.vis = new Map();  // id -> lissage visuel des autres voitures
     this.waiting = false;  // départ en attente du chargement de tous les joueurs
@@ -120,6 +121,9 @@ export class NetClient {
     // l'obstacle de ce pas encaisse aussi le choc (sinon le pas suivant recommencerait le même choc)
     o.x = b.x; o.z = b.z; o.vx = b.vx; o.vz = b.vz;
     this.hits.push({ id: o.id, t: performance.now() / 1000, life: this.lead(), dx, dz, dvx, dvz });
+    // animation du choc chez l'autre voiture (sa caisse tangue aussi, tout de suite)
+    if (b.jk) { const j = this.jolts.get(o.id) || { jx: 0, jz: 0, jk: 0 }; j.jx += b.jx; j.jz += b.jz; if (b.jk > j.jk) { j.jk = b.jk; j.jpx = b.jpx; j.jpz = b.jpz; } this.jolts.set(o.id, j); }
+    if (b.rub) this.jolts.set(o.id, { ...(this.jolts.get(o.id) || { jx: 0, jz: 0, jk: 0 }), rub: b.rub, jpx: b.jpx, jpz: b.jpz });
   }
 
   /** Réconciliation : repart de l'état serveur et rejoue les commandes non encore prises en compte
@@ -134,10 +138,12 @@ export class NetClient {
     const before = { x: car.x, z: car.z, h: car.h };
     applyState(car, s);
     this.history = this.history.filter((h) => h.tick > ack);
+    const jv = [car.jx, car.jz, car.jk, car.jpx, car.jpz, car.rub]; // l'animation des chocs ne doit pas rejouer les chocs déjà montrés
     for (const h of this.history) {
       stepCar(car, h.input, T, DT);
       for (const o of h.obs) this.bump(car, o, false);
     }
+    [car.jx, car.jz, car.jk, car.jpx, car.jpz, car.rub] = jv;
     const dx = before.x - car.x, dz = before.z - car.z;
     let dh = before.h - car.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     this.stats = this.stats || { n: 0, sum: 0, max: 0 };
