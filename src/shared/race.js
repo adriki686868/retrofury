@@ -23,6 +23,7 @@ export function createRace(T, mode, entrants) {
     const cfg = m === 1 ? base0 : { ...base0, speedMul: m, aiPace: pace, maxSpeed: e.cfg.maxSpeed * m, accel: e.cfg.accel * m, boostAccel: e.cfg.boostAccel * m, brake: e.cfg.brake * m };
     const c = createCar(e.id, cfg, p.x, p.z, p.h);
     c.idx = queryTrack(T, p.x, p.z).idx;
+    c.boost = 1; // Adrien 13/12 : tout le monde part avec la jauge de boost pleine (solo, local, en ligne, IA comprises)
     Object.assign(c, {
       name: e.name, isAI: !!e.ai, brain: e.ai ? createBrain(e.skill, side * 2.5) : null,
       lap: 0, lapStart: 0, lapTimes: [], half: false, finished: false, finishTime: 0, prevS: c.s, place: i + 1, out: false, outAt: 0,
