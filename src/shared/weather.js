@@ -14,7 +14,7 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 export function weatherFor(def) {
   if (!def) return 'clear';
   if (def.weather) return def.weather;
-  const reg = REGION_OF[def.id], h = hash(def.id || '');
+  const reg = REGION_OF[def.id] || def.biome, h = hash(def.id || '');
   if (def.theme === 'snow') return COLD.has(reg) ? 'blizzard' : 'snow';
   if (COLD.has(reg)) return h < 0.6 ? 'blizzard' : 'snow';
   if (RAINY.has(reg)) return h < 0.7 ? 'rain' : 'storm';

@@ -29,6 +29,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
+import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen } from '../shared/career.js';
 import * as Acc from './account.js';
 import { dailyChallenge, todayUTC } from '../shared/daily.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
@@ -200,6 +201,7 @@ function drawSpeedLines(k, dt) {
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
+let careerRun = null; // carrière hors ligne : { mode, L, tracks } de l'épreuve en cours
 let resumeT = 0, resumeGo = 0; // décompte à la reprise après une pause (hors ligne)
 let introT = 0; // présentation du mode et du circuit avant le compte à rebours (hors ligne)
 let local = null, localInps = [], localCams = []; // partie locale en écran scindé : { n, devs, ids }
@@ -276,6 +278,7 @@ function setState(s) {
   if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
   if (s === 'race' && state === 'paused' && mode !== 'online' && R && R.t > 0) { resumeT = 3; resumeGo = 0; acc = 0; } // reprise : décompte 3, 2, 1
   if (s !== 'race') resumeT = 0;
+  if (s === 'menu' || s === 'play' || s === 'offline' || s === 'tour' || s === 'lobby') careerRun = null; // on quitte la carrière
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
   document.body.classList.toggle('resState', s === 'results');
@@ -283,9 +286,10 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
+  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
+  if (s === 'career') { $('career').classList.add('show'); renderCareer(); }
   if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
   if (s === 'daily') { $('daily').classList.add('show'); renderDaily(); }
   if (s === 'local') { $('local').classList.add('show'); renderLocal(); }
@@ -369,10 +373,40 @@ function openLevel(a) {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
     const prize = car ? (got ? `✓ ${carNameHTML(car)} gagnée` : `🔒 À gagner : ${carNameHTML(car)}`) : '';
+    if (CAREER_MODES.includes(a)) {
+      const open = careerLevelOpen(prof.profile, a, l), n = careerCount(prof.profile, a, l), prev = LEVEL_IDS[LEVEL_IDS.indexOf(l) - 1];
+      if (!open) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}<small>Réussis d’abord les 6 cartes du niveau ${LEVEL_NAMES[prev]}</small></button>`;
+      return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n}/6 cartes</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
+    }
     if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}${l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
     return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
   }).join('');
   setState('lvl');
+}
+// ---------- Carrière hors ligne : 6 cartes par mode et par niveau ----------
+function trackSvg(id) {
+  const d = TRACKS[id]; if (!d) return '';
+  const P = d.points; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const k = 90 / Math.max(x1 - x0, z1 - z0, 1), ox = (100 - (x1 - x0) * k) / 2, oz = (100 - (z1 - z0) * k) / 2;
+  const pts = P.filter((_, i) => i % 2 === 0).map(([x, z]) => `${(ox + (x - x0) * k).toFixed(1)},${(oz + (z - z0) * k).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 100 100"><polygon points="${pts}" fill="none" stroke="#ffd23f" stroke-width="3.2" stroke-linejoin="round"/></svg>`;
+}
+const MODE_NAME = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas' };
+const CAREER_GOAL = { race: 'Gagne la course sur chaque carte', elim: 'Sois le dernier survivant sur chaque carte', tt: 'Décroche l’argent sur chaque carte', champ: 'Sois champion des 2 coupes', endur: 'Gagne l’endurance sur les 6 cartes enchaînées', fracas: 'Gagne la course sur chaque carte' };
+function renderCareer() {
+  const m = lvlFor, L = settings.aiLevel || 'debutant', maps = careerMaps(m, L), P = prof.profile, n = careerCount(P, m, L);
+  $('crMode').textContent = `${MODE_NAME[m]} · ${LEVEL_NAMES[L]}`;
+  const nextL = LEVEL_IDS[LEVEL_IDS.indexOf(L) + 1];
+  $('crProg').innerHTML = `<b>${n}/6</b> · ${CAREER_GOAL[m]}${nextL ? ` pour ouvrir le niveau ${LEVEL_NAMES[nextL]}` : ''}.`;
+  const card = (id, act) => { const d = TRACKS[id], ok = mapDone(P, m, L, id); return `<button class="cmap${ok ? ' done' : ''}${act ? '' : ' static'}" ${act ? `data-act="cmap" data-id="${id}"` : 'tabindex="-1"'}>${ok ? '<span class="ok">✓</span>' : ''}${trackSvg(id)}<b>${escapeHtml(d?.name || id)}</b><small>${escapeHtml(d?.region || '')}</small></button>`; };
+  let html = '';
+  if (m === 'champ') cupsOf(m, L).forEach((cup, i) => { const ok = cup.every((id) => mapDone(P, m, L, id)); html += `<div class="cup"><b>Coupe ${i + 1}${ok ? ' ✓' : ''}</b><button class="${ok ? '' : 'primary'}" data-act="ccup" data-i="${i}">Lancer la coupe ${i + 1} (3 courses)</button></div>` + cup.map((id) => card(id, false)).join(''); });
+  else if (m === 'endur') html = maps.map((id) => card(id, false)).join('');
+  else html = maps.map((id) => card(id, true)).join('');
+  $('crGrid').innerHTML = html;
+  $('crFoot').innerHTML = m === 'endur' ? `<button class="primary" data-act="cendur">Lancer l’endurance (6 circuits enchaînés)</button>` : (m === 'champ' ? '' : `<button data-act="crFree">Course libre (autres circuits)</button>`);
+  const first = $('crGrid').querySelector('button[data-act]') || $('crFoot').querySelector('button'); if (first) padFocus(first);
 }
 function startMode(a) {
   if (a === 'race' || a === 'tt' || a === 'elim' || a === 'fracas') { pendingMode = a; champ = null; setState('selTrack'); }
@@ -388,15 +422,20 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
-  if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); startMode(lvlFor); }
+  if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); if (CAREER_MODES.includes(lvlFor)) { careerRun = null; setState('career'); } else startMode(lvlFor); }
+  if (a === 'crBack') setState('lvl');
+  if (a === 'cmap') { const id = b.dataset.id; careerRun = { mode: lvlFor, L: settings.aiLevel, tracks: [id] }; pendingMode = lvlFor; champ = null; tourEv = null; settings.track = id; saveSettings(); loadTrack(id); setState('selCar'); }
+  if (a === 'ccup') { const cup = cupsOf('champ', settings.aiLevel)[+b.dataset.i]; careerRun = { mode: 'champ', L: settings.aiLevel, tracks: cup }; pendingMode = 'champ'; champ = null; tourEv = null; loadTrack(cup[0]); setState('selCar'); }
+  if (a === 'cendur') { const six = careerMaps('endur', settings.aiLevel); careerRun = { mode: 'endur', L: settings.aiLevel, tracks: six }; pendingMode = 'endur'; champ = null; tourEv = null; loadTrack(six[0]); setState('selCar'); }
+  if (a === 'crFree') { careerRun = null; startMode(lvlFor); }
   if (a === 'lvlBack') setState('offline');
   if (onlineGlobe && ['country', 'globeBack', 'ev', 'toOffline'].includes(a)) { globeAct(a, b); return; }
   if (a === 'country') openCountry(b.dataset.c);
   if (a === 'globeBack') closeCountry();
-  if (a === 'ev') { const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
+  if (a === 'ev') { careerRun = null; const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
   if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champ.ai }); }
   if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
-  if (a === 'toTrack') { if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ') setState('offline'); else setState('selTrack'); }
+  if (a === 'toTrack') { if (careerRun) setState('career'); else if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ') setState('offline'); else setState('selTrack'); }
   if (a === 'toMenu' && state === 'garage' && garReturn) { garReturn = null; setState('selCar'); return; }
   if (a === 'toMenu') setState('menu');
   if (a === 'garFromSel') { garReturn = 'selCar'; garageCar = settings.car; garCust = null; garView = 'vit'; setState('garage'); }
@@ -428,6 +467,8 @@ document.addEventListener('click', (e) => {
   if (a === 'lbTab') { lbTab = b.dataset.t; drawLeaderboard(); }
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
+    else if (careerRun && (careerRun.mode === 'champ' || careerRun.mode === 'endur')) startChamp({ tracks: careerRun.tracks, laps: 2, ai: 0, endur: careerRun.mode === 'endur' });
+    else if (careerRun) startRace(pendingMode);
     else if (pendingMode === 'champ') startChamp({ tracks: tracksFor('champ').filter((id) => prof.unlocked('track', id)).slice(0, 5), laps: 2, ai: 0 }); // 5 courses (les circuits du championnat)
     else if (pendingMode === 'endur') { const pool = tracksFor('endur').filter((id) => prof.unlocked('track', id)); startChamp({ tracks: champTracks(pool[Math.floor(Math.random() * pool.length)], pool, endurN), laps: 2, ai: 0, endur: true }); }
     else if (prof.unlocked('track', settings.track)) startRace(pendingMode);
@@ -492,6 +533,8 @@ document.addEventListener('click', (e) => {
   if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
   if (a === 'nextEv') { const ev = EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
   if (a === 'nextTrack' && TRACKS[b.dataset.id]) { settings.track = b.dataset.id; saveSettings(); startRace(mode); }
+  if (a === 'careerMenu') { clearRaceModels(); champ = null; lvlFor = careerRun ? careerRun.mode : lvlFor; setState('career'); return; }
+  if (a === 'cnext' && careerRun) { const id = b.dataset.id; careerRun = { ...careerRun, tracks: [id] }; settings.track = id; saveSettings(); clearRaceModels(); loadTrack(id); startRace(pendingMode); return; }
   if (a === 'modeMenu') { clearRaceModels(); pendingMode = mode; setState('selTrack'); }
   if (a === 'champMenu') { clearRaceModels(); champ = null; pendingMode = 'champ'; setState('selCar'); }
   if (a === 'offlineMenu') { clearRaceModels(); champ = null; tourEv = null; setState('offline'); }
@@ -792,6 +835,7 @@ function renderGarage() {
 }
 function lockUI(kind, id, lockEl, buyEl, goEl) {
   const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
+  if (!u) { $(goEl).style.display = ''; $(buyEl).style.display = 'none'; $(lockEl).textContent = ''; return; } // circuit sans condition (carrière)
   if (u && u.price == null) { // voiture gagnée par un succès, pas achetable
     $(goEl).style.display = open ? '' : 'none'; $(buyEl).style.display = 'none';
     $(lockEl).textContent = open ? '' : `À débloquer : ${unlockHint(kind, id)}`;
@@ -1863,12 +1907,18 @@ function resultButtons({ last = true } = {}) {
   const B = [];
   if (champ && !last) B.push({ act: 'nextRace', label: `Course suivante (${champ.idx + 2} sur ${champ.tracks.length})` });
   else if (tourEv) { const nx = nextTourEvent(tourEv); if (nx) B.push({ act: 'nextEv', id: nx.id, label: `Épreuve suivante : ${MODE_NAMES[nx.mode]}` }); }
+  else if (careerRun && !champ) {
+    const CR = careerRun, maps = careerMaps(CR.mode, CR.L), i = maps.indexOf(track.def.id);
+    const nx = [...maps.slice(i + 1), ...maps.slice(0, Math.max(0, i))].find((id) => !mapDone(prof.profile, CR.mode, CR.L, id));
+    if (nx) B.push({ act: 'cnext', id: nx, label: `Carte suivante : ${TRACKS[nx].name}` });
+  }
   else if (!champ && mode !== 'online') {
     const ids = tracksFor(mode).filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
     if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
   }
   if (!(champ && !last)) B.push({ act: 'restart', label: champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
   if (tourEv) B.push({ act: 'tourRegion', label: 'Tour du monde' });
+  else if (careerRun) B.push({ act: 'careerMenu', label: `Cartes · ${MODE_NAME[careerRun.mode]} ${LEVEL_NAMES[careerRun.L]}` });
   else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
   else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAMES[mode] || 'du mode'}` });
   B.push({ act: 'quitMenu', label: 'Menu principal' });
@@ -1934,7 +1984,20 @@ function showResults() {
   }
   // Succès du mode au niveau choisi -> voitures (une par mode et par niveau)
   const L = settings.aiLevel || 'intermediaire', keys = [];
-  if (tourEv) { if (stars && stars.n > 0) keys.push(`tev:${L}:${tourEv.id}`); }
+  let careerLvlDone = false;
+  if (careerRun && !tourEv) {
+    // Carrière : la carte (ou la coupe / l'endurance) est réussie ; les 6 cartes du niveau donnent la voiture du mode
+    const CR = careerRun, isCh = CR.mode === 'champ' || CR.mode === 'endur';
+    const okRun = isCh ? !!(champ && last && starsPlace === 1) : CR.mode === 'tt' ? !!(best && best <= ttT[1]) : me.place === 1 && R.cars.length > 1;
+    const wasDone = careerLevelDone(prof.profile, CR.mode, CR.L);
+    if (okRun) { const fresh = CR.tracks.filter((id) => !mapDone(prof.profile, CR.mode, CR.L, id)); prof.markDone(CR.tracks.map((id) => cevKey(CR.mode, CR.L, id))); if (fresh.length) unlocks.push({ kind: 'Carte réussie', name: `${careerCount(prof.profile, CR.mode, CR.L)}/6 · ${escapeHtml(TRACKS[fresh[0]]?.name || '')}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}` }); }
+    if (!wasDone && careerLevelDone(prof.profile, CR.mode, CR.L)) {
+      careerLvlDone = true; keys.push(`${CR.mode}:${CR.L}`);
+      const nx = LEVEL_IDS[LEVEL_IDS.indexOf(CR.L) + 1];
+      unlocks.push({ kind: 'Niveau terminé', name: `${MODE_NAME[CR.mode]} · ${LEVEL_NAMES[CR.L]}${nx ? ` → ${LEVEL_NAMES[nx]} ouvert` : ''}` });
+    }
+  }
+  else if (tourEv) { if (stars && stars.n > 0) keys.push(`tev:${L}:${tourEv.id}`); }
   else if (champ) { if (last && starsPlace === 1) keys.push(`${champ.endur ? 'endur' : 'champ'}:${L}`); }
   else if (mode === 'race' && me.place === 1 && R.cars.length > 1) keys.push(`race:${L}`);
   else if (mode === 'elim' && me.place === 1 && R.cars.length > 1) keys.push(`elim:${L}`);

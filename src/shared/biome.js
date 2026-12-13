@@ -44,7 +44,7 @@ const OLD_TOWN = new Set(['w_route_des_chateaux', 'w_colisee_express', 'w_canaux
 export const PARIS = 'w_route_des_chateaux';
 
 export function biomeFor(def) {
-  const reg = REGION_OF[def.id];
+  const reg = REGION_OF[def.id] || def.biome;
   const b = (reg && BIOMES[reg]) || null;
   return { region: reg || null, ...(b || {}), oldTown: OLD_TOWN.has(def.id), paris: def.id === PARIS };
 }
@@ -75,7 +75,18 @@ const CITY = {
   neon: ['neon', ['ラーメン', '寿司', 'カラオケ', 'ネオン']],
   neon_inv: ['neon', ['ラーメン', '寿司', 'カラオケ', 'ネオン']],
 };
+// Circuits de carrière : style de ville selon le pays de leur décor (cohérence)
+const CITY_OF_REGION = {
+  ambre: ['paris', ['CAFÉ', 'BOULANGERIE', 'BISTROT', 'HÔTEL']], italie: ['tile', ['TRATTORIA', 'GELATO', 'CAFFÈ', 'PIZZERIA']],
+  espagne: ['tile', ['TAPAS', 'BAR', 'FARMACIA', 'HOSTAL']], royaumeuni: ['old', ['PUB', 'THEATRE', 'TEA ROOM', 'HOTEL']],
+  allemagne: ['old', ['BIER', 'KNEIPE', 'U-BAHN', 'IMBISS']], canada: ['old', ['CAFÉ', 'DÉPANNEUR', 'ÉPICERIE', 'POUTINE']],
+  bresil: ['color', ['SAMBA', 'LANCHONETE', 'BAR', 'AÇAÍ']], mexique: ['color', ['TAQUERÍA', 'CANTINA', 'MERCADO', 'MEZCAL']],
+  argentine: ['color', ['PARRILLA', 'TANGO', 'CAFÉ', 'MILONGA']], egypte: ['bazaar', ['سوق', 'قهوة', 'فندق', 'مطعم']],
+  inde: ['bazaar', ['चाय', 'बाज़ार', 'होटल', 'मसाला']], madagascar: ['bazaar', ['HOTELY', 'TSENA', 'CAFÉ', 'LEMURIA']],
+  chine: ['tower', ['上海', '饭店', '银行', '茶馆', '龙']], lumiere: ['tower', ['東京', 'ラーメン', '寿司', 'カラオケ']],
+  final: ['tower', ['HOTEL', 'DINER', 'PIZZA', 'CASINO', 'MOTEL']], royaume: null,
+};
 export function cityStyle(def) {
-  const c = CITY[def.id];
+  const c = CITY[def.id] || CITY_OF_REGION[REGION_OF[def.id] || def.biome];
   return c ? { style: c[0], words: c[1] } : { style: 'neon', words: null };
 }

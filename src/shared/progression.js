@@ -18,6 +18,7 @@ const MODE_CARS = {
   tour: ['globetrotter', 'escale', 'meridien', 'equateur'],
   endur: ['marathon', 'relais', 'sentinelle', 'infini'],
 };
+const MODE_LABEL = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas' };
 export const MODE_DONE_TEXT = {
   race: 'Gagne une course', elim: 'Sois le dernier survivant d’une élimination', tt: 'Décroche l’or en contre-la-montre',
   champ: 'Gagne un championnat', tour: 'Termine tout le Tour du monde', endur: 'Gagne une endurance',
@@ -69,7 +70,7 @@ export function isUnlocked(profile, kind, id) {
 export function unlockHint(kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u) return '';
-  if (u.done) { const [m, l] = u.done.split(':'); return `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.`; }
+  if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.countryS) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert dans le Tour du monde.`;
   if (u.countrySX) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star dans le Tour du monde.`;
   if (u.country) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} dans le Tour du monde.`;

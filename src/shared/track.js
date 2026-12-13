@@ -1,4 +1,5 @@
 import { WORLD_TRACKS } from './worldTracks.js';
+import { CAREER_TRACKS } from './careerTracks.js';
 import { EXTRA_TRACKS } from './extraTracks.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
@@ -178,6 +179,20 @@ for (const id of Object.keys(TRACKS)) {
 Object.assign(TRACKS, WORLD_TRACKS);
 // Circuits longs du Tour (1 par pays) et circuits propres à chaque mode (tools/genextra.mjs)
 Object.assign(TRACKS, EXTRA_TRACKS);
+// Circuits de carrière hors ligne (6 par mode et par niveau, tools/gencareer.mjs)
+Object.assign(TRACKS, CAREER_TRACKS);
+// Circuits propres aux modes : chacun reçoit un pays de décor (maisons, végétation, ville, météo cohérentes)
+const MODE_BIOME = {
+  m_baie_des_mouettes: 'ambre', m_corso_neon: 'lumiere', m_circuit_du_grand_phare: 'royaumeuni', m_route_des_sommets: 'boreal', m_petit_port: 'italie',
+  m_serpentin_infernal: 'bresil', m_arene_rouge: 'espagne', m_dedale_des_docks: 'royaumeuni', m_plateau_venteux: 'argentine', m_lac_gele_du_nord: 'canada',
+  m_ligne_droite_d_or: 'egypte', m_epingles_du_col: 'ambre', m_chrono_express: 'final', m_grand_anneau: 'australie', m_lacets_de_corail: 'madagascar',
+  m_zigzag_du_diable: 'mexique', m_circuit_des_pins: 'allemagne', m_autodrome_de_la_rade: 'ambre', m_ville_haute: 'italie', m_grand_prix_des_neiges: 'canada',
+  m_grand_slalom: 'nz', m_marathon_des_dunes: 'egypte', m_boucle_des_cols: 'ambre', m_anneau_de_vitesse: 'final', m_grande_ceinture: 'allemagne',
+  m_tortillard_des_neiges: 'boreal', m_boulevard_du_chaos: 'final', m_autoroute_rouge: 'australie', m_carrefours_fous: 'lumiere', m_rocade_des_glaces: 'islande',
+  m_chicanes_en_folie: 'chine', m_labyrinthe_neon: 'lumiere',
+};
+const BIOME_COUNTRY = { ambre: 'France', italie: 'Italie', espagne: 'Espagne', royaumeuni: 'Royaume-Uni', allemagne: 'Allemagne', boreal: 'Norvège', egypte: 'Égypte', madagascar: 'Madagascar', afriquesud: 'Afrique du Sud', bresil: 'Brésil', argentine: 'Argentine', mexique: 'Mexique', canada: 'Canada', lumiere: 'Japon', chine: 'Chine', inde: 'Inde', australie: 'Australie', nz: 'Nouvelle-Zélande', islande: 'Islande', final: 'États-Unis' };
+for (const [id, b] of Object.entries(MODE_BIOME)) if (TRACKS[id]) { TRACKS[id].biome = b; TRACKS[id].region = BIOME_COUNTRY[b]; if (TRACKS[id].theme === 'coast') TRACKS[id].soil = { egypte: 'sand', australie: 'red', madagascar: 'red', mexique: 'sand' }[b] || TRACKS[id].soil; }
 // Cohérence avec le pays : plaques de glace sur les circuits des pays froids, sol adapté (sable, terre rouge, sable noir)
 for (const id of ['w_geysers', 'l_route_circulaire', 'fjord', 'l_route_du_cap_nord', 'w_rocheuses', 'l_transcanadienne', 'w_fjords_du_sud', 'l_alpes_du_sud', 'w_patagonie', 'l_route_des_andes']) {
   const d = TRACKS[id]; if (!d || d.ice) continue;
