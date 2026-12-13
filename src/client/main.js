@@ -24,7 +24,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
@@ -437,6 +437,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   audio.initAudio(settings); audio.startMusic(1); audio.sfx('click');
   const a = b.dataset.act;
+  if (a === 'fullscreen') { toggleFullscreen(); return; } // bouton ⛶ (il ne faisait plus rien : l'action n'était traitée que pour les modes)
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
   if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); if (CAREER_MODES.includes(lvlFor)) { careerRun = null; setState('career'); } else startMode(lvlFor); }
@@ -544,6 +545,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garageFrom') { closePeek(true); garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
+  if (a === 'paint2Pick') pickPaint2(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
@@ -935,11 +937,11 @@ function renderGarageScreen() {
   if (state === 'garage') showPreview(garView !== 'vit');
   if (previewOn) setPreviewCar();
 }
-const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
+const CUST_LABEL = { paint: 'Peinture', finish: 'Finition', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
 function renderCustom(open) {
   const el = $('garCustom');
   if (!open) { el.innerHTML = ''; return; }
-  const lockTxt = (p) => p.wins >= 1e9 ? `boutique, ${p.price.toLocaleString('fr-FR')} crédits` : `${p.wins} victoire${p.wins > 1 ? 's' : ''} ou boutique`;
+  const lockTxt = partHow;
   const w = totalWins(prof.profile);
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
@@ -951,7 +953,7 @@ function renderCustom(open) {
   const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
   el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
-    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
+    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
 }
 function pickPaint(id) {
@@ -960,6 +962,12 @@ function pickPaint(id) {
   if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint', id);
   renderCustom(true);
   if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, paintColor(id, garCust) ?? CARS[garCust.car].color));
+}
+function pickPaint2(id) {
+  garCust.paint2 = id;
+  if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint2', id);
+  renderCustom(true);
+  if (previewModel) import('./carModel.js').then((M) => M.setFinish(previewModel, garCust.finish, paint2Color(garCust)));
 }
 function persoChanged() {
   const h = +$('pHue').value / 360, l = +$('pLum').value / 100;
@@ -977,6 +985,7 @@ async function stepCustom(k, d) {
   const M = await import('./carModel.js'), m = previewModel;
   if (!m) return;
   if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
+  if (k === 'finish') M.setFinish(m, p.id, paint2Color(garCust));
   if (k === 'rim') M.setRim(m, p.id);
   if (k === 'sticker') M.applySticker(m, p.id);
   if (k === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car, p.id); audio.previewEngine(e.id, e.pitch); }
@@ -1502,7 +1511,7 @@ function frame() {
       if (me.boosting && !lastBoosting) audio.sfx('boostStart');
       lastBoosting = me.boosting;
       const info = engineInfo(me);
-      audio.updateCarAudio({ rpm: R.t < 0 ? 0.25 + inp.throttle * 0.6 : info.rpm, throttle: inp.throttle, slip: me.slip, offroad: me.offroad, boosting: me.boosting, speed: info.speed, active: state === 'race' });
+      audio.updateCarAudio({ rpm: R.t < 0 ? 0.25 + inp.throttle * 0.6 : info.rpm, throttle: inp.throttle, slip: Math.atan2(me.slip || 0, Math.max(Math.abs(info.speed) || 0, 0.1)) > 0.19 ? me.slip : 0 /* crissement seulement en vrai drift */, offroad: me.offroad, boosting: me.boosting, speed: info.speed, active: state === 'race' });
       if (finishShownAt && R.t - finishShownAt > 2.5 && state === 'race' && (mode === 'race' || mode === 'elim' || mode === 'fracas' || (mode === 'tt' && R.laps < Infinity))) showResults();
       if (spectating && state === 'race') { if (consumePress('left')) specIdx--; if (consumePress('right')) specIdx++; }
     } else audio.updateCarAudio({ rpm: 0, throttle: 0, slip: 0, offroad: false, boosting: false, speed: 0, active: false });
@@ -1746,7 +1755,7 @@ let globeSel = 0, lastPadPanel = null;
 function toggleFullscreen() {
   const d = document;
   if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const e = d.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e)?.catch?.(() => {}); }
+  else { const e = d.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e)?.catch?.(() => toast('Plein écran refusé par le navigateur : appuie sur F ou clique sur ⛶')); } // la manette ne compte pas comme un geste pour le navigateur
 }
 // Plein écran : touche reconfigurable (Paramètres > Commandes), partout, course comprise
 addEventListener('keydown', (e) => {
@@ -1824,12 +1833,19 @@ function renderRace(dt) {
     // Glace / neige : la voiture glisse en permanence ; sans ce filtre, la fumée de pneus formait un brouillard
     // devant la caméra (vidéo d'Adrien 13/12). Là-bas : seulement en vrai drift, peu de fumée, petite.
     const lowGrip = c.ice || c.snow;
-    const sliding = (lowGrip ? c.driftAmt > 0.3 && c.slip > 7 : c.slip > 4.5 || (c.braking && vf > 20)) && !c.offroad;
+    // Trois situations bien séparées (retour d'un pote d'Adrien, 13/12) :
+    // - tourner fort : rien (ni fumée ni trace) ;
+    // - drift : fumée + traces, exactement quand la jauge de boost se remplit (même seuil d'angle que physics.js) ;
+    // - freinage appuyé : feux stop + traces courtes, sans fumée.
+    const slipAng = Math.atan2(c.slip || 0, Math.max(vf, 0.1));
+    const drifting = (lowGrip ? c.driftAmt > 0.3 && c.slip > 7 : vf > 12 && slipAng > 0.19) && !c.offroad; // virage serré sans drift : angle ≤ 0,15 (mesuré)
+    c.brT = c.braking && vf > 20 ? (c.brT || 0) + dt : 0;
+    const brakeMark = !drifting && !c.offroad && c.brT > 0 && c.brT < 0.45;
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     for (const s of [-1, 1]) {
       const wx = c.x - fx * 1.38 + fz * -0.86 * s, wz = c.z - fz * 1.38 - fx * -0.86 * s;
-      skids.add(c.id + s, wx, wz, fx, fz, sliding);
-      if ((sliding || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2);
+      skids.add(c.id + s, wx, wz, fx, fz, drifting || brakeMark);
+      if ((drifting || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2);
     }
   });
   if (R.traffic) renderFracas(dt);
@@ -2688,7 +2704,7 @@ let shopKind = 'car';
 function shopItems(kind) {
   const P = prof.profile;
   if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).map((id) => ({ id, name: carNameHTML(id), sub: CARS[id].style.split(' · ')[0], price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
-  return CUSTOM_PARTS[kind].filter((x) => x.price > 0).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? `gagnée (${x.wins} victoire${x.wins > 1 ? 's' : ''})` : `ou ${x.wins} victoire${x.wins > 1 ? 's' : ''}`, price: x.price, owned: partOpen(P, kind, x.id) }));
+  return CUSTOM_PARTS[kind].filter((x) => x.price > 0 && !x.noShop).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 && !x.level ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? 'gagnée en jouant' : `ou ${partHow(x).replace(/ ou boutique$/, '')}`, price: x.price, owned: partOpen(P, kind, x.id) }));
 }
 function renderShop() {
   const cr = prof.profile.credits;

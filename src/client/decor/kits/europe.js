@@ -113,8 +113,8 @@ export function grandeRoue(ctx, z, o = {}) {
 export function animaux(ctx, z, o = {}) {
   const T = ctx.T, pts = [], type = o.type || 'mouton';
   for (const [x, zz, h] of spotsAlong(ctx, z, { every: 60, lat: 18, jitter: 10, r: 8 })) for (let k = 0; k < 6; k++) { const px = x + (ctx.rand() - 0.5) * 14, pz = zz + (ctx.rand() - 0.5) * 14; if (ctx.clear(px, pz, 3)) pts.push([px, pz, ctx.rand() * 6]); }
-  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a], renne: [0x7a5a42, 0x8a6a4e, 0x6a4a36], dromadaire: [0xc8a06a, 0xd4ac74, 0xb8925e], zebre: [0xf2eee6, 0x2a2a30, 0xf2eee6], girafe: [0xd8a050, 0xc89040], elephant: [0x8a8a92, 0x7a7a84], lemurien: [0x9a9aa2, 0x8a8a90], gnou: [0x5a4a3e, 0x4a3e34], tigre: [0xe8862a, 0xd8761e], lama: [0xe8dcc8, 0xb8926a, 0x8a6a4e], cheval: [0x6a4a36, 0x2a2a30, 0xb8926a, 0xe8dcc8] }[type];
-  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : type === 'renne' ? [1.6, 1.2, 0.7] : type === 'dromadaire' ? [2.4, 2, 0.9] : type === 'elephant' ? [3.6, 2.6, 2] : type === 'girafe' ? [2, 1.8, 0.8] : type === 'lama' ? [1.3, 1, 0.6] : type === 'tigre' ? [1.9, 0.9, 0.7] : type === 'cheval' ? [2.1, 1.1, 0.7] : type === 'lemurien' ? [0.6, 0.45, 0.35] : [2, 1.3, 0.9];
+  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a], renne: [0x7a5a42, 0x8a6a4e, 0x6a4a36], dromadaire: [0xc8a06a, 0xd4ac74, 0xb8925e], zebre: [0xf2eee6, 0x2a2a30, 0xf2eee6], girafe: [0xd8a050, 0xc89040], elephant: [0x8a8a92, 0x7a7a84], lemurien: [0x9a9aa2, 0x8a8a90], gnou: [0x5a4a3e, 0x4a3e34], tigre: [0xe8862a, 0xd8761e], kangourou: [0xb8784a, 0xa86a40, 0xc8885a], bison: [0x4a3426, 0x3a2a20], lama: [0xe8dcc8, 0xb8926a, 0x8a6a4e], cheval: [0x6a4a36, 0x2a2a30, 0xb8926a, 0xe8dcc8] }[type];
+  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : type === 'renne' ? [1.6, 1.2, 0.7] : type === 'dromadaire' ? [2.4, 2, 0.9] : type === 'elephant' ? [3.6, 2.6, 2] : type === 'girafe' ? [2, 1.8, 0.8] : type === 'lama' ? [1.3, 1, 0.6] : type === 'tigre' ? [1.9, 0.9, 0.7] : type === 'kangourou' ? [0.9, 1.3, 0.6] : type === 'bison' ? [2.6, 1.8, 1.2] : type === 'cheval' ? [2.1, 1.1, 0.7] : type === 'lemurien' ? [0.6, 0.45, 0.35] : [2, 1.3, 0.9];
   const legH = sc[1] * 0.55, top = legH + sc[1];
   instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), L('bete', 0xffffff, { flatShading: true }), pts, (d, [x, zz, h], i, c) => { d.position.set(x, legH, zz); d.rotation.y = h; d.scale.set(sc[2], sc[1], sc[0]); c.setHex(C[i % C.length]); });
   const legs = []; for (const [x, zz, h] of pts) for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const fx = a * sc[2] * 0.32, fz = b * sc[0] * 0.38; legs.push([x + fx * Math.cos(h) + fz * Math.sin(h), zz - fx * Math.sin(h) + fz * Math.cos(h)]); }
@@ -246,8 +246,9 @@ export function souk(ctx, z, o = {}) {
 }
 
 /** Palmeraie : palmiers dattiers en bosquets des deux côtés (modèle de palmier du jeu). */
+const WIDE = { banian: 18, fougere: 18 }; // arbres à large couronne : plantés plus loin de la route
 export function palmeraie(ctx, z, o = {}) {
   const pts = [];
-  for (let row = 0; row < (o.rows || 4); row++) spotsAlong(ctx, z, { every: o.every || 16, lat: (o.lat || (o.key === 'banian' ? 18 : 8)) + row * (o.key === 'banian' ? 16 : 9), jitter: 6, r: 3 }).forEach(([x, zz]) => pts.push([x, zz, ctx.rand()]));
+  for (let row = 0; row < (o.rows || 4); row++) spotsAlong(ctx, z, { every: o.every || 16, lat: (o.lat || (WIDE[o.key] || 8)) + row * (WIDE[o.key] ? 14 : 9), jitter: 6, r: 3 }).forEach(([x, zz]) => pts.push([x, zz, ctx.rand()]));
   palmsKit(ctx, pts, o.key || 'cocotier');
 }

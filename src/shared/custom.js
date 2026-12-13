@@ -1,5 +1,7 @@
 // Personnalisation des voitures (garage) : peinture, jantes, sticker, son du moteur.
-// Chaque élément se débloque avec le nombre total de victoires (tous modes confondus).
+// Chaque élément se débloque avec le nombre total de victoires (tous modes confondus), ou un niveau, ou un succès,
+// ou s'achète à la boutique (price > 0, sauf noShop).
+import { levelOf } from './progression.js';
 
 // 4 couleurs de base (noir, blanc, jaune, rouge, voulu par Adrien) ; les autres s'achètent en crédits à la boutique
 const SHOP_ONLY = 1e9;
@@ -47,8 +49,28 @@ export const ENGINES = [
   { id: 'v10', name: 'V10 aigu', wins: 1e9, price: 3800 },
   { id: 'f1', name: 'Monoplace', wins: 1e9, price: 6000 },
 ];
-export const CUSTOM_PARTS = { paint: PAINTS, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
-export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'auto' };
+// Finitions (voulu par Adrien 13/12) : effets calculés par le rendu, posés par-dessus la peinture choisie.
+// type = numéro d'effet dans le shader (src/client/finishes.js) ; two = utilise une 2e couleur.
+export const FINISHES = [
+  { id: 'usine', name: 'Finition d’origine', type: 0, wins: 0, price: 0 },
+  { id: 'brillant', name: 'Vernis miroir', type: 1, wins: 0, price: 0 },
+  { id: 'mat', name: 'Mat velours', type: 2, wins: 0, price: 0 },
+  { id: 'satin', name: 'Satiné', type: 3, wins: 0, price: 0 },
+  { id: 'metal', name: 'Métallisé pailleté', type: 4, wins: 3, price: 1200 },
+  { id: 'nacre', name: 'Nacré', type: 5, wins: 10, price: 2000 },
+  { id: 'brosse', name: 'Alu brossé', type: 7, wins: SHOP_ONLY, level: 8, price: 2500 },
+  { id: 'chrome', name: 'Chrome teinté', type: 6, wins: SHOP_ONLY, level: 20, price: 6000 },
+  { id: 'degrade', name: 'Dégradé avant-arrière', type: 8, two: true, wins: SHOP_ONLY, price: 1500 },
+  { id: 'couchant', name: 'Dégradé couchant', type: 9, two: true, wins: SHOP_ONLY, price: 2000 },
+  { id: 'grille', name: 'Grille rétro', type: 12, two: true, wins: SHOP_ONLY, price: 3500 },
+  { id: 'carbone', name: 'Carbone', type: 11, wins: SHOP_ONLY, ach: 'exp', achName: 'Pilote expert', price: 0, noShop: true },
+  { id: 'camo', name: 'Camo néon', type: 13, two: true, wins: SHOP_ONLY, ach: 'c5', achName: 'Globe-trotteur', price: 0, noShop: true },
+  { id: 'cameleon', name: 'Caméléon néon', type: 10, wins: SHOP_ONLY, ach: 'star', achName: 'All Star', price: 0, noShop: true },
+];
+export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
+export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto' };
+// 2e couleur des finitions à deux tons (dégradés, grille, camo) : une des peintures unies
+export const PAINT2 = PAINTS.filter((p) => p.color != null);
 
 // Son « d'origine » de chaque voiture : type de moteur selon le style, et un régime propre à chaque modèle.
 const NATURAL = {
@@ -70,9 +92,21 @@ export function engineFor(carId, choice) {
 export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce((s, m) => s + (m?.wins || 0), 0);
 // Un élément est disponible s'il est gagné (victoires) ou acheté à la boutique (owned.part = 'type_id').
 export const partKey = (kind, id) => `${kind}_${id}`;
-export const partOpen = (profile, kind, id) => { const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); return !!p && (totalWins(profile) >= p.wins || (profile?.owned?.part || []).includes(partKey(kind, id))); };
+export const partOpen = (profile, kind, id) => {
+  const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); if (!p) return false;
+  return totalWins(profile) >= p.wins || (p.level && levelOf(profile?.xp || 0) >= p.level) || (p.ach && !!profile?.ach?.[p.ach]) || (!p.noShop && (profile?.owned?.part || []).includes(partKey(kind, id)));
+};
+/** Comment obtenir un élément (texte court). */
+export function partHow(p) {
+  if (p.ach) return `succès « ${p.achName} »`;
+  const a = [];
+  if (p.wins < SHOP_ONLY) a.push(`${p.wins} victoire${p.wins > 1 ? 's' : ''}`);
+  if (p.level) a.push(`niveau ${p.level}`);
+  if (p.price > 0) a.push(a.length ? 'boutique' : `boutique, ${p.price.toLocaleString('fr-FR')} crédits`);
+  return a.join(' ou ');
+}
 // Boutique : ce qui s'achète (jantes, stickers, sons moteur ; la peinture reste gagnée en course)
-export const SHOP_KINDS = [['paint', 'Peintures'], ['rim', 'Jantes'], ['sticker', 'Stickers'], ['engine', 'Sons moteur']];
+export const SHOP_KINDS = [['paint', 'Peintures'], ['finish', 'Finitions'], ['rim', 'Jantes'], ['sticker', 'Stickers'], ['engine', 'Sons moteur']];
 
 /** Personnalisation d'une voiture (valeurs par défaut pour ce qui manque ou n'est pas valide). */
 export function customOf(profile, carId) {
@@ -80,6 +114,7 @@ export function customOf(profile, carId) {
   const out = {};
   for (const [k, list] of Object.entries(CUSTOM_PARTS)) out[k] = list.some((x) => x.id === c[k]) ? c[k] : DEFAULT_CUSTOM[k];
   out.hex = Number.isInteger(c.hex) ? c.hex : 0xff3c6e;
+  out.paint2 = PAINT2.some((x) => x.id === c.paint2) ? c.paint2 : 'noir';
   return out;
 }
 /** Nettoie l'objet custom reçu d'un client (côté serveur). */
@@ -91,9 +126,12 @@ export function cleanCustom(obj) {
     const e = {};
     for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (list.some((x) => x.id === c[k])) e[k] = c[k];
     if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) e.hex = c.hex;
+    if (PAINT2.some((x) => x.id === c.paint2)) e.paint2 = c.paint2;
     out[car] = e;
   }
   return out;
 }
 /** Couleur de peinture (null = couleur d'origine de la voiture). cu = personnalisation, pour la couleur perso. */
 export const paintColor = (id, cu) => (id === 'perso' ? cu?.hex ?? null : PAINTS.find((p) => p.id === id)?.color ?? null);
+/** 2e couleur (finitions à deux tons). */
+export const paint2Color = (cu) => PAINT2.find((p) => p.id === cu?.paint2)?.color ?? 0x15131a;
