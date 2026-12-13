@@ -47,6 +47,24 @@ export const ENGINES = [
   { id: 'v10', name: 'V10 aigu', wins: 1e9, price: 3800 },
   { id: 'f1', name: 'Monoplace', wins: 1e9, price: 6000 },
 ];
+// Finitions (voulu par Adrien 13/12) : effets calculés par le rendu, posés par-dessus la peinture choisie.
+// type = numéro d'effet dans le shader (src/client/finishes.js) ; two = utilise une 2e couleur.
+export const FINISHES = [
+  { id: 'usine', name: 'Finition d’origine', type: 0, wins: 0, price: 0 },
+  { id: 'brillant', name: 'Vernis miroir', type: 1, wins: 0, price: 0 },
+  { id: 'mat', name: 'Mat velours', type: 2, wins: 0, price: 0 },
+  { id: 'satin', name: 'Satiné', type: 3, wins: 0, price: 0 },
+  { id: 'metal', name: 'Métallisé pailleté', type: 4, wins: SHOP_ONLY, price: 1200 },
+  { id: 'nacre', name: 'Nacré', type: 5, wins: SHOP_ONLY, price: 2000 },
+  { id: 'chrome', name: 'Chrome teinté', type: 6, wins: SHOP_ONLY, price: 6000 },
+  { id: 'brosse', name: 'Alu brossé', type: 7, wins: SHOP_ONLY, price: 2500 },
+  { id: 'degrade', name: 'Dégradé avant-arrière', type: 8, two: true, wins: SHOP_ONLY, price: 1500 },
+  { id: 'couchant', name: 'Dégradé couchant', type: 9, two: true, wins: SHOP_ONLY, price: 2000 },
+  { id: 'cameleon', name: 'Caméléon néon', type: 10, wins: SHOP_ONLY, price: 8000 },
+  { id: 'carbone', name: 'Carbone', type: 11, wins: SHOP_ONLY, price: 4000 },
+  { id: 'grille', name: 'Grille rétro', type: 12, two: true, wins: SHOP_ONLY, price: 3500 },
+  { id: 'camo', name: 'Camo néon', type: 13, two: true, wins: SHOP_ONLY, price: 3000 },
+];
 export const CUSTOM_PARTS = { paint: PAINTS, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
 export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'auto' };
 

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { finishUniforms, setFinishUniforms, FINISH_VERT_HEAD, FINISH_VERT, FINISH_FRAG_HEAD, FINISH_FRAG } from './finishes.js';
 
 const shape = (pts) => {
   const s = new THREE.Shape();
@@ -232,7 +233,7 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { hd, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
+  const m = { hd, finish: custom?.finish || null, color2: custom?.color2 ?? null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
   if (!ghost && modelSpec(id)) {
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
@@ -259,6 +260,7 @@ async function attachModel(m, id) {
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
   const inWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (glbWheels.includes(p)) return true; return false; };
   if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n))) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
+  if (spec.tint) { setFinishFrame(o); if (m.finish) o.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, m.finish, m.color2); }); }
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
@@ -370,18 +372,33 @@ function paintMaterial(src, color, dark = false) {
   if (dark) { mat.metalnessMap = null; mat.metalness = 0.35; }
   const lo = dark ? '0.07, 0.2' : '0.28, 0.5', boost = dark ? '2.2' : '0.75';
   const tint = { value: new THREE.Color(color) }; mat.userData.tint = tint;
+  const fin = finishUniforms(); mat.userData.fin = fin;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTint = tint;
-    sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.uniforms.uTint = tint; Object.assign(sh.uniforms, fin);
+    sh.vertexShader = FINISH_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + FINISH_VERT);
+    sh.fragmentShader = 'uniform vec3 uTint;\n' + FINISH_FRAG_HEAD + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 rfT = uTint; float rfK, lumS;
       { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.299, 0.587, 0.114)), sat = (mx - mn) / max(mx, 1e-3);
-        float k = smoothstep(${lo}, lum) * (1.0 - smoothstep(0.12, 0.3, sat));
+        float k = smoothstep(${lo}, lum) * (1.0 - smoothstep(0.12, 0.3, sat)); rfK = k; lumS = min(1.0, lum * ${boost === '2.2' ? '2.5' : '1.15'});
         diffuseColor.rgb = mix(c, uTint * min(1.1, 0.35 + ${boost} * lum), k); }`)
+      .replace('#include <lights_physical_fragment>', FINISH_FRAG + '#include <lights_physical_fragment>')
       // reflet du soleil sur la carrosserie plafonné : brillant, mais sans halo éblouissant
       .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>');
   };
-  mat.customProgramCacheKey = () => 'rf-paint' + (dark ? '-d' : '');
+  mat.customProgramCacheKey = () => 'rf-paint2' + (dark ? '-d' : '');
   return mat;
+}
+/** Repère de la voiture pour les motifs : à appeler une fois le modèle à l'échelle, avant de l'attacher. */
+function setFinishFrame(o) {
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o);
+  o.traverse((n) => { const U = n.isMesh && n.material?.userData?.fin; if (!U) return; U.uRfLocal.value.copy(n.matrixWorld); U.uBox.value.set(box.min.z, Math.max(0.1, box.max.z - box.min.z), box.min.y, Math.max(0.1, box.max.y - box.min.y)); });
+}
+/** Change la finition (et la 2e couleur) d'une voiture déjà affichée. */
+export function setFinish(m, id, color2) {
+  m.finish = id; m.color2 = color2;
+  if (m.model) m.model.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, id, color2); });
 }
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
 export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
