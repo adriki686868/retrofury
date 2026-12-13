@@ -35,7 +35,7 @@ export const UNLOCKS = {
 for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOCKS.car[id] = { done: `${m}:${LEVEL_IDS[i]}` }; });
 // Course (Adrien 13/12) : 3 voitures par niveau (3 niveaux), gagnées à la 7e, 14e et 20e épreuve réussie.
 // alt = ancienne condition : une voiture déjà gagnée n'est jamais reprise.
-export const COURSE_CARS = { debutant: ['etincelle'], intermediaire: ['fleche'], expert: ['mistral', 'zenith'] };
+export const COURSE_CARS = { debutant: ['etincelle', 'milano', 'ace'], intermediaire: ['fleche', 'kiri', 'asti'], expert: ['mistral', 'zenith', 'saba'] };
 for (const [L, ids] of Object.entries(COURSE_CARS)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `race:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });

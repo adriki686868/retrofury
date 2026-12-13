@@ -14,6 +14,10 @@ export const CAR_MODELS = {
   escale: meshy('escale'), equateur: meshy('equateur'), marathon: meshy('marathon'), sentinelle: meshy('sentinelle', { wheels: { f: 1.36, r: -1.5, x: 0.93, R: 0.34, hub: 0.34 } }), riviera: meshy('riviera'),
   vesuvio: meshy('vesuvio'), brume: meshy('brume'), bahn: meshy('bahn', { wheels: { f: 1.33, r: -1.24, x: 0.87, R: 0.34, hub: 0.34 } }), baobab: meshy('baobab'), kaze: meshy('kaze'), apex: meshy('apex'),
   samba: meshy('samba', { tint: false }),
+  // Course : modèles Sketchfab allégés (carrosserie seule, roues du jeu)
+  milano: meshy('milano', { wheels: { f: 1.19, r: -1.33, x: 0.74, R: 0.29, hub: 0.15 } }), ace: meshy('ace', { wheels: { f: 1.15, r: -1.36, x: 0.73, R: 0.31, hub: 0.14 } }),
+  kiri: meshy('kiri', { wheels: { f: 1.4, r: -1.2, x: 0.75, R: 0.3, hub: 0.1 } }), asti: meshy('asti', { wheels: { f: 1.33, r: -1.38, x: 0.8, R: 0.32, hub: 0.15 } }),
+  saba: meshy('saba', { wheels: { f: 1.38, r: -1.58, x: 0.86, R: 0.38, hub: 0.26 } }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };

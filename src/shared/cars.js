@@ -111,6 +111,12 @@ variant('vortex', 'phenix', 'Vortex', 'Supercar', 0xe63946, 0.65);
 variant('etincelle', 'lynx', 'Étincelle', 'Compacte', 0xffd166, 0.1);
 variant('fleche', 'solstice', 'Flèche', 'Sportive', 0x06d6a0, 0.3);
 variant('zenith', 'phenix', 'Zénith R', 'Hypercar', 0xf1fa3c, 0.9);
+// Course hors ligne (Adrien 13/12) : 3 voitures par niveau ; modèles Sketchfab CC-BY (D. Zhabotinsky, voir Crédits)
+variant('milano', 'lynx', 'Milano 95', 'Citadine', 0x2a9d8f, 0.05);
+variant('ace', 'lynx', 'Ace 11', 'Compacte', 0xf4b400, 0.15);
+variant('kiri', 'solstice', 'Kiri 86', 'Berline sport', 0xc1121f, 0.3);
+variant('asti', 'kodiak', 'Asti Stradale', 'Rallye', 0x8b1e1e, 0.4, { offroadMax: 0.72 });
+variant('saba', 'phenix', 'Saba V12', 'Supercar', 0xf2b705, 0.95);
 variant('rempart', 'comete', 'Rempart', 'Coupé costaud', 0x8d99ae, 0.1);
 variant('belier', 'kodiak', 'Bélier', 'Tout-terrain', 0xbc6c25, 0.3, { offroadMax: 0.72 });
 variant('titan', 'tempete', 'Titan X', 'GT lourde', 0x343a40, 0.9);

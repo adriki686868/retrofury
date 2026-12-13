@@ -33,7 +33,7 @@ import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurLevelOpen } from '../shared/endurance.js';
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS } from '../shared/career.js';
 import * as Acc from './account.js';
-import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS } from '../shared/credits.js';
+import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
 import { dailyChallenge, todayUTC } from '../shared/daily.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
@@ -579,8 +579,9 @@ function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const trees = Object.values(TREE_MODELS).map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const lms = LANDMARK_MODELS.map((t) => `<li>${esc(t.what)} : « ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
+  const cars = CAR_CREDITS.map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const other = OTHER_CREDITS.map((c) => `<li>${esc(c.what)} : ${esc(c.who)} (${esc(c.lic)})</li>`).join('');
-  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Arbres des pays</h3><ul>${trees}</ul><h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
+  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Voitures de la Course</h3><ul>${cars}</ul><h3>Arbres des pays</h3><ul>${trees}</ul><h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
 }
 let optTab = 'drive';
 function showOptTab(k) {

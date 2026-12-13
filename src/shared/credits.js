@@ -46,6 +46,14 @@ export const LANDMARK_MODELS = [
 for (const t of LANDMARK_MODELS) { t.lic = 'CC-BY 4.0'; t.link = SF + t.uid; }
 
 // Autres éléments à citer
+// Voitures de la Course (Adrien 13/12) : série « Low poly model » de Daniel Zhabotinsky (modèles inventés, sans marque)
+export const CAR_CREDITS = [
+  { car: 'milano', name: "Milano '95 - Low poly model", uid: '122a22d210234596ad23623588d0d166' },
+  { car: 'ace', name: "Ace '11 - Low Poly model", uid: '055ff8a21b8d4d279debca089e2fafcd' },
+  { car: 'kiri', name: "Kiri '86 - Low poly model", uid: '5c17c582ef9549798f694b660feea42a' },
+  { car: 'asti', name: "Asti Stradale '89 - Low poly model", uid: '97b15b067111443ebe05840137b49c65' },
+  { car: 'saba', name: "Saba V12 '95 - Low poly model", uid: '3ab977050c334c13b6abb5de078b4957' },
+].map((c) => ({ ...c, author: 'Daniel Zhabotinsky', lic: 'CC-BY 4.0', link: SF + c.uid }));
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },
   { what: 'Taj Mahal', who: 'Généré pour Retrofury (Hunyuan3D 2.1)', lic: 'Propriété du projet' },
