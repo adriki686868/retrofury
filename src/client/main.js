@@ -1244,14 +1244,16 @@ const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
 const panelEls = [...document.querySelectorAll('.panel')];
 // Contournement d'affichage (cartes NVIDIA + superpositions Windows) : dans les menus, l'image 3D est recopiée
 // dans un canvas 2D et le canvas WebGL est masqué. Test : #c1 = copie à chaque image, #c2 = copie 4 fois par seconde
-const MENU_COPY = +((/#c([12])/.exec(location.hash) || [])[1] || 0);
+const MENU_COPY = +((/#c([123])/.exec(location.hash) || [])[1] || 0);
+let menuKey = '', menuFrames = 0; // #c3 : fond des menus figé (rendu puis recopié une seule fois par écran)
 const menuBg = $('menuBg'), menuCtx = menuBg.getContext('2d', { alpha: false });
 let menuCopyT = 0, menuCopyOn = false;
 function menuCopy(dt) {
   const on = MENU_COPY > 0 && panelEls.some((e) => e.classList.contains('show'));
   if (on !== menuCopyOn) { menuCopyOn = on; menuBg.style.display = on ? 'block' : 'none'; canvas.style.visibility = on ? 'hidden' : 'visible'; menuCopyT = 0; }
   if (!on) return;
-  menuCopyT -= dt; if (menuCopyT > 0) return; menuCopyT = MENU_COPY === 2 ? 0.25 : 0;
+  if (MENU_COPY === 3) { if (menuFrames > 3) return; }
+  else { menuCopyT -= dt; if (menuCopyT > 0) return; menuCopyT = MENU_COPY === 2 ? 0.25 : 0; }
   if (menuBg.width !== canvas.width || menuBg.height !== canvas.height) { menuBg.width = canvas.width; menuBg.height = canvas.height; }
   menuCtx.drawImage(canvas, 0, 0);
 }
@@ -1347,7 +1349,9 @@ function frame() {
   if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
-  {
+  if (MENU_COPY === 3) { const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state; if (key !== menuKey || !menuCopyOn) { menuKey = key; menuFrames = 0; } else menuFrames++; }
+  if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
+  else {
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
     else if (post) post.render(scene, camera);
