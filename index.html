@@ -327,7 +327,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 #speedLines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
 .camCust[hidden]{display:none}
-.optSec{display:none;min-height:300px}.optSec.on{display:block}
+.optSec{display:none;min-height:300px}.optSec.on{display:block}.credScroll{max-height:min(46vh,460px);overflow-y:auto;font-size:14px;line-height:1.45}.credScroll h3{margin:10px 0 4px;font-size:15px;color:#ffd84a}.credScroll li{margin:2px 0}.credScroll a{color:#7fe0ff}.credScroll ul{margin:0;padding-left:18px}
 #opts .rng{display:flex;align-items:center;gap:10px}#opts .rng b{min-width:58px;text-align:right}
 #opts .garTabs button{padding:8px 14px}#opts .card.wide{margin-top:84px}#opts .optSec[data-k=ctl] .scroll{max-height:min(28vh,380px);overflow-y:auto;scrollbar-width:none}#opts .optSec[data-k=ctl] .scroll::-webkit-scrollbar{display:none}
 /* Réglages sobres : plus de cadre autour du panneau ni de traits entre les lignes (on garde les onglets et les boutons) */
@@ -696,7 +696,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 
 <div class="panel" id="opts"><div class="card">
   <h2>Réglages</h2>
-  <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button><button data-act="optTab" data-k="ctl">Commandes</button></div>
+  <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button><button data-act="optTab" data-k="ctl">Commandes</button><button data-act="optTab" data-k="cred">Crédits</button></div>
   <div class="optSec" data-k="drive">
   <div class="row"><span>Drift automatique</span><button class="toggle" id="oAuto"></button></div>
   <div class="row"><span>Sensibilité direction</span><span class="rng"><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"><b class="num" id="vSteer"></b></span></div>
@@ -726,6 +726,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
   <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
   <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button></div>
   </div>
+  <div class="optSec" data-k="cred"><div class="scroll credScroll" id="credList"></div></div>
   <div class="btns" style="margin-top:16px"><button class="backBtn" data-act="back">Retour</button></div>
 </div></div>
 

@@ -65,20 +65,27 @@ async function propGeometry(url) {
   if (!geoCache.has(url)) geoCache.set(url, loadGLB(url).then((src) => {
     if (!src) return null;
     src.updateMatrixWorld(true);
-    const parts = []; let mat = null;
+    const parts = [], mats = [];
     // attributs compressés (entiers normalisés, meshopt) remis en flottants : sinon déplacer/agrandir la géométrie l'écrase
     const toFloat = (g) => { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized) continue; const f = new Float32Array(a.count * a.itemSize); const get = [(i) => a.getX(i), (i) => a.getY(i), (i) => a.getZ(i), (i) => a.getW(i)]; for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = get[j](i); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
-    src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mat = mat || m.material; } });
+    src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mats.push(Array.isArray(m.material) ? m.material[0] : m.material); } });
     if (!parts.length) return null;
+    // Feuillages (arbres Sketchfab : écorce + feuilles en texture découpée) : découpe nette, deux faces, ombre découpée aussi
+    for (const mt of mats) if (mt.transparent || mt.alphaTest > 0 || mt.alphaMap) { mt.transparent = false; mt.depthWrite = true; mt.alphaTest = Math.max(0.5, mt.alphaTest || 0); mt.side = THREE.DoubleSide; }
     // un modèle peut être découpé en plusieurs maillages (murs, toit…) : on les réunit tous
     for (const q of parts) { if (q.index) continue; q.setIndex([...Array(q.attributes.position.count).keys()]); }
     const keys = Object.keys(parts[0].attributes).filter((k) => parts.every((q) => q.attributes[k]));
     for (const q of parts) for (const k of Object.keys(q.attributes)) if (!keys.includes(k)) q.deleteAttribute(k);
-    const g = parts.length > 1 ? mergeGeometries(parts) : parts[0];
+    // plusieurs matériaux (écorce, feuilles…) : un groupe par matériau, toujours une seule géométrie instanciée
+    const uniq = [...new Set(mats)];
+    const g = parts.length === 1 ? parts[0] : uniq.length === 1 ? mergeGeometries(parts) : (() => {
+      const byMat = uniq.map((mt) => { const ps = parts.filter((_, i) => mats[i] === mt); return ps.length > 1 ? mergeGeometries(ps) : ps[0]; });
+      return mergeGeometries(byMat, true);
+    })();
     g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(new THREE.Vector3());
     g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s.y, 1 / s.y, 1 / s.y); // hauteur 1, posé à y = 0
-    mat.userData.shared = true;
-    return { g, mat };
+    for (const mt of uniq) mt.userData.shared = true;
+    return { g, mat: uniq.length > 1 ? uniq : uniq[0] };
   }));
   return geoCache.get(url);
 }
@@ -86,9 +93,9 @@ const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quatern
 export async function upgradeProps(root) {
   const todo = [];
   root.traverse((o) => { if (o.userData.prop) todo.push(o); });
-  await Promise.all(todo.map((o) => propGeometry(o.userData.prop.url))); // tous les modèles en parallèle
+  await Promise.all(todo.map((o) => propGeometry(o.userData.prop.url).then((r) => r || (o.userData.prop.fallback && propGeometry(o.userData.prop.fallback))))); // tous les modèles en parallèle (repli si le modèle du pays manque)
   for (const im of todo) {
-    const P = im.userData.prop, got = await propGeometry(P.url);
+    const P = im.userData.prop, got = (await propGeometry(P.url)) || (P.fallback && (await propGeometry(P.fallback)));
     if (!got || !im.parent || !root.parent) continue; // modèle absent (ou circuit déjà quitté) : on garde le décor procédural
     const g = got.g.clone(); g.scale(P.height, P.height, P.height); if (P.yBase) g.translate(0, P.yBase, 0);
     // Découpage en blocs de ~120 m : chaque bloc a sa sphère englobante, donc la caméra ET l'ombre

@@ -1,6 +1,7 @@
 // Décor propre à chaque pays du Tour : végétation, couleurs du sol, style des villes.
 // Les circuits hors Tour gardent le décor d'origine (biome par défaut).
 import { REGIONS } from './tour.js';
+import { TREE_MODELS, COUNTRY_TREES } from './credits.js';
 
 export const REGION_OF = {};
 for (const r of REGIONS) for (const e of r.events) for (const t of [e.track, ...(e.tracks || [])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
@@ -51,7 +52,10 @@ const HOUSE_OF = { w_chutes_d_iguacu: 'med', l_circuit_de_l_amazonie: 'malagasy'
 export function biomeFor(def) {
   const reg = REGION_OF[def.id] || def.biome;
   const b = (reg && BIOMES[reg]) || null;
-  return { region: reg || null, ...(b || {}), ...(HOUSE_OF[def.id.replace(/_inv$/, '')] ? { house: HOUSE_OF[def.id.replace(/_inv$/, '')] } : {}), oldTown: OLD_TOWN.has(def.id), paris: def.id === PARIS };
+  const ct = reg && COUNTRY_TREES[reg], tm = (k) => (k && TREE_MODELS[k]) || null;
+  // ctree / cbush : modèle d'arbre propre au pays (repli sur l'arbre générique s'il n'est pas encore téléchargé)
+  const own = ct ? { ctree: tm(ct.tree), cbush: 'bush' in ct ? tm(ct.bush) : tm(ct.tree), tree: (b && b.tree) || 'arbre' } : {};
+  return { region: reg || null, ...(b || {}), ...own, ...(HOUSE_OF[def.id.replace(/_inv$/, '')] ? { house: HOUSE_OF[def.id.replace(/_inv$/, '')] } : {}), oldTown: OLD_TOWN.has(def.id), paris: def.id === PARIS };
 }
 
 // Villes : chaque carte a son style d'immeubles et des enseignes dans la langue du pays

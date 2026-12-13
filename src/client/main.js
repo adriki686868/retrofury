@@ -31,6 +31,7 @@ import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen } from '../shared/career.js';
 import * as Acc from './account.js';
+import { TREE_MODELS, OTHER_CREDITS } from '../shared/credits.js';
 import { dailyChallenge, todayUTC } from '../shared/daily.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
@@ -550,12 +551,20 @@ document.addEventListener('click', (e) => {
   if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
 function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+// Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
+function renderCredits() {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const trees = Object.values(TREE_MODELS).map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
+  const other = OTHER_CREDITS.map((c) => `<li>${esc(c.what)} : ${esc(c.who)} (${esc(c.lic)})</li>`).join('');
+  $('credList').innerHTML = `<h3>Arbres des pays</h3><ul>${trees}</ul><h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
+}
 let optTab = 'drive';
 function showOptTab(k) {
   if (optTab === 'ctl' && k !== 'ctl') cancelCapture();
   optTab = k;
   $('opts').querySelector('.card').classList.toggle('wide', k === 'ctl');
   if (k === 'ctl') { renderBinds(); requestAnimationFrame(syncBindBar); }
+  if (k === 'cred') renderCredits();
   for (const b of document.querySelectorAll('#opts .garTabs button')) b.classList.toggle('on', b.dataset.k === k);
   for (const d of document.querySelectorAll('#opts .optSec')) d.classList.toggle('on', d.dataset.k === k);
 }
