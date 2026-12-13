@@ -15,7 +15,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 // Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod } from './carModel.js';
 import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
@@ -248,14 +248,14 @@ function nameTag(root, name, human) {
   g.fillStyle = human ? 'rgba(255,60,140,.85)' : 'rgba(20,12,36,.7)'; g.beginPath(); if (g.roundRect) g.roundRect((256 - w) / 2, 8, w, 48, 22); else g.rect((256 - w) / 2, 8, w, 48); g.fill();
   g.fillStyle = '#fff'; g.fillText(name, 128, 33);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.material.userData.ownMap = true;
   s.scale.set(3.2, 0.8, 1); s.position.y = 2.3; s.renderOrder = 10; root.add(s);
   return s;
 }
 function setupRace() {
   const m = mode;
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
-  for (const md of models) scene.remove(md.root);
+  for (const md of models) { scene.remove(md.root); disposeCarModel(md); }
   const myC = customOf(prof.profile, me.cfg.id); { const e = engineFor(me.cfg.id, myC.engine); audio.setEngine(e.id, e.pitch); }
   { const d = track.def, th0 = d.theme || 'coast'; let h = 0; for (const ch of d.id || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
     void th0; void h; audio.raceMusic(d.id); } // musique du menu en fondu, puis un morceau au hasard (src/shared/music.js)
@@ -264,7 +264,7 @@ function setupRace() {
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
   models = R.cars.map((c) => { const mine = c === me, oc = !mine && c.cfg.look ? { ...DEFAULT_CUSTOM, ...c.cfg.look } : null, cu = mine ? myC : oc; const md = createCarModel(cu ? paintColor(cu.paint, cu) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: cu }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
   import('./carModel.js').then((M) => { for (const md of models) M.setCarNight(md, world.roadNight === 1); });
-  if (ghostModel) scene.remove(ghostModel.root);
+  if (ghostModel) { scene.remove(ghostModel.root); disposeCarModel(ghostModel); }
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
   prev.clear();
@@ -593,7 +593,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -788,7 +788,7 @@ function drawTrackPreview() {
 }
 // Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
 // Voiture verrouillée : silhouette sombre, sans couleur ni phares
-const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
+const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true }); silhouetteMat.userData.shared = true;
 // Silhouette : seulement la carrosserie et les roues. Les faisceaux de phares, lueurs et ombres (matériaux transparents
 // ou additifs, très grands) sont masqués : en sombre, ils couvraient tout l'écran (aperçu noir, retour d'Adrien 13/12).
 function toSilhouette(root) {
@@ -814,7 +814,7 @@ function requestThumb(id) {
   if (thumbs.has(key)) return thumbs.get(key);
   thumbs.set(key, null);
   const locked = key.endsWith(':l'), cu = customOf(prof.profile, id);
-  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
+  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu }); m.noLod = true;
   if (locked) m.root.userData.silhouette = silhouetteMat;
   Promise.resolve(m.ready).then(() => {
     if (locked) toSilhouette(m.root);
@@ -842,6 +842,7 @@ function renderOneThumb() {
   const g = thumbCanvas.getContext('2d'); g.clearRect(0, 0, 320, 190);
   g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2 - c.height * 0.01, ww, hh, 0, 0, 320, 190);
   thumbScene.remove(job.m.root);
+  releaseThumbCar(job.m);
   const url = thumbCanvas.toDataURL('image/png');
   thumbs.set(job.key, url);
   for (const img of document.querySelectorAll(`img[data-thumb="${job.key}"]`)) { img.src = url; img.classList.add('ok'); }
@@ -880,8 +881,19 @@ function setPreviewCar() {
   };
   if (nm.ready) { if (previewShown) nm.root.visible = false; nm.ready.then(() => { nm.root.visible = true; swap(); }, () => { nm.root.visible = true; swap(); }); } else swap();
 }
+// Vignette dessinée : la voiture et son modèle (textures 1024) quittent la mémoire graphique, sauf s'ils servent ailleurs.
+// Sans ça, parcourir le garage gardait les ~45 voitures en mémoire graphique jusqu'à la fermeture du jeu.
+function releaseThumbCar(m) {
+  disposeCarModel(m);
+  const u = m.geoKey; if (!u) return;
+  const live = [...models, ghostModel, previewModel, previewShown, camPrevCar, ...(fx?.traffic || [])];
+  if (live.some((x) => x && x !== m && x.geoKey === u)) return;
+  import('./assets.js').then((A) => A.release(u));
+  import('./stickers.js').then((S) => S.dropStickers(u));
+}
 // Version nette d'une voiture d'aperçu : libérée dès qu'aucun aperçu ne l'utilise plus
 function releaseHd(m) {
+  disposeCarModel(m);
   const u = m && m.modelUrl; if (!u) return;
   if ([previewModel, previewShown].some((x) => x && x !== m && x.modelUrl === u)) return;
   import('./assets.js').then((A) => A.release(u));
@@ -1589,7 +1601,7 @@ function frame() {
   // Paramètres ouverts : seulement la route derrière (voitures masquées, demande d'Adrien 13/12)
   const hiddenCars = [];
   if ($('opts').classList.contains('show')) for (const m of [previewModel, previewShown, ghostModel, ...models]) if (m && m.root.visible) { m.root.visible = false; hiddenCars.push(m); }
-  if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
+  if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); disposeCarModel(camPrevCar); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
@@ -1892,10 +1904,16 @@ const TAIL = new THREE.Color(0xff2a2a).multiplyScalar(0.55), tailLights = [];
 // Décors répétés (blocs de ~120 m) : au-delà de 720 m ils ne font que quelques pixels dans la brume, on ne les dessine pas.
 let propChunks = [], propChunksRoot = null, propChunksT = 0;
 function cullProps(cam) {
+  carLod(models, cam); if (fx?.traffic) carLod(fx.traffic, cam);
   const root = world?.root; if (!root) return;
-  const now = performance.now(); if (root !== propChunksRoot || now - propChunksT > 1500) { propChunksRoot = root; propChunksT = now; propChunks = []; root.traverse((o) => { if (o.userData.propChunk) propChunks.push(o); }); }
+  const now = performance.now(); if (root !== propChunksRoot || now - propChunksT > 1500) { propChunksRoot = root; propChunksT = now; propChunks = []; root.traverse((o) => { if (o.userData.propLod || (o.userData.propChunk && !o.parent?.isLOD)) propChunks.push(o); }); }
   const cp = cam.position;
-  for (const o of propChunks) { const sp = o.boundingSphere; if (!sp) continue; const d = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius; o.visible = d < 720; }
+  for (const o of propChunks) {
+    // bloc avec niveau de détail : centre = position du LOD, rayon = celui du bloc détaillé
+    const sp = o.isLOD ? o.levels[0].object.boundingSphere : o.boundingSphere; if (!sp) continue;
+    const cx = o.isLOD ? o.position.x : sp.center.x, cz = o.isLOD ? o.position.z : sp.center.z;
+    o.visible = Math.hypot(cx - cp.x, cz - cp.z) - sp.radius < 720;
+  }
 }
 function renderRace(dt) {
   const alpha = acc / DT;
@@ -2587,7 +2605,7 @@ function setupFracasView() {
 }
 function clearFracasView() {
   if (!fx) return;
-  for (const md of fx.traffic) scene.remove(md.root);
+  for (const md of fx.traffic) { scene.remove(md.root); disposeCarModel(md); }
   for (const g of fx.barrels) scene.remove(g);
   for (const b of fx.booms) scene.remove(b.m);
   fx = null;
@@ -2843,7 +2861,7 @@ const camPrevCam = new THREE.PerspectiveCamera(62, 16 / 9, 0.5, 4000);
 function renderCamPreview() {
   const T = track, key = settings.car + '|' + T.def.id;
   if (!camPrevCar || camPrevKey !== key) {
-    if (camPrevCar) scene.remove(camPrevCar.root);
+    if (camPrevCar) { scene.remove(camPrevCar.root); disposeCarModel(camPrevCar); }
     camPrevCar = createCarModel(CARS[settings.car]?.color ?? 0xff3c6e, { id: settings.car, custom: customOf(prof.profile, settings.car) }); camPrevKey = key;
     scene.add(camPrevCar.root);
   }

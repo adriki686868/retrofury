@@ -69,6 +69,9 @@ export function buildWorld(scene, T, quality) {
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
   import('./assets.js').then(async (A) => {
+    // tous les fichiers du circuit demandés en même temps (avant : monuments et habillage chargés l'un après l'autre)
+    import('./models.js').then(({ LANDMARKS }) => { if (!root.parent) return; const urls = (LANDMARKS[T.def.id] || []).map((l) => l.url); root.traverse((o) => { if (o.userData.single) urls.push(o.userData.single.url); });
+      A.preload([...urls, 'assets/props/gradins.glb', 'assets/props/pneus.glb', 'assets/props/panneau.glb']); }).catch(() => {});
     await Promise.race([A.upgradeProps(root), new Promise((r) => setTimeout(r, 8000))]); // un modèle qui ne charge pas ne doit pas bloquer les monuments
     const singles = []; root.traverse((o) => { if (o.userData.single) singles.push(o); });
     for (const o of singles) { const y = o.position.y; o.position.y = y + H.at(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
