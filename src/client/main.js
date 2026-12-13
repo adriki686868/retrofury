@@ -1563,6 +1563,8 @@ function frame() {
       veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam);
       const off = [], bg = scene.background, fg = scene.fog;
       if (world && world.root) for (const o of world.root.children) if (o.visible && !o.isLight) { o.visible = false; off.push(o); }
+      // voitures de la course précédente encore en scène (IA avec pseudo) : masquées, seule la voiture de l'aperçu reste (bug « Brisa » 13/12)
+      for (const m of [...models, ghostModel]) if (m && m !== previewModel && m !== previewShown && m !== camPrevCar && m.root.visible) { m.root.visible = false; off.push(m.root); }
       scene.background = null; scene.fog = null;
       renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
       for (const o of off) o.visible = true; scene.background = bg; scene.fog = fg;
