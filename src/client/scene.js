@@ -12,6 +12,7 @@ import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
 import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
 import { weatherFor } from '../shared/weather.js';
+import { procLandmarksFor } from './landmarks.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
@@ -56,6 +57,7 @@ export function buildWorld(scene, T, quality) {
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
   // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
+  placeProcLandmarks(root, T, H);
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
@@ -446,5 +448,62 @@ export function buildPickups(scene, pickups) {
     g.add(m, r); g.position.set(p.x, 0, p.z);
     scene.add(g);
     return { g, m };
+  });
+}
+
+// Monuments faits en code (pays sans modèle Meshy) : au bord de la piste côté intérieur de la boucle,
+// ou loin du circuit pour les géants (montagnes, ponts), toujours tournés vers la route
+function placeProcLandmarks(root, T, H) {
+  const list = procLandmarksFor(T.def.id);
+  if (!list.length) return;
+  let cx = 0, cz = 0, R = 0;
+  for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; } cx /= T.N; cz /= T.N;
+  for (let i = 0; i < T.N; i++) R = Math.max(R, Math.hypot(T.px[i] - cx, T.pz[i] - cz));
+  const lat = (x, z) => Math.abs(queryTrack(T, x, z).lat) - T.limit;
+  const inside = (x, z) => { let c = false; for (let i = 0, j = T.N - 1; i < T.N; j = i++) { const xi = T.px[i], zi = T.pz[i], xj = T.px[j], zj = T.pz[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+  const coast = T.def.theme === 'coast';
+  list.forEach((it, j) => {
+    const obj = it.build(), box = new THREE.Box3().setFromObject(obj); let r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+    let spot = null;
+    if (it.far && coast && !it.sea) {
+      // île : le géant va à l'intérieur de la boucle (jamais dans la mer), réduit s'il le faut
+      let best = null;
+      for (let gx = 0; gx < 24; gx++) for (let gz = 0; gz < 24; gz++) {
+        const x = cx - R + (gx + 0.5) * R / 12, z = cz - R + (gz + 0.5) * R / 12;
+        if (!inside(x, z)) continue; const l = lat(x, z); if (!best || l > best[2]) best = [x, z, l];
+      }
+      if (best && best[2] > 30) {
+        const k = Math.min(1, (best[2] - 12) / (r * 0.9)); if (k >= 0.35) { obj.scale.multiplyScalar(k); r *= k; spot = [best[0], best[1], Math.atan2(cx - best[0], cz - best[1])]; }
+      }
+    }
+    if (it.far && !spot) {
+      for (let t = 0; t < 48 && !spot; t++) {
+        const a = (t * 2.399 + j) % (Math.PI * 2), d = R + it.far + r * 0.6, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (lat(x, z) > r * 0.8 + 20) spot = [x, z, Math.atan2(cx - x, cz - z)];
+      }
+    } else {
+      const base = Math.floor(T.N * ((0.3 + j * 0.37) % 1));
+      for (let tries = 0; tries < 60 && !spot; tries++) {
+        const i = (base + tries * Math.floor(T.N / 60)) % T.N;
+        for (const sd of [1, -1]) {
+          const d = T.limit + 7 + r, x = T.px[i] + T.rx[i] * sd * d, z = T.pz[i] + T.rz[i] * sd * d;
+          if (coast && !inside(x, z)) continue;
+          if (lat(x, z) > r + 3 && lat(x + r, z) > 3 && lat(x - r, z) > 3 && lat(x, z + r) > 3 && lat(x, z - r) > 3) { spot = [x, z, Math.atan2(-T.rx[i] * sd, -T.rz[i] * sd)]; break; }
+        }
+      }
+    }
+    if (!spot) { obj.traverse((o) => o.geometry && o.geometry.dispose()); return; }
+    const [x, z, h] = spot;
+    obj.position.set(x, H.at(x, z), z); obj.rotation.y = h; obj.userData.landmark = 'proc';
+    // place nette : arbres, rochers et immeubles répétés sous le monument sont retirés
+    const v = new THREE.Vector3(), M4 = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isInstancedMesh) return;
+      let hit = false;
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M4); v.setFromMatrixPosition(M4).applyMatrix4(o.matrixWorld); if (Math.hypot(v.x - x, v.z - z) < r + 6) { o.setMatrixAt(i, Z); hit = true; } }
+      if (hit) o.instanceMatrix.needsUpdate = true;
+    });
+    root.add(obj);
   });
 }
