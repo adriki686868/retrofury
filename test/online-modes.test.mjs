@@ -41,10 +41,23 @@ test('contre-la-montre en ligne : sans IA, 3 tours, classement au meilleur tour'
   assert.equal(room.race.cars.length, 1);
 });
 
-test('endurance : nombre de courses demandé', () => {
-  const { room } = setup({ mode: 'endur', races: 15, ai: 1 });
+test('endurance : circuits fixes selon le niveau, IA qui montent par tiers, reprise de l’hôte', async () => {
+  const { ENDUR_ORDER } = await import('../src/shared/courseCareer.js');
+  let { room, sent } = setup({ mode: 'endur', endurL: 'debutant', ai: 1 });
   msg(room, 'p1', { t: 'start' });
-  assert.equal(room.champ.tracks.length, 15); assert.equal(room.champ.endur, true); assert.equal(room.race.laps, 2);
+  assert.equal(room.champ.tracks.length, 6); assert.deepEqual(room.champ.tracks, ENDUR_ORDER.slice(0, 6));
+  assert.equal(room.champ.endur, true); assert.equal(room.race.laps, 2); assert.equal(room.race.aiLvl, 'debutant');
+  room.champ.idx = 2; msg(room, 'p1', { t: 'lobby' }); // (simulé) : 3e circuit en Intermédiaire
+  ({ room, sent } = setup({ mode: 'endur', endurL: 'intermediaire', ai: 1 }));
+  assert.equal(room.settings.endurL, 'intermediaire');
+  ({ room, sent } = setup({ mode: 'endur', endurL: 'debutant', ai: 1, endurRes: { idx: 4, table: [{ name: 'Adri', pts: 40 }, { name: 'Nova', pts: 30 }] } }));
+  msg(room, 'p1', { t: 'start' });
+  assert.equal(room.champ.idx, 4); assert.equal(room.champ.pts.p1, 40); assert.equal(room.race.aiLvl, 'expert');
+  const r = runToResults(room, sent);
+  assert.equal(r.champ.L, 'debutant'); assert.equal(r.champ.idx, 4); assert.equal(r.champ.last, false);
+  ({ room, sent } = setup({ mode: 'endur', endurL: 'allstar', ai: 1 }));
+  msg(room, 'p1', { t: 'start' });
+  assert.equal(room.champ.tracks.length, ENDUR_ORDER.length); assert.equal(room.race.aiLvl, 'debutant');
 });
 
 test('Tour du monde en ligne : l’épreuve fixe mode, circuits et IA', async () => {
@@ -128,4 +141,27 @@ test('championnat en ligne : pause au salon entre deux courses (classement gard�
   const r2 = runToResults(room, sent);
   assert.equal(r2.champ.idx, 1);
   assert.equal(r2.champ.standings.reduce((s, x) => s + x.pts, 0), 2 * (15 + 12 + 10));
+});
+
+test('endurance de groupe : sauvegarde après chaque circuit, reprise', async () => {
+  const { Accounts } = await import('../server/accounts.js');
+  const kv = new Map();
+  const acc = new Accounts({ get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, structuredClone(v)); }, delete: async (k) => { kv.delete(k); } });
+  const tA = (await acc.handle('POST', '/api/register', { name: 'Adri', password: 'motdepasse1' }, '', 'ipA')).body.token;
+  const sv = (await acc.handle('POST', '/api/saves', { name: 'Potes' }, tA, 'x')).body.save;
+  const sent = [];
+  const mk = () => new Room('ABCDE', { send: (id, s) => sent.push(JSON.parse(s)), close() {} }, { saves: { call: (m) => acc.internal(m) } });
+  let room = mk();
+  room.join('p1', 'Adri', PROTOCOL_VERSION); msg(room, 'p1', { t: 'auth', tok: tA });
+  msg(room, 'p1', { t: 'saveLoad', id: sv.id }); await new Promise((r) => setTimeout(r, 20));
+  msg(room, 'p1', { t: 'settings', mode: 'endur', endurL: 'debutant', endurFresh: true, ai: 1 }); msg(room, 'p1', { t: 'start' });
+  assert.equal(room.state, 'racing'); assert.equal(room.champ.tracks.length, 6);
+  runToResults(room, sent); await new Promise((r) => setTimeout(r, 20));
+  let stored = await acc.internal({ op: 'get', id: sv.id });
+  assert.equal(stored.endur.debutant.idx, 1); assert.equal(stored.endur.debutant.table.length, 2);
+  // nouveau salon, même sauvegarde : reprise au 2e circuit
+  room = mk(); room.join('p1', 'Adri', PROTOCOL_VERSION); msg(room, 'p1', { t: 'auth', tok: tA });
+  msg(room, 'p1', { t: 'saveLoad', id: sv.id }); await new Promise((r) => setTimeout(r, 20));
+  msg(room, 'p1', { t: 'settings', mode: 'endur', endurL: 'debutant', endurFresh: false, ai: 1 }); msg(room, 'p1', { t: 'start' });
+  assert.equal(room.champ.idx, 1); assert.ok(room.champ.pts.p1 > 0);
 });

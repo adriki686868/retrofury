@@ -29,11 +29,12 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); }
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {} });
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {}, endurOn: p.endurOn || {} });
   legacy(profile); pointTour(profile);
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
 // Endurance : partie en cours par niveau, sauvegardée après chaque circuit (Adrien 13/12). null = effacer.
+export function saveEndurOn(L, run) { profile.endurOn = profile.endurOn || {}; if (run) profile.endurOn[L] = run; else delete profile.endurOn[L]; save(); }
 export function saveEndur(L, run) { profile.endur = profile.endur || {}; if (run) profile.endur[L] = run; else delete profile.endur[L]; save(); }
 // Statistiques : courses (hors contre-la-montre), victoires, podiums, par mode.
 export function recordResult(mode, place, total) {

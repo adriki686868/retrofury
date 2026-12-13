@@ -50,12 +50,13 @@ export class Accounts {
     return t.length >= 10;
   }
   fail(ip) { this.tries.set(ip, [...(this.tries.get(ip) || []), Date.now()]); }
-  publicSave(sv) { return { id: sv.id, name: sv.name, owner: sv.owner, members: sv.members.map((id) => ({ id, name: sv.names[id] || '?' })), tour: sv.tour, started: sv.started, played: sv.played }; }
+  publicSave(sv) { return { id: sv.id, name: sv.name, owner: sv.owner, members: sv.members.map((id) => ({ id, name: sv.names[id] || '?' })), tour: sv.tour, endur: sv.endur || {}, endurDone: sv.endurDone || {}, started: sv.started, played: sv.played }; }
   // ---- Accès interne pour les salons (jamais exposé sur /api) ----
   async intWhoami(token) { const u = await this.userFromToken(token); return u ? { uid: u.id, name: u.name } : null; }
   async intGetSave(id) { return typeof id === 'string' && /^[0-9a-f]{16}$/.test(id) ? (await this.store.get('save:' + id)) || null : null; }
   // Fixe les membres au premier départ, enregistre les étoiles (jamais en baisse)
-  async intUpdateSave(id, { members, names, tour }) {
+  async intUpdateSave(id, m) {
+    const { members, names, tour } = m;
     const sv = await this.intGetSave(id); if (!sv) return null;
     if (members && !sv.started) {
       sv.members = [...new Set([sv.owner, ...members])].slice(0, 10); sv.started = true;
@@ -66,6 +67,13 @@ export class Accounts {
       }
     }
     for (const [ev, n] of Object.entries(tour || {})) if (Number.isInteger(n) && n >= 0 && n <= 3 && /^[a-z]+\.[0-4]$/.test(ev)) sv.tour[ev] = Math.max(sv.tour[ev] || 0, n);
+    for (const [L, run] of Object.entries(m.endur || {})) { // endurance de groupe : progression après chaque circuit
+      if (!['debutant', 'intermediaire', 'expert', 'allstar'].includes(L)) continue;
+      sv.endur = sv.endur || {};
+      if (run === null) delete sv.endur[L];
+      else if (run && Number.isInteger(run.idx) && run.idx >= 0 && run.idx < 400 && Array.isArray(run.table)) sv.endur[L] = { idx: run.idx, table: run.table.slice(0, 12).map((e) => ({ name: String(e.name || '').slice(0, 16), pts: Math.max(0, Math.min(99999, Math.round(+e.pts || 0))) })) };
+    }
+    if (['debutant', 'intermediaire', 'expert', 'allstar'].includes(m.endurDone)) sv.endurDone = { ...(sv.endurDone || {}), [m.endurDone]: 1 };
     sv.played = Date.now();
     await this.store.put('save:' + id, sv);
     return sv;
@@ -354,11 +362,16 @@ function sanitizeProfile(p) {
     for (const [id, v] of Object.entries(r.pts || {}).slice(0, 16)) if (/^[a-z0-9]{1,8}$/.test(id)) { pts[id] = Math.max(0, Math.min(1e5, v | 0)); names[id] = String((r.names || {})[id] || '').slice(0, 24); }
     endur[l] = { idx: Math.max(0, Math.min(1000, r.idx | 0)), pts, names };
   }
+  const endurOn = {}; // Endurance en ligne de l'hôte : circuit suivant + points par nom
+  if (p.endurOn && typeof p.endurOn === 'object') for (const l of ['debutant', 'intermediaire', 'expert', 'allstar']) {
+    const r = p.endurOn[l]; if (!r || typeof r !== 'object' || !Array.isArray(r.table)) continue;
+    endurOn[l] = { idx: Math.max(0, Math.min(1000, r.idx | 0)), table: r.table.slice(0, 12).map((e) => ({ name: String((e && e.name) || '').slice(0, 16), pts: Math.max(0, Math.min(1e5, (e && e.pts) | 0)) })) };
+  }
   const ach = {};
   if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9]{1,12}$/.test(k)) ach[k] = 1;
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
-    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom), endur,
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom), endur, endurOn,
   };
 }
 function cleanStats(st) {
@@ -385,6 +398,7 @@ function mergeProfile(a, b) {
     xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
     owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])], part: [...new Set([...(a.owned.part || []), ...(b.owned.part || [])])] }, tour, tourL,
     custom: { ...(a.custom || {}), ...(b.custom || {}) }, // la personnalisation suit le dernier appareil
+    endurOn: b.endurOn || a.endurOn || {},
     endur: b.endur || a.endur || {}, // Endurance en cours (sauvegarde après chaque circuit) : le dernier appareil
     stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),
   };

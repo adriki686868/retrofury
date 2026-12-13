@@ -30,6 +30,7 @@ const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
+import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurLevelOpen } from '../shared/endurance.js';
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS } from '../shared/credits.js';
@@ -512,6 +513,11 @@ document.addEventListener('click', (e) => {
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
   if (a === 'lGlobe' && net) openOnlineGlobe();
+  if (a === 'lEndSv' && net) { // endurance de groupe : niveau choisi puis départ
+    const [L, r] = b.dataset.v.split(':'); lobbyEndRes = r === 'r';
+    net.send({ t: 'settings', mode: 'endur', endurL: L, endurFresh: !lobbyEndRes, endurRes: null, ai: lobby.settings.ai, aiLevel: lobby.settings.aiLevel, laps: lobby.settings.laps, track: lobby.settings.track, races: 0 });
+    net.send({ t: 'start' });
+  }
   if (a === 'mpGlobe' && net) { if (isHost()) net.send({ t: 'lobby' }); openOnlineGlobe(); }
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
@@ -639,13 +645,9 @@ function startChamp(def, ev = null, resume = null) {
   if (resume) Object.assign(champ, { idx: Math.min(resume.idx, def.tracks.length - 1), pts: { ...resume.pts }, names: { ...resume.names } }); // reprise d'une endurance sauvegardée
   startRace('race', { track: def.tracks[champ.idx], laps: def.laps, ai: champAi(), local: def.local });
 }
-// Endurance : les IA montent en puissance au fil des circuits (Adrien 13/12). Les circuits sont coupés en 3 tiers,
-// chacun avec la force d'IA du tableau : Débutant (6) = 2 Débutant, 2 Intermédiaire, 2 Expert ; Intermédiaire (15) = 5/5/5 pareil.
-const ENDUR_TIERS = { debutant: ['debutant', 'intermediaire', 'expert'], intermediaire: ['debutant', 'intermediaire', 'expert'], expert: ['intermediaire', 'expert', 'allstar'], allstar: ['debutant', 'intermediaire', 'expert', 'allstar'] }; // All Star : 1/4 de chaque niveau
 function champAi() {
   if (!champ || !champ.endur || !champ.L) return champ ? champ.ai : 0;
-  const T = ENDUR_TIERS[champ.L] || ENDUR_TIERS.debutant, tier = Math.min(T.length - 1, Math.floor((champ.idx * T.length) / champ.tracks.length));
-  return AI_LEVELS[T[tier]].skill;
+  return AI_LEVELS[endurAiLevel(champ.L, champ.idx, champ.tracks.length)].skill;
 }
 const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.42">${'★'.repeat(3 - n)}</span>`;
 // ---- Tour du monde : globe 3D (rendu dans globe.js) + étiquettes et pop-up des pays ----
@@ -1105,13 +1107,18 @@ function renderLobby() {
   $('lLapsRow').style.display = LM === 'tour' ? 'none' : '';
   $('lLaps').disabled = LM === 'elim' || LM === 'tt' || LM === 'endur';
   $('lRacesRow').style.display = (LM === 'champ' || LM === 'endur') ? '' : 'none';
-  $('lRaces').innerHTML = (LM === 'endur' ? [[15, '15'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [0, 'Tous les circuits']] : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-  $('lRaces').value = lobby.settings.races;
-  $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance, ${lobby.settings.races || 'tous les'} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}` : ''}`;
+  $('lRaces').innerHTML = (LM === 'endur' ? endurLobbyOpts(lobby) : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $('lRaces').value = LM === 'endur' ? (lobby.settings.endurL || 'debutant') + (lobbyEndRes ? ':r' : '') : lobby.settings.races;
+  if (LM === 'endur' && $('lRaces').selectedIndex < 0) $('lRaces').selectedIndex = 0;
+  $('lRacesLbl').textContent = LM === 'endur' ? 'Niveau' : 'Nombre de courses';
+  if (LM === 'endur') $('lAIlvlRow').style.display = 'none'; // en endurance, les IA montent toutes seules
+  $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance ${LEVEL_NAMES[lobby.settings.endurL] || ''}, ${endurCount(lobby.settings.endurL || 'debutant')} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? (LM === 'endur' ? ` · ${lobby.settings.ai} IA de plus en plus fortes` : ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
   // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
   const SV = lobby.save;
   $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${TOUR_MAX}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
-    + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button></div>' : '<p class="sub">Le chef choisit l’épreuve sur le globe.</p>') : '';
+    + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button>'
+      + endurLobbyOpts(lobby).map(([v, t]) => `<button data-act="lEndSv" data-v="${v}">Endurance ${escapeHtml(t)}<small>Sauvegardée dans le groupe après chaque circuit</small></button>`).join('') + '</div>'
+      : '<p class="sub">Le chef choisit l’épreuve sur le globe ou une endurance.</p>') : '';
   for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
   for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
   if (SV) { $('lStart').style.display = 'none'; for (const b of $('lobby').querySelectorAll('[data-act=lNext]')) b.style.display = 'none'; for (const b of $('lobby').querySelectorAll('.lstep[data-s="0"] [data-act=lToCar]')) b.style.display = ''; }
@@ -1139,7 +1146,27 @@ function lobbyGo(d) {
   else if (n === 2 && tour) n += d; // Tour du monde : l'épreuve fixe le circuit
   lobbyStep = Math.max(0, Math.min(3, n)); showLobbyStep();
 }
-function sendLobbySettings() { if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
+// Endurance en ligne : niveaux ouverts dans le profil de l'hôte (ou la sauvegarde de groupe), reprise possible
+let lobbyEndRes = false;
+function endurRun(lb, L) { return (lb && lb.save && lb.save.endur && lb.save.endur[L]) || (lb && lb.save ? null : (prof.profile.endurOn || {})[L]) || null; }
+function endurLobbyOpts(lb) {
+  const out = [];
+  const svDone = lb.save ? Object.fromEntries(Object.keys(lb.save.endurDone || {}).map((k) => ['endur:' + k, 1])) : {};
+  for (const L of ENDUR_LEVELS.filter((l) => endurLevelOpen(prof.profile.done, l) || endurLevelOpen(svDone, l))) {
+    const run = endurRun(lb, L), n = endurCount(L);
+    if (run) out.push([L + ':r', `${LEVEL_NAMES[L]} · reprendre au circuit ${run.idx + 1}/${n}`]);
+    out.push([L, `${LEVEL_NAMES[L]} · ${n} circuits${run ? ' (depuis le début)' : ''}`]);
+  }
+  return out;
+}
+function sendLobbySettings() {
+  if (net && $('lMode').value === 'endur') {
+    const [L, r] = String($('lRaces').value || 'debutant').split(':'); lobbyEndRes = r === 'r';
+    const run = lobbyEndRes ? endurRun(lobby, L) : null;
+    net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: 'endur', endurL: ENDUR_LEVELS.includes(L) ? L : 'debutant', endurRes: run && !(lobby && lobby.save) ? run : null, endurFresh: !lobbyEndRes, races: 0 });
+    return;
+  }
+  if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
@@ -1185,6 +1212,11 @@ function showOnlineResults(res, ch = null, group = null) {
     let won = n > 0 ? prof.markDone([`tev:${L}:${OT.id}`]) : [];
     if (n > 0 && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
     for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
+  }
+  if (ch && ch.endur && ch.L) {
+    if (host && !(lobby && lobby.save)) prof.saveEndurOn(ch.L, ch.last ? null : { idx: ch.idx + 1, table: ch.standings.map((s) => ({ name: s.name, pts: s.pts })) });
+    if (ch.won && mine) for (const id of prof.markDone([`endur:${ch.L}`])) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
+    if (lobby && lobby.save && ch.L) { lobby.save.endur = { ...(lobby.save.endur || {}), [ch.L]: ch.last ? null : { idx: ch.idx + 1 } }; if (ch.won) lobby.save.endurDone = { ...(lobby.save.endurDone || {}), [ch.L]: 1 }; }
   }
   const g = applyGain(mine && mine.gain);
   const btns = [];
@@ -2392,11 +2424,6 @@ function renderModeBars() {
   }
 }
 
-// Endurance (Adrien 13/12) : tous les circuits du jeu, toujours dans le même ordre (du plus simple au plus complexe).
-// Débutant 6, Intermédiaire 15, Expert 45, All Star = tous. Sauvegarde automatique après chaque circuit.
-const ENDUR_N = { debutant: 6, intermediaire: 15, expert: 45 };
-function endurCount(L) { return Math.min(ENDUR_N[L] || ENDUR_ORDER.length, ENDUR_ORDER.length); }
-const endurTracks = (L) => ENDUR_ORDER.slice(0, endurCount(L));
 function endDur(n) { const m = Math.round(n * 2.5); return m < 60 ? `≈ ${m} min` : `≈ ${Math.floor(m / 60)} h${m % 60 >= 10 ? ' ' + String(Math.round((m % 60) / 5) * 5).padStart(2, '0') : ''}`; }
 function renderEndLen() {
   const L = settings.aiLevel || 'debutant', tr = endurTracks(L), sv = (prof.profile.endur || {})[L];

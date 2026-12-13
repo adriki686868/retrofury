@@ -631,7 +631,7 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
     <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
     <button data-act="fracas">Fracas<small>Takedowns et circulation</small></button>
     <button data-act="tt">Contre-la-montre<small>Face à ton fantôme</small></button>
-    <button data-act="endur">Endurance<small>Un très long championnat : 15 à 90 courses</small></button>
+    <button data-act="endur">Endurance<small>Les circuits enchaînés : 6, 15, 45 ou tous</small></button>
     <button data-act="daily">Défi du jour<small>Même épreuve pour tous, classement entre potes</small></button>
   </div>
   <button class="backBtn" data-act="toPlay">Retour</button>
@@ -808,10 +808,10 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
     <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
     <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
     <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
-    <div class="row" id="lRacesRow"><span>Nombre de courses</span><select id="lRaces"></select></div>
+    <div class="row" id="lRacesRow"><span id="lRacesLbl">Nombre de courses</span><select id="lRaces"></select></div>
     <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
     <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
-    <div class="row aiOpt"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
+    <div class="row aiOpt" id="lAIlvlRow"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
     <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
     <select id="lTrack" hidden></select>
     <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>
