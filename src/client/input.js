@@ -5,11 +5,11 @@ import { settings, saveSettings } from './settings.js';
 
 export const ACTIONS = [
   ['up', 'Accélérer'], ['down', 'Freiner, marche arrière'], ['left', 'Tourner à gauche'], ['right', 'Tourner à droite'],
-  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['ghost', 'Afficher / masquer le fantôme'], ['hud', 'Mode minimaliste (masquer toute l’interface)'], ['pause', 'Pause'],
+  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['ghost', 'Afficher / masquer le fantôme'], ['hud', 'Mode minimaliste (masquer toute l’interface)'], ['fullscreen', 'Plein écran'], ['pause', 'Pause'],
 ];
 export const DEFAULT_BINDINGS = {
-  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], ghost: ['g', null], hud: ['h', null], pause: ['Escape', 'p'] },
-  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], ghost: [12, null], hud: [13, null], pause: [9, null] },
+  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], ghost: ['g', null], hud: ['h', null], fullscreen: ['f', 'F11'], pause: ['Escape', 'p'] },
+  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], ghost: [12, null], hud: [13, null], fullscreen: [null, null], pause: [9, null] },
 };
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'];
 const KEY_NAMES = { ' ': 'Espace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Shift: 'Maj', Escape: 'Échap', Control: 'Ctrl', Enter: 'Entrée', Tab: 'Tab', Backspace: 'Retour' };
@@ -46,7 +46,7 @@ let capture = null; // { dev, action, slot, done }
 addEventListener('keydown', (e) => {
   const k = norm(e);
   if (capture && capture.dev === 'kb') {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault(); e.stopPropagation(); e.rfCaptured = true;
     if (k !== 'Escape') setBinding('kb', capture.action, capture.slot, k);
     const done = capture.done; capture = null; done();
     return;
@@ -80,6 +80,7 @@ function pollPad() {
 const padVal = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : padNow[b] || 0)));
 // Bouton de manette tout juste pressé (pour les notifications : X = bouton 2)
 export const padJustPressed = (i) => (padNow[i] || 0) > 0.5 && !((padPrev[i] || 0) > 0.5);
+export const padPressed = (a) => !capture && padHit(a);
 const padHit = (a) => bindings.pad[a].some((b) => b != null && (padNow[b] || 0) > 0.5 && !((padPrev[b] || 0) > 0.5));
 
 /** À appeler une fois par image, avant toute lecture. */

@@ -168,13 +168,11 @@ body.local .hud{display:none}body.local #banner{display:block}
 #locHud .n2.q0{left:12px;top:12px}#locHud .n2.q1{left:12px;top:calc(50% + 12px)}
 #locHud .n4.q0{left:12px;top:12px}#locHud .n4.q1{left:calc(50% + 12px);top:12px}#locHud .n4.q2{left:12px;top:calc(50% + 12px)}#locHud .n4.q3{left:calc(50% + 12px);top:calc(50% + 12px)}
 body.local #game{background:#000}
-#raceInfo small.wx{display:block;font-size:13px;color:#9fd4ff;letter-spacing:1px;margin-top:4px}
-#raceInfo.top small.wx{display:none}
 #raceInfo{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;display:none;text-shadow:0 3px 0 rgba(42,20,51,.6),0 0 24px rgba(42,20,51,.5);transition:top .6s ease,transform .6s ease}
 body.racing #raceInfo.show{display:block}
-#raceInfo b{display:block;white-space:nowrap;font-size:min(6.5vh,52px);color:#ffd23f;animation:riIn .5s ease both}
+#raceInfo b{display:block;white-space:nowrap;font-size:min(8vh,64px);color:#ffd23f;animation:riIn .35s ease both}#raceInfo b.wx{font-size:min(5vh,40px);background:linear-gradient(180deg,#fff,#9fd4ff);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 8px rgba(80,170,255,.8))}
 #raceInfo span{display:block;white-space:nowrap;font-size:min(4.6vh,36px);margin-top:6px;color:#fff;animation:riIn .5s ease .9s both}
-#raceInfo.top{top:12px;transform:translate(-50%,0)}#raceInfo.top b{font-size:15px;animation:none}#raceInfo.top span{font-size:13px;animation:none;opacity:.85}
+#raceInfo.top{top:12px;transform:translate(-50%,0)}#raceInfo.top b{font-size:15px;animation:riTop .4s ease both}@keyframes riTop{from{opacity:0}to{opacity:1}}#raceInfo.top span{font-size:13px;animation:none;opacity:.85}
 @keyframes riIn{from{opacity:0;transform:translateY(20px) scale(.9)}to{opacity:1;transform:none}}
 body.minimal .hud,body.minimal #raceInfo,body.minimal #locHud,body.minimal #placeBanner,body.minimal #fps{display:none!important}
 body.local #raceInfo.top{top:calc(50% - 22px)}
@@ -225,6 +223,11 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 #trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 /* Menus épurés : titres seuls, sans sous-titres */
+#lvlList .sNote{font-style:normal;font-size:12px;font-weight:700;color:#ff7ad9;margin-left:10px;letter-spacing:.02em}
+#menu .card{background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(860px,100%);overflow:visible;display:flex;flex-direction:column;align-items:center}
+#menu .btns{width:min(500px,100%)}
+#menu h1{white-space:nowrap;font-size:clamp(56px,11vw,124px);text-align:center;margin-bottom:18px;filter:drop-shadow(0 0 10px rgba(255,60,220,.9)) drop-shadow(0 0 30px rgba(160,40,255,.7)) drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+#menu .btns button{box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
 .lstep{display:none}.lstep.on{display:block}#lobby h3{margin:6px 0 10px;color:var(--sun)}
 .trkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.trkGrid button{min-height:0;padding:10px 12px;text-align:left}.trkGrid button.sel{background:var(--sun);color:var(--plum)}.trkGrid small{display:block;opacity:.7}
@@ -544,7 +547,7 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
   <div class="carstat" id="carstat"></div>
   <div class="row" id="diffRow"><span>Niveau des IA</span><select id="sDiff"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
   <p class="lock" id="carLock"></p>
-  <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button class="backBtn" data-act="toTrack">Retour</button></div>
+  <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button data-act="garFromSel">Choisir au garage</button><button class="backBtn" data-act="toTrack">Retour</button></div>
 </div></div>
 
 <div class="panel" id="pause"><div class="card">

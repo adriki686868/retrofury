@@ -64,7 +64,14 @@ export function createGlobe() {
   const pos = geo.attributes.position;
   const v = new THREE.Vector3(), cen = new THREE.Vector3();
   const radiusAt = (p) => { const [lon, lat] = v2ll(p); const land = isLand(lon, lat); const c = land ? countryAt(lon, lat) : null; return c ? 1.026 : land ? 1.012 + hash(p.x * 9, p.y * 9, p.z * 9) * 0.006 : 1.0; };
-  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).normalize(); v.multiplyScalar(radiusAt(v)); pos.setXYZ(i, v.x, v.y, v.z); }
+  // Chaque sommet est partagé par ~6 facettes : on met en cache son rayon (évite ~80 % des tests de pays, gros gel à l'ouverture)
+  const rCache = new Map();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    const key = Math.round(v.x * 1e5) * 4e10 + Math.round(v.y * 1e5) * 2e5 + Math.round(v.z * 1e5);
+    let r = rCache.get(key); if (r === undefined) { r = radiusAt(v); rCache.set(key, r); }
+    v.multiplyScalar(r); pos.setXYZ(i, v.x, v.y, v.z);
+  }
   const colors = new Float32Array(pos.count * 3);
   const faceCountry = [];
   const col = new THREE.Color();
