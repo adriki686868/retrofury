@@ -853,7 +853,7 @@ function renderGarage() {
   $('diffRow').style.display = 'none'; // le niveau se choisit dans la pop-up du mode
   lockUI('track', settings.track, 'trkLock', 'bBuyTrk', 'bToCar');
   lockUI('car', settings.car, 'carLock', 'bBuyCar', 'bGo');
-  $('lCarStat').innerHTML = $('carstat').innerHTML = perfLine(settings.car, carLocked) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
+  $('lCarStat').innerHTML = $('carstat').innerHTML = perfLine(settings.car, carLocked) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${carLocked ? '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>' : `<i style="width:${v * 20}%"></i>`}</span>`).join('');
 }
 function lockUI(kind, id, lockEl, buyEl, goEl) {
   const open = prof.unlocked(kind, id), u = UNLOCKS[kind][id];
@@ -879,7 +879,7 @@ function renderGarageScreen() {
   const owned = CAR_IDS.filter((c) => prof.unlocked('car', c)).length;
   $('garCount').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length} · voiture ${CAR_IDS.indexOf(id) + 1} / ${CAR_IDS.length}`;
   $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
-  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
+  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
   lockUI('car', id, 'garLock', 'garBuy', 'garPick');
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
   $('garPick').disabled = id === settings.car;
@@ -1915,7 +1915,7 @@ let peekId = null;
 function openPeek(id) {
   peekId = id; const car = CARS[id];
   $('peekName').innerHTML = `${carNameHTML(id)}<small>${car.style.split(' · ')[0]}</small>`;
-  $('peekStats').innerHTML = perfLine(id, false) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+  $('peekStats').innerHTML = perfLine(id, false) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
   $('peekGarage').dataset.id = id;
   $('carPeek').classList.add('show');
   startMiniCar($('peekCv'), id, 0, 380);
