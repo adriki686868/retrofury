@@ -10,6 +10,7 @@ import { ENDUR_LEVELS, endurTracks, endurAiLevel, endurAiBase, endurAiSkill } fr
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
 import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
+import { cleanLook } from '../src/shared/custom.js';
 
 const PLAYER_COLORS = [0xff5a3c, 0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0x8ac926, 0xff924c, 0xc77dff, 0xf1faee];
 const tracks = {};
@@ -111,7 +112,7 @@ export class Room {
         p.name = cleanName(m.v); this.broadcastLobby();
         break;
       case 'car': // choix de voiture (seulement hors course, id validé)
-        if (this.state !== 'racing' && typeof m.v === 'string' && CARS[m.v]) { p.car = m.v; this.broadcastLobby(); }
+        if (this.state !== 'racing' && typeof m.v === 'string' && CARS[m.v]) { p.car = m.v; if ('look' in m) p.look = cleanLook(m.look); this.broadcastLobby(); }
         break;
       case 'settings':
         if (!p.host || this.state === 'racing' || this.champ?.waiting) return; // réglages figés pendant un championnat
@@ -193,7 +194,7 @@ export class Room {
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: skill0 + off + i * 0.012 });
-    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     this.race = createRace(T, elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
     if (!elim) this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
@@ -201,7 +202,7 @@ export class Room {
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
     this.race.aiLvl = lvl;
-    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai }));
+    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.look ? { look: e.look } : {}) }));
     this.state = 'racing';
     this.finishDeadline = 0;
     // Attente des joueurs : la course (et son décompte 3, 2, 1) ne démarre qu'une fois tout le monde chargé

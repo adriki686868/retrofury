@@ -111,3 +111,21 @@ test('élimination : choix voiture/circuit validés, le dernier sort, un vainque
   assert.equal(res[2].id, 'h1'); // le joueur immobile est éliminé en premier
   assert.ok(res[0].finished && !res[0].out);
 });
+
+test('apparence en ligne : sticker, peinture et jantes envoyés aux autres (valeurs nettoyées)', async () => {
+  const a = client('Hôte'); await a.ready;
+  const w = await a.wait((m) => m.t === 'welcome');
+  const b = client('Pote', w.code); await b.ready;
+  const wb = await b.wait((m) => m.t === 'welcome');
+  b.send({ t: 'car', v: 'tempete', look: { paint: 'rouge', finish: 'mat', rim: 'mesh', sticker: 'vague', paint2: 'noir', hex: 0x123456, engine: 'v12', evil: '<script>' } });
+  a.send({ t: 'car', v: 'solstice', look: { sticker: 'pas_un_sticker', paint: 42 } });
+  await new Promise((r) => setTimeout(r, 150));
+  a.send({ t: 'settings', ai: 0, laps: 1 });
+  a.send({ t: 'start' });
+  const st = await a.wait((m) => m.t === 'start');
+  const eb = st.entrants.find((e) => e.id === wb.id), ea = st.entrants.find((e) => e.id === w.id);
+  assert.deepEqual(eb.look, { paint: 'rouge', finish: 'mat', rim: 'mesh', sticker: 'vague', hex: 0x123456, paint2: 'noir' }, 'pas de son moteur ni de champ inconnu');
+  assert.equal(eb.car, 'tempete');
+  assert.equal(ea.look, undefined, 'apparence invalide ignorée');
+  a.ws.close(); b.ws.close();
+});
