@@ -61,4 +61,5 @@ export const LANDMARKS = {
   w_foret_noire: [L('de_fachwerk', 12)],
   w_berlin_neon: [L('de_brandenburg', 26)],
   l_ring_des_forets: [L('de_neuschwanstein', 65)],
+  w_palais_de_marbre: [L('in_taj', 30)], // Taj Mahal généré avec Hunyuan3D 2.1 (essai du 13/12)
 };

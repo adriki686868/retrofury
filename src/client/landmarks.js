@@ -685,7 +685,7 @@ export const PROC_LANDMARKS = {
   w_rocheuses: [P(mountainHotel)], w_chutes_du_niagara: [P(horseshoeFalls, 30)], w_vieux_quebec: [P(chateauQuebec)], w_toundra_polaire: [P(inukshuk)], l_transcanadienne: [P(gasTotem)],
   w_mont_fuji: [P(fujiPagoda), P(fuji, 260)], w_cerisiers_de_kyoto: [P(toriiSakura)], w_carrefour_de_tokyo: [P(screenTower)], l_grand_ring_de_honshu: [P(honshuStand)],
   w_grande_muraille: [P(greatWall)], w_rizieres_en_terrasses: [P(ricePavilion)], w_shanghai_de_nuit: [P(pearlTower)], w_pics_de_guilin: [P(karstPeaks, 160)], l_route_de_la_soie: [P(caravanserai)],
-  w_palais_de_marbre: [P(marblePalace)], w_bazar_de_delhi: [P(rickshawStalls)], w_plages_de_goa: [P(goaChurch)], w_contreforts_de_l_himalaya: [P(monastery)], l_grand_trunk_road: [P(decoratedTruck)],
+  w_bazar_de_delhi: [P(rickshawStalls)], w_plages_de_goa: [P(goaChurch)], w_contreforts_de_l_himalaya: [P(monastery)], l_grand_trunk_road: [P(decoratedTruck)],
   w_outback_rouge: [P(outbackWindmill)], w_rocher_sacre: [P(monolith, 220)], w_baie_de_sydney: [P(operaHouse, 20, true)], w_grande_barriere: [P(reefPontoon)], l_nullarbor_infini: [P(roadTrain)],
   w_fjords_du_sud: [P(fjordPeak, 150)], w_glaciers_bleus: [P(glacierHut, 40)], w_collines_vertes: [P(hillHouse)], l_alpes_du_sud: [P(lakeChurch)],
   w_geysers: [P(bigGeyser)], w_plages_noires: [P(basaltColumns)], l_route_circulaire: [P(icelandChurch)],
