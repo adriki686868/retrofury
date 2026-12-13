@@ -73,4 +73,12 @@ export const LANDMARKS = {
   fjord: [L('no_rorbu', 7)],
   w_dia_de_los_muertos: [L('mx_crane', 14)],
   l_route_de_la_soie: [L('cn_caravanserail', 18)],
+  // Style maison (Blender par script, tools/blender/monuments.py), choisi par Adrien le 13/12
+  givre: [L('no_stavkirke', 20)],
+  w_toundra_polaire: [L('ca_inukshuk', 9)],
+  l_route_circulaire: [L('is_hallgrimskirkja', 48)],
+  l_alpes_du_sud: [L('nz_tekapo', 11)],
+  l_traversee_du_desert: [L('eg_dromadaires', 7)],
+  w_mont_fuji: [L('jp_pagode', 24)],
+  pyramides: [L('eg_pyramides', 40)],
 };

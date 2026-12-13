@@ -18,19 +18,22 @@ export const TREE_MODELS = {
   eucalyptus: { name: 'Tall Kenyan Eucalyptus Gum Tree', author: 'KABURAKURIA', lic: 'CC-BY 4.0', uid: 'c8dbfc6fa648473da4ce578eeaf2f697', h: 12 },
   fougere:    { name: 'Fern', author: 'evolveduk', lic: 'CC-BY 4.0', uid: '38531afd86434987b1a0bf5968fe001f', h: 5 },
   bouleau:    { name: 'Birch tree', author: 'evolveduk', lic: 'CC-BY 4.0', uid: 'aa842dffd9654d33b8b91170ce83c172', h: 9 },
+  baobab:     { name: 'Baobab', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 14 },
+  banian:     { name: 'Banian', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 10 },
+  olivier:    { name: 'Olivier', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 6 },
   josue:      { name: 'Joshua Trees (un arbre extrait du pack)', author: 'evolveduk', lic: 'Free Standard', uid: '22192813de6447848532f110d22d3ec3', h: 6 },
 };
 for (const [k, t] of Object.entries(TREE_MODELS)) { t.file = `assets/props/arbres/${k}.glb`; t.link = t.uid ? SF + t.uid : 'https://sketchfab.com/evolveduk'; }
 
 // Pays → arbre de bord de route (tree) et arbre de l'intérieur (bush ; par défaut le même)
 export const COUNTRY_TREES = {
-  // Italie : garde son cyprès en bord de route, pins (parasols) à l'intérieur. Espagne : pins (olivier à refaire).
-  ambre: { tree: 'chene' }, italie: { tree: null, bush: 'pin' }, espagne: { tree: 'pin', bush: null }, royaumeuni: { tree: 'hetre', bush: 'chene' },
+  // Italie : garde son cyprès en bord de route, pins (parasols) à l'intérieur. Espagne : oliviers en bord de route, pins à l'intérieur.
+  ambre: { tree: 'chene' }, italie: { tree: null, bush: 'pin' }, espagne: { tree: 'olivier', bush: 'pin' }, royaumeuni: { tree: 'hetre', bush: 'chene' },
   allemagne: { tree: 'sapin', bush: 'hetre' }, boreal: { tree: 'sapin', bush: 'bouleau' }, egypte: { tree: 'dattier', bush: null }, afriquesud: { tree: 'acacia' },
   bresil: { tree: 'cocotier', bush: 'bananier' }, argentine: { tree: 'saule' }, mexique: { tree: 'cactus' }, canada: { tree: 'erable', bush: 'sapin' },
   lumiere: { tree: 'cerisier' }, chine: { tree: 'bambou' }, australie: { tree: 'eucalyptus' },
   nz: { tree: 'fougere' }, islande: { tree: 'bouleau', bush: null }, final: { tree: 'cocotier', bush: 'josue' },
-  // madagascar (baobab) et inde (banian) : à faire (Hunyuan3D), gardent le palmier en attendant
+  madagascar: { tree: 'baobab' }, inde: { tree: 'banian' }, // style maison (tools/blender/monuments.py)
 };
 
 // Monuments (Adrien 13/12 : modèles Sketchfab au style lisse, pas de scans réalistes)
