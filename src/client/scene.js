@@ -431,6 +431,7 @@ function buildCoast(scene, root, T, quality) {
     c.setHex(HILL).offsetHSL(0, -0.1, -0.12); // îles au loin : même roche/végétation que le pays, assombries par la distance
   }, false);
 
+  if (isRio(T.def.id)) buildRioBackdrop(root, T, quality, { bay: false, christ: T.def.id !== 'w_christ_du_corcovado' });
   // Phare (repère visuel) : pas dans les déserts ni l'outback
   if (T.def.soil !== 'sand' && T.def.soil !== 'red') {
     const a = Math.atan2(SUN_DIR.z, SUN_DIR.x);
@@ -453,6 +454,69 @@ function buildCoast(scene, root, T, quality) {
 
 // ---------- Piste : asphalte, vibreurs, lignes, barrière, portique de départ ----------
 /** Mornes de Rio couverts de favelas, autour d'une carte de ville (cohérence du décor, Adrien 13/12). */
+
+// ---------- Rio de Janeiro : baie, Pain de Sucre, Corcovado et son Christ (immersion, Adrien 13/12) ----------
+const RIO_MAPS = new Set(['carnaval', 'carnaval_inv', 'w_copacabana', 'w_christ_du_corcovado']);
+export const isRio = (id) => RIO_MAPS.has(id);
+function peakGeo(rTop = 0.18) { // pain de sucre : dôme haut et arrondi, flancs presque verticaux
+  const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(Math.max(0.001, Math.cos(t * Math.PI / 2) ** 0.55 * (1 - rTop * t)), Math.sin(t * Math.PI / 2) ** 1.6)); }
+  const g = new THREE.LatheGeometry(pts, 22); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), n = 1 + 0.08 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1); p.setX(i, x * n); p.setZ(i, z * n); }
+  g.computeVertexNormals(); return g;
+}
+export function buildRioBackdrop(root, T, quality, { bay = true, christ = true } = {}) {
+  let cx = 0, cz = 0, R = 0;
+  for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; } cx /= T.N; cz /= T.N;
+  for (let i = 0; i < T.N; i++) R = Math.max(R, Math.hypot(T.px[i] - cx, T.pz[i] - cz));
+  const a0 = Math.atan2(SUN_DIR.z, SUN_DIR.x); // la baie côté soleil couchant : silhouettes à contre-jour
+  const at = (a, d) => [cx + Math.cos(a) * d, cz + Math.sin(a) * d];
+  // sans brouillard (silhouettes nettes au loin), teintes déjà adoucies par la distance
+  const rock = new THREE.MeshLambertMaterial({ color: 0x8a7890, fog: false }), forest = new THREE.MeshLambertMaterial({ color: 0x4a6a5a, fog: false });
+  if (bay) { // eau de la baie de Guanabara, au-delà de la ville
+    const [x, z] = at(a0, R + 140 + 1400);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(2800, 2800, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5a3f8e, roughness: 0.2, metalness: 0.2 }));
+    w.position.set(x, 0.08, z); w.rotation.y = -a0; w.userData.flat = true; root.add(w);
+  }
+  // Pain de Sucre + Morro da Urca, dans la baie
+  for (const [da, d, h, r, mat] of [[-0.28, R + 700, 220, 95, rock], [-0.2, R + 620, 120, 110, forest]]) {
+    const [x, z] = at(a0 + da, d); const m = new THREE.Mesh(peakGeo(), mat); m.scale.set(r, h, r * 0.8); m.position.set(x, -2, z); m.userData.flat = true; root.add(m);
+    if (mat === rock) { const cap = new THREE.Mesh(peakGeo(0.4), forest); cap.scale.set(r * 0.55, h * 0.35, r * 0.45); cap.position.set(x, h * 0.66, z); cap.userData.flat = true; root.add(cap); }
+  }
+  // Corcovado : piton boisé, Christ au sommet (visible de partout)
+  const [kx, kz] = at(a0 + 0.75, R + 520), kh = 330;
+  const k = new THREE.Mesh(peakGeo(0.05), forest); k.scale.set(200, kh, 170); k.position.set(kx, -2, kz); k.userData.flat = true; root.add(k);
+  const kr = new THREE.Mesh(peakGeo(0.1), rock); kr.scale.set(70, 90, 60); kr.position.set(kx, kh - 88, kz); kr.userData.flat = true; root.add(kr);
+  if (christ) {
+    const st = new THREE.MeshLambertMaterial({ color: 0xf2ece2, emissive: 0x3a3028, fog: false }), g = new THREE.Group();
+    const add = (geo, y, sx = 1) => { const m = new THREE.Mesh(geo, st); m.position.y = y; m.scale.x = sx; g.add(m); };
+    add(new THREE.BoxGeometry(9, 7, 9), 3);                         // socle
+    add(new THREE.CylinderGeometry(2.6, 4.6, 26, 10), 19.5);          // robe
+    add(new THREE.BoxGeometry(46, 4.2, 3.6), 30);                    // bras ouverts
+    add(new THREE.SphereGeometry(2.6, 10, 8), 35.5);                 // tête
+    g.position.set(kx, kh - 2, kz); g.rotation.y = Math.atan2(cx - kx, cz - kz); g.userData.flat = true;
+    g.userData.single = { url: 'assets/landmarks/br_christ.glb', height: 40 }; // modèle Sketchfab (juang3d, CC-BY) s'il est là, sinon la silhouette en code
+    root.add(g);
+  }
+  // mornes boisés de la ville, en arc derrière
+  const morros = []; for (let j = 0; j < 7; j++) morros.push(at(a0 + 1.2 + j * 0.55, R + 380 + (j % 3) * 90));
+  morros.forEach(([x, z], j) => { const m = new THREE.Mesh(peakGeo(0.1), forest); const h = 110 + (j * 37) % 90; m.scale.set(170, h, 150); m.position.set(x, -2, z); m.userData.flat = true; root.add(m); });
+}
+export function favelaStrip(root, T, quality, rand, from = 0.55, to = 0.8) {
+  // une partie du circuit bordée de favelas (au lieu des immeubles), à flanc de colline
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, spots, fn, shadow = true) => {
+    const im = new THREE.InstancedMesh(geo, mat, spots.length), c = new THREE.Color();
+    spots.forEach((p, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
+    im.castShadow = shadow && quality !== 'low'; im.receiveShadow = true; root.add(im); return im;
+  };
+  const spots = [];
+  for (let i = Math.floor(T.N * from); i < T.N * to; i += 5) for (const sd of [-1, 1]) for (let row = 0; row < 3; row++) {
+    const lat = sd * (T.limit + 9 + row * 14 + rand() * 4), x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
+    if (Math.abs(queryTrack(T, x, z).lat) > T.limit + 7) spots.push([x, z, row * 2.2]);
+  }
+  buildFavela(spots, instanced, rand);
+  return (x, z) => { const q = queryTrack(T, x, z); const f = (q.i ?? q.idx ?? 0) / T.N; return f >= from - 0.03 && f <= to + 0.03 && Math.abs(q.lat) < T.limit + 70; };
+}
 export function buildFavelaHills(root, cx, cz, R, quality, rand) {
   const dummy = new THREE.Object3D();
   const instanced = (geo, mat, spots, fn, shadow = true) => {

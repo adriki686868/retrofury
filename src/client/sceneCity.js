@@ -2,7 +2,7 @@
 // Même règles d'optimisation que la côte : tout le répétitif est instancié (1 draw call par type).
 import * as THREE from 'three';
 import { queryTrack } from '../shared/track.js';
-import { SUN_DIR, makeSky, buildRoad, buildFavelaHills } from './scene.js';
+import { SUN_DIR, makeSky, buildRoad, buildFavelaHills, buildRioBackdrop, favelaStrip, isRio } from './scene.js';
 import { biomeFor } from '../shared/biome.js';
 import { cityStyle } from '../shared/biome.js';
 
@@ -169,7 +169,11 @@ export function buildCity(scene, root, T, quality) {
 
   // Immeubles : une rangée de chaque côté du boulevard + remplissage des pâtés de maisons
   const blds = [];
+  // Rio : une partie du circuit bordée de favelas, baie et mornes en fond (immersion, Adrien 13/12)
+  const inFav = isRio(T.def.id) ? favelaStrip(root, T, quality, rand) : null;
+  if (isRio(T.def.id)) buildRioBackdrop(root, T, quality, { bay: true });
   const tryAdd = (x, z, w, d, h, rot) => {
+    if (inFav && inFav(x, z)) return;
     const r = Math.hypot(w, d) / 2;
     if (!clearOf(x, z, r * 0.75)) return;
     for (const b of blds) if ((b[0] - x) ** 2 + (b[1] - z) ** 2 < ((r + b[5]) * 0.8) ** 2) return;
