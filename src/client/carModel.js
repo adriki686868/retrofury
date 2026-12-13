@@ -313,8 +313,9 @@ function fitWheels(m, o, manual) {
   // roues découvertes (monoplace) : positions données à la main, pas de passage de roue à détecter
   if (manual) {
     const { f, r, x, R, hub } = manual, lift = R - hub; // négatif : la caisse descend (roues dessinées du modèle cachées sous les nôtres)
+    const Rr = manual.Rr || R, yR = (manual.hubR ?? hub) + lift; // arrière : rayon et hauteur propres (roues plus grandes derrière)
     o.position.y += lift - (o.userData.rfLift || 0); o.userData.rfLift = lift;
-    for (const w of m.wheels) { const piv = w.parent; piv.position.set(Math.sign(piv.position.x) * x, R, piv.position.z > 0 ? f : r); w.scale.setScalar(R / 0.39); }
+    for (const w of m.wheels) { const piv = w.parent, fr = piv.position.z > 0; piv.position.set(Math.sign(piv.position.x) * x, fr ? R : yR, fr ? f : r); w.scale.setScalar((fr ? R : Rr) / 0.39); }
     m.wheelR = R; return;
   }
   const key = o.children[0]?.uuid || o.uuid;

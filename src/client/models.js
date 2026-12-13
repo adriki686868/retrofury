@@ -15,9 +15,9 @@ export const CAR_MODELS = {
   vesuvio: meshy('vesuvio'), brume: meshy('brume'), bahn: meshy('bahn', { wheels: { f: 1.33, r: -1.24, x: 0.87, R: 0.34, hub: 0.34 } }), baobab: meshy('baobab'), kaze: meshy('kaze'), apex: meshy('apex'),
   samba: meshy('samba', { tint: false }),
   // Course : modèles Sketchfab allégés (carrosserie seule, roues du jeu)
-  milano: meshy('milano', { wheels: { f: 1.19, r: -1.33, x: 0.71, R: 0.305, hub: 0.15 } }), ace: meshy('ace', { wheels: { f: 1.13, r: -1.36, x: 0.69, R: 0.335, hub: 0.14 } }),
-  kiri: meshy('kiri', { wheels: { f: 1.4, r: -1.2, x: 0.72, R: 0.34, hub: 0.1 } }), asti: meshy('asti', { wheels: { f: 1.33, r: -1.38, x: 0.76, R: 0.345, hub: 0.15 } }),
-  saba: meshy('saba', { wheels: { f: 1.38, r: -1.56, x: 0.79, R: 0.38, hub: 0.26 } }),
+  milano: meshy('milano', { wheels: { f: 1.19, r: -1.33, x: 0.71, R: 0.306, hub: 0.149, Rr: 0.305 } }), ace: meshy('ace', { wheels: { f: 1.15, r: -1.36, x: 0.71, R: 0.347, hub: 0.142, Rr: 0.337 } }),
+  kiri: meshy('kiri', { wheels: { f: 1.4, r: -1.2, x: 0.73, R: 0.326, hub: 0.105, Rr: 0.319 } }), asti: meshy('asti', { wheels: { f: 1.33, r: -1.38, x: 0.76, R: 0.345, hub: 0.15 } }),
+  saba: meshy('saba', { wheels: { f: 1.38, r: -1.58, x: 0.82, R: 0.375, hub: 0.256, Rr: 0.443, hubR: 0.296 } }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
