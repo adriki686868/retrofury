@@ -242,6 +242,7 @@ function setupRace() {
 function setState(s) {
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
+  document.body.classList.toggle('resState', s === 'results');
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
@@ -1233,6 +1234,7 @@ function frame() {
   smoke.update(dt);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
+  drawConfetti(dt);
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
   else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
@@ -1492,7 +1494,17 @@ function renderRace(dt) {
   if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, hAt(pos.x - Math.sin(h) * 30, pos.z - Math.cos(h) * 30) + 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
   else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, hAt(pos.x + Math.sin(h) * 30, pos.z + Math.cos(h) * 30) + 0.75, pos.z + Math.cos(h) * 30);
   else camera.lookAt(pos.x + fx * ahead, gy + lookH, pos.z + fz * ahead);
-  const fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
+  // Écran de fin : caméra qui tourne lentement autour du vainqueur
+  let fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
+  if (state === 'results' && !local) {
+    const win = R.cars.find((c) => c.place === 1 && !c.out) || view, wm = models[R.cars.indexOf(win)];
+    if (wm) {
+      const wp = wm.root.position; resOrbit += dt * 0.32;
+      const ox = wp.x + Math.cos(resOrbit) * 8.5, oz = wp.z + Math.sin(resOrbit) * 8.5, oy = Math.max(wp.y + 2.6, hAt(ox, oz) + 1.4);
+      camera.position.lerp(tmpV.set(ox, oy, oz), Math.min(1, dt * 3));
+      camera.lookAt(wp.x, wp.y + 0.9, wp.z); fovT = 48;
+    }
+  }
   fov += (fovT - fov) * Math.min(1, dt * 4);
   setFov(fov);
 
@@ -1538,6 +1550,31 @@ function applyGain(g) {
 }
 // Écran de fin en pages : classement, puis championnat, puis étoiles, puis gains + déblocages + boutons.
 // N'importe quelle touche, clic ou bouton de manette passe à la page suivante.
+let resOrbit = 0;
+// Confettis (podium du joueur) et podium des 3 premiers, sur l'écran de fin
+let confT = 0, confP = [];
+function resCelebrate(place) {
+  resOrbit = Math.atan2(camera.position.z - (me.z || 0), camera.position.x - (me.x || 0));
+  const top = R.cars.filter((c) => c.place >= 1 && c.place <= 3 && !c.out).sort((a, b) => a.place - b.place);
+  const col = (c) => '#' + new THREE.Color(models[R.cars.indexOf(c)]?.color ?? c.cfg.color ?? 0xffffff).getHexString();
+  $('podium').innerHTML = mode === 'tt' || local || top.length < 2 ? '' : [top[1], top[0], top[2]].filter(Boolean).map((c) => `<div class="pd p${c.place}${c === me ? ' me' : ''}"><span class="nm">${escapeHtml(c.name)}</span><div class="blk" style="--c:${col(c)}"><b>${c.place}</b></div></div>`).join('');
+  confT = place >= 1 && place <= 3 ? (place === 1 ? 7 : 4) : 0;
+  const cv = $('confetti'); cv.width = innerWidth; cv.height = innerHeight; confP = [];
+  const pal = place === 1 ? ['#ffd23f', '#ff3cc8', '#ffffff', '#3cf0ff', '#ff6a3c'] : ['#ffffff', '#ff3cc8', '#b9bfcc'];
+  for (let i = 0; i < (place === 1 ? 220 : 110); i++) confP.push({ x: Math.random() * cv.width, y: -Math.random() * cv.height, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 160, r: Math.random() * 6, vr: (Math.random() - 0.5) * 8, w: 6 + Math.random() * 6, h: 10 + Math.random() * 8, c: pal[i % pal.length] });
+  if (confT) audio.sfx('best');
+}
+function drawConfetti(dt) {
+  const cv = $('confetti'), g = cv.getContext('2d');
+  if (state !== 'results' || confT <= 0) { if (confP.length) { g.clearRect(0, 0, cv.width, cv.height); confP = []; } return; }
+  confT -= dt; g.clearRect(0, 0, cv.width, cv.height);
+  const fade = Math.min(1, confT / 1.2);
+  for (const p of confP) {
+    p.x += p.vx * dt + Math.sin(p.y / 40) * 30 * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    if (p.y > cv.height + 20 && confT > 1.5) { p.y = -20; p.x = Math.random() * cv.width; }
+    g.save(); g.globalAlpha = fade; g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 1.7))); g.restore();
+  }
+}
 let revealTimers = [], resPages = [], resPage = 0, resPageAt = 0, resStarsN = 0;
 function revealResults({ title, stars, gain, unlocks, buttons }) {
   revealTimers.forEach(clearTimeout); revealTimers = [];
@@ -1550,6 +1587,7 @@ function revealResults({ title, stars, gain, unlocks, buttons }) {
   const has = (id) => $(id).innerHTML.trim() !== '';
   resPages = mode === 'tt' ? [] : [['resTable']]; // contre-la-montre : pas de classement
   if (has('champTable')) resPages.push(['champTable']);
+  if (has('resTrophy')) resPages.push(['resTrophy']);
   if (has('resStars')) resPages.push(['resStars']);
   resPages.push(['resGain', 'resUnlock', 'resBtns']);
   setState('results');
@@ -1559,7 +1597,7 @@ function showResPage(n) {
   revealTimers.forEach(clearTimeout); revealTimers = [];
   resPage = n; resPageAt = performance.now();
   const on = new Set(resPages[n]), last = n === resPages.length - 1;
-  for (const id of ['resTable', 'champTable', 'resStars', 'resGain', 'resUnlock', 'resBtns']) {
+  for (const id of ['resTable', 'champTable', 'resTrophy', 'resStars', 'resGain', 'resUnlock', 'resBtns']) {
     const el = $(id); el.classList.toggle('pg-off', !on.has(id));
     el.classList.remove('rv'); if (on.has(id)) { void el.offsetWidth; el.classList.add('rv'); el.style.animationDelay = '0s'; }
   }
@@ -1678,6 +1716,12 @@ function showResults() {
     }
   }
   $('champTable').innerHTML = champHtml;
+  // Remise des trophées en fin de championnat
+  $('resTrophy').innerHTML = champ && last ? (() => {
+    const T = [['🏆', 'Champion !', 'gold'], ['🥈', 'Vice-champion', 'silver'], ['🥉', '3e du championnat', 'bronze']][starsPlace - 1];
+    return T ? `<div class="trophy ${T[2]}"><div class="cup">${T[0]}</div><b class="neo">${T[1]}</b><small>${champ.endur ? 'Endurance' : 'Championnat'} · ${champ.pts.p1 || 0} points</small></div>` : `<div class="trophy"><b class="neo">${starsPlace}e du championnat</b><small>${champ.pts.p1 || 0} points · le podium sera pour la prochaine fois</small></div>`;
+  })() : '';
+  resCelebrate(champ ? (last ? starsPlace : 0) : (mode === 'tt' ? 0 : me.place));
   if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
   else if (!champ && (mode === 'race' || mode === 'elim' || mode === 'fracas')) prof.recordResult(mode === 'fracas' ? 'race' : mode, me.place, R.cars.length);
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
