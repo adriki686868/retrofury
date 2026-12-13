@@ -19,8 +19,5 @@ export function endurAiLevel(L, idx, total) {
   const T = ENDUR_TIERS[L] || ENDUR_TIERS.debutant;
   return T[Math.min(T.length - 1, Math.floor((idx * T.length) / Math.max(1, total)))];
 }
-// Niveau ouvert : Débutant toujours, les suivants en gagnant le précédent (done['endur:<prev>'])
-export function endurLevelOpen(done, L) {
-  const i = ENDUR_LEVELS.indexOf(L);
-  return i === 0 || (i > 0 && !!(done || {})['endur:' + ENDUR_LEVELS[i - 1]]);
-}
+// Adrien 13/12 : tous les niveaux sont ouverts dès le départ ; la récompense ne tombe qu'en gagnant le niveau
+export function endurLevelOpen(done, L) { return ENDUR_LEVELS.includes(L); }

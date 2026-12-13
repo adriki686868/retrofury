@@ -80,7 +80,9 @@ export const regionOpen = (tour, r) => totalStars(tour) >= r.need;
 export const tourDone = (tour) => REGIONS[REGIONS.length - 1].events.every((e) => starsOf(tour, e.id) > 0);
 /** Niveaux du Tour dans l'ordre : chacun s'ouvre quand le Tour est terminé au niveau précédent. */
 export const TOUR_LEVELS = ['debutant', 'intermediaire', 'expert', 'allstar'];
-export const tourLevelOpen = (tourL, l) => { const i = TOUR_LEVELS.indexOf(l); return i <= 0 || tourDone((tourL || {})[TOUR_LEVELS[i - 1]]); };
+// Adrien 13/12 : tous les niveaux ouverts dès le départ ; un niveau n'est « terminé » (récompense, succès) qu'avec toutes ses étoiles
+export const tourLevelOpen = (tourL, l) => TOUR_LEVELS.includes(l);
+export const tourComplete = (tour) => totalStars(tour) >= TOUR_MAX;
 
 // Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
 // Chronos du contre-la-montre selon le niveau (Expert = chronos de référence)

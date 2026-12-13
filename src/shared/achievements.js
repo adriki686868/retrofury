@@ -6,7 +6,7 @@ const wins = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.wins ||
 const podiums = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.podiums || 0), 0);
 const races = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.races || 0), 0);
 const anyDone = (p, pre) => Object.keys(p.done || {}).some((k) => k.startsWith(pre));
-const doneAt = (p, lvl) => Object.keys(p.done || {}).filter((k) => !k.startsWith('tev:') && k.endsWith(':' + lvl)).length;
+const doneAt = (p, lvl) => Object.keys(p.done || {}).filter((k) => !k.startsWith('tev:') && !k.startsWith('full:') && k.endsWith(':' + lvl)).length;
 const countries = (p) => REGIONS.filter((r) => countryDone(p, r.id)).length;
 const cars = (p) => Object.keys(UNLOCKS.car).filter((id) => isUnlocked(p, 'car', id)).length;
 const online = (p) => p.stats?.online?.races || 0;
@@ -40,6 +40,14 @@ const LIST = [
   ['on1', 'Entre potes', 'Fais une course en ligne', online, 1, 200, 150],
   ['on25', 'Pilier du salon', '25 courses en ligne', online, 25, 1000, 800],
 ];
+// Niveaux finis à 100 % (Adrien 13/12 : tous les niveaux sont ouverts, la récompense et le succès viennent à 100 %)
+const FULL_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas', endur: 'Endurance', tour: 'Tour du monde' };
+const FULL_LVL = { debutant: ['Débutant', 400, 300], intermediaire: ['Intermédiaire', 800, 600], expert: ['Expert', 1500, 1200], allstar: ['All Star', 3000, 2500] };
+for (const [m, mn] of Object.entries(FULL_NAMES)) for (const [l, [ln, xp, cr]] of Object.entries(FULL_LVL)) {
+  if (l === 'allstar' && !['endur', 'tour'].includes(m)) continue; // les carrières ont 3 niveaux
+  const how = m === 'tour' ? 'Toutes les étoiles du Tour' : m === 'endur' ? 'Gagne l’endurance' : 'Réussis les 20 épreuves';
+  LIST.push([`full_${m}_${l}`, `${mn} ${ln} à 100 %`, `${how} en ${ln}`, (p) => +!!(p.done || {})[`full:${m}:${l}`], 1, xp, cr]);
+}
 export const ACHIEVEMENTS = LIST.map(([id, name, desc, value, goal, xp, cr]) => ({ id, name, desc, value, goal, xp, cr }));
 export const achProgress = (p, a) => Math.min(a.goal, a.value(p) || 0);
 // Succès atteints mais pas encore versés.

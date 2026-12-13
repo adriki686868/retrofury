@@ -31,6 +31,8 @@ import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurLevelOpen } from '../shared/endurance.js';
+// Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
+const tourLevelFull = (P, L) => Object.keys(EVENTS).every((id) => (((P.tourL || {})[L] || {})[id] || 0) >= 3);
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
@@ -388,7 +390,7 @@ function openLevel(a) {
       return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n}/${tot} ${unit}</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
     }
     if (a === 'endur') { // Endurance : un nombre de circuits par niveau, niveau suivant ouvert en gagnant le précédent
-      const i = LEVEL_IDS.indexOf(l), prev = LEVEL_IDS[i - 1], open = i === 0 || !!prof.profile.done[`endur:${prev}`], n = endurCount(l), sv = (prof.profile.endur || {})[l];
+      const i = LEVEL_IDS.indexOf(l), prev = LEVEL_IDS[i - 1], open = true, n = endurCount(l), sv = (prof.profile.endur || {})[l];
       if (!open) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]} <small class="prize">${n} circuits</small><small>Gagne d’abord l’endurance ${LEVEL_NAMES[prev]}</small></button>`;
       return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n} circuits · ${endDur(n)}${sv ? ` · en cours : circuit ${sv.idx + 1}/${n}` : ''}</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
     }
@@ -1221,12 +1223,12 @@ function showOnlineResults(res, ch = null, group = null) {
     for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) tourUnl.push({ kind: 'Région ouverte', name: rg.name });
     const L = onlineTour.level;
     let won = n > 0 ? prof.markDone([`tev:${L}:${OT.id}`]) : [];
-    if (n > 0 && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
+    if (n > 0 && tourLevelFull(prof.profile, L)) won = won.concat(prof.markDone([`tour:${L}`, `full:tour:${L}`]));
     for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
   }
   if (ch && ch.endur && ch.L) {
     if (host && !(lobby && lobby.save)) prof.saveEndurOn(ch.L, ch.last ? null : { idx: ch.idx + 1, table: ch.standings.map((s) => ({ name: s.name, pts: s.pts })) });
-    if (ch.won && mine) for (const id of prof.markDone([`endur:${ch.L}`])) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
+    if (ch.won && mine) for (const id of prof.markDone([`endur:${ch.L}`, `full:endur:${ch.L}`])) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
     if (lobby && lobby.save && ch.L) { lobby.save.endur = { ...(lobby.save.endur || {}), [ch.L]: ch.last ? null : { idx: ch.idx + 1 } }; if (ch.won) lobby.save.endurDone = { ...(lobby.save.endurDone || {}), [ch.L]: 1 }; }
   }
   const g = applyGain(mine && mine.gain);
@@ -2151,17 +2153,16 @@ function showResults() {
     // Course : une voiture à la 7e, 14e et 20e épreuve réussie du niveau
     if (isStepMode(CR.mode)) { const cnt = careerCount(prof.profile, CR.mode, CR.L); COURSE_STEPS.forEach((st, k) => { if (cnt >= st) keys.push(`${CR.mode}:${CR.L}:${k + 1}`); }); }
     if (!wasDone && careerLevelDone(prof.profile, CR.mode, CR.L)) {
-      careerLvlDone = true; if (CR.mode !== 'race') keys.push(`${CR.mode}:${CR.L}`);
-      const LVs = careerLevels(CR.mode), nx = LVs[LVs.indexOf(CR.L) + 1];
-      unlocks.push({ kind: 'Niveau terminé', name: `${MODE_NAME[CR.mode]} · ${LEVEL_NAMES[CR.L]}${nx ? ` → ${LEVEL_NAMES[nx]} ouvert` : ''}` });
+      careerLvlDone = true; if (CR.mode !== 'race') keys.push(`${CR.mode}:${CR.L}`); keys.push(`full:${CR.mode}:${CR.L}`);
+      unlocks.push({ kind: 'Niveau terminé à 100 %', name: `${MODE_NAME[CR.mode]} · ${LEVEL_NAMES[CR.L]}` });
     }
   }
   else if (tourEv) { if (stars && stars.n > 0) keys.push(`tev:${L}:${tourEv.id}`); }
-  else if (champ) { if (last && starsPlace === 1) keys.push(`${champ.endur ? 'endur' : 'champ'}:${L}`); }
+  else if (champ) { if (last && starsPlace === 1) { keys.push(`${champ.endur ? 'endur' : 'champ'}:${champ.endur ? champ.L || L : L}`); if (champ.endur) keys.push(`full:endur:${champ.L || L}`); } }
   else if (mode === 'elim' && me.place === 1 && R.cars.length > 1) keys.push(`elim:${L}`);
   else if (mode === 'tt' && best && best <= ttT[2]) keys.push(`tt:${L}`);
   let won = prof.markDone(keys);
-  if (tourEv && keys.length && Object.keys(EVENTS).every((id) => prof.profile.done[`tev:${L}:${id}`])) won = won.concat(prof.markDone([`tour:${L}`]));
+  if (tourEv && keys.length && tourLevelFull(prof.profile, L)) won = won.concat(prof.markDone([`tour:${L}`, `full:tour:${L}`]));
   for (const id of won) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
   const g = applyGain(gain);
   unlocks.unshift(...g.unlocks);
@@ -2517,7 +2518,7 @@ let localSetup = { n: 2, cars: [settings.car, 'tempete', 'lynx', 'solstice'], tr
 const LOCAL_ENDUR_KEY = 'retrofury.endurLocal.v1';
 const localEndurSaves = () => { try { return JSON.parse(localStorage.getItem(LOCAL_ENDUR_KEY)) || {}; } catch { return {}; } };
 function saveLocalEndur(L, run) { const all = localEndurSaves(); if (run) all[L] = run; else delete all[L]; try { localStorage.setItem(LOCAL_ENDUR_KEY, JSON.stringify(all)); } catch {} }
-const endurOpen = (done, L) => { const i = LEVEL_IDS.indexOf(L); return i === 0 || !!(done || {})[`endur:${LEVEL_IDS[i - 1]}`]; };
+const endurOpen = (done, L) => LEVEL_IDS.includes(L); // Adrien 13/12 : tous les niveaux ouverts
 function localDevs(n) { const pads = listPads(); return (pads.length >= n ? pads : ['kb', ...pads]).slice(0, n); }
 const devLabel = (d) => (d === 'kb' ? 'Clavier et souris' : 'Manette ' + (d + 1));
 function renderLocal() {

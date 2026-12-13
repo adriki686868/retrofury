@@ -180,7 +180,7 @@ export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(colo
 export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0xff7b00, 0x80ffdb, 0xb5179e, 0xe0e1dd];
 // Niveaux des IA (habileté de base ; chaque IA a un petit écart en plus)
 export const AI_LEVELS = {
-  debutant: { name: 'Débutant', skill: 0.97, reward: 0.7 },
+  debutant: { name: 'Débutant', skill: 0.995, reward: 0.7 }, // 0,97 → 0,995 (Adrien 13/12 : Débutant plus dur, ≈ 1:41 à Oktoberfest)
   intermediaire: { name: 'Intermédiaire', skill: 1.02, reward: 1 },
   expert: { name: 'Expert', skill: 1.12, reward: 1.25 },
   allstar: { name: 'All Star', skill: 1.28, reward: 1.5 },
@@ -188,12 +188,35 @@ export const AI_LEVELS = {
 // 9 adversaires par défaut hors ligne (voulu par Adrien) ; en ligne, l'hôte en ajoute jusqu'à 5
 export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco'];
 
+export const BOOST_COMP = { max: 0.04, accel: 2.5 };
+// Réglage fin (Adrien 13/12) : écart de « tier » par voiture, calé en simulation pour que, dans chaque mode,
+// chaque voiture gagnée soit un peu plus rapide que la précédente (tools : simulation sur 4 circuits).
+export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.86, kiri: 1.02, asti: 0.89, mistral: 1.12, zenith: -0.32, saba: -0.24, rempart: -1, colby: 0.05, fairheaven: 0.73, belier: 0.56, negotiator: 1.04, duke: 1.12, kodiak: 1.49, titan: 1.58, phoenix455: 0.87, seconde: -0.04, kiri94: 0.02, sanremo: 0.08, chrono: 0.07, tiara: 0.69, hazer: 0.81, metronome: 1.34, phenix: 0.57, libeccio: 0.56, bokaroo: 0.07, lasley: 0.05, canyon: 0.8, rancher: 0.38, elalamo: 1.01, cheetah: 0.73, exterminator: 1.13, lightbody: 0.7, conquer: 0.73 };
+export function tierShift(c, t) {
+  c.maxSpeed = +(c.maxSpeed + 3.5 * t).toFixed(2); c.accel = +(c.accel + 2.5 * t).toFixed(2); c.boostAccel = +(c.boostAccel + 1.5 * t).toFixed(2);
+  c.turnRate = +(c.turnRate + 0.12 * t).toFixed(3); c.grip = +(c.grip + 0.5 * t).toFixed(3);
+}
 // Noms choisis par Adrien dans le document récap (12/12)
 const RENAME = { fleche: 'Velocidad', laurier: 'Birdie', podium: 'Famillemobile', escale: 'Tangmobile', marathon: 'Reichmobile', riviera: 'Aircrotte Turbo', vesuvio: 'La Terri-fiante', baobab: 'Manahmobile', samba: 'Samba Samba', kaze: 'Microtte GT', apex: 'La flèche' };
 for (const [id, n] of Object.entries(RENAME)) if (CARS[id]) CARS[id].name = n;
 if (CARS.laurier) CARS.laurier.style = 'Voiture de golf';
 if (CARS.apex) CARS.apex.style = 'La voiture ultime';
 
+for (const [id, t] of Object.entries(TUNE)) if (CARS[id]) {
+  const c = CARS[id]; tierShift(c, t);
+  const bar = (v, lo, hi) => Math.max(1, Math.min(5, Math.round(1 + 4 * (v - lo) / (hi - lo))));
+  c.stats = { ...c.stats, vitesse: bar(c.maxSpeed, 56, 68), acceleration: bar(c.accel, 18, 29), maniabilite: bar(c.turnRate, 1.9, 2.6) };
+}
+// Compensation (Adrien 13/12) : plus une voiture est lente, plus son boost est puissant (vitesse max en boost
+// et poussée), sans rattraper les voitures rapides : les voitures de départ ne suffisent pas pour Expert et All Star.
+{
+  const vs = Object.values(CARS).map((c) => c.maxSpeed), top = Math.max(...vs), low = Math.min(...vs);
+  for (const c of Object.values(CARS)) {
+    const k = (top - c.maxSpeed) / (top - low || 1); // 0 = la plus rapide, 1 = la plus lente
+    c.boostMax = +((c.boostMax ?? 1.3) + BOOST_COMP.max * k).toFixed(3);
+    c.boostAccel = +((c.boostAccel ?? 22) + BOOST_COMP.accel * k).toFixed(2);
+  }
+}
 // Versions S des voitures de pays (voulu par Adrien) : gagnées en finissant le pays en Expert (ou All Star),
 // vitesse max relevée d'environ 11 km/h ; le « S » rose est ajouté à l'affichage (sVer).
 export const S_CARS = {};

@@ -28,6 +28,7 @@ export const careerCount = (profile, mode, L) => careerMaps(mode, L).filter((id)
 export const careerLevelDone = (profile, mode, L) => { const m = careerMaps(mode, L); return m.length > 0 && careerCount(profile, mode, L) >= m.length; };
 /** Un niveau est ouvert si le précédent est terminé (ou déjà gagné avant la carrière). */
 export function careerLevelOpen(profile, mode, L) {
+  return careerLevels(mode).includes(L); // Adrien 13/12 : tous les niveaux ouverts ; la récompense vient à 100 % (careerLevelDone)
   const LV = careerLevels(mode), i = LV.indexOf(L);
   if (i <= 0) return true;
   const prev = LV[i - 1];
