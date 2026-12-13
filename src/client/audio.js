@@ -278,14 +278,28 @@ function schedule() {
 
 // ---------- Musique en fichiers + enchaînements (menu en boucle, fondu au départ, morceau au hasard par course) ----------
 let fileCur = null, fading = false, where = null, lastRace = null, fadeTimer = 0;
-const FADE_OUT = 1.8;
+const FADE_OUT = 1.8, END_FADE = 10;
 
 function fileVoice(id, loop) {
   const m = MUSIC_FILES[id], el = new Audio();
-  el.src = m.file; el.loop = loop; el.preload = 'auto';
+  el.src = m.file; el.loop = false; el.preload = 'auto';
   const src = ctx.createMediaElementSource(el), g = ctx.createGain();
   g.gain.value = 0; src.connect(g).connect(musicBus);
-  return { id, el, src, g, vol: m.gain ?? 1 };
+  const v = { id, el, src, g, vol: m.gain ?? 1, endFade: false };
+  // Fin du morceau (Adrien 13/12) : fondu progressif sur les 10 dernières secondes, puis il reprend en fondu d'entrée
+  el.addEventListener('timeupdate', () => {
+    if (v.endFade || fileCur !== v || !(el.duration > 20)) return;
+    const left = el.duration - el.currentTime;
+    if (left > END_FADE) return;
+    v.endFade = true;
+    const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.3, left));
+  });
+  el.addEventListener('ended', () => {
+    if (fileCur !== v || !loop) return;
+    v.endFade = false; el.currentTime = 0;
+    el.play().then(() => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v.vol, t + 2); }).catch(() => {});
+  });
+  return v;
 }
 function killVoice(v) { try { v.el.pause(); v.src.disconnect(); v.el.removeAttribute('src'); v.el.load(); } catch { /* ignoré */ } }
 function playFile(id, loop, fadeIn, onFail) {
