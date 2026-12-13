@@ -275,6 +275,7 @@ function setupRace() {
 }
 
 function setState(s) {
+  $('results').classList.remove('underLb'); $('lb').classList.remove('show');
   if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
   if (s === 'race' && state === 'paused' && mode !== 'online' && R && R.t > 0) { resumeT = 3; resumeGo = 0; acc = 0; } // reprise : décompte 3, 2, 1
   if (s !== 'race') resumeT = 0;
@@ -463,7 +464,7 @@ document.addEventListener('click', (e) => {
   if (a === 'frAdd') addFriendFromInput();
   if (a === 'frDel') Acc.removeFriend(b.dataset.n).then(renderFriends);
   if (a === 'lbOpen') openLeaderboard();
-  if (a === 'lbClose') { $('lb').classList.remove('show'); updateBackFab(); }
+  if (a === 'lbClose') { $('lb').classList.remove('show'); $('results').classList.remove('underLb'); updateBackFab(); setTimeout(() => { const b = $('resBtns').querySelector('button.primary') || $('resBtns').querySelector('button'); if (b) padFocus(b); }, 30); }
   if (a === 'lbTab') { lbTab = b.dataset.t; drawLeaderboard(); }
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
@@ -1330,7 +1331,8 @@ function drawVeils() {
   let drawn = false;
   for (const el of panelEls) {
     if (!el.classList.contains('show') || el.id === 'tour' || el.id === 'binds') continue;
-    veilMat.uniforms.uMode.value = el.id === 'menu' ? 3 : el.id === 'garage' && el.classList.contains('vit') ? 2 : el.classList.contains('side') ? 1 : 0;
+    if (el.id === 'results' && el.classList.contains('underLb')) continue;
+    veilMat.uniforms.uMode.value = el.id === 'menu' ? 3 : el.id === 'lb' && state === 'results' ? 1 : el.id === 'garage' && el.classList.contains('vit') ? 2 : el.classList.contains('side') ? 1 : 0;
     if (!drawn) { renderer.autoClear = false; drawn = true; renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); }
     renderer.render(veilScene, veilCam);
   }
@@ -1421,7 +1423,7 @@ function frame() {
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
   const carLive = !garVit && (!!(previewShown && previewShown.root.parent) || !!(previewModel && previewModel.root.parent && previewModel.root.visible) || !!camPrevCar);
-  const wantStill = MENU_COPY === 4 && state !== 'tour' && state !== 'race' && state !== 'paused' && !carLive && panelEls.some((e) => e.classList.contains('show'));
+  const wantStill = MENU_COPY === 4 && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
   if (!wantStill) setStill(false);
   else {
     stillOn = true;
@@ -1563,6 +1565,9 @@ function menuPad(dt) {
     if (!m[k] || !items.length) continue;
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
+    // Choix de voiture / circuit et garage (Détails) : gauche/droite = voiture précédente/suivante, rien d'autre
+    // (avant, le focus glissait aussi vers les onglets Vitrine/Détails, retour d'Adrien 13/12)
+    if (dx && (state === 'selCar' || state === 'selTrack' || (state === 'garage' && garView !== 'vit')) && !cur.closest('#garCustom, .sws, .crow, .persoRow')) continue;
     // d'abord les boutons du panneau ; les boutons fixes des coins seulement au-delà
     let nxt = (inPanel.includes(cur) && spatialNext(inPanel, cur, dx, dy)) || spatialNext(items, cur, dx, dy);
     // au bord d'une rangée d'options (peintures, jantes…), gauche/droite ne doit pas changer de voiture ou de circuit
@@ -2252,7 +2257,7 @@ const LB_TABS = ['me', 'friends', 'daily'];
 function lbStep(d) { if (!$('lb').classList.contains('show')) return false; lbTab = LB_TABS[(LB_TABS.indexOf(lbTab) + d + 3) % 3]; drawLeaderboard(); return true; }
 window.addEventListener('keydown', (e) => { if (!$('lb').classList.contains('show')) return; if (e.code === 'KeyQ' || e.code === 'KeyA') lbStep(-1); if (e.code === 'KeyE') lbStep(1); });
 async function openLeaderboard() {
-  $('lb').classList.add('show'); updateBackFab();
+  $('lb').classList.add('show'); $('results').classList.add('underLb'); updateBackFab(); // page à part : l'écran de fin est masqué
   const T = R && R.T.def;
   $('lbTrack').textContent = T ? `Meilleurs tours · ${T.name}` : '';
   if (!Acc.isLoggedIn()) { lbData = null; $('lbBody').innerHTML = '<p class="sub">Connecte-toi pour enregistrer tes chronos et voir les classements.</p><div class="btns"><button class="primary" data-act="signin">Se connecter</button></div>'; return; }
@@ -2356,7 +2361,10 @@ setTimeout(async () => {
   // une texture envoyée à la carte graphique à la fois, quand le navigateur est libre : plus d'à-coup au premier affichage en course
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
   const upload = (root) => root.traverse((m) => { if (!m.isMesh) return; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) { const t = m.material?.[k]; if (t && !t.userData.up) { t.userData.up = 1; idle(() => renderer.initTexture(t)); } } });
-  for (const spec of [...Object.values(Mo.CAR_MODELS), ...Object.values(Mo.RIMS)]) if (spec.url) A.loadGLB(spec.url).then(upload).catch(() => {});
+  // Seulement la voiture choisie et les jantes : précharger les 25 voitures saturait la mémoire graphique
+  // (≈1,7 Go de textures), Chrome n'arrivait plus à dessiner certaines zones des menus (rectangles noirs, 13/12)
+  const mine = Mo.CAR_MODELS[settings.car] || Mo.CAR_MODELS[String(settings.car).replace(/_s?x?$/, '')];
+  for (const spec of [mine, ...Object.values(Mo.RIMS)]) if (spec && spec.url) A.loadGLB(spec.url).then(upload).catch(() => {});
 }, 300);
 
 // ---------- Partie locale : 2 ou 4 joueurs en écran scindé (manettes, clavier + souris) ----------

@@ -362,6 +362,33 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #menu::before{content:"";position:absolute;top:-6vh;bottom:-6vh;left:max(0px,calc(6vw - 40px));width:min(640px,96vw);transform:skewX(-8deg);pointer-events:none;
   background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3px,transparent 3px 14px),linear-gradient(180deg,#ff6a45,#e8394f);box-shadow:10px 0 0 rgba(42,20,51,.35)}
 #menu .logo{align-self:center;font-size:clamp(44px,6.2vw,92px);margin-bottom:22px}
+
+/* Classements : page à part, plus grande ; icône trophée dans notre style (13/12) */
+#results.underLb{display:none!important}
+.lbIcon{transform:skewX(-10deg);border-radius:0;padding:6px 12px!important;background:linear-gradient(100deg,#3b1d52,var(--plum))!important;box-shadow:inset 0 0 0 2px var(--plum),inset 0 0 0 3.5px var(--cor),4px 4px 0 rgba(20,6,26,.45)!important;display:grid;place-items:center}
+.lbIcon svg{transform:skewX(10deg);display:block}
+.lbIcon:hover,.lbIcon.sel,.lbIcon:focus-visible{background:linear-gradient(100deg,#ff7a4a,var(--cor))!important;box-shadow:inset 0 0 0 2px var(--cor),inset 0 0 0 3.5px var(--sun),5px 5px 0 rgba(20,6,26,.5)!important;outline:none}
+#lb .card{width:min(1000px,94vw);padding:34px 40px}
+#lb h2{font-size:clamp(30px,3.2vw,46px)}
+#lb .sub{font-size:16px}
+#lb .tabs button{font-size:17px;padding:10px 22px}
+#lbBody{font-size:17px}
+#lbBody table{width:100%}
+#lbBody td,#lbBody th{padding:9px 12px}
+/* Hors ligne : 2 colonnes (Tour du monde en grand) pour tenir sans défilement */
+#offline .card{width:min(980px,100%)}
+#offline .btns{grid-template-columns:1fr 1fr;gap:12px 16px}
+#offline .btns>button.primary{grid-column:1/-1}
+#offline .btns>button{font-size:23px;padding:12px 26px 10px}
+/* Fenêtres plus grandes sur les grands écrans (demande d'Adrien 13/12) */
+@media (min-width:1400px) and (min-height:860px){
+  .panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#lobby)>.card{zoom:1.18}
+
+}
+
+/* Menus sans cadre : seulement le titre et les boutons (Adrien 13/12 14h04) */
+#play .card,#offline .card,#mp .card,#local .card,#saves .card,#lvl .card,#endLen .card,#career .card{background:none!important;border:none!important;box-shadow:none!important;overflow:visible}
+#play h2,#offline h2,#mp h2,#local h2,#saves h2,#lvl h2,#endLen h2,#career h2{font-size:clamp(34px,3.6vw,54px)}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -778,7 +805,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
   <div class="btns"><button class="primary" id="peekGarage" data-act="garageFrom">Voir au garage <kbd>G</kbd> <kbd>Y</kbd></button><button data-act="peekClose">Retour <kbd>Échap</kbd> <kbd>B</kbd></button></div>
 </div></div><div id="podium"></div>
 <div class="panel side" id="results"><div class="card">
-  <button class="lbIcon" data-act="lbOpen" title="Classements" aria-label="Classements">🏆</button>
+  <button class="lbIcon" data-act="lbOpen" title="Classements" aria-label="Classements"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M9 4h14v7a7 7 0 0 1-14 0z" fill="#ffc93c" stroke="#2a1433" stroke-width="2" stroke-linejoin="round"/><path d="M9 7H4.5v2.5A5 5 0 0 0 9.6 14M23 7h4.5v2.5A5 5 0 0 1 22.4 14" fill="none" stroke="#2a1433" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 17.5h5l1 5h-7z" fill="#ff5a3c" stroke="#2a1433" stroke-width="2" stroke-linejoin="round"/><rect x="9.5" y="22.5" width="13" height="5" rx="1" fill="#ff5a3c" stroke="#2a1433" stroke-width="2"/><path d="M12.5 6.5v4" stroke="#fff3e0" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg></button>
   <h2 id="resTitle">Arrivée</h2>
   <table id="resTable"></table>
   <div class="gain" id="champTable"></div>
