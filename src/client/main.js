@@ -418,8 +418,9 @@ document.addEventListener('click', (e) => {
   if (a === 'toPlay') setState('play');
   if (a === 'local') setState('local');
   if (a === 'shop') setState('shop');
-  if (a === 'shopTab') { shopKind = b.dataset.k; renderShop(); }
-  if (a === 'shopBuy') shopBuy(b.dataset.k, b.dataset.id);
+  if (a === 'shopTab') { shopKind = b.dataset.k; shopSel = null; renderShop(); }
+  if (a === 'shopPick') shopPick(b.dataset.k, b.dataset.id);
+  if (a === 'shopBuy') { if (shopSel) shopBuy(shopSel.k, shopSel.id); }
   if (a === 'locN') { localSetup.n = +b.dataset.n; renderLocal(); }
   if (a === 'locGo') startLocal();
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
@@ -681,12 +682,14 @@ function renderGarGrid() {
   $('garGrid').innerHTML = sortBtns + body;
 }
 function setPreviewCar() {
-  const id = state === 'garage' ? garageCar : settings.car;
-  const locked = !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' + garView : '');
+  const shopCar = state === 'shop' && shopSel?.k === 'car';
+  const id = state === 'garage' ? garageCar : shopCar ? shopSel.id : settings.car;
+  const locked = !shopCar && !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' + garView : '') + (state === 'shop' && shopSel ? ':s' + shopSel.k + shopSel.id : '');
   if (previewModel && previewId === key) return;
   if (previewModel) scene.remove(previewModel.root);
   previewId = key;
-  const cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
+  let cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
+  if (state === 'shop' && shopSel && shopSel.k !== 'car') cu = { ...cu, [shopSel.k]: shopSel.id };
   previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
@@ -759,18 +762,19 @@ const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engin
 function renderCustom(open) {
   const el = $('garCustom');
   if (!open) { el.innerHTML = ''; return; }
+  const lockTxt = (p) => p.wins >= 1e9 ? `boutique, ${p.price.toLocaleString('fr-FR')} crédits` : `${p.wins} victoire${p.wins > 1 ? 's' : ''} ou boutique`;
   const w = totalWins(prof.profile);
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
-    const ok = w >= p.wins, bg = p.id === 'origine' ? hexCss(CARS[garCust.car].color) : p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
-    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${p.wins} victoires)`}" aria-label="${p.name}">${ok ? '' : '🔒'}</button>`;
+    const ok = partOpen(prof.profile, 'paint', p.id), bg = p.id === 'origine' ? hexCss(CARS[garCust.car].color) : p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
+    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${lockTxt(p)})`}" aria-label="${p.name}">${ok ? '' : '🔒'}</button>`;
   }).join('');
-  const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = w >= cur.wins;
+  const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = partOpen(prof.profile, 'paint', cur.id);
   const hsl = new THREE.Color(garCust.hex).getHSL({});
   const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${cur.wins} victoires`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
-    const p = list.find((x) => x.id === garCust[k]), ok = w >= p.wins;
-    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${p.wins} victoire${p.wins > 1 ? 's' : ''}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
+    const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
+    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
 }
 function pickPaint(id) {
@@ -1195,7 +1199,7 @@ function frame() {
       if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
       if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
-    if ((state === 'selCar' || state === 'garage' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
+    if ((state === 'selCar' || state === 'garage' || state === 'shop' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6;
@@ -2094,14 +2098,24 @@ let shopKind = 'car';
 function shopItems(kind) {
   const P = prof.profile;
   if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).map((id) => ({ id, name: carNameHTML(id), sub: CARS[id].style.split(' · ')[0], price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
-  return CUSTOM_PARTS[kind].filter((x) => x.price > 0).map((x) => ({ id: x.id, name: x.name, sub: partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? `gagnée (${x.wins} victoire${x.wins > 1 ? 's' : ''})` : `ou ${x.wins} victoire${x.wins > 1 ? 's' : ''}`, price: x.price, owned: partOpen(P, kind, x.id) }));
+  return CUSTOM_PARTS[kind].filter((x) => x.price > 0).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? `gagnée (${x.wins} victoire${x.wins > 1 ? 's' : ''})` : `ou ${x.wins} victoire${x.wins > 1 ? 's' : ''}`, price: x.price, owned: partOpen(P, kind, x.id) }));
 }
 function renderShop() {
   const cr = prof.profile.credits;
   $('shopCr').textContent = `💰 ${cr.toLocaleString('fr-FR')} crédits`;
   for (const t of document.querySelectorAll('#shopTabs button')) t.classList.toggle('on', t.dataset.k === shopKind);
-  $('shopGrid').innerHTML = shopItems(shopKind).map((it) => `<button data-act="shopBuy" data-k="${shopKind}" data-id="${it.id}" class="${it.owned ? 'owned' : ''}"${!it.owned && cr < it.price ? ' disabled' : ''}><b>${it.name}</b><small>${it.sub}</small><span class="pr">${it.owned ? '✓ Possédé' : `${it.price.toLocaleString('fr-FR')} crédits`}</span></button>`).join('');
+  $('shopGrid').innerHTML = shopItems(shopKind).map((it) => `<button data-act="shopPick" data-k="${shopKind}" data-id="${it.id}" class="${it.owned ? 'owned' : ''}${shopSel?.k === shopKind && shopSel.id === it.id ? ' sel' : ''}${!it.owned && cr < it.price ? ' poor' : ''}"><b>${it.name}</b><small>${it.sub}</small><span class="pr">${it.owned ? '✓ Possédé' : `${it.price.toLocaleString('fr-FR')} crédits`}</span></button>`).join('');
+  const sel = shopSel && shopItems(shopSel.k).find((x) => x.id === shopSel.id), bb = $('shopBuyBtn');
+  bb.hidden = !sel; if (sel) { bb.disabled = sel.owned || cr < sel.price; bb.innerHTML = sel.owned ? `✓ ${sel.name} possédé` : cr < sel.price ? `Il manque ${(sel.price - cr).toLocaleString('fr-FR')} crédits` : `Acheter ${sel.name} · ${sel.price.toLocaleString('fr-FR')} crédits`; }
   $('shopMsg').textContent = shopKind === 'car' ? 'Les voitures du Tour du monde et des modes se gagnent en jouant, pas en boutique.' : 'Ce que tu achètes s’applique dans le garage, sur toutes tes voitures.';
+}
+// Clic sur un article : aperçu 3D qui tourne à droite (voiture, ou ta voiture avec la jante / le sticker), son moteur joué
+let shopSel = null;
+function shopPick(kind, id) {
+  shopSel = { k: kind, id };
+  if (kind === 'engine') { audio.initAudio(settings); audio.previewEngine(id); }
+  showPreview(true); renderShop();
+  const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }
 function shopBuy(kind, id) {
   const it = shopItems(kind).find((x) => x.id === id);
@@ -2109,6 +2123,6 @@ function shopBuy(kind, id) {
   const ok = kind === 'car' ? prof.buy('car', id) : prof.buyPart(kind, id, it.price);
   if (ok) { audio.sfx('best'); notify(`🛒 Acheté : <b>${it.name}</b>`, 'ok'); renderProfile(); }
   else toast('Pas assez de crédits');
-  renderShop();
+  showPreview(true); renderShop();
   const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }

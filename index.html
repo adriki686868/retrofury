@@ -177,6 +177,9 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 .shopGrid button small{opacity:.85}.shopGrid button .pr{color:#ffd23f;font-weight:800}
 .shopGrid button.owned{opacity:.6}.shopGrid button.owned .pr{color:#6fe01c}
 #shop h2 small{font-size:16px;color:#ffd23f;margin-left:10px}
+#shop .card{width:min(520px,100%)}#shop .shopGrid{grid-template-columns:repeat(2,1fr)}
+.shopGrid button.sel{outline:2px solid #ff3c6e;background:rgba(255,60,110,.18)}.shopGrid button.poor .pr{color:#ff8a8a}
+#shopBuyBtn{width:100%;margin:0 0 6px}
 #shopTabs{display:flex;gap:8px}#shopTabs button{flex:1;margin:0}
 .sTag{color:#ff4fb8;font-weight:900;margin-left:1px;text-shadow:0 0 8px rgba(255,79,184,.6)}
 .clabel.padSel{outline:3px solid #ff4fb8;outline-offset:2px;transform:translate(-50%,-100%) scale(1.12);z-index:2}
@@ -481,10 +484,11 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
   <button class="backBtn" data-act="lvlBack">Retour</button>
 </div></div>
 
-<div class="panel" id="shop"><div class="card">
+<div class="panel side" id="shop"><div class="card">
   <h2>Boutique <small id="shopCr"></small></h2>
-  <div class="tabs" id="shopTabs"><button data-act="shopTab" data-k="car">Voitures</button><button data-act="shopTab" data-k="rim">Jantes</button><button data-act="shopTab" data-k="sticker">Stickers</button><button data-act="shopTab" data-k="engine">Sons moteur</button></div>
+  <div class="tabs" id="shopTabs"><button data-act="shopTab" data-k="car">Voitures</button><button data-act="shopTab" data-k="paint">Peintures</button><button data-act="shopTab" data-k="rim">Jantes</button><button data-act="shopTab" data-k="sticker">Stickers</button><button data-act="shopTab" data-k="engine">Sons moteur</button></div>
   <div class="shopGrid" id="shopGrid"></div>
+  <button class="primary" id="shopBuyBtn" data-act="shopBuy" hidden></button>
   <p class="sub" id="shopMsg"></p>
   <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>

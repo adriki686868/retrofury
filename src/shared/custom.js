@@ -1,21 +1,20 @@
 // Personnalisation des voitures (garage) : peinture, jantes, sticker, son du moteur.
 // Chaque élément se débloque avec le nombre total de victoires (tous modes confondus).
 
+// 4 couleurs de base (noir, blanc, jaune, rouge, voulu par Adrien) ; les autres s'achètent en crédits à la boutique
+const SHOP_ONLY = 1e9;
 export const PAINTS = [
-  { id: 'origine', name: 'Couleur d’origine', color: null, wins: 0 },
-  { id: 'blanc', name: 'Blanc nacré', color: 0xf2f0ea, wins: 0 },
-  { id: 'noir', name: 'Noir profond', color: 0x15131a, wins: 0 },
-  { id: 'rouge', name: 'Rouge course', color: 0xd81e2c, wins: 1 },
-  { id: 'bleu', name: 'Bleu électrique', color: 0x1f5bff, wins: 2 },
-  { id: 'jaune', name: 'Jaune soleil', color: 0xffc21a, wins: 3 },
-  { id: 'vert', name: 'Vert acide', color: 0x6fe01c, wins: 5 },
-  { id: 'orange', name: 'Orange brûlé', color: 0xff6a13, wins: 7 },
-  { id: 'rose', name: 'Rose néon', color: 0xff2fa8, wins: 9 },
-  { id: 'cyan', name: 'Cyan lagon', color: 0x18d6d0, wins: 12 },
-  { id: 'violet', name: 'Violet nuit', color: 0x7a2cff, wins: 15 },
-  { id: 'argent', name: 'Argent liquide', color: 0xb9bfcc, wins: 20 },
-  { id: 'or', name: 'Or', color: 0xd9a92a, wins: 30 },
-  { id: 'perso', name: 'Couleur personnalisée', color: null, wins: 15 },
+  { id: 'origine', name: 'Couleur d’origine', color: null, wins: 0, price: 0 },
+  { id: 'noir', name: 'Noir profond', color: 0x15131a, wins: 0, price: 0 },
+  { id: 'blanc', name: 'Blanc nacré', color: 0xf2f0ea, wins: 0, price: 0 },
+  { id: 'jaune', name: 'Jaune soleil', color: 0xffc21a, wins: 0, price: 0 },
+  { id: 'rouge', name: 'Rouge course', color: 0xd81e2c, wins: 0, price: 0 },
+  { id: 'bleu', name: 'Bleu électrique', color: 0x1f5bff, wins: SHOP_ONLY, price: 800 },
+  { id: 'vert', name: 'Vert acide', color: 0x6fe01c, wins: SHOP_ONLY, price: 800 },
+  { id: 'orange', name: 'Orange brûlé', color: 0xff6a13, wins: SHOP_ONLY, price: 1000 },
+  { id: 'argent', name: 'Argent liquide', color: 0xb9bfcc, wins: SHOP_ONLY, price: 1500 },
+  { id: 'or', name: 'Or', color: 0xd9a92a, wins: SHOP_ONLY, price: 3000 },
+  { id: 'perso', name: 'Couleur personnalisée', color: null, wins: SHOP_ONLY, price: 5000 },
 ];
 export const RIM_LIST = [
   { id: 'auto', name: 'Jantes d’origine', wins: 0, price: 0 },
@@ -51,7 +50,7 @@ export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce
 export const partKey = (kind, id) => `${kind}_${id}`;
 export const partOpen = (profile, kind, id) => { const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); return !!p && (totalWins(profile) >= p.wins || (profile?.owned?.part || []).includes(partKey(kind, id))); };
 // Boutique : ce qui s'achète (jantes, stickers, sons moteur ; la peinture reste gagnée en course)
-export const SHOP_KINDS = [['rim', 'Jantes'], ['sticker', 'Stickers'], ['engine', 'Sons moteur']];
+export const SHOP_KINDS = [['paint', 'Peintures'], ['rim', 'Jantes'], ['sticker', 'Stickers'], ['engine', 'Sons moteur']];
 
 /** Personnalisation d'une voiture (valeurs par défaut pour ce qui manque ou n'est pas valide). */
 export function customOf(profile, carId) {
