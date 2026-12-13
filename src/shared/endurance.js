@@ -9,7 +9,7 @@ export const ENDUR_N = { debutant: 6, intermediaire: 15, expert: 45 };
 export const ENDUR_TIERS = {
   debutant: ['debutant', 'intermediaire', 'expert'],
   intermediaire: ['debutant', 'intermediaire', 'expert'],
-  expert: ['intermediaire', 'expert', 'allstar'],
+  expert: ['debutant', 'intermediaire', 'expert'], // choix d'Adrien 13/12 : 15 / 15 / 15
   allstar: ['debutant', 'intermediaire', 'expert', 'allstar'], // 1/4 de chaque niveau
 };
 export function endurCount(L) { return Math.min(ENDUR_N[L] || ENDUR_ORDER.length, ENDUR_ORDER.length); }
