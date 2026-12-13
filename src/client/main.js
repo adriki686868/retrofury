@@ -36,6 +36,7 @@ const tourLevelFull = (P, L) => Object.keys(EVENTS).every((id) => (((P.tourL || 
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
+import { musicCredits } from '../shared/music.js';
 import { dailyChallenge, todayUTC } from '../shared/daily.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
@@ -255,7 +256,7 @@ function setupRace() {
   for (const md of models) scene.remove(md.root);
   const myC = customOf(prof.profile, me.cfg.id); { const e = engineFor(me.cfg.id, myC.engine); audio.setEngine(e.id, e.pitch); }
   { const d = track.def, th0 = d.theme || 'coast'; let h = 0; for (const ch of d.id || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
-    audio.setSong(th0 === 'snow' ? 'givre' : th0 === 'city' ? 'nuit' : d.soil === 'sand' || d.soil === 'red' ? 'mirage' : (h >>> 0) % 2 ? 'soleil' : 'rivage'); }
+    void th0; void h; audio.raceMusic(d.id); } // musique du menu en fondu, puis un morceau au hasard (src/shared/music.js)
   { const w = weatherFor(track.def), th = track.def.theme || 'coast';
     audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
@@ -327,7 +328,7 @@ function setState(s) {
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
-  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') { audio.setMusicIntensity(1); audio.setSong('menu'); }
+  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') audio.menuMusic();
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
   if (s !== 'results') stopMiniCar();
@@ -435,7 +436,7 @@ function startMode(a) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
-  audio.initAudio(settings); audio.startMusic(1); audio.sfx('click');
+  audio.initAudio(settings); audio.ensureMusic(); audio.sfx('click');
   const a = b.dataset.act;
   if (a === 'fullscreen') { toggleFullscreen(); return; } // bouton ⛶ (il ne faisait plus rien : l'action n'était traitée que pour les modes)
   // Menu en 3 étapes : mode -> circuit -> voiture
@@ -587,8 +588,9 @@ function renderCredits() {
   const trees = Object.values(TREE_MODELS).filter((t) => !t.own).map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const lms = LANDMARK_MODELS.map((t) => `<li>${esc(t.what)} : « ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const cars = CAR_CREDITS.map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
+  const mus = musicCredits().map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">source</a>)</li>`).join('');
   const other = OTHER_CREDITS.map((c) => `<li>${esc(c.what)} : ${esc(c.who)} (${esc(c.lic)})</li>`).join('');
-  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Voitures de la Course</h3><ul>${cars}</ul><h3>Arbres des pays</h3><ul>${trees}</ul><h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
+  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Voitures de la Course</h3><ul>${cars}</ul><h3>Arbres des pays</h3><ul>${trees}</ul>${mus ? `<h3>Musique</h3><ul>${mus}</ul>` : ''}<h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
 }
 let optTab = 'drive';
 function showOptTab(k) {
@@ -1209,7 +1211,7 @@ function startOnlineRace(m) {
   if (onlineChamp) setTimeout(() => toast(`${onlineChamp.endur ? 'Endurance' : 'Championnat'} · course ${onlineChamp.idx + 1} sur ${onlineChamp.total}`), 400);
   spectating = !R.cars.some((c) => c.id === myId);
   setupRace();
-  audio.initAudio(settings); audio.startMusic(2);
+  audio.initAudio(settings); audio.raceMusic(track.def.id, true);
   net.raceGo = R.goFrame;
   // Départ synchronisé : on prévient le serveur quand le circuit, les voitures et les shaders sont prêts ;
   // le décompte 3, 2, 1 ne commence qu'une fois tous les joueurs chargés (ou après 20 s).

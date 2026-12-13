@@ -1,6 +1,7 @@
-// Son 100 % synthétisé (aucun fichier, aucune musique existante) :
-// moteur selon le régime, crissements, herbe, boost, effets, et une boucle synthwave originale.
-let ctx = null, master, musicBus, sfxBus;
+// Son du jeu : effets 100 % synthétisés ;
+// moteur selon le régime, crissements, herbe, boost, effets, boucles synthwave originales, et morceaux libres en fichiers (src/shared/music.js).
+import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE } from '../shared/music.js';
+let ctx = null, master, musicBus, sfxBus, synBus;
 let eng = null, skid, skidG, grass, grassG, boostN, boostG;
 let noiseBuf;
 
@@ -16,6 +17,7 @@ export function initAudio(vol) {
   master.connect(ctx.destination);
   musicBus = ctx.createGain(); sfxBus = ctx.createGain();
   musicBus.connect(master); sfxBus.connect(master);
+  synBus = ctx.createGain(); synBus.connect(musicBus); // morceaux synthétisés (fondu séparé des fichiers)
   setVolumes(vol.music, vol.sfx);
 
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -186,6 +188,23 @@ const SONGS = {
     chords: [[64, 68, 71], [65, 69, 72], [64, 68, 71], [62, 65, 69]], roots: [40, 41, 40, 38],
     melody: [[76, 0, 77, 0, 80, 0, 81, 0, 80, 0, 77, 0, 76, 0, 0, 0], [77, 0, 81, 0, 84, 0, 81, 0, 77, 0, 81, 0, 80, 0, 77, 0],
       [76, 0, 77, 0, 80, 0, 81, 0, 83, 0, 81, 0, 80, 0, 77, 0], [74, 0, 77, 0, 81, 0, 77, 0, 74, 0, 72, 0, 71, 0, 68, 0]] },
+  // Morceaux de course plus outrun / darksynth (Adrien 13/12 : « plus rapide »), 148 à 160 bpm
+  fureur: { bpm: 150, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
+    chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]], roots: [45, 41, 43, 40],
+    melody: [[81, 0, 0, 79, 0, 76, 0, 0, 74, 0, 76, 0, 79, 0, 81, 0], [77, 0, 0, 76, 0, 72, 0, 0, 69, 0, 72, 0, 77, 0, 76, 0],
+      [79, 0, 0, 81, 0, 83, 0, 0, 86, 0, 83, 0, 79, 0, 76, 0], [76, 0, 79, 0, 76, 0, 74, 0, 71, 0, 0, 0, 0, 0, 0, 0]] },
+  nocturne: { bpm: 156, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
+    chords: [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]], roots: [38, 34, 31, 33],
+    melody: [[74, 0, 74, 0, 77, 0, 74, 0, 81, 0, 0, 0, 79, 0, 77, 0], [74, 0, 74, 0, 77, 0, 74, 0, 70, 0, 0, 0, 69, 0, 70, 0],
+      [67, 0, 70, 0, 74, 0, 79, 0, 77, 0, 74, 0, 70, 0, 74, 0], [73, 0, 0, 0, 76, 0, 0, 0, 81, 0, 79, 0, 76, 0, 73, 0]] },
+  vitesse: { bpm: 148, bass: '16th', drum: 'four', lead: 'square', arp: 'triangle',
+    chords: [[64, 67, 71], [60, 64, 67], [62, 66, 69], [59, 63, 66]], roots: [40, 36, 38, 35],
+    melody: [[79, 0, 78, 0, 76, 0, 71, 0, 76, 0, 78, 0, 79, 0, 83, 0], [84, 0, 83, 0, 79, 0, 76, 0, 79, 0, 0, 0, 76, 0, 72, 0],
+      [74, 0, 78, 0, 81, 0, 78, 0, 86, 0, 0, 0, 81, 0, 78, 0], [78, 0, 0, 0, 75, 0, 0, 0, 71, 0, 75, 0, 78, 0, 0, 0]] },
+  chrome: { bpm: 160, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
+    chords: [[60, 63, 67], [56, 60, 63], [55, 58, 63], [58, 62, 65]], roots: [36, 32, 39, 34],
+    melody: [[84, 0, 0, 0, 82, 0, 79, 0, 75, 0, 79, 0, 82, 0, 0, 0], [80, 0, 0, 0, 79, 0, 75, 0, 72, 0, 75, 0, 79, 0, 0, 0],
+      [79, 0, 82, 0, 87, 0, 82, 0, 79, 0, 75, 0, 79, 0, 82, 0], [82, 0, 0, 0, 77, 0, 0, 0, 74, 0, 77, 0, 82, 0, 0, 0]] },
 };
 let song = SONGS.menu, pendingSong = null, STEP = 60 / song.bpm / 4;
 let seq = null, step = 0, nextT = 0, intensity = 0;
@@ -194,14 +213,15 @@ let delay;
 /** Morceau à jouer : 'menu', 'rivage', 'soleil', 'nuit', 'givre', 'mirage' (changé à la mesure suivante). */
 export function setSong(name) { const s2 = SONGS[name] || SONGS.rivage; if (s2 !== song) pendingSong = s2; }
 export function startMusic(level = 1) {
-  if (!ctx) return;
+  if (!ctx || fileCur || fading) return; // un fichier joue (ou un fondu est en cours) : pas de synthé par-dessus
   intensity = level;
   if (seq) return;
+  synBus.gain.cancelScheduledValues(ctx.currentTime); synBus.gain.setValueAtTime(1, ctx.currentTime);
   if (pendingSong) { song = pendingSong; pendingSong = null; STEP = 60 / song.bpm / 4; }
   delay = ctx.createDelay(1); delay.delayTime.value = STEP * 3;
   const fb = ctx.createGain(); fb.gain.value = 0.32;
   const dl = ctx.createGain(); dl.gain.value = 0.35;
-  delay.connect(fb).connect(delay); delay.connect(dl).connect(musicBus);
+  delay.connect(fb).connect(delay); delay.connect(dl).connect(synBus);
   step = 0; nextT = ctx.currentTime + 0.1;
   seq = setInterval(schedule, 25);
 }
@@ -221,7 +241,7 @@ function schedule() {
       o.type = 'sawtooth'; o.frequency.value = mtof(S.roots[bar] + (S.bass !== 'half' && s % 8 === 6 ? 12 : 0));
       f.type = 'lowpass'; f.frequency.setValueAtTime(hot ? 1300 : 900, t); f.frequency.exponentialRampToValueAtTime(180, t + len * 0.95);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(S.bass === '16th' ? 0.16 : 0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t + len + 0.05);
+      o.connect(f).connect(g).connect(synBus); o.start(t); o.stop(t + len + 0.05);
     }
     // Nappe au début de chaque mesure
     if (s === 0) for (const m of chord) for (const det of [-6, 6]) {
@@ -230,7 +250,7 @@ function schedule() {
       f.type = 'lowpass'; f.frequency.value = S === SONGS.givre ? 900 : 1300;
       const L = STEP * 16, v = 0.075 / chord.length;
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.25); g.gain.setValueAtTime(v, t + L - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + L);
-      o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t + L + 0.05);
+      o.connect(f).connect(g).connect(synBus); o.start(t); o.stop(t + L + 0.05);
     }
     // Arpège
     if (intensity > 0 && (S.drum !== 'soft' || s % 2 === 0)) tone(mtof(chord[s % chord.length] + 12 + (s % 8 >= 4 ? 12 : 0)), t, STEP * 0.9, S.arp, S.arp === 'sine' ? 0.05 : 0.03, delay);
@@ -239,19 +259,72 @@ function schedule() {
     if ((intensity > 1 || (S.menuLead && intensity > 0)) && n) {
       let gap = 1; while (gap < 4 && !S.melody[(bar + Math.floor((s + gap) / 16)) % 4][(s + gap) % 16]) gap++; // note tenue jusqu'à la suivante
       const lv = (S.lead === 'sawtooth' ? 0.06 : S.lead === 'sine' ? 0.11 : 0.08) * (S.menuLead ? 0.7 : 1), d = STEP * (gap - 0.1);
-      tone(mtof(n), t, d, S.lead, lv, musicBus); tone(mtof(n), t, d, S.lead, lv * 0.45, delay);
-      if (hot) tone(mtof(n + 12), t, d, 'triangle', lv * 0.5, musicBus);
+      tone(mtof(n), t, d, S.lead, lv, synBus); tone(mtof(n), t, d, S.lead, lv * 0.45, delay);
+      if (hot) tone(mtof(n + 12), t, d, 'triangle', lv * 0.5, synBus);
     }
     // Batterie
     if (intensity > 0) {
       const soft = S.drum === 'soft';
       const kick = S.drum === 'half' ? s === 0 || s === 10 : s % 4 === 0;
-      if (kick) tone(120, t, 0.22, 'sine', soft ? 0.3 : 0.55, musicBus, 0.3);
+      if (kick) tone(120, t, 0.22, 'sine', soft ? 0.3 : 0.55, synBus, 0.3);
       const snare = S.drum === 'half' ? s === 8 : s === 4 || s === 12;
-      if (snare && !soft) { noiseHit(t, 0.16, 1900, 0.28, musicBus); tone(190, t, 0.1, 'triangle', 0.12, musicBus, 0.7); }
-      if (hot ? true : s % 2 === 1) noiseHit(t, 0.04, 8000, soft ? 0.04 : hot && s % 2 === 0 ? 0.05 : 0.07, musicBus, 'highpass');
-      if (hot && bar === 3 && s >= 12) noiseHit(t, 0.08, 1700, 0.12 + (s - 12) * 0.04, musicBus); // roulement avant la boucle
+      if (snare && !soft) { noiseHit(t, 0.16, 1900, 0.28, synBus); tone(190, t, 0.1, 'triangle', 0.12, synBus, 0.7); }
+      if (hot ? true : s % 2 === 1) noiseHit(t, 0.04, 8000, soft ? 0.04 : hot && s % 2 === 0 ? 0.05 : 0.07, synBus, 'highpass');
+      if (hot && bar === 3 && s >= 12) noiseHit(t, 0.08, 1700, 0.12 + (s - 12) * 0.04, synBus); // roulement avant la boucle
     }
     nextT += STEP; step++;
   }
 }
+
+// ---------- Musique en fichiers + enchaînements (menu en boucle, fondu au départ, morceau au hasard par course) ----------
+let fileCur = null, fading = false, where = null, lastRace = null, fadeTimer = 0;
+const FADE_OUT = 1.8;
+
+function fileVoice(id, loop) {
+  const m = MUSIC_FILES[id], el = new Audio();
+  el.src = m.file; el.loop = loop; el.preload = 'auto';
+  const src = ctx.createMediaElementSource(el), g = ctx.createGain();
+  g.gain.value = 0; src.connect(g).connect(musicBus);
+  return { id, el, src, g, vol: m.gain ?? 1 };
+}
+function killVoice(v) { try { v.el.pause(); v.src.disconnect(); v.el.removeAttribute('src'); v.el.load(); } catch { /* ignoré */ } }
+function playFile(id, loop, fadeIn, onFail) {
+  const v = fileVoice(id, loop); fileCur = v;
+  v.el.onerror = () => { if (fileCur === v) { fileCur = null; killVoice(v); onFail(); } };
+  v.el.play().then(() => { const t = ctx.currentTime; v.g.gain.setValueAtTime(0, t); v.g.gain.linearRampToValueAtTime(v.vol, t + fadeIn); })
+    .catch(() => { if (fileCur === v) { fileCur = null; killVoice(v); onFail(); } });
+}
+/** Coupe en fondu tout ce qui joue (fichier et synthé), puis appelle next. */
+function fadeAll(sec, next) {
+  clearTimeout(fadeTimer);
+  const t = ctx.currentTime;
+  if (fileCur) { const v = fileCur; fileCur = null; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + sec); setTimeout(() => killVoice(v), sec * 1000 + 150); }
+  if (seq) { synBus.gain.cancelScheduledValues(t); synBus.gain.setValueAtTime(synBus.gain.value, t); synBus.gain.linearRampToValueAtTime(0, t + sec); }
+  fading = true;
+  fadeTimer = setTimeout(() => { fading = false; stopMusic(); next(); }, sec * 1000 + 50);
+}
+function synthNow(name, level) { song = SONGS[name] || SONGS.nuit; pendingSong = null; STEP = 60 / song.bpm / 4; startMusic(level); }
+
+/** Musique des menus : en boucle, ne redémarre pas si elle joue déjà. */
+export function menuMusic() {
+  if (!ctx) return;
+  if (where === 'menu' && (fileCur || seq || fading)) { if (seq) intensity = 1; return; }
+  where = 'menu';
+  const go = () => { if (where !== 'menu') return; if (MENU_MUSIC && MUSIC_FILES[MENU_MUSIC]) playFile(MENU_MUSIC, true, 1.2, () => synthNow('menu', 1)); else synthNow('menu', 1); };
+  if (fileCur || seq) fadeAll(0.8, go); else { clearTimeout(fadeTimer); fading = false; go(); }
+}
+/** Départ d'une course : la musique du menu part en fondu, puis un morceau tiré au hasard démarre. */
+export function raceMusic(trackId, onlyIfIdle = false) {
+  if (!ctx) return;
+  if (onlyIfIdle && where === 'race') return;
+  where = 'race';
+  const pool = MAP_MUSIC[trackId]?.length ? MAP_MUSIC[trackId].map((id) => ({ id })) :
+    [...RACE_MUSIC.filter((id) => MUSIC_FILES[id]).map((id) => ({ id })), ...COMPOSED_RACE.map((s) => ({ syn: s }))];
+  const choices = pool.length > 1 ? pool.filter((p) => (p.id || p.syn) !== lastRace) : pool;
+  const pick = choices[Math.floor(Math.random() * choices.length)];
+  lastRace = pick.id || pick.syn;
+  const go = () => { if (where !== 'race') return; if (pick.id) playFile(pick.id, true, 0.4, () => synthNow('nuit', 2)); else synthNow(pick.syn, 2); };
+  if (fileCur || seq) fadeAll(FADE_OUT, go); else go();
+}
+/** Relance la musique si rien ne joue (premier clic : le navigateur n'autorise le son qu'après une action). */
+export function ensureMusic() { if (ctx && !fileCur && !seq && !fading) { if (where === 'race') synthNow(lastRace && SONGS[lastRace] ? lastRace : 'nuit', 2); else { where = null; menuMusic(); } } }
