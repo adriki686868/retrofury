@@ -27,24 +27,35 @@ export function village(ctx, z, o = {}) {
   const spots = [];
   for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 11 + row * 13, jitter: 4, r: 6 }).forEach((s) => spots.push(s));
   const rot = new Map(spots.map((s) => [s[0] + ',' + s[1], s[2]]));
-  const adapter = (geo, m, list, fn) => { const ims = instanced(ctx.root, geo, m, list.map((D) => [D.x, D.z, D]), (d, s, i, c) => fn(d, s[2], i, c)); ground(ims); return ims[0] || { userData: {} }; };
+  const adapter = (geo, m, list, fn) => { const ims = instanced(ctx.root, geo, m, list.map((D) => [D.x, D.z, D]), (d, s, i, c) => fn(d, s[2], i, c)); return ims[0] || { userData: {} }; };
   buildHouses(style, spots.map(([x, zz]) => [x, zz]), adapter, (x, zz) => rot.get(x + ',' + zz) ?? 0, ctx.rand);
 }
 
 /** Port : quai de pierre côté mer, barques colorées amarrées, bittes d'amarrage. o = { colors } */
-export function port(ctx, z, o = {}) {
-  const T = ctx.T, quai = [], boats = [], bitts = [];
-  for (const i of indicesIn(T, z.from, z.to, 3)) {
-    const sd = ctx.outward(i), [x, zz] = ctx.side(i, sd, T.limit + 6);
-    if (ctx.clear(x, zz, 3)) quai.push([x, zz, T.heading[i]]);
-    if (i % 9 === 0) { const [bx, bz] = ctx.side(i, sd, T.limit + 12 + ctx.rand() * 6); if (ctx.clear(bx, bz, 4)) boats.push([bx, bz, T.heading[i] + (ctx.rand() - 0.5) * 0.6, ctx.rand()]); }
-    if (i % 12 === 0) bitts.push(ctx.side(i, sd, T.limit + 8.5));
-  }
-  instanced(ctx.root, box(), L('quai', 0xb8ac98), quai, (d, [x, zz, h]) => { d.position.set(x, -0.6, zz); d.rotation.y = h; d.scale.set(7, 1.2, 6.4); });
+function ribbon(ctx, list, a, b, y, m) { // bande au sol le long de la route, côté sd, de lat a à b
+  const sp = [], si = []; let prev = false;
+  for (const [i, sd] of list) { if (i === null) { prev = false; continue; } const [ax, az] = ctx.side(i, sd, ctx.T.limit + a), [bx, bz] = ctx.side(i, sd, ctx.T.limit + b), k = sp.length / 3; sp.push(ax, y, az, bx, y, bz);
+    if (prev) si.push(k - 2, k - 1, k, k - 1, k + 1, k); prev = true; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); g.setIndex(si); g.computeVertexNormals();
+  const me = new THREE.Mesh(g, m); me.receiveShadow = true; ctx.root.add(me); return me; // pas « flat » : le relief déforme la bande comme le sol
+}
+export function port(ctx, z, o = {}) { // quai de pierre le long de la route + bassin du port avec barques (côté mer)
+  const T = ctx.T, list = [], boats = [], bitts = [], lamps = [];
+  clearCorridor(ctx.root, T, z.from, z.to, T.limit + 46, T.limit + 2);
+  let lastSd = null;
+  for (const i of indicesIn(T, z.from, z.to, 2)) { const sd = ctx.outward(i); if (lastSd !== null && sd !== lastSd) list.push([null]); list.push([i, sd]); lastSd = sd;
+    if (i % 10 === 0) { const [bx, bz] = ctx.side(i, sd, T.limit + 13 + ctx.rand() * 22); boats.push([bx, bz, T.heading[i] + (ctx.rand() - 0.5) * 0.8, ctx.rand()]); }
+    if (i % 8 === 0) bitts.push(ctx.side(i, sd, T.limit + 9.4));
+    if (i % 24 === 0) lamps.push(ctx.side(i, sd, T.limit + 4)); }
+  ribbon(ctx, list, 1.5, 10, 0.35, mat('quaiP', () => new THREE.MeshLambertMaterial({ color: 0xc8baa2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })));
+  ribbon(ctx, list, 9.8, 46, 0.08, mat('bassin', () => new THREE.MeshStandardMaterial({ color: 0x2f5fa0, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
   const COL = o.colors || [0x2f6fd6, 0xe8402a, 0xffd23f, 0x3ab86a, 0xf2eee6];
   const hull = new THREE.CapsuleGeometry(0.9, 3.6, 3, 8).rotateX(Math.PI / 2); hull.scale(1, 0.55, 1);
-  instanced(ctx.root, hull, L('coque', 0xffffff), boats, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.3, zz); d.rotation.set(0, h, (k - 0.5) * 0.1); c.setHex(COL[i % COL.length]); });
-  instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 0.7, 6).translate(0, 0.35, 0), L('bitte', 0x2a2a30), bitts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, hull, L('coque', 0xffffff), boats, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0.15, zz); d.rotation.set(0, h, (k - 0.5) * 0.1); d.scale.setScalar(1.3); c.setHex(COL[i % COL.length]); });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.06, 0.06, 4.5, 4).translate(0, 2.2, 0), L('mat', 0xf2eee6), boats.filter((_, i) => i % 2 === 0), (d, [x, zz]) => { d.position.set(x, 0.3, zz); }, { shadow: false });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 0.7, 6).translate(0, 0.7, 0), L('bitte', 0x2a2a30), bitts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.08, 0.14, 4, 6).translate(0, 2, 0), L('fonte', 0x2a2a30), lamps, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.BoxGeometry(0.5, 0.6, 0.5).translate(0, 4.2, 0), mat('lanterne', () => new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })), lamps, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false });
 }
 
 /** Terrasses de café : tables rondes, chaises, parasols, au bord de la route. o = { colors } */
@@ -61,15 +72,27 @@ export function terrasses(ctx, z, o = {}) {
 /** Cultures en rangs : tournesols, oliviers, orangers, blé, vignes (o.type). Parcelles des deux côtés. */
 export function rangees(ctx, z, o = {}) {
   const T = ctx.T, type = o.type || 'tournesol', pts = [];
-  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] } }[type];
+  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] }, lavande: { gap: 1.8, h: 0.9, c: [0x8a5cc8, 0x9a6ad6, 0x7c50b8] }, pommier: { gap: 5, h: 3, c: [0x4a8a3a, 0x56963e] } }[type];
   clearCorridor(ctx.root, T, z.from, z.to, T.limit + 70, T.limit + 6, (oo) => !/Cone|Circle|Dodeca/.test(oo.geometry.type));
+  if (type === 'lavande' || type === 'vigne') { // rangs continus parallèles à la route (vraie lavande de Provence / vignoble)
+    const segs = [], step = 2, len = step * T.ds + 0.4, nRow = ctx.dense ? 9 : 6, gap = type === 'lavande' ? 2.4 : 2.8;
+    for (const i of indicesIn(T, z.from, z.to, step)) for (const sd of [-1, 1]) for (let row = 0; row < nRow; row++) {
+      const [x, zz] = ctx.side(i, sd, T.limit + 7 + row * gap); if (ctx.clear(x, zz, 1.5)) segs.push([x, zz, T.heading[i], row]);
+    }
+    const geo = new THREE.CapsuleGeometry(0.55, 1, 2, 6).rotateX(Math.PI / 2).translate(0, 0.45, 0);
+    ground(instanced(ctx.root, geo, L('rang' + type, 0xffffff, { flatShading: true }), segs, (d, [x, zz, h, row], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(type === 'lavande' ? 1.1 : 0.8, type === 'lavande' ? 0.85 : 1.4, len / 2.1); c.setHex(P.c[row % P.c.length]); }, { cell: 300 }));
+    if (type === 'vigne') instanced(ctx.root, new THREE.CylinderGeometry(0.06, 0.06, 1.9, 4).translate(0, 0.95, 0), L('piquet', 0x6a5a4a), segs.filter((_, k) => k % 3 === 0), (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false, cell: 300 });
+    return;
+  }
   for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(P.gap * 2 / T.ds)))) for (const sd of [-1, 1]) for (let row = 0; row < (ctx.dense ? 8 : 4); row++) {
     const [x, zz] = ctx.side(i, sd, T.limit + 8 + row * P.gap * 2.2);
     if (ctx.clear(x, zz, 2)) pts.push([x, zz, ctx.rand()]);
   }
-  const geo = type === 'olivier' || type === 'oranger' ? new THREE.IcosahedronGeometry(1, 0).translate(0, 1.3, 0) : new THREE.CylinderGeometry(0.5, 0.35, 1, 5).translate(0, 0.5, 0);
-  ground(instanced(ctx.root, geo, L('culture' + type, 0xffffff, { flatShading: true }), pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.scale.set(P.gap * 0.45, P.h * (0.85 + k * 0.3), P.gap * 0.45); d.rotation.y = k * 6; c.setHex(P.c[i % P.c.length]); }, { cell: 300 }));
-  if (type === 'oranger') instanced(ctx.root, new THREE.SphereGeometry(0.18, 5, 4), L('orange', 0xff8c1a), pts.filter((_, i) => i % 2 === 0), (d, [x, zz, k]) => { d.position.set(x + (k - 0.5) * 1.6, 2.8 + k * 0.6, zz + (0.5 - k) * 1.2); }, { shadow: false, cell: 300 });
+  const tree = type === 'olivier' || type === 'oranger' || type === 'pommier', geo = tree ? new THREE.IcosahedronGeometry(1, 0).translate(0, 1.3, 0) : new THREE.CylinderGeometry(0.5, 0.35, 1, 5).translate(0, 0.5, 0);
+  if (tree) ground(instanced(ctx.root, new THREE.CylinderGeometry(0.12, 0.2, 1.6, 5).translate(0, 0.8, 0), L('troncV', 0x6a4a36), pts, (d, [x, zz, k]) => { d.position.set(x, 0, zz); d.scale.set(1, P.h / 3, 1); }, { shadow: false, cell: 300 }));
+  const crowns = instanced(ctx.root, geo, L('culture' + type, 0xffffff, { flatShading: true }), pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.scale.set(P.gap * 0.45, P.h * (0.85 + k * 0.3), P.gap * 0.45); d.rotation.y = k * 6; c.setHex(P.c[i % P.c.length]); }, { cell: 300 });
+  if (!tree) ground(crowns); else crowns.forEach((c) => { c.userData.nearOk = true; }); // arbres : pas des bâtiments
+  if (tree && type !== 'olivier') instanced(ctx.root, new THREE.SphereGeometry(0.18, 5, 4), L('fruit' + type, type === 'pommier' ? 0xd8302a : 0xff8c1a), pts.filter((_, i) => i % 2 === 0), (d, [x, zz, k]) => { d.position.set(x + (k - 0.5) * 1.6, 2.8 + k * 0.6, zz + (0.5 - k) * 1.2); }, { shadow: false, cell: 300 });
 }
 
 /** Grande roue (une par quartier, côté o.side ou extérieur). */

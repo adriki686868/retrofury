@@ -69,7 +69,7 @@ export function buildWorld(scene, T, quality) {
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
   import('./assets.js').then(async (A) => {
-    await A.upgradeProps(root);
+    await Promise.race([A.upgradeProps(root), new Promise((r) => setTimeout(r, 8000))]); // un modèle qui ne charge pas ne doit pas bloquer les monuments
     const singles = []; root.traverse((o) => { if (o.userData.single) singles.push(o); });
     for (const o of singles) { const y = o.position.y; o.position.y = y + H.at(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
     // Habillage de circuit : gradins au départ, piles de pneus à l'extérieur des virages serrés, panneaux le long des lignes droites

@@ -38,7 +38,7 @@ export function checkDecor(root, T, heightAt = () => 0, { margin = 0.4, keepOut 
     if (o.material?.transparent && o.material.depthWrite === false && o.geometry.type === 'PlaneGeometry') return; // particules (pluie, feuilles)
     const c = o.material?.color ? '#' + o.material.color.getHexString() : '';
     const name = (o.userData.decor ? 'décor ' : o.userData.propChunk ? 'modèle ' + (o.userData.propUrl || '').split('/').pop() + ' ' : '') + o.geometry.type + ' ' + c + ' (' + o.geometry.attributes.position.count + ' sommets)';
-    if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); w.multiplyMatrices(o.matrixWorld, m); test(w, o.geometry, name, o.userData.propChunk || o.userData.ground, o.userData.nearOk || /arbre|palm|tree|cocot|banan|bush|rock|roch/i.test(o.userData.propUrl || '')); } }
+    if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); w.multiplyMatrices(o.matrixWorld, m); test(w, o.geometry, name, o.userData.propChunk || o.userData.ground, o.userData.nearOk || /arbre|palm|tree|cocot|banan|bush|rock|roch|sapin|chene|hetre|bouleau|cypres|pin|euca|saguaro|josue|baobab|olivier/i.test(o.userData.propUrl || '')); } }
     else if (o.isMesh && o.geometry.attributes.position.count < 20000) test(o.matrixWorld, o.geometry, name, o.userData.ground, o.userData.nearOk);
   });
   return [...groups.values()].sort((a, b) => b.n - a.n);
