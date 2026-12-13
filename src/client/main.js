@@ -233,6 +233,7 @@ function setupRace() {
 
 function setState(s) {
   state = s;
+  document.body.classList.toggle('racing', s === 'race' || s === 'paused');
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
   for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
@@ -247,7 +248,7 @@ function setState(s) {
   if (s === 'menu') renderAcct();
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
-  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); }
+  if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); globeSel = Math.max(0, REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked').indexOf(cur)); }
   if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
   if (s === 'lobby') showLobbyStep();
@@ -325,6 +326,7 @@ function openLevel(a) {
 }
 function startMode(a) {
   if (a === 'race' || a === 'tt' || a === 'elim' || a === 'fracas') { pendingMode = a; champ = null; setState('selTrack'); }
+  if (a === 'fullscreen') { toggleFullscreen(); return; }
   if (a === 'tour') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); }
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'endur') { tourEv = null; champ = null; setState('endLen'); }
@@ -1232,6 +1234,7 @@ function menuPad(dt) {
   if (isCapturing()) return;
   const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
+  if (m.select) toggleFullscreen(); // bouton Select / View / Share
   if (!panel) return;
   // Nouveau panneau avec une manette branchée : focus direct sur le premier bouton
   if (panel !== lastPadPanel) {
@@ -1251,13 +1254,34 @@ function menuPad(dt) {
   if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down || m.left || m.right) nextResPage(); return; }
   // Globe du Tour du monde : stick (gauche ou droit) pour tourner, croix pour ouvrir le pays au centre
   if (panel.id === 'tour' && globe && !tourCountry && !(onlineGlobe && !isHost())) {
-    const gx = m.sx || m.rx, gy = m.sy || m.ry;
-    if (gx || gy) globe.drag(-gx * 900 * dt, -gy * 600 * dt);
-    if (m.left || m.right) { const list = REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked'); if (list.length) { globeSel = (globeSel + (m.right ? 1 : -1) + list.length) % list.length; globe.focus(list[globeSel].country, false); } }
+    // Stick droit : rotation libre. Stick gauche / croix : saut au pays le plus proche dans la direction poussée.
+    if (m.rx || m.ry) globe.drag(-m.rx * 900 * dt, -m.ry * 600 * dt);
+    const list = REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked');
+    const mag = Math.hypot(m.sx || 0, m.sy || 0);
+    let dir = null; // m.up/down/left/right se déclenchent (avec répétition) au stick gauche comme à la croix
+    if (m.left || m.right || m.up || m.down) dir = mag > 0.3 ? [m.sx / mag, m.sy / mag] : m.left ? [-1, 0] : m.right ? [1, 0] : m.up ? [0, -1] : [0, 1];
+    if (dir && list.length) {
+      globeSel = Math.min(globeSel, list.length - 1);
+      const W = innerWidth, H = innerHeight, o = globe.screenOf(list[globeSel].country, W, H);
+      let best = -1, bs = Infinity;
+      for (const vis of [true, false]) { // d'abord les pays visibles ; la face cachée seulement s'il n'y a rien devant
+        list.forEach((r, i) => {
+          if (i === globeSel) return;
+          const p = globe.screenOf(r.country, W, H);
+          if (p.visible !== vis) return;
+          const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy) || 1, cos = (dx * dir[0] + dy * dir[1]) / d;
+          if (cos < 0.35) return; // hors du cône de ±70°
+          const sc = d * (2.2 - cos * 1.2);
+          if (sc < bs) { bs = sc; best = i; }
+        });
+        if (best >= 0) break;
+      }
+      if (best >= 0) { globeSel = best; globe.focus(list[best].country, false); }
+    }
+    document.querySelectorAll('#tourLabels .clabel').forEach((b) => b.classList.toggle('padSel', !!list[globeSel] && b.dataset.c === list[globeSel].country));
     if (m.ok) {
       const open = REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked');
-      const c = globe.pick(0, 0.05), hit = c && open.find((r) => r.country === c);
-      const code = hit ? c : (open[globeSel] || REGIONS[0]).country;
+      const code = (open[globeSel] || REGIONS[0]).country;
       if (regionOf(code)) { openCountry(code); setTimeout(() => { const bs = [...$('tourPop').querySelectorAll('button')]; padFocus(bs.find((b) => !b.disabled) || bs[0]); }, 80); }
       return;
     }
@@ -1295,6 +1319,12 @@ function menuPad(dt) {
   }
 }
 let globeSel = 0, lastPadPanel = null;
+function toggleFullscreen() {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const e = d.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e)?.catch?.(() => {}); }
+}
+addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && state !== 'race') toggleFullscreen(); });
 
 // Pas réseau : prédiction de ma voiture, réconciliation, interpolation des autres
 function onlineStep(inp) {

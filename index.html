@@ -130,6 +130,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .arow .ic{font-size:22px;width:28px;text-align:center}.arow .tx{flex:1}.arow .tx small{display:block;opacity:.7}
 .arow .rw{font-size:13px;text-align:right;color:#ffd27a;white-space:nowrap}.arow.done{opacity:.6}
 .arow .pg{height:5px;border-radius:3px;background:#ffffff22;margin-top:5px;overflow:hidden}.arow .pg i{display:block;height:100%;background:#3ddc84}
+#fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
+#fsBtn:hover,#fsBtn:focus{opacity:1}
+body.racing #fsBtn{display:none}
 #frBtn{position:fixed;top:18px;right:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #frOn{opacity:.75;font-size:13px;margin-left:6px}
 #frBadge{display:none;margin-left:8px;background:#ff3b5c;color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
@@ -151,6 +154,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tourHead{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.tourHead h2{margin:0;font-size:34px;text-shadow:0 4px 20px rgba(0,0,0,.5)}.tourHead .sub{margin:4px 0 0;color:#ffd27a}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
+.clabel.padSel{outline:3px solid #ff4fb8;outline-offset:2px;transform:translate(-50%,-100%) scale(1.12);z-index:2}
 .clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:auto;margin:0;padding:6px 12px;font-size:14px;white-space:nowrap;border-radius:20px;background:rgba(42,20,51,.82);color:#fff3e0;border:2px solid #ff7a45;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .2s}
 .clabel small{display:inline;font-size:11px;opacity:.85;color:#ffd27a}#tourLabels .clabel{padding:3px 9px;min-height:0;line-height:1.2;font-size:12px}#tourLabels .clabel.mini{padding:2px 5px;font-size:10px}#tourLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}.clabel.locked{border-color:#6b5a7a;opacity:.75}.clabel.done{border-color:#ffd23f}.clabel.current{border-color:#ff5a3c;animation:pulse 1.4s ease-in-out infinite}.clabel.away{opacity:0;pointer-events:none}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,90,60,.35)}}
@@ -313,6 +317,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <button id="backFab" aria-label="Retour">◀ Retour</button>
 <div class="acctBar" id="acct"></div>
 <div class="prof" id="prof"></div>
+<button id="fsBtn" data-act="fullscreen" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
