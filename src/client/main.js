@@ -1434,7 +1434,7 @@ function frame() {
   else {
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
-    else if (post) post.render(scene, camera);
+    else if ((cullProps(camera), post)) post.render(scene, camera);
     else renderer.render(scene, camera);
     drawVeils();
     if (stillOn && ++stillN === 3) {
@@ -1626,6 +1626,14 @@ function resetCar(c) {
 }
 
 const TAIL = new THREE.Color(0xff2a2a).multiplyScalar(0.55), tailLights = [];
+// Décors répétés (blocs de ~120 m) : au-delà de 720 m ils ne font que quelques pixels dans la brume, on ne les dessine pas.
+let propChunks = [], propChunksRoot = null, propChunksT = 0;
+function cullProps(cam) {
+  const root = world?.root; if (!root) return;
+  const now = performance.now(); if (root !== propChunksRoot || now - propChunksT > 1500) { propChunksRoot = root; propChunksT = now; propChunks = []; root.traverse((o) => { if (o.userData.propChunk) propChunks.push(o); }); }
+  const cp = cam.position;
+  for (const o of propChunks) { const sp = o.boundingSphere; if (!sp) continue; const d = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius; o.visible = d < 720; }
+}
 function renderRace(dt) {
   const alpha = acc / DT;
   // feux arrière des voitures : traînées rouges sur la route mouillée
