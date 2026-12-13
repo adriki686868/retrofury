@@ -137,7 +137,10 @@ export function stepCar(c, inp, T, dt = DT) {
   // drift avec stick neutre (arrière qui décroche à peine) = presque rien ; vraie glisse = jauge qui monte.
   const slipAng = Math.abs(Math.atan2(vl, Math.max(vf, 0.1)));
   const slideK = Math.max(0, Math.min(1, (slipAng - 0.14) / 0.35));
-  if (vf > 12 && !c.offroad && slideK > 0) c.boost = Math.min(1, c.boost + k.driftCharge * 1.2 * slideK * dt);
+  // Glace / neige : la voiture glisse toute seule ; seul un vrai drift (touche) recharge, et bien moins vite
+  // (sinon la jauge se remplissait en continu et le boost devenait gratuit — retour d'Adrien 13/12).
+  const surfK = c.ice ? (a > 0.3 ? 0.22 : 0) : c.snow ? (a > 0.3 ? 0.4 : 0) : 1;
+  if (vf > 12 && !c.offroad && slideK > 0 && surfK > 0) c.boost = Math.min(1, c.boost + k.driftCharge * 1.2 * slideK * surfK * dt);
 
   // Moteur / freins
   if (inp.throttle > 0 && vf >= -0.5) {

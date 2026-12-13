@@ -69,10 +69,12 @@ export function unlockHint(kind, id) {
   return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
 }
 
+// Crédits gagnés en course divisés par ~3 (Adrien, 13/12 : « on gagne beaucoup trop de crédits »).
+export const CREDIT_RATE = 0.3;
 // Gains de fin de course pour une voiture. entry : { place, total, finished, out, best, fastest, driftTime, laps }
 export function raceRewards(mode, e) {
   const lines = [];
-  const add = (label, xp, cr) => { if (xp || cr) lines.push({ label, xp: Math.round(xp), cr: Math.round(cr) }); };
+  const add = (label, xp, cr) => { if (xp || cr) lines.push({ label, xp: Math.round(xp), cr: Math.round(cr * CREDIT_RATE) }); };
   const n = Math.max(2, e.total);
   const rank = (n - e.place) / (n - 1); // 1 pour le premier, 0 pour le dernier
   if (mode === 'elim') {
@@ -90,8 +92,8 @@ export function raceRewards(mode, e) {
 
 // Gains d'un tour en contre-la-montre (donnés à chaque tour terminé).
 export function lapRewards(isPersonalBest) {
-  const lines = [{ label: 'Tour bouclé', xp: 30, cr: 20 }];
-  if (isPersonalBest) lines.push({ label: 'Record personnel', xp: 80, cr: 60 });
+  const lines = [{ label: 'Tour bouclé', xp: 30, cr: Math.round(20 * CREDIT_RATE) }];
+  if (isPersonalBest) lines.push({ label: 'Record personnel', xp: 80, cr: Math.round(60 * CREDIT_RATE) });
   return { lines, xp: lines.reduce((s, l) => s + l.xp, 0), cr: lines.reduce((s, l) => s + l.cr, 0) };
 }
 
@@ -106,7 +108,7 @@ export function rewardsForRace(R) {
       place: c.place, total, finished: c.finished && !c.out, out: c.out, fastest: c.id === fastId,
       driftTime: c.driftTime || 0, laps: R.mode === 'elim' ? total - 1 : R.laps,
     });
-    if (c.takedowns) { const g0 = out[c.id]; g0.lines.push({ label: `Takedowns : ${c.takedowns}`, xp: 40 * c.takedowns, cr: 30 * c.takedowns }); g0.xp += 40 * c.takedowns; g0.cr += 30 * c.takedowns; }
+    if (c.takedowns) { const g0 = out[c.id]; g0.lines.push({ label: `Takedowns : ${c.takedowns}`, xp: 40 * c.takedowns, cr: Math.round(30 * CREDIT_RATE) * c.takedowns }); g0.xp += 40 * c.takedowns; g0.cr += Math.round(30 * CREDIT_RATE) * c.takedowns; }
     // Niveau des IA : gains multipliés (moins en Débutant, plus en Expert et All Star)
     const lv = R.aiLevel, g = out[c.id];
     if (lv && lv.reward !== 1 && total > 1) {

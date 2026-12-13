@@ -154,6 +154,21 @@ body.racing #fsBtn{display:none}
 .tourHead{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.tourHead h2{margin:0;font-size:34px;text-shadow:0 4px 20px rgba(0,0,0,.5)}.tourHead .sub{margin:4px 0 0;color:#ffd27a}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
+body.local .hud{display:none}body.local #banner{display:block}
+#locHud{display:none;position:fixed;inset:0;pointer-events:none;z-index:5}body.local #locHud{display:block}
+#locHud .lh{position:absolute;padding:6px 12px;border-radius:12px;background:rgba(20,12,36,.72);font-weight:700;font-size:17px;display:flex;gap:10px;align-items:baseline}
+#locHud .lh span{color:#ffd23f}#locHud .lh b{color:#ff4fb8}
+#locHud .n2.q0{left:12px;top:12px}#locHud .n2.q1{left:12px;top:calc(50% + 12px)}
+#locHud .n4.q0{left:12px;top:12px}#locHud .n4.q1{left:calc(50% + 12px);top:12px}#locHud .n4.q2{left:12px;top:calc(50% + 12px)}#locHud .n4.q3{left:calc(50% + 12px);top:calc(50% + 12px)}
+body.local #game{background:#000}
+#raceInfo{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;display:none;text-shadow:0 3px 0 rgba(42,20,51,.6),0 0 24px rgba(42,20,51,.5);transition:top .6s ease,transform .6s ease}
+body.racing #raceInfo.show{display:block}
+#raceInfo b{display:block;font-size:min(9vh,72px);color:#ffd23f;animation:riIn .5s ease both}
+#raceInfo span{display:block;font-size:min(6vh,46px);color:#fff;animation:riIn .5s ease .9s both}
+#raceInfo.top{top:12px;transform:translate(-50%,0)}#raceInfo.top b{font-size:15px;animation:none}#raceInfo.top span{font-size:13px;animation:none;opacity:.85}
+@keyframes riIn{from{opacity:0;transform:translateY(20px) scale(.9)}to{opacity:1;transform:none}}
+body.minimal .hud,body.minimal #raceInfo,body.minimal #locHud,body.minimal #placeBanner,body.minimal #fps{display:none!important}
+body.local #raceInfo.top{top:calc(50% - 22px)}
 .sTag{color:#ff4fb8;font-weight:900;margin-left:1px;text-shadow:0 0 8px rgba(255,79,184,.6)}
 .clabel.padSel{outline:3px solid #ff4fb8;outline-offset:2px;transform:translate(-50%,-100%) scale(1.12);z-index:2}
 .clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:auto;margin:0;padding:6px 12px;font-size:14px;white-space:nowrap;border-radius:20px;background:rgba(42,20,51,.82);color:#fff3e0;border:2px solid #ff7a45;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .2s}
@@ -310,6 +325,7 @@ body.racing #fsBtn{display:none}
 </div>
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
 <div id="banner" class="num"></div>
+<div id="raceInfo"></div>
 <div id="toast" class="hud num"></div>
 <div id="placeBanner"></div>
 <div id="spec" class="hud"></div>
@@ -417,10 +433,23 @@ body.racing #fsBtn{display:none}
 <div class="panel" id="play"><div class="card">
   <h2>Jouer</h2>
   <div class="btns">
-    <button class="primary" data-act="offline">Hors ligne<small>Tour du monde, championnat, course, élimination, contre-la-montre</small></button>
-    <button data-act="mp">En ligne<small>Salon privé avec tes potes, jusqu’à 10</small></button>
+    <button class="primary" data-act="mp">En ligne<small>Rejoindre un salon avec tes potes, jusqu’à 10</small></button>
+    <button data-act="offline">Hors ligne<small>Tour du monde, championnat, course, élimination, contre-la-montre</small></button>
+    <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4, manettes et clavier-souris</small></button>
+    <button data-act="quickRoom">Créer un salon<small>Tu es l’hôte, envoie le code à tes potes</small></button>
   </div>
   <button class="backBtn" data-act="toMenu">Retour</button>
+</div></div>
+
+<div class="panel" id="local"><div class="card">
+  <h2>Partie locale</h2>
+  <div class="tabs" id="locN"><button data-act="locN" data-n="2">2 joueurs</button><button data-act="locN" data-n="4">4 joueurs</button></div>
+  <div id="locSlots"></div>
+  <div class="row"><label for="locTrack">Circuit</label><select id="locTrack"></select></div>
+  <div class="row"><label for="locAI">Adversaires IA</label><select id="locAI"><option value="0">Aucun</option><option value="4">4</option><option value="8">8</option></select></div>
+  <p class="sub" id="locMsg"></p>
+  <div class="btns"><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
+  <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
 
 <div class="panel" id="offline"><div class="card">

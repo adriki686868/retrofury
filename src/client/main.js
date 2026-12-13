@@ -17,6 +17,7 @@ import { createCarModel, animateCar } from './carModel.js';
 import { createSkids, createSmoke } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
+import { readInputDev, listPads, devPressed, endDevFrame } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
@@ -172,20 +173,23 @@ let wasLookBack = false;
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
+let introT = 0; // présentation du mode et du circuit avant le compte à rebours (hors ligne)
+let local = null, localInps = [], localCams = []; // partie locale en écran scindé : { n, devs, ids }
 
 // opts (Tour du monde / championnat) : track, laps, ai (niveau des IA), cars (nombre de voitures en élimination)
 let lastOpts = {};
 function startRace(m, opts = {}) {
-  mode = m; lastOpts = opts;
+  mode = m; lastOpts = opts; local = opts.local || null;
   loadTrack(opts.track || settings.track);
   ghostBest = loadJSON(ghostKey(), null);
-  const player = { id: 'p1', name: 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint, customOf(prof.profile, settings.car))), ai: false };
+  const player = { id: 'p1', name: local ? 'Joueur 1' : 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint, customOf(prof.profile, settings.car))), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
-    const nAI = opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
+    const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
     AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.006 }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
+  if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
   R = createRace(track, m, entrants);
   if (opts.laps && m !== 'elim') R.laps = opts.laps;
   if (m === 'tt') R.laps = opts.laps || TT_LAPS;
@@ -226,6 +230,7 @@ function setupRace() {
     ['b', 's', 'g'].forEach((c, k) => { document.querySelector(`#ttRef .mk.${c}`).style.left = (ttBar(ttT[k]) * 100).toFixed(1) + '%'; });
   }
   $('delta').textContent = '';
+  showRaceInfo();
   setState('race');
   audio.setMusicIntensity(2);
   // Compile tous les shaders avant le départ : évite les à-coups quand une voiture ou un décor apparaît
@@ -236,11 +241,13 @@ function setupRace() {
 function setState(s) {
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
+  document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
+  for (const id of ['local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
+  if (s === 'local') { $('local').classList.add('show'); renderLocal(); }
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
@@ -407,6 +414,10 @@ document.addEventListener('click', (e) => {
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
   if (a === 'toPlay') setState('play');
+  if (a === 'local') setState('local');
+  if (a === 'locN') { localSetup.n = +b.dataset.n; renderLocal(); }
+  if (a === 'locGo') startLocal();
+  if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
   if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
   if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
@@ -798,10 +809,11 @@ function renderCtrl() {
   const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
   const rows = [
     ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (rempli en driftant et par les cristaux)', 'boost'],
-    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Fantôme (contre-la-montre)', 'ghost'], ['Pause', 'pause'],
+    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Fantôme (contre-la-montre)', 'ghost'], ['Mode minimaliste (aucune info à l’écran)', 'hud'], ['Pause', 'pause'],
   ].map(([label, a]) => [label, both(B.kb[a], keyName), both(B.pad[a], padName)]);
   rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);
   rows.push(['Menus', 'Souris', 'Croix/stick, A valider, B retour']);
+  rows.push(['Plein écran (hors course)', 'F', 'Select']);
   const html = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + rows.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
   $('ctrlPause').innerHTML = html;
 }
@@ -1077,6 +1089,7 @@ function fpsMeter(dt) {
 function simulate(inp) {
   for (const c of R.cars) prev.set(c.id, [c.x, c.z, c.h]);
   soloInputs.set('p1', inp);
+  if (local) for (let i = 1; i < local.ids.length; i++) soloInputs.set(local.ids[i], localInps[i] || emptyInput());
   stepRace(R, soloInputs);
   me.braking = inp.brake > 0;
   // Fantôme : enregistrement à 20 Hz du tour en cours
@@ -1128,7 +1141,7 @@ function handleEvent(ev) {
   }
   if (ev.type === 'finish' && mode !== 'tt') showPlace(me.place, R.cars.length);
   if (ev.type === 'finish' && mode === 'tt') showBanner('Terminé', '#ffd23f');
-  if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online') finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
+  if (ev.type === 'finish') { audio.sfx('finish'); if (mode !== 'online' && !local) finishShownAt = R.t; else { me.finishTime = ev.time; toast('Arrivée !'); } }
 }
 
 function frame() {
@@ -1148,11 +1161,17 @@ function frame() {
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
     if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 3; saveSettings(); }
+    if (consumePress('hud')) { document.body.classList.toggle('minimal'); toast(document.body.classList.contains('minimal') ? 'Mode minimaliste' : 'Interface affichée'); }
     if (consumePress('ghost')) { settings.ghost = settings.ghost === false; saveSettings(); toast(settings.ghost ? 'Fantôme affiché' : 'Fantôme masqué'); }
     if (state !== 'paused' || mode === 'online') {
-      const inp = state === 'paused' || spectating ? emptyInput() : readInput(settings.autoDrift);
+      const inp = state === 'paused' || spectating ? emptyInput() : local ? readInputDev(local.devs[0], settings.autoDrift) : readInput(settings.autoDrift);
+      if (local) {
+        localInps = local.devs.map((d) => (state === 'paused' ? emptyInput() : readInputDev(d, settings.autoDrift)));
+        local.ids.forEach((id, i) => { const c = R.cars.find((x) => x.id === id); if (c && i > 0 && R.t > 0 && devPressed(local.devs[i], 'reset')) resetCar(c); });
+        if (!finishShownAt && local.ids.every((id) => { const c = R.cars.find((x) => x.id === id); return !c || c.finished || c.out; })) finishShownAt = R.t;
+      }
       if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
-      acc += dt;
+      if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) $('raceInfo').classList.add('top'); } else acc += dt;
       if (mode === 'online') onlineStep(inp);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
       if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.25 + me.hit; }
@@ -1195,8 +1214,10 @@ function frame() {
   if (state === 'results') drawMiniCar(dt);
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
+  else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
   else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);
+  endDevFrame();
   autoQuality(dt);
   fpsMeter(dt);
 }
@@ -1382,12 +1403,15 @@ function renderRace(dt) {
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     animateCar(md, c, vf, dt, time);
     // Traces et fumée quand ça glisse
-    const sliding = (c.slip > 4.5 || (c.braking && vf > 20)) && !c.offroad;
+    // Glace / neige : la voiture glisse en permanence ; sans ce filtre, la fumée de pneus formait un brouillard
+    // devant la caméra (vidéo d'Adrien 13/12). Là-bas : seulement en vrai drift, peu de fumée, petite.
+    const lowGrip = c.ice || c.snow;
+    const sliding = (lowGrip ? c.driftAmt > 0.3 && c.slip > 7 : c.slip > 4.5 || (c.braking && vf > 20)) && !c.offroad;
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     for (const s of [-1, 1]) {
       const wx = c.x - fx * 1.38 + fz * -0.86 * s, wz = c.z - fz * 1.38 - fx * -0.86 * s;
       skids.add(c.id + s, wx, wz, fx, fz, sliding);
-      if ((sliding || (c.offroad && vf > 12)) && Math.random() < (c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, c.offroad ? 1.6 : 2.2);
+      if ((sliding || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2);
     }
   });
   if (R.traffic) renderFracas(dt);
@@ -1452,7 +1476,7 @@ function renderRace(dt) {
 
   // HUD
   const count = Math.ceil(-R.t);
-  const banner = R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
+  const banner = introT > 0 ? '' : R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
   if (banner !== lastBanner) {
     if (banner && banner !== 'GO !') audio.sfx('count');
     $('banner').textContent = banner; $('banner').classList.toggle('show', !!banner); lastBanner = banner;
@@ -1970,3 +1994,90 @@ setTimeout(async () => {
   const upload = (root) => root.traverse((m) => { if (!m.isMesh) return; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) { const t = m.material?.[k]; if (t && !t.userData.up) { t.userData.up = 1; idle(() => renderer.initTexture(t)); } } });
   for (const spec of [...Object.values(Mo.CAR_MODELS), ...Object.values(Mo.RIMS)]) if (spec.url) A.loadGLB(spec.url).then(upload).catch(() => {});
 }, 300);
+
+// ---------- Partie locale : 2 ou 4 joueurs en écran scindé (manettes, clavier + souris) ----------
+const LOCAL_COLORS = [null, 0x3a86ff, 0x2ec4b6, 0xffc93c];
+let localSetup = { n: 2, cars: [settings.car, 'tempete', 'lynx', 'solstice'], track: null, ai: 0 };
+function localDevs(n) { const pads = listPads(); return (pads.length >= n ? pads : ['kb', ...pads]).slice(0, n); }
+const devLabel = (d) => (d === 'kb' ? 'Clavier et souris' : 'Manette ' + (d + 1));
+function renderLocal() {
+  const L = localSetup, devs = localDevs(L.n), cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
+  const tracks = tracksFor('race').filter((id) => prof.unlocked('track', id));
+  if (!tracks.includes(L.track)) L.track = tracks.includes(settings.track) ? settings.track : tracks[0];
+  for (const b of document.querySelectorAll('#locN button')) b.classList.toggle('on', +b.dataset.n === L.n);
+  $('locSlots').innerHTML = Array.from({ length: L.n }, (_, i) => {
+    if (!cars.includes(L.cars[i])) L.cars[i] = cars[i % cars.length];
+    return `<div class="row"><label>Joueur ${i + 1} · <b class="${devs[i] == null ? 'lk' : ''}">${devs[i] == null ? 'branche une manette' : devLabel(devs[i])}</b></label><select data-loc="${i}">${cars.map((c) => `<option value="${c}"${c === L.cars[i] ? ' selected' : ''}>${CARS[c].name}${CARS[c].sVer ? ' S' : ''}</option>`).join('')}</select></div>`;
+  }).join('');
+  $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
+  $('locAI').value = String(L.ai);
+  const missing = L.n - devs.length;
+  $('locMsg').textContent = missing > 0 ? `Il manque ${missing} manette${missing > 1 ? 's' : ''} : branche-la et appuie sur un bouton.` : 'Clic gauche = accélérer, clic droit = freiner pour le joueur au clavier.';
+  $('locGo').disabled = missing > 0;
+}
+addEventListener('gamepadconnected', () => { if (state === 'local') renderLocal(); });
+addEventListener('gamepaddisconnected', () => { if (state === 'local') renderLocal(); });
+addEventListener('contextmenu', (e) => { if (local && state === 'race') e.preventDefault(); });
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset?.loc != null) localSetup.cars[+t.dataset.loc] = t.value;
+  else if (t.id === 'locTrack') localSetup.track = t.value;
+  else if (t.id === 'locAI') localSetup.ai = +t.value;
+});
+function startLocal() {
+  const L = localSetup, devs = localDevs(L.n);
+  if (devs.length < L.n) return;
+  settings.car = L.cars[0]; saveSettings();
+  localCams = Array.from({ length: L.n }, () => ({ cam: new THREE.PerspectiveCamera(62, 1, 0.5, 4000), yaw: null }));
+  champ = null; tourEv = null;
+  startRace('race', { track: L.track, local: { n: L.n, devs, cars: L.cars.slice(0, L.n), ai: L.ai } });
+}
+function localHud() {
+  let el = $('locHud');
+  if (!el) { el = document.createElement('div'); el.id = 'locHud'; document.body.appendChild(el); }
+  const n = local.n, html = local.ids.map((id, i) => {
+    const c = R.cars.find((x) => x.id === id); if (!c) return '';
+    const kmh = Math.round(engineInfo(c).speed * 3.6);
+    const st = c.finished ? `Arrivé · ${ord(c.place)}` : c.out ? 'Éliminé' : `${ord(c.place)} / ${R.cars.length} · Tour ${Math.min(Math.max(c.lap, 1), R.laps)}/${R.laps}`;
+    return `<div class="lh n${n} q${i}"><b>J${i + 1}</b> ${st}<span>${kmh} km/h</span></div>`;
+  }).join('');
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+function renderSplit(dt) {
+  const size = renderer.getSize(new THREE.Vector2()), W = size.x, H = size.y, n = local.n;
+  const rects = n === 2 ? [[0, H / 2, W, H / 2], [0, 0, W, H / 2]] : [[0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2], [0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2]];
+  renderer.setScissorTest(true);
+  local.ids.forEach((id, i) => {
+    const ci = R.cars.findIndex((x) => x.id === id), c = R.cars[ci], md = models[ci], L = localCams[i];
+    if (!c || !md || !L) return;
+    const pos = md.root.position, h = md.root.rotation.y;
+    if (L.yaw == null) L.yaw = h;
+    let d = h - L.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); L.yaw += d * Math.min(1, dt * 6);
+    const sp = Math.min(1, engineInfo(c).speed / c.cfg.maxSpeed), back = 8.6 + sp * 1.4, fx = Math.sin(L.yaw), fz = Math.cos(L.yaw);
+    const cx = pos.x - fx * back, cz = pos.z - fz * back;
+    L.cam.position.lerp(tmpV.set(cx, Math.max(pos.y + 3.4, hAt(cx, cz) + 1.6), cz), Math.min(1, dt * 12));
+    L.cam.lookAt(pos.x + fx * 5, pos.y + 1.3, pos.z + fz * 5);
+    const [x, y, w, hh] = rects[i];
+    L.cam.aspect = w / hh; L.cam.fov = 60 + sp * 12; L.cam.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, hh); renderer.setScissor(x, y, w, hh);
+    const tagWas = md.tag ? md.tag.visible : false; if (md.tag) md.tag.visible = false; // pas son propre pseudo dans sa vue
+    renderer.render(scene, L.cam);
+    if (md.tag) md.tag.visible = tagWas;
+  });
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+  localHud();
+}
+
+// Présentation au départ : le mode puis le circuit au centre, puis en petit en haut au milieu pendant la course
+function raceModeLabel() {
+  if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); return `Tour du monde · ${r ? r.countryName : ''} · ${MODE_NAMES[tourEv.mode] || ''}`; }
+  if (champ) return `${champ.endur ? 'Endurance' : 'Championnat'} · course ${champ.idx + 1} / ${champ.tracks.length}`;
+  if (local) return `Partie locale · ${local.n} joueurs`;
+  return { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas', endur: 'Endurance', champ: 'Championnat' }[mode] || 'Course';
+}
+function showRaceInfo() {
+  const el = $('raceInfo');
+  el.innerHTML = `<b>${raceModeLabel()}</b><span>${track.def.name}</span>`;
+  el.classList.remove('top', 'show'); void el.offsetWidth; el.classList.add('show');
+  if (mode === 'online') { introT = 0; el.classList.add('top'); } else introT = 2.6;
+}

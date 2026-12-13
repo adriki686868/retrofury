@@ -5,11 +5,11 @@ import { settings, saveSettings } from './settings.js';
 
 export const ACTIONS = [
   ['up', 'Accélérer'], ['down', 'Freiner, marche arrière'], ['left', 'Tourner à gauche'], ['right', 'Tourner à droite'],
-  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['ghost', 'Afficher / masquer le fantôme'], ['pause', 'Pause'],
+  ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Changer de caméra'], ['look', 'Rétroviseur (regarder derrière)'], ['reset', 'Se replacer sur la piste'], ['ghost', 'Afficher / masquer le fantôme'], ['hud', 'Mode minimaliste (masquer toute l’interface)'], ['pause', 'Pause'],
 ];
 export const DEFAULT_BINDINGS = {
-  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], ghost: ['g', null], pause: ['Escape', 'p'] },
-  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], ghost: [12, null], pause: [9, null] },
+  kb: { up: ['z', 'ArrowUp'], down: ['s', 'ArrowDown'], left: ['q', 'ArrowLeft'], right: ['d', 'ArrowRight'], drift: [' ', null], boost: ['Shift', 'e'], camera: ['c', null], look: ['x', null], reset: ['r', null], ghost: ['g', null], hud: ['h', null], pause: ['Escape', 'p'] },
+  pad: { up: [7, null], down: [6, null], left: [14, null], right: [15, null], drift: [0, 5], boost: [2, 1], camera: [3, null], look: [4, 11], reset: [8, null], ghost: [12, null], hud: [13, null], pause: [9, null] },
 };
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'];
 const KEY_NAMES = { ' ': 'Espace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Shift: 'Maj', Escape: 'Échap', Control: 'Ctrl', Enter: 'Entrée', Tab: 'Tab', Backspace: 'Retour' };
@@ -161,3 +161,48 @@ export function readMenuPad(dt) {
   menuPrev = cur;
   return out;
 }
+
+// ---------- Partie locale (écran scindé) : une entrée par appareil ----------
+// dev = 'kb' (clavier + souris : clic gauche = gaz, clic droit = frein) ou l'index d'une manette.
+const mouse = { l: false, r: false };
+addEventListener('mousedown', (e) => { if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; });
+addEventListener('mouseup', (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
+addEventListener('blur', () => { mouse.l = mouse.r = false; });
+export const listPads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected).map((p) => p.index);
+const prevByPad = new Map();
+export function readInputDev(dev, autoDrift) {
+  const inp = emptyInput();
+  if (capture) return inp;
+  const sens = settings.steerSens ?? 1, dsens = settings.driftSens ?? 1, dz = settings.deadzone ?? 0.12;
+  if (dev === 'kb') {
+    inp.throttle = kbHeld('up') || mouse.l ? 1 : 0;
+    inp.brake = kbHeld('down') || mouse.r ? 1 : 0;
+    const L = kbHeld('left'), Rt = kbHeld('right');
+    const dir = L && Rt ? (kbLast('left') > kbLast('right') ? 1 : -1) : (L ? 1 : 0) - (Rt ? 1 : 0);
+    inp.steer = dir * Math.min(1, 0.55 + 0.45 * sens);
+    inp.drift = kbHeld('drift'); inp.boost = kbHeld('boost');
+  } else {
+    const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[dev];
+    if (gp && gp.connected) {
+      const v = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : gp.buttons[b]?.value || 0)));
+      const ax = gp.axes[0] || 0;
+      inp.steer = Math.abs(ax) > dz ? -Math.sign(ax) * Math.min(1, ((Math.abs(ax) - dz) / (1 - dz)) ** (1.4 / sens)) : 0;
+      if (v('left') > 0.5) inp.steer = 1;
+      if (v('right') > 0.5) inp.steer = -1;
+      inp.throttle = v('up'); inp.brake = v('down');
+      inp.drift = v('drift') > 0.5; inp.boost = v('boost') > 0.5;
+    }
+  }
+  if (inp.drift) inp.steer = Math.max(-1, Math.min(1, inp.steer * dsens));
+  inp.autoDrift = autoDrift;
+  return inp;
+}
+// Bouton d'action tout juste pressé sur un appareil donné (ex. se replacer, changer de caméra)
+export function devPressed(dev, action) {
+  if (dev === 'kb') { let hit = false; for (const k of bindings.kb[action]) if (k != null && pressed.has(k)) { pressed.delete(k); hit = true; } return hit; }
+  const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[dev];
+  if (!gp) return false;
+  const now = gp.buttons.map((b) => b.value), before = prevByPad.get(dev) || [];
+  return bindings.pad[action].some((b) => b != null && (now[b] || 0) > 0.5 && !((before[b] || 0) > 0.5));
+}
+export function endDevFrame() { for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) if (gp) prevByPad.set(gp.index, gp.buttons.map((b) => b.value)); }
