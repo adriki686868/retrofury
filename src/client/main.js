@@ -45,9 +45,9 @@ const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defi.${lastOpts.daily}
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
 function makeRenderer() {
   const tries = [
-    { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }, // garder la dernière image : sinon, une fenêtre qui passait devant laissait un rectangle sombre (vidéo d'Adrien 13/12)
-    { antialias: false, powerPreference: 'default', preserveDrawingBuffer: true },
-    { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true },
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
   ];
   let err;
   for (const o of tries) { try { const r = new THREE.WebGLRenderer({ canvas, ...o }); r.userData = { safe: o !== tries[0] }; return r; } catch (e) { err = e; } }
@@ -1242,7 +1242,6 @@ const veilMat = new THREE.ShaderMaterial({
 const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
 { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat); q.frustumCulled = false; veilScene.add(q); }
 const panelEls = [...document.querySelectorAll('.panel')];
-let frozenKey = '', frozenN = 0;
 function drawVeils() {
   let drawn = false;
   for (const el of panelEls) {
@@ -1335,14 +1334,7 @@ function frame() {
   if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
-  // Menus sans voiture qui tourne : le fond 3D est figé (redessiné seulement quand l'écran change).
-  // Une image 3D qui change sous les menus faisait clignoter des rectangles sombres chez Adrien (test #fixe, 13/12)
-  const camPrevOn = optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show');
-  const animated = state === 'race' || state === 'results' || state === 'tour' || !!previewModel || camPrevOn || thumbReady.length > 0 || !!local;
-  const stillKey = animated ? '' : `${state}|${panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',')}|${innerWidth}x${innerHeight}|${world.root.uuid}|${hiddenCars.length}`;
-  if (stillKey && stillKey === frozenKey && frozenN >= 20) { /* image gardée telle quelle */ }
-  else {
-    if (stillKey) { if (stillKey === frozenKey) frozenN++; else { frozenKey = stillKey; frozenN = 1; } } else frozenKey = '';
+  {
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
     else if (post) post.render(scene, camera);

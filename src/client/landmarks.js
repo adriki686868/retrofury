@@ -145,12 +145,6 @@ function globeMonument() { const k = new K(); const steel = 0x9ca4ae;
   return k.done(); }
 
 // ---------- Égypte ----------
-function pyramidSphinx() { const k = new K(); const S = 0xd6b77c;
-  k.put(new THREE.ConeGeometry(30, 36, 4).translate(0, 18, 0), S, undefined, 0, 0, -18, 0, Math.PI / 4);
-  k.put(new THREE.ConeGeometry(16, 19, 4).translate(0, 9.5, 0), 0xcfae72, undefined, 30, 0, -30, 0, Math.PI / 4);
-  // sphinx : corps couché, tête et coiffe
-  k.box(5, 4, 14, -14, 0, 12, S); k.box(4.5, 4.2, 4, -14, 3, 19, S); k.box(5.2, 3, 3, -14, 4.6, 18.6, 0xc9a56a);
-  k.box(1.4, 1.2, 6, -16, 0, 22, S); k.box(1.4, 1.2, 6, -12, 0, 22, S); return k.done(); }
 function felucca() { const k = new K();
   k.put(new THREE.CylinderGeometry(1.4, 0.9, 10, 8, 1).rotateX(Math.PI / 2).scale(1, 0.6, 1), 0x8a5a32, undefined, 0, 0.6, 0);
   k.cyl(0.15, 0.15, 11, 0, 0.8, 1, WOOD, 6);
@@ -197,11 +191,6 @@ function windpump() { const k = new K(); const S = 0x9aa0a6;
   k.cyl(3, 3, 1.4, 4, 0, 3, 0x8a8a84, 12); k.cyl(2.8, 2.8, 0.1, 4, 1.2, 3, 0x4a7a8a); return k.done(); }
 
 // ---------- Brésil ----------
-function beachKiosk() { const k = new K();
-  k.box(5, 2.8, 4, 0, 0, 0, 0x2fa8a0); k.box(6, 0.3, 5, 0, 2.8, 0, WHITE); k.box(5.2, 1, 0.2, 0, 1.2, 2.05, 0xffd23f);
-  // trottoir ondulé noir et blanc
-  for (let i = 0; i < 14; i++) k.box(3, 0.08, 2, -18 + i * 3, 0, 6 + Math.sin(i * 1.2) * 0.6, i % 2 ? DARK : WHITE);
-  palm(k, -8, -2, 10); palm(k, 8, -1, 11, -0.2); palm(k, 13, 3, 8); return k.done(); }
 function carnivalFloat() { const k = new K(); const cols = [0xff3cc8, 0xffd23f, 0x2fd0ff, 0x3ee08a];
   k.box(16, 2, 7, 0, 0.6, 0, 0xffd23f, { m: 0.5, r: 0.3 }); k.box(12, 2.4, 5, 0, 2.6, 0, 0xff3cc8);
   k.sph(3, 0, 8, 0, 0xfff2b0, { e: 0xffb000 }); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.beam(0.5, 5, 0.12, Math.cos(a) * 4.5, 8 + Math.sin(a) * 4.5, 0, cols[i % 4], 0, 0, a + Math.PI / 2, { e: cols[i % 4] }); }
@@ -253,42 +242,17 @@ function horseshoeFalls() { const k = new K(); const R = 30;
 function inukshuk() { const k = new K(); const S = 0x8a8a8e;
   for (const x of [-1.6, 1.6]) k.box(1.4, 3, 1.2, x, 0, 0, S); k.box(5, 1, 1.4, 0, 3, 0, 0x7a7a80); k.box(2.2, 2.4, 1.2, 0, 4, 0, S); k.box(8, 0.9, 1.2, 0, 6.4, 0, 0x7a7a80); k.box(1.8, 1.6, 1.2, 0, 7.3, 0, S);
   return k.done(); }
-function gasTotem() { const k = new K();
-  k.box(12, 4, 7, 0, 0, -4, WHITE); k.box(14, 0.6, 12, 0, 4.6, 2, RED); for (const x of [-5, 5]) k.cyl(0.3, 0.3, 4.6, x, 0, 6, 0xcccccc, 6); for (const x of [-2.5, 2.5]) k.box(0.8, 1.8, 0.6, x, 0, 4, RED);
-  const cols = [0xb83a2a, 0x2a4a7a, 0xe8b23a, 0x2a2a2a, 0x3a8a5a];
-  for (let i = 0; i < 5; i++) k.box(1.8, 2.2, 1.8, 12, i * 2.2, 2, cols[i]); k.beam(6, 0.4, 1.2, 12, 11.4, 2, cols[2]);
-  for (let i = 0; i < 5; i++) for (const s of [-0.5, 0.5]) k.box(0.3, 0.3, 0.1, 12 + s, i * 2.2 + 1.4, 2.92, WHITE);
-  return k.done(); }
-
 // ---------- Japon ----------
 function fuji() { const k = new K(); k.put(new THREE.ConeGeometry(160, 120, 12).translate(0, 60, 0), 0x5a6a86, undefined, 0, -2, 0); k.put(new THREE.ConeGeometry(52, 40, 12).translate(0, 100.2, 0), 0xf4f6fa, undefined, 0, -2, 0); return k.done(); }
-function toriiSakura() { const k = new K(); const R = 0xd8382a;
-  for (const x of [-4, 4]) k.cyl(0.5, 0.55, 9, x, 0, 0, R, 10); k.beam(12, 0.9, 1, 0, 9.2, 0, DARK); k.beam(10, 0.6, 0.7, 0, 7.4, 0, R); k.box(0.5, 1.8, 0.5, 0, 7.4, 0, R);
-  for (const [x, z] of [[-10, -4], [10, -3], [-14, 4]]) { k.cyl(0.4, 0.6, 4, x, 0, z, 0x4a3028, 6); k.sph(4, x, 6, z, 0xffc0d8, undefined, 1.1, 0.75, 1.1, 9); k.sph(2.6, x + 2, 7, z + 1, 0xffd6e6, undefined, 1, 0.8, 1, 8); }
-  return k.done(); }
-function screenTower() { const k = new K();
-  k.box(14, 40, 14, 0, 0, 0, 0x2a2a36, { r: 0.3, m: 0.3 }); k.box(12, 16, 0.4, 0, 18, 7.1, 0x30d8ff, { e: 0x18a0d8 }); k.box(0.4, 10, 8, 7.1, 26, 0, 0xff3cc8, { e: 0xc01890 });
-  for (let i = 0; i < 6; i++) k.box(14.2, 0.3, 14.2, 0, 3 + i * 6, 0, 0xffd23f, { e: 0xa08010 });
-  return k.done(); }
 const honshuStand = () => { const k = new K(); grandstand(k, 50, WHITE, [0xd8382a, WHITE]); return k.done(); };
 
 // ---------- Chine ----------
-function greatWall() { const k = new K(); const S = 0x9a8e7a;
-  for (let i = 0; i < 14; i++) { const x = -42 + i * 6.5, y = Math.sin(i * 0.5) * 3 + 3; k.box(6.6, 6 + y, 5, x, 0, 0, S); for (const s of [-1, 1]) for (let j = 0; j < 3; j++) k.box(1, 1.2, 0.6, x - 2 + j * 2, 6 + y, s * 2.2, 0x8a7e6a); }
-  k.box(9, 14, 9, 0, 0, 0, 0x8a7e6a); k.roof(10, 3.6, 10, 0, 14, 0, DARK); k.box(1.6, 2.4, 0.1, 0, 7, 4.52, DARK);
-  return k.done(); }
 function ricePavilion() { const k = new K(); const R = 0xb8322a;
   for (const x of [-3, 3]) for (const z of [-3, 3]) k.cyl(0.3, 0.3, 4, x, 0, z, R, 8);
   k.put(new THREE.ConeGeometry(6.4, 2.6, 4).translate(0, 1.3, 0), 0x2a4a3a, undefined, 0, 4, 0, 0, Math.PI / 4); k.box(7.4, 0.5, 7.4, 0, 0, 0, STONE);
   for (let i = 0; i < 3; i++) k.sph(0.5, -3 + i * 3, 3.6, 4, 0xff3a2a, { e: 0xc01a10 }, 1, 1.3, 1, 8);
   return k.done(); }
 function pearlTower() { const k = new K(); const P = 0xd84a8a; const g = pearlTowerK(k, P); g.scale.setScalar(2.4); return g; }
-function pearlTowerK(k, P) {
-  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; k.beam(1.4, 36, 1.4, Math.cos(a) * 3, 18, Math.sin(a) * 3, 0xc8ccd6, Math.sin(a) * 0.08, 0, -Math.cos(a) * 0.08); }
-  k.cyl(1.4, 2, 90, 0, 0, 0, 0xc8ccd6, 10);
-  k.sph(9, 0, 28, 0, P, { m: 0.5, r: 0.3, e: 0x40102a }); k.sph(6, 0, 66, 0, P, { m: 0.5, r: 0.3, e: 0x40102a }); k.sph(2.4, 0, 82, 0, P, { e: 0x40102a });
-  k.cyl(0.4, 0.6, 18, 0, 90, 0, 0xc8ccd6, 8); for (let i = 0; i < 5; i++) k.sph(1.6, 0, 14 + i * 2.5, 0, 0xffe8f4, { e: 0xff60b0 }, 1, 0.3, 1, 8);
-  return k.done(); }
 function karstPeaks() { const k = new K(); let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 9; i++) { const x = (r() - 0.5) * 220, z = (r() - 0.5) * 80, h = 50 + r() * 60, w = 14 + r() * 10; k.cyl(w * 0.6, w, h, x, 0, z, 0x5a7a5a, 8); k.sph(w * 0.62, x, h, z, 0x4a7a46, undefined, 1, 0.8, 1, 8); }
   return k.done(); }
@@ -312,11 +276,6 @@ function windpumpK() { const k = new K(); const S = 0x9aa0a6;
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.beam(0.1, 2.6, 0.8, 0, 12.6 + Math.sin(a) * 1.4, 0.9 + Math.cos(a) * 1.4, S, a, 0, 0, { m: 0.6 }); }
   k.cyl(3, 3, 1.4, 4, 0, 3, 0x8a8a84, 12); return k; }
 function monolith() { const k = new K(); k.put(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xb8502a, undefined, 0, -2, 0, 0, 0, 0, 160, 48, 60); return k.done(); }
-function operaHouse() { const k = new K(); const W = 0xf4f2ee;
-  k.box(56, 4, 26, 0, 0, 0, 0xc8a88a);
-  const shell = (x, z, s, ry) => k.put(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI, 0, Math.PI / 2).rotateY(Math.PI / 2), W, { r: 0.4, s: 1 }, x, 4, z, -0.25, ry, 0, s * 0.7, s * 1.25, s);
-  [[-18, 0, 12], [-8, 0, 14], [3, 0, 12], [14, -6, 8], [20, -4, 6]].forEach(([x, z, s]) => shell(x, z, s, Math.PI / 2));
-  return k.done(); }
 function reefPontoon() { const k = new K();
   k.box(14, 0.6, 8, 0, 0.2, 0, WHITE); k.box(6, 2.6, 4, -2, 0.8, -1, 0x2fa8c8); k.box(7, 0.2, 5, -2, 3.4, -1, WHITE);
   for (const x of [-6, 6]) k.cyl(0.6, 0.6, 1, x, -0.4, 0, 0xffd23f, 10);
@@ -359,10 +318,6 @@ function goldenBridge() { const k = new K(); const R = 0xc0462a, L = 120;
   for (const z of [-5.5, 5.5]) { const pts = []; for (let i = 0; i <= 24; i++) { const x = -L / 2 + i * L / 24, d = Math.abs(x) <= 34 ? 60 - 38 * (1 - (x / 34) ** 2) : 60 - (Math.abs(x) - 34) * 1.2; pts.push([x, d]); }
     for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; k.beam(Math.hypot(x1 - x0, y1 - y0), 0.5, 0.5, (x0 + x1) / 2, (y0 + y1) / 2, z, R, 0, 0, Math.atan2(y1 - y0, x1 - x0)); if (i % 2 === 0 && y0 > 20) k.beam(0.12, y0 - 19, 0.12, x0, (y0 + 19) / 2, z, R); } }
   for (const x of [-34, 34]) k.box(8, 18, 16, x, 0, 0, 0x8a8078);
-  return k.done(); }
-function spireTower() { const k = new K(); const S = 0xc8c2b4;
-  k.box(30, 30, 24, 0, 0, 0, S); k.box(22, 50, 18, 0, 30, 0, S); k.box(14, 40, 12, 0, 80, 0, S); k.box(9, 12, 8, 0, 120, 0, S); k.cyl(1.6, 3, 16, 0, 132, 0, 0xd8d8de, 8); k.cyl(0.3, 0.6, 14, 0, 148, 0, 0xd8d8de, 6);
-  for (let f = 0; f < 10; f++) k.box(22.2, 0.6, 18.2, 0, 34 + f * 4.5, 0, 0xffe0a0, { e: 0x7a5a20 });
   return k.done(); }
 const usStand = () => { const k = new K(); grandstand(k, 56, WHITE, [0x2f4fa8, WHITE, 0xd8382a]); return k.done(); };
 
@@ -640,6 +595,81 @@ function observatory() { const k = new K();
   k.cyl(6, 6.4, 6, 0, 0, 0, 0xd8dde6, 32, { t: 1 }); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; win(k, 0, 0, 0, Math.sin(a) * 6.22, 3, Math.cos(a) * 6.22, a, 0.8, 1.2, { lit: true }); }
   k.dome(6.2, 0, 6, 0, 0xeef2f8, { m: 0.5, r: 0.3 }); k.beam(1.6, 0.4, 6.6, 0, 10.4, 2.4, 0x2a3040, -0.95, 0, 0, { m: 0.5 }); k.box(1.4, 6, 0.1, 0, 7, 5.6, 0x1a2030, { m: 0.5 });
   k.cyl(0.15, 0.15, 9, -8, 0, 0, 0x9aa0aa, 8, { m: 0.6 }); k.sph(0.5, -8, 9, 0, 0xff4040, { e: 0xff2020 }); door(k, 0, 0, 0, 0, 6.3, 0, 1.4, 2.4, 0x5a6070);
+  return k.done(); }
+
+function pyramidSphinx() { const k = new K(); const S = 0xd6b77c;
+  // pyramide en gradins (assises de pierre visibles) avec pointe plus claire
+  for (let i = 0; i < 24; i++) { const w = 60 - i * 2.5; k.box(w, 1.5, w, 0, i * 1.5, -18, S, { t: KIND.stone }); }
+  k.put(new THREE.ConeGeometry(2.5 * Math.SQRT1_2 * 2, 3, 4).rotateY(Math.PI / 4).translate(0, 1.5, 0), 0xe8d0a0, { t: KIND.stone, flat: 1 }, 0, 36, -18);
+  for (let i = 0; i < 13; i++) { const w = 32 - i * 2.5; k.box(w, 1.5, w, 32, i * 1.5, -32, 0xcfae72, { t: KIND.stone }); }
+  // sphinx : socle, pattes, corps, poitrail, tête et némès rayé
+  const X = -16, Z = 12;
+  k.box(9, 1.2, 22, X, 0, Z, 0xc9a56a, { t: KIND.stone });
+  k.sph(3, X, 3.4, Z - 4, S, { t: KIND.stone }, 1, 0.9, 2.6); k.box(5.6, 3.4, 5, X, 1.2, Z + 3, S, { t: KIND.stone });
+  for (const s of [-1, 1]) { k.box(1.6, 1.3, 8, X + s * 1.9, 1.2, Z + 8.5, S, { t: KIND.stone }); k.sph(0.8, X + s * 1.9, 1.6, Z + 12.4, S, {}, 1, 0.7, 1); }
+  k.box(3.6, 3.6, 3.2, X, 4.6, Z + 4.4, S, { t: KIND.stone }); k.box(2.2, 2.6, 0.4, X, 5, Z + 6.1, 0xc9a56a);
+  for (let i = 0; i < 6; i++) k.box(4.4 - i * 0.1, 0.32, 3.4, X, 6 + i * 0.4, Z + 4.2, i % 2 ? 0x3a6ab8 : 0xd8b04a, { t: 0 });
+  for (const s of [-1, 1]) k.box(1, 3, 1.4, X + s * 2.3, 3.6, Z + 4.8, 0xd8b04a, { t: 0 });
+  for (let i = 0; i < 5; i++) k.box(1.6, 1.6, 1.6, X + 8 + i * 0.6, i * 0, Z - 6 + i * 4, 0xc8a870, { t: KIND.stone });
+  return k.done(); }
+function operaHouse() { const k = new K(); const W = 0xf6f4ee;
+  k.box(60, 4, 30, 0, 0, 0, 0xc8a88a, { t: KIND.stone }); for (let i = 0; i < 8; i++) k.box(30, 0.5, 1.4, 0, i * 0.5, 15.6 + (7 - i) * 1.4 - 1, 0xc8a88a, { t: KIND.stone });
+  const shell = (x, z, s, back) => { k.put(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI, 0, Math.PI / 2).rotateY(back ? -Math.PI / 2 : Math.PI / 2), W, { t: KIND.tile, s: 1, r: 0.35 }, x, 4, z, back ? 0.25 : -0.25, 0, 0, s * 0.75, s * 1.3, s);
+    k.put(new THREE.CircleGeometry(1, 20, 0, Math.PI).rotateY(back ? -Math.PI / 2 : Math.PI / 2), 0x6a5a48, { t: 0, s: 1, e: 0x2a1a08 }, x + (back ? -0.1 : 0.1), 4, z, back ? 0.25 : -0.25, 0, 0, s * 0.75, s * 1.3, s); };
+  [[-20, 2, 12], [-10, 2, 15], [1, 2, 12.5]].forEach(([x, z, s]) => { shell(x, z, s, false); shell(x - s * 0.55, z, s * 0.82, true); });
+  [[16, -5, 8.5], [23, -4, 6.5]].forEach(([x, z, s]) => { shell(x, z, s, false); shell(x - s * 0.55, z, s * 0.8, true); });
+  for (let i = 0; i < 12; i++) k.sph(0.25, -26 + i * 4.8, 4.3, 14.8, 0xfff0c8, { e: 0xffb860 });
+  return k.done(); }
+function spireTower() { const k = new K(); const S = 0xc8c2b4, F = 0xe0dccf;
+  const tiers = [[34, 26, 26, 0], [26, 40, 20, 26], [18, 36, 15, 66], [12, 18, 10, 102]];
+  for (const [w, h, d, y] of tiers) bld(k, 0, 0, w, h, d, S, { y, floors: Math.round(h / 3.6), winW: 0.9, winH: 2.2, winGap: 1.9, lit: true, wallT: KIND.stone, cornice: F, roof: 'none', bands: false, door: !y, doorW: 4, canopy: DARK });
+  for (const [w, h, d, y] of tiers) for (const sx of [-1, 1]) k.box(0.8, h, 0.8, sx * (w / 2 - 0.2), y, d / 2 + 0.2, F, { t: 0 });
+  k.cyl(3, 4, 8, 0, 120, 0, F, 24); for (let i = 0; i < 4; i++) k.cyl(2.6 - i * 0.5, 2.8 - i * 0.5, 3, 0, 128 + i * 3, 0, F, 24); k.cyl(0.4, 0.8, 16, 0, 140, 0, 0xd8d8de, 12, { m: 0.8, r: 0.3 }); k.sph(0.6, 0, 156.4, 0, 0xff3030, { e: 0xff2020 });
+  return k.done(); }
+function screenTower() { const k = new K();
+  bld(k, 0, 0, 16, 44, 16, 0x2a2a36, { floors: 12, winW: 1.6, winH: 2, winGap: 2.4, lit: true, cornice: 0x4a4a5a, frame: 0x5a5a6a, roof: 'flat', canopy: 0xff3cc8, doorW: 3 });
+  k.box(14, 16, 0.6, 0, 20, 8.3, 0x30d8ff, { e: 0x18a0d8 }); for (let i = 0; i < 8; i++) k.box(14, 0.2, 0.62, 0, 20 + i * 2, 8.32, 0x1a5a8a, { t: 0 });
+  k.box(0.6, 12, 10, 8.3, 28, 0, 0xff3cc8, { e: 0xc01890 }); k.box(0.6, 6, 10, -8.3, 8, 0, 0xffd23f, { e: 0xa08010 });
+  for (let i = 0; i < 4; i++) k.box(16.4, 0.4, 16.4, 0, 6 + i * 10, 0, 0xffd23f, { e: 0xa08010 });
+  k.cyl(0.2, 0.2, 8, 5, 44.6, 5, 0x9a9aa4, 6, { m: 0.6 }); k.sph(0.4, 5, 52.6, 5, 0xff3030, { e: 0xff2020 });
+  return k.done(); }
+function greatWall() { const k = new K(); const S = 0x9a8e7a;
+  for (let i = 0; i < 14; i++) { const x = -42 + i * 6.5, y = Math.sin(i * 0.5) * 3 + 3; k.box(6.6, 6 + y, 5, x, 0, 0, S, { t: KIND.stone }); k.box(6.6, 0.3, 4.2, x, 6 + y, 0, 0x8a7e6a, { t: KIND.stone }); for (const s of [-1, 1]) crenels(k, x, 6 + y, s * 2.2, 6.6, 0, 0x8a7e6a, 0.8); }
+  for (const x of [-30, 0, 30]) { bld(k, x, 0, 9, 13, 9, 0x8a7e6a, { floors: 2, arch: true, winW: 1.2, winH: 1.6, wallT: KIND.stone, roof: 'none', door: x === 0, doorC: 0x5a2a1a, arch: true, plinth: 0x7a6e5a, cornice: 0x7a6e5a });
+    if (x === 0) { k.box(10, 0.6, 10, x, 13, 0, 0xb8322a, { t: KIND.wood }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(0.25, 0.25, 3, x + sx * 4, 13.6, sz * 4, 0xb8322a, 8); k.put(new THREE.ConeGeometry(8.4, 3.4, 4, 1).rotateY(Math.PI / 4).translate(0, 1.7, 0), 0x2a4a3a, { t: KIND.tile, flat: 1 }, x, 16.6, 0); }
+    else crenels(k, x, 13, 4.2, 9, 0, 0x8a7e6a, 0.9), crenels(k, x, 13, -4.2, 9, 0, 0x8a7e6a, 0.9); }
+  return k.done(); }
+function beachKiosk() { const k = new K();
+  bld(k, 0, 0, 6, 3, 4.4, 0x2fa8a0, { floors: 1, winW: 1.6, winH: 1.2, frame: WHITE, roof: 'none', door: false, plinth: WHITE, cornice: WHITE });
+  k.beam(8, 0.25, 6.4, 0, 3.6, 0.6, 0xffd23f, 0.1, 0, 0, { t: 0 }); k.box(5.6, 1.1, 0.8, 0, 0, 2.7, WHITE); for (let i = 0; i < 4; i++) k.cyl(0.25, 0.2, 0.8, -2 + i * 1.3, 0, 4, 0xd8382a, 10);
+  for (let i = 0; i < 22; i++) for (let j = 0; j < 3; j++) k.box(1.6, 0.06, 1, -18 + i * 1.65, 0, 6 + j * 1 + Math.sin(i * 0.8 + j) * 0.5, (i + j) % 2 ? DARK : WHITE, { t: 0 });
+  palm(k, -8, -2, 10); palm(k, 8, -1, 11, -0.2); palm(k, 13, 3, 8);
+  for (const x of [-12, 12]) { k.cyl(0.05, 0.05, 2.4, x, 0, 9, 0xdddddd, 4); k.cone(1.6, 0.6, x, 2.4, 9, x < 0 ? 0xff4f6d : 0x3ec1d3, 16, { t: 0, s: 1 }); }
+  return k.done(); }
+function gasTotem() { const k = new K();
+  bld(k, 0, -5, 12, 4, 6, WHITE, { floors: 1, winW: 2, winH: 1.8, lit: true, roof: 'flat', canopy: RED, frame: 0xd8d8de });
+  k.box(16, 0.8, 10, 0, 4.8, 3, RED, { t: 0 }); k.box(16.2, 0.25, 10.2, 0, 4.6, 3, WHITE, { e: 0x8a8a8a }); for (const x of [-6, 6]) for (const z of [0, 6]) k.cyl(0.3, 0.3, 4.8, x, 0, z, 0xcccccc, 10, { m: 0.6 });
+  for (const x of [-2.5, 2.5]) { k.box(1.2, 0.3, 4, x, 0, 3, 0x8a8a84, { t: KIND.stone }); k.box(0.9, 1.9, 0.7, x, 0.3, 3, RED); k.box(0.7, 0.5, 0.05, x, 1.6, 3.37, 0x1a2030, { e: 0x30d860 }); }
+  const cols = [0xb83a2a, 0x2a4a7a, 0xe8b23a, 0x2a2a2a, 0x3a8a5a];
+  for (let i = 0; i < 5; i++) { k.cyl(1, 1.05, 2.2, 13, i * 2.2, 2, cols[i], 16, { t: KIND.wood }); for (const s of [-0.4, 0.4]) k.sph(0.22, 13 + s, i * 2.2 + 1.4, 2.95, WHITE); k.box(1.2, 0.3, 0.2, 13, i * 2.2 + 0.7, 3, DARK); }
+  k.put(new THREE.BoxGeometry(7, 0.5, 1.4), cols[2], { t: KIND.wood }, 13, 11.4, 2, 0, 0, 0.12); k.put(new THREE.BoxGeometry(7, 0.5, 1.4), cols[2], { t: KIND.wood }, 13, 11.4, 2, 0, 0, -0.12); k.sph(1.1, 13, 12.6, 2, cols[0], {}, 1, 0.8, 1);
+  pine(k, -12, -6, 12); pine(k, -16, 2, 10);
+  return k.done(); }
+function pearlTowerK(k, P) {
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; k.beam(1.4, 36, 1.4, Math.cos(a) * 3.4, 18, Math.sin(a) * 3.4, 0xc8ccd6, Math.sin(a) * 0.1, 0, -Math.cos(a) * 0.1, { t: 1 }); }
+  k.cyl(1.4, 2, 90, 0, 0, 0, 0xc8ccd6, 16, { t: 1 }); for (let i = 0; i < 3; i++) k.cyl(1.1, 1.1, 54, Math.cos(i * 2.1) * 1.6, 30, Math.sin(i * 2.1) * 1.6, 0xd8dce4, 12);
+  k.sph(9, 0, 28, 0, P, { m: 0.5, r: 0.25, e: 0x40102a }); k.sph(6, 0, 66, 0, P, { m: 0.5, r: 0.25, e: 0x40102a }); k.sph(2.4, 0, 82, 0, P, { e: 0x40102a });
+  for (const [y, r] of [[28, 9.05], [66, 6.05]]) for (let i = -2; i <= 2; i++) { const rr = Math.sqrt(r * r - (i * 1.6) ** 2); k.put(new THREE.TorusGeometry(rr, 0.12, 6, 40), 0xffe8f4, { e: 0xff80c0 }, 0, y + i * 1.6, 0, Math.PI / 2); }
+  k.cyl(0.4, 0.6, 18, 0, 90, 0, 0xc8ccd6, 12); for (let i = 0; i < 5; i++) k.sph(1.6, 0, 14 + i * 2.5, 0, 0xffe8f4, { e: 0xff60b0 }, 1, 0.3, 1);
+  k.sph(0.5, 0, 108.4, 0, 0xff3030, { e: 0xff2020 });
+  return k.done(); }
+function toriiSakura() { const k = new K(); const R = 0xd8382a;
+  for (const x of [-4, 4]) { k.cyl(0.55, 0.6, 9, x, 0, 0, R, 20); k.cyl(0.75, 0.75, 0.6, x, 0, 0, DARK, 20); }
+  k.put(new THREE.BoxGeometry(13, 0.9, 1.1), DARK, { t: KIND.wood }, 0, 9.5, 0, 0, 0, 0); for (const s of [-1, 1]) k.beam(1.6, 0.9, 1.1, s * 6.8, 9.75, 0, DARK, 0, 0, s * 0.25);
+  k.beam(11.6, 0.7, 0.8, 0, 8.6, 0, R); k.beam(10, 0.55, 0.6, 0, 7.2, 0, R); k.box(0.5, 1.4, 0.4, 0, 7.5, 0.1, R); k.box(1, 1.2, 0.2, 0, 7.6, 0.35, DARK);
+  for (let i = 0; i < 10; i++) k.box(2.2, 0.15, 1.4, 0, 0, 3 + i * 1.8, 0x9a948a, { t: KIND.stone });
+  for (const s of [-1, 1]) { k.box(0.8, 0.6, 0.8, s * 3.4, 0, 8, 0x8a8478, { t: KIND.stone }); k.cyl(0.25, 0.3, 1.2, s * 3.4, 0.6, 8, 0x8a8478, 10); k.box(1, 0.8, 1, s * 3.4, 1.8, 8, 0x8a8478, { t: KIND.stone }); k.put(new THREE.ConeGeometry(1, 0.6, 4).rotateY(Math.PI / 4).translate(0, 0.3, 0), 0x8a8478, { t: KIND.stone, flat: 1 }, s * 3.4, 2.6, 8); }
+  for (const [x, z, s] of [[-10, -4, 1.2], [10, -3, 1.4], [-14, 4, 1], [13, 6, 1.1]]) { k.cyl(0.35 * s, 0.6 * s, 4 * s, x, 0, z, 0x4a3028, 10, { t: KIND.wood }); for (let j = 0; j < 4; j++) k.sph(2.2 * s, x + Math.cos(j * 1.7) * 1.8 * s, (5 + (j % 2)) * s, z + Math.sin(j * 1.7) * 1.4 * s, j % 2 ? 0xffd6e6 : 0xffb8d0, { t: KIND.leaf }, 1.1, 0.75, 1.1); }
   return k.done(); }
 
 // Carte → monuments. far : posé loin du circuit (montagnes, ponts géants), tourné vers le centre
