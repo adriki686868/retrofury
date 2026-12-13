@@ -72,6 +72,8 @@ const CITY = {
   w_las_vegas_strip: ['tower', ['CASINO', 'JACKPOT', 'HOTEL', 'WEDDING', 'POKER']],
   w_shanghai_de_nuit: ['tower', ['上海', '饭店', '银行', '茶馆', '龙']],
   w_carrefour_de_tokyo: ['tower', ['東京', 'ラーメン', '寿司', 'カラオケ', '居酒屋']],
+  c_labyrinthe_des_lanternes: ['chinaold', ['茶馆', '饭店', '灯笼', '龙']],
+  c_circuit_imperial: ['chinaold', ['茶馆', '饭店', '宫', '龙']],
   neon: ['neon', ['ラーメン', '寿司', 'カラオケ', 'ネオン']],
   neon_inv: ['neon', ['ラーメン', '寿司', 'カラオケ', 'ネオン']],
 };

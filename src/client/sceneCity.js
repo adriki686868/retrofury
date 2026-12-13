@@ -89,12 +89,12 @@ export function buildCity(scene, root, T, quality) {
   const scrollers = [];
   const rand = rng(23);
   const CS = cityStyle(T.def), ST = CS.style;
-  const OLD = ST === 'paris' || ST === 'old' || ST === 'tile' || ST === 'color' || ST === 'bazaar';
+  const OLD = ST === 'paris' || ST === 'old' || ST === 'tile' || ST === 'color' || ST === 'bazaar' || ST === 'chinaold';
   const BI = { paris: ST === 'paris' };
   // hauteur des immeubles selon le style : gratte-ciel, haussmannien, vieille ville, bazar bas
-  const bh = () => ST === 'tower' ? (rand() < 0.35 ? 70 + rand() * 120 : 25 + rand() * 45) : ST === 'paris' ? 17 + rand() * 5 : ST === 'old' ? 12 + rand() * 10 : ST === 'tile' || ST === 'color' ? 9 + rand() * 9 : ST === 'bazaar' ? 6 + rand() * 7 : 10 + rand() * (rand() < 0.2 ? 70 : 30);
-  const FACADE = { paris: [0xf1e6cf, 0xece0c4, 0xf5ecd8, 0xe8dabd], old: [0xc9b8a4, 0xb59c88, 0xd8c8b4, 0x9c7a64, 0xe2d4c0], tile: [0xf0dcc0, 0xe8c9a0, 0xf3e3c8, 0xd9b48c, 0xeed2b0], color: [0xff8fab, 0x7fd8e8, 0xffd166, 0x9de08a, 0xc9a0ff, 0xff9f68], bazaar: [0xdcc196, 0xd2b482, 0xe6cfa6, 0xc9a674], tower: [0x9fb4c8, 0xb8c4d0, 0x8a9cb4, 0xc8ccd4, 0x7f93ab] };
-  const ROOF = { paris: () => 0x5b6676, old: (i) => [0x4a4a52, 0x5a4a44, 0x3e434c][i % 3], tile: (i) => [0xb4583c, 0xa8503a, 0xc0664a][i % 3], color: (i) => [0xb4583c, 0xa8503a][i % 2] };
+  const bh = () => ST === 'chinaold' ? 7 + rand() * 6 : ST === 'tower' ? (rand() < 0.35 ? 70 + rand() * 120 : 25 + rand() * 45) : ST === 'paris' ? 17 + rand() * 5 : ST === 'old' ? 12 + rand() * 10 : ST === 'tile' || ST === 'color' ? 9 + rand() * 9 : ST === 'bazaar' ? 6 + rand() * 7 : 10 + rand() * (rand() < 0.2 ? 70 : 30);
+  const FACADE = { paris: [0xf1e6cf, 0xece0c4, 0xf5ecd8, 0xe8dabd], old: [0xc9b8a4, 0xb59c88, 0xd8c8b4, 0x9c7a64, 0xe2d4c0], tile: [0xf0dcc0, 0xe8c9a0, 0xf3e3c8, 0xd9b48c, 0xeed2b0], color: [0xff8fab, 0x7fd8e8, 0xffd166, 0x9de08a, 0xc9a0ff, 0xff9f68], bazaar: [0xdcc196, 0xd2b482, 0xe6cfa6, 0xc9a674], chinaold: [0xb8322a, 0xeae0cc, 0xa82e26, 0xd9c9a8], tower: [0x9fb4c8, 0xb8c4d0, 0x8a9cb4, 0xc8ccd4, 0x7f93ab] };
+  const ROOF = { chinaold: (i) => [0x2f4a3e, 0x3a3a40, 0x34503f][i % 3], paris: () => 0x5b6676, old: (i) => [0x4a4a52, 0x5a4a44, 0x3e434c][i % 3], tile: (i) => [0xb4583c, 0xa8503a, 0xc0664a][i % 3], color: (i) => [0xb4583c, 0xa8503a][i % 2] };
   const dense = quality !== 'low';
   const night = !!T.def.da?.night;
   const fogC = night ? 0x1c0f33 : FOG;
