@@ -199,6 +199,7 @@ function drawSpeedLines(k, dt) {
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
+let resumeT = 0, resumeGo = 0; // décompte à la reprise après une pause (hors ligne)
 let introT = 0; // présentation du mode et du circuit avant le compte à rebours (hors ligne)
 let local = null, localInps = [], localCams = []; // partie locale en écran scindé : { n, devs, ids }
 
@@ -272,6 +273,8 @@ function setupRace() {
 
 function setState(s) {
   if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
+  if (s === 'race' && state === 'paused' && mode !== 'online' && R && R.t > 0) { resumeT = 3; resumeGo = 0; acc = 0; } // reprise : décompte 3, 2, 1
+  if (s !== 'race') resumeT = 0;
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
   document.body.classList.toggle('resState', s === 'results');
@@ -1311,7 +1314,8 @@ function frame() {
         if (!finishShownAt && local.ids.every((id) => { const c = R.cars.find((x) => x.id === id); return !c || c.finished || c.out; })) finishShownAt = R.t;
       }
       if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
-      if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
+      if (resumeT > 0 && state === 'race') { resumeT -= dt; if (resumeT <= 0) { resumeT = 0; resumeGo = 0.7; } }
+      else if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
       if (mode === 'online') onlineStep(inp);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
       if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.25 + me.hit; }
@@ -1669,7 +1673,8 @@ function renderRace(dt) {
 
   // HUD
   const count = Math.ceil(-R.t);
-  const banner = introT > 0 ? '' : R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
+  if (resumeGo > 0) resumeGo -= dt;
+  const banner = resumeT > 0 ? String(Math.ceil(resumeT)) : resumeGo > 0 ? 'GO !' : introT > 0 ? '' : R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
   if (banner !== lastBanner) {
     if (banner && banner !== 'GO !') audio.sfx('count');
     $('banner').textContent = banner; $('banner').classList.toggle('show', !!banner); lastBanner = banner;
