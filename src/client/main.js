@@ -24,7 +24,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
@@ -545,6 +545,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garageFrom') { closePeek(true); garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
+  if (a === 'paint2Pick') pickPaint2(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
@@ -936,11 +937,11 @@ function renderGarageScreen() {
   if (state === 'garage') showPreview(garView !== 'vit');
   if (previewOn) setPreviewCar();
 }
-const CUST_LABEL = { paint: 'Peinture', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
+const CUST_LABEL = { paint: 'Peinture', finish: 'Finition', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
 function renderCustom(open) {
   const el = $('garCustom');
   if (!open) { el.innerHTML = ''; return; }
-  const lockTxt = (p) => p.wins >= 1e9 ? `boutique, ${p.price.toLocaleString('fr-FR')} crédits` : `${p.wins} victoire${p.wins > 1 ? 's' : ''} ou boutique`;
+  const lockTxt = partHow;
   const w = totalWins(prof.profile);
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
@@ -952,7 +953,7 @@ function renderCustom(open) {
   const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
   el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
-    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>`;
+    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
 }
 function pickPaint(id) {
@@ -961,6 +962,12 @@ function pickPaint(id) {
   if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint', id);
   renderCustom(true);
   if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, paintColor(id, garCust) ?? CARS[garCust.car].color));
+}
+function pickPaint2(id) {
+  garCust.paint2 = id;
+  if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint2', id);
+  renderCustom(true);
+  if (previewModel) import('./carModel.js').then((M) => M.setFinish(previewModel, garCust.finish, paint2Color(garCust)));
 }
 function persoChanged() {
   const h = +$('pHue').value / 360, l = +$('pLum').value / 100;
@@ -978,6 +985,7 @@ async function stepCustom(k, d) {
   const M = await import('./carModel.js'), m = previewModel;
   if (!m) return;
   if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
+  if (k === 'finish') M.setFinish(m, p.id, paint2Color(garCust));
   if (k === 'rim') M.setRim(m, p.id);
   if (k === 'sticker') M.applySticker(m, p.id);
   if (k === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car, p.id); audio.previewEngine(e.id, e.pitch); }
@@ -2696,7 +2704,7 @@ let shopKind = 'car';
 function shopItems(kind) {
   const P = prof.profile;
   if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).map((id) => ({ id, name: carNameHTML(id), sub: CARS[id].style.split(' · ')[0], price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
-  return CUSTOM_PARTS[kind].filter((x) => x.price > 0).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? `gagnée (${x.wins} victoire${x.wins > 1 ? 's' : ''})` : `ou ${x.wins} victoire${x.wins > 1 ? 's' : ''}`, price: x.price, owned: partOpen(P, kind, x.id) }));
+  return CUSTOM_PARTS[kind].filter((x) => x.price > 0 && !x.noShop).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 && !x.level ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? 'gagnée en jouant' : `ou ${partHow(x).replace(/ ou boutique$/, '')}`, price: x.price, owned: partOpen(P, kind, x.id) }));
 }
 function renderShop() {
   const cr = prof.profile.credits;
