@@ -8,8 +8,8 @@ export const MUSIC_FILES = {
   neon_owl:      { file: 'assets/music/zodik_neon_owl.mp3', title: 'Neon Owl', author: 'Zodik', lic: 'CC-BY 3.0', link: 'https://opengameart.org/content/zodik-neon-owl', bpm: 128 },
   driz:          { file: 'assets/music/zodik_driz.mp3', title: 'Driz', author: 'Zodik', lic: 'CC-BY 3.0', link: 'https://opengameart.org/content/zodik-driz', bpm: 95 },
   future_travel: { file: 'assets/music/zodik_future_travel.mp3', title: 'Future Travel', author: 'Zodik', lic: 'CC-BY 3.0', link: 'https://opengameart.org/content/zodik-future-travel', bpm: 94 },
-  path_zion:     { file: 'assets/music/zodik_path_zion.mp3', title: 'Path Zion', author: 'Zodik', lic: 'CC-BY 3.0 (à confirmer)', link: 'https://opengameart.org/content/zodik-path-zion', bpm: 160 },
-  flight:        { file: 'assets/music/nlv_flight.mp3', title: 'Flight', author: 'NLV', lic: 'CC-BY (à confirmer)', link: 'https://opengameart.org/users/nlv', bpm: 170 },
+  path_zion:     { file: 'assets/music/zodik_path_zion.mp3', title: 'Path Zion', author: 'Zodik', lic: 'CC-BY 3.0', link: 'https://opengameart.org/content/zodik-path-zion', bpm: 160 },
+  flight:        { file: 'assets/music/nlv_flight.mp3', title: 'Flight', author: 'NLV', lic: 'CC-BY 3.0', link: 'https://opengameart.org/users/nlv', bpm: 170 },
   eyeless:       { file: 'assets/music/never_sleep_eyeless.mp3', title: 'Eyeless (Retrowave)', author: 'Never Sleep', lic: 'CC-BY 4.0', link: 'https://opengameart.org/content/eyeless-retrowave', bpm: 96 },
 };
 // Fichiers ramenés à -14 LUFS (ffmpeg loudnorm) ; gain commun pour rester au niveau des effets et des morceaux synthétisés.
