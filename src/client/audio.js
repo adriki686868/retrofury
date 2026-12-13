@@ -48,7 +48,19 @@ export function initAudio(vol) {
   skidG = loop('bandpass', 1500, 1.4);
   grassG = loop('lowpass', 380, 0.7);
   boostG = loop('highpass', 2200, 0.5);
+  // Ambiances de carte : pluie, vent (rafales), mer, ville ; volumes réglés par setAmbience()
+  const lfo = (g, rate, depth) => { const o = ctx.createOscillator(), d = ctx.createGain(); o.frequency.value = rate; d.gain.value = depth; o.connect(d).connect(g.gain); o.start(); };
+  amb = { rain: loop('highpass', 1800, 0.4), rainLow: loop('lowpass', 260, 0.6), wind: loop('bandpass', 420, 1.8), sea: loop('lowpass', 520, 0.5), city: loop('lowpass', 160, 0.8) };
+  const wf = amb.wind; // le vent siffle plus ou moins fort
+  amb.windDrive = ctx.createGain(); amb.windDrive.gain.value = 0; amb.windDrive.connect(wf.gain);
+  lfo(amb.windDrive, 0.13, 0.5);
+  amb.seaDrive = ctx.createGain(); amb.seaDrive.gain.value = 0; amb.seaDrive.connect(amb.sea.gain);
+  lfo(amb.seaDrive, 0.09, 0.6);
 }
+let amb = null, ambTarget = {};
+const AMB_VOL = { rain: 0.16, rainLow: 0.12, wind: 0.14, sea: 0.1, city: 0.08 };
+/** Ambiance sonore de la carte : { rain, wind, sea, city } entre 0 et 1. */
+export function setAmbience(levels) { ambTarget = levels || {}; }
 
 // Sons de moteur au choix (garage) : type et rapport de chaque oscillateur, régime de base et plage.
 const ENGINE_SOUNDS = {
@@ -56,18 +68,23 @@ const ENGINE_SOUNDS = {
   v6: { base: 58, span: 200, oscs: [['sawtooth', 1, 0.28], ['square', 1.5, 0.18], ['sawtooth', 0.5, 0.22]], vol: 0.95 },
   turbo4: { base: 75, span: 240, oscs: [['square', 1, 0.22], ['triangle', 2, 0.2], ['sawtooth', 4.02, 0.06]], vol: 0.9 },
   v12: { base: 62, span: 260, oscs: [['sawtooth', 1, 0.2], ['sawtooth', 1.5, 0.16], ['sawtooth', 2.003, 0.14]], vol: 0.9 },
+  flat6: { base: 66, span: 250, oscs: [['sawtooth', 1, 0.24], ['square', 1.5, 0.14], ['sawtooth', 3.01, 0.08]], vol: 0.92 },
+  v10: { base: 70, span: 300, oscs: [['sawtooth', 1, 0.22], ['sawtooth', 2.5, 0.12], ['square', 1.25, 0.12]], vol: 0.88 },
+  diesel: { base: 34, span: 120, oscs: [['square', 1, 0.3], ['sawtooth', 0.5, 0.34], ['square', 2.02, 0.08]], vol: 1 },
+  f1: { base: 110, span: 420, oscs: [['sawtooth', 1, 0.2], ['sawtooth', 2, 0.14], ['square', 3.003, 0.07]], vol: 0.85 },
   electrique: { base: 140, span: 520, oscs: [['sine', 1, 0.5], ['sine', 2.01, 0.25], ['triangle', 3, 0.08]], vol: 0.75 },
 };
-let engId = 'v8', engCfg = ENGINE_SOUNDS.v8;
-export function setEngine(id) {
-  engId = ENGINE_SOUNDS[id] ? id : 'v8'; engCfg = ENGINE_SOUNDS[engId];
+let engId = 'v8', engCfg = ENGINE_SOUNDS.v8, engPitch = 1;
+export function setEngine(id, pitch = 1) {
+  engId = ENGINE_SOUNDS[id] ? id : 'v8'; engPitch = pitch;
+  const b = ENGINE_SOUNDS[engId]; engCfg = { ...b, base: b.base * pitch, span: b.span * pitch };
   if (!eng) return;
   eng.oscs.forEach((o, i) => { const [type, mul, gain] = engCfg.oscs[i]; o.type = type; o.mul = mul; o.og.gain.value = gain; });
 }
 /** Petit aperçu du moteur au garage : montée en régime d'une seconde et demie. */
-export function previewEngine(id) {
+export function previewEngine(id, pitch = 1) {
   if (!ctx || !eng) return;
-  setEngine(id);
+  setEngine(id, pitch);
   const t = ctx.currentTime, c = engCfg;
   for (const o of eng.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime((c.base + 0.15 * c.span) * o.mul, t); o.frequency.linearRampToValueAtTime((c.base + 0.95 * c.span) * o.mul, t + 1.2); }
   eng.lp.frequency.setTargetAtTime(2800, t, 0.1);
@@ -92,6 +109,11 @@ export function updateCarAudio({ rpm, throttle, slip, offroad, boosting, speed, 
   skidG.gain.setTargetAtTime(sk * 0.22, t, 0.05);
   grassG.gain.setTargetAtTime(active && offroad ? Math.min(1, speed / 25) * 0.5 : 0, t, 0.08);
   boostG.gain.setTargetAtTime(active && boosting ? 0.16 : 0, t, 0.06);
+  if (amb) {
+    const L = { rain: ambTarget.rain, rainLow: ambTarget.rain, wind: ambTarget.wind, sea: ambTarget.sea, city: ambTarget.city };
+    for (const k in AMB_VOL) amb[k].gain.setTargetAtTime(active ? (L[k] || 0) * AMB_VOL[k] : 0, t, 0.6);
+    amb.windDrive.gain.setTargetAtTime(active ? (ambTarget.wind || 0) * AMB_VOL.wind : 0, t, 0.6);
+  }
 }
 
 function tone(freq, start, dur, type = 'square', vol = 0.2, bus = sfxBus, slide = 0) {

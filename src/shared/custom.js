@@ -36,14 +36,36 @@ export const STICKERS = [
   { id: 'damier', name: 'Damier', wins: 30, price: 3200 },
 ];
 export const ENGINES = [
+  { id: 'auto', name: 'Moteur d’origine', wins: 0, price: 0 },
   { id: 'v8', name: 'V8 rageur', wins: 0, price: 0 },
   { id: 'v6', name: 'V6 nerveux', wins: 4, price: 900 },
   { id: 'turbo4', name: '4 cylindres turbo', wins: 9, price: 1600 },
   { id: 'v12', name: 'V12 hurlant', wins: 20, price: 3200 },
   { id: 'electrique', name: 'Électrique', wins: 35, price: 4500 },
+  { id: 'diesel', name: 'Gros diesel', wins: 1e9, price: 1000 },
+  { id: 'flat6', name: '6 à plat', wins: 1e9, price: 1800 },
+  { id: 'v10', name: 'V10 aigu', wins: 1e9, price: 3800 },
+  { id: 'f1', name: 'Monoplace', wins: 1e9, price: 6000 },
 ];
 export const CUSTOM_PARTS = { paint: PAINTS, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
-export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'v8' };
+export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'auto' };
+
+// Son « d'origine » de chaque voiture : type de moteur selon le style, et un régime propre à chaque modèle.
+const NATURAL = {
+  lynx: 'turbo4', etincelle: 'turbo4', seconde: 'turbo4', kaze: 'turbo4', laurier: 'turbo4', riviera: 'turbo4', mousson: 'turbo4', baobab: 'turbo4',
+  solstice: 'flat6', orbite: 'flat6', metronome: 'flat6', relais: 'flat6', fleche: 'flat6', chrono: 'flat6', mistral: 'v6', escale: 'v6', samba: 'v6', cactus: 'v6', springbok: 'v6',
+  tempete: 'v8', saphir: 'v8', rempart: 'v8', titan: 'v8', podium: 'v8', marathon: 'v8', sentinelle: 'v8', meridien: 'v8', liberty: 'v8', pampa: 'v8', dingo: 'v8', erable: 'v8', comete: 'v8', brume: 'v8',
+  kodiak: 'diesel', belier: 'diesel', globetrotter: 'diesel', polaris: 'diesel', scarabee: 'diesel',
+  phenix: 'v12', zenith: 'v12', couronne: 'v12', vesuvio: 'v12', vortex: 'v10', equateur: 'v10', infini: 'v10', jade: 'v10', sierra: 'v12', bahn: 'v8',
+  kiwi: 'electrique', geysir: 'electrique', fulgur: 'f1', apex: 'v12',
+};
+/** Moteur réellement joué : le choix du garage, ou celui d'origine de la voiture (+ régime propre au modèle). */
+export function engineFor(carId, choice) {
+  const base = String(carId || '').replace(/_s$/, '');
+  const id = choice && choice !== 'auto' ? choice : NATURAL[base] || 'v8';
+  let h = 0; for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return { id, pitch: 0.9 + ((h >>> 0) % 21) / 100 }; // 0,90 à 1,10
+}
 
 export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce((s, m) => s + (m?.wins || 0), 0);
 // Un élément est disponible s'il est gagné (victoires) ou acheté à la boutique (owned.part = 'type_id').

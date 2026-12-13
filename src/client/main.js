@@ -23,7 +23,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? '<b class="sTag">S</b>' : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
@@ -218,7 +218,10 @@ function setupRace() {
   const m = mode;
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) scene.remove(md.root);
-  const myC = customOf(prof.profile, me.cfg.id); audio.setEngine(myC.engine);
+  const myC = customOf(prof.profile, me.cfg.id); { const e = engineFor(me.cfg.id, myC.engine); audio.setEngine(e.id, e.pitch); }
+  { const w = weatherFor(track.def), th = track.def.theme || 'coast';
+    audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
+      sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
   models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
@@ -823,7 +826,7 @@ async function stepCustom(k, d) {
   if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
   if (k === 'rim') M.setRim(m, p.id);
   if (k === 'sticker') M.applySticker(m, p.id);
-  if (k === 'engine') { audio.initAudio(settings); audio.previewEngine(p.id); }
+  if (k === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car, p.id); audio.previewEngine(e.id, e.pitch); }
 }
 function renderProfile() {
   const p = prof.levelProgress();
@@ -2262,7 +2265,7 @@ function renderShop() {
 let shopSel = null;
 function shopPick(kind, id) {
   shopSel = { k: kind, id };
-  if (kind === 'engine') { audio.initAudio(settings); audio.previewEngine(id); }
+  if (kind === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car || prof.profile.car, id); audio.previewEngine(e.id, e.pitch); }
   showPreview(true); renderShop();
   const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }
