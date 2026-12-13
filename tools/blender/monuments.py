@@ -750,6 +750,44 @@ def rl_orgues():  # orgues basaltiques (plages noires)
     box(30,10,0.2,(0,-6,0.1),mat('1a1a1e'),bev=0)
     box(30,0.12,0.14,(0,-1.1,0.4),NEON(),bev=0)
 
+@build
+def rl_glacier():  # front de glacier (glaciers du sud, glaciers bleus)
+    rnd=random.Random(21); I=[mat('b8e2f6'),mat('9ad2f0'),mat('d8f0fa')]; Cr=mat('3fa8e0',1.2)
+    for i in range(16):
+        x=-40+(i+0.5)*5; h=18+rnd.random()*14
+        box(5.4,22,h,(x,-rnd.random()*4,h/2),I[i%3],bev=0.4,rot=(0,0,rnd.uniform(-0.08,0.08)))
+        if i%3==1: box(0.5,0.3,h*0.7,(x+2.7,-11.4,h*0.4),Cr,bev=0)
+    box(100,60,8,(0,34,28),mat('eef6fa'),bev=0.8)
+    for k in range(5): peak(-45+k*22,52,18,30+rnd.random()*16,mat('7a8494'),mat('6a7484'),snow=0.45,v=6,seed=30+k)
+    box(110,40,0.3,(0,-30,0.15),mat('2f8fb0',0.3,rough=0.1),bev=0)
+    for k in range(6): blob(2+rnd.random()*2,(rnd.uniform(-40,40),-rnd.uniform(16,26),0.6),mat('c8ecfa'),scale=(1.3,1,0.6),seed=k)
+
+@build
+def rl_niagara():  # chutes en fer à cheval
+    R=30; Rk=mat('6a5e52'); Rk2=mat('7a6e60'); W=mat('d8f2ff',0.9); W2=mat('9ad8f0',0.6); Fo=mat('3f7a3a')
+    for i in range(14):
+        a=math.pi*(0.1+0.8*i/13); x=math.cos(a)*R; y=math.sin(a)*R-R*0.4
+        box(R*0.26,1.2,18,(x,y,9),W if i%2 else W2,bev=0,rot=(0,0,a+math.pi/2))
+        box(R*0.3,8,4,(math.cos(a)*(R+5),math.sin(a)*(R+5)-R*0.4,18),Rk,bev=0.3,rot=(0,0,a+math.pi/2))
+    for s in (-1,1):
+        box(20,40,20,(s*(R+12),0,10),Rk2,bev=0.6)
+        for k in range(4): cone(2.2,6,(s*(R+8+k*3),10+k*4,23),Fo,v=6,r2=0)
+    box(90,50,0.3,(0,-30,0.15),mat('2f7a98',0.2,rough=0.1),bev=0)
+    for i in range(9): blob(4,(-24+i*6,-8+math.sin(i)*3,3),mat('f4f8fc',0.3),scale=(1.4,1,0.9),seed=i)
+    box(5,2,1.6,(10,-22,0.8),mat('2a5ab8'),bev=0.3); box(3,1.6,1.2,(10,-22,2.2),mat('f4f4f4'),bev=0.2)
+    box(5.2,0.1,0.1,(10,-23,1.7),NEON(),bev=0)
+
+@build
+def rl_geyser():  # grand geyser + terrasses + passerelle
+    St=mat('9a948a'); Bl=mat('6fd3e8',1.2); Sm=mat('f4f6fa',0.25)
+    cone(5,0.6,(0,0,0.3),St,v=16); cone(2.4,0.2,(0,0,0.65),Bl,v=16)
+    for k,(x,y) in enumerate([(-8,4),(7,6),(-5,-7)]):
+        cone(3,0.4,(x,y,0.2),mat('c8b89a'),v=12); cone(2,0.12,(x,y,0.45),mat('3fc8d8',0.8),v=12)
+    for i in range(9): blob(1.4+i*0.7,(math.sin(i)*0.6,math.cos(i)*0.6,2+i*3),Sm,scale=(1,1,1.3),seed=i)
+    for i in range(8): box(2,1.4,0.2,(-10+i*2.6,-8,0.6),mat('8a6a4a'),bev=0)
+    for i in range(5): box(0.15,0.15,1.0,(-10+i*5,-8.7,1.1),mat('f4b860',2.0),bev=0)
+    box(20,0.1,0.1,(-1,-8.7,1.0),NEON(),bev=0)
+
 for name,f in B.items():
     if WANT and name not in WANT: continue
     new(); f(); export(name)
