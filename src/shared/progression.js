@@ -36,12 +36,12 @@ for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOC
 // Course (Adrien 13/12) : 3 voitures par niveau (3 niveaux), gagnées à la 7e, 14e et 20e épreuve réussie.
 // alt = ancienne condition : une voiture déjà gagnée n'est jamais reprise.
 export const COURSE_CARS = { debutant: ['etincelle', 'milano', 'ace'], intermediaire: ['fleche', 'kiri', 'asti'], expert: ['mistral', 'zenith', 'saba'] };
-// Élimination, Contre-la-montre, Fracas : même principe (3 voitures par niveau, à 7/14/20 cartes) ; places vides = voitures à venir
+// Élimination, Contre-la-montre, Fracas : même principe (3 voitures par niveau, à 7/14/20 épreuves) ; modèles Sketchfab CC-BY (Crédits)
 export const STEP_CARS = {
   race: COURSE_CARS,
-  elim: { debutant: ['rempart'], intermediaire: ['belier'], expert: ['kodiak', 'titan'] },
-  tt: { debutant: ['seconde'], intermediaire: ['chrono'], expert: ['metronome', 'phenix'] },
-  fracas: { debutant: [], intermediaire: [], expert: [] },
+  elim: { debutant: ['rempart', 'colby', 'fairheaven'], intermediaire: ['belier', 'negotiator', 'duke'], expert: ['kodiak', 'titan', 'phoenix455'] },
+  tt: { debutant: ['seconde', 'kiri94', 'sanremo'], intermediaire: ['chrono', 'tiara', 'hazer'], expert: ['metronome', 'phenix', 'libeccio'] },
+  fracas: { debutant: ['bokaroo', 'lasley', 'canyon'], intermediaire: ['rancher', 'elalamo', 'cheetah'], expert: ['exterminator', 'lightbody', 'conquer'] },
 };
 for (const [m, lv] of Object.entries(STEP_CARS)) for (const [L, ids] of Object.entries(lv)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `${m}:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
