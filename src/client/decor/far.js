@@ -16,13 +16,19 @@ function moundGeo(seed = 1, seg = 18) {
 
 export const FAR = {
   /** Chaîne de montagnes en arc : { a: angle par rapport au soleil, span, d: distance au-delà du circuit, n, h, r, c, snow } */
-  chaine(ctx, o) {
-    const n = o.n || 7, g = new THREE.ConeGeometry(1, 1, o.seg || 6).translate(0, 0.5, 0), gs = new THREE.ConeGeometry(1, 1, o.seg || 6).translate(0, 0.5, 0);
+  chaine(ctx, o) { // massifs aux flancs creusés et crêtes irrégulières (plus de cônes « pyramides »), neige en dégradé
+    const n = o.n || 7, rock = new THREE.Color(o.c || 0x6a5a86), snow = new THREE.Color(0xf0e8f4), cc = new THREE.Color();
+    const m = mat('chaineV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true }));
     for (let j = 0; j < n; j++) {
       const t = n === 1 ? 0.5 : j / (n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 1.2), h = (o.h || 160) * (0.65 + ((j * 37) % 10) / 25), r = (o.r || 140) * (0.8 + ((j * 13) % 10) / 30);
       const [x, z] = ctx.at(a, ctx.R + (o.d || 600) + ((j * 53) % 5) * 40);
-      const m = flat(new THREE.Mesh(g, farMat(o.c || 0x6a5a86))); m.scale.set(r, h, r * 0.9); m.position.set(x, -2, z); m.rotation.y = j; ctx.root.add(m);
-      if (o.snow) { const s = flat(new THREE.Mesh(gs, farMat(0xf0e8f4, { emissive: 0x3a2a40 }))); s.scale.set(r * 0.36, h * 0.36, r * 0.33); s.position.set(x, -2 + h * 0.64, z); s.rotation.y = j; ctx.root.add(s); }
+      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9; pts.push(new THREE.Vector2(Math.max(0.02, (1 - u) ** 1.5 * (1 + 0.15 * Math.sin(u * 9 + j))), u)); }
+      const g = new THREE.LatheGeometry(pts, 9), p = g.attributes.position, col = [];
+      for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), y = p.getY(i), an = Math.atan2(pz, px), k = 1 + 0.28 * Math.sin(an * 2 + j) + 0.16 * Math.sin(an * 5 + j * 3);
+        p.setX(i, px * k); p.setZ(i, pz * k * 0.8); p.setY(i, y * (1 + 0.12 * Math.sin(an * 3 + j)));
+        const sn = o.snow ? THREE.MathUtils.smoothstep(y + 0.08 * Math.sin(an * 7 + j), 0.55, 0.66) : 0; cc.copy(rock).offsetHSL(0, 0, 0.05 * Math.sin(an * 4 + y * 6)).lerp(snow, sn); col.push(cc.r, cc.g, cc.b); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+      const me = flat(new THREE.Mesh(g, m)); me.scale.set(r, h, r); me.position.set(x, -2, z); me.rotation.y = j * 1.7; ctx.root.add(me);
     }
   },
   /** Collines de forêt (canopée lointaine) : { a, span, d, n, h, r, c } */

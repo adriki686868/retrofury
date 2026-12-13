@@ -91,9 +91,9 @@ export function buildSnow(scene, root, T, quality) {
   {
     const banks = [];
     for (let i = 0; i < T.N; i += 4) for (const s of [-1, 1]) {
-      const lat = s * (T.limit + 2 + rand() * 4);
+      const lat = s * (T.limit + 6 + rand() * 3);
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
-      if (!onIce(x, z) && Math.abs(queryTrack(T, x, z).lat) > T.limit + 1) banks.push([x, z]);
+      if (!onIce(x, z) && Math.abs(queryTrack(T, x, z).lat) > T.limit + 5.5) banks.push([x, z]);
     }
     const g = new THREE.IcosahedronGeometry(2.2, 0); g.scale(1.6, 0.6, 1.2);
     instanced(g, new THREE.MeshLambertMaterial({ flatShading: true }), banks, (o, [x, z], i, c) => {
@@ -113,12 +113,17 @@ export function buildSnow(scene, root, T, quality) {
       for (let k = 0; k < 40 && trackGap(cx + Math.cos(a) * r, cz + Math.sin(a) * r) < need; k++) r += 60;
       peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, s]);
     }
-    instanced(new THREE.ConeGeometry(220, 300, 6), new THREE.MeshLambertMaterial({ flatShading: true }), peaks, (o, [x, z, s], i, c) => {
-      o.position.set(x, 150 * s - 20, z); o.rotation.set(0, i, 0); o.scale.set(s, s, s); c.setHex(0x7c86a8);
-    }, false);
-    const cap = new THREE.ConeGeometry(220 * 0.42, 300 * 0.42, 6); cap.translate(0, 300 * 0.29 + 1, 0);
-    instanced(cap, new THREE.MeshLambertMaterial({ flatShading: true }), peaks, (o, [x, z, s], i, c) => {
-      o.position.set(x, 150 * s - 20, z); o.rotation.set(0, i, 0); o.scale.set(s * 1.02, s * 1.02, s * 1.02); c.setHex(0xffffff);
+    // massif aux flancs creusés, crête irrégulière, neige en dégradé (plus de cônes « pyramides », Adrien 13/12)
+    const g = (() => {
+      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9; pts.push(new THREE.Vector2(Math.max(0.02, (1 - u) ** 1.5 * (1 + 0.15 * Math.sin(u * 9))) * 220, u * 300)); }
+      const geo = new THREE.LatheGeometry(pts, 9), p = geo.attributes.position, col = [], rock = new THREE.Color(0x7c86a8), snow = new THREE.Color(0xffffff), cc = new THREE.Color();
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i) / 300, an = Math.atan2(z, x), k = 1 + 0.28 * Math.sin(an * 2) + 0.16 * Math.sin(an * 5);
+        p.setX(i, x * k); p.setZ(i, z * k * 0.8); p.setY(i, p.getY(i) * (1 + 0.12 * Math.sin(an * 3)));
+        cc.copy(rock).offsetHSL(0, 0, 0.05 * Math.sin(an * 4 + y * 6)).lerp(snow, THREE.MathUtils.smoothstep(y + 0.08 * Math.sin(an * 7), 0.5, 0.62)); col.push(cc.r, cc.g, cc.b); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
+    })();
+    instanced(g, new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true }), peaks, (o, [x, z, s], i, c) => {
+      o.position.set(x, -20, z); o.rotation.set(0, i * 1.7, 0); o.scale.set(s, s, s); c.setHex(0xffffff);
     }, false);
   }
   // Chalets
