@@ -56,6 +56,14 @@ export function grant(xp, cr) {
   for (const kind of ['car', 'track']) for (const id of Object.keys(UNLOCKS[kind])) if (!was[kind].includes(id) && unlocked(kind, id)) fresh.push({ kind, id });
   return { levelUp: level() > before ? level() : 0, fresh };
 }
+// Boutique : achat d'une jante, d'un sticker ou d'un son moteur avec les crédits gagnés en jeu
+export function buyPart(kind, id, price) {
+  const key = `${kind}_${id}`;
+  profile.owned.part = profile.owned.part || [];
+  if (profile.owned.part.includes(key) || profile.credits < price) return false;
+  profile.credits -= price; profile.owned.part = [...profile.owned.part, key]; save();
+  return true;
+}
 export function buy(kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u || unlocked(kind, id) || profile.credits < u.price) return false;

@@ -321,7 +321,7 @@ function sanitizeProfile(p) {
   if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9]{1,12}$/.test(k)) ach[k] = 1;
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
-    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom),
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom),
   };
 }
 function cleanStats(st) {
@@ -346,7 +346,7 @@ function mergeProfile(a, b) {
   return {
     done: { ...(a.done || {}), ...(b.done || {}) }, ach: { ...(a.ach || {}), ...(b.ach || {}) },
     xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
-    owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])] }, tour, tourL,
+    owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])], part: [...new Set([...(a.owned.part || []), ...(b.owned.part || [])])] }, tour, tourL,
     custom: { ...(a.custom || {}), ...(b.custom || {}) }, // la personnalisation suit le dernier appareil
     stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),
   };

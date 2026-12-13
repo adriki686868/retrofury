@@ -22,7 +22,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? '<b class="sTag">S</b>' : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
@@ -244,9 +244,10 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
+  for (const id of ['shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
+  if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
   if (s === 'local') { $('local').classList.add('show'); renderLocal(); }
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
@@ -415,6 +416,9 @@ document.addEventListener('click', (e) => {
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
   if (a === 'toPlay') setState('play');
   if (a === 'local') setState('local');
+  if (a === 'shop') setState('shop');
+  if (a === 'shopTab') { shopKind = b.dataset.k; renderShop(); }
+  if (a === 'shopBuy') shopBuy(b.dataset.k, b.dataset.id);
   if (a === 'locN') { localSetup.n = +b.dataset.n; renderLocal(); }
   if (a === 'locGo') startLocal();
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
@@ -741,6 +745,7 @@ function renderGarageScreen() {
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
   $('garPick').disabled = id === settings.car;
   $('garSum').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length}`;
+  if ($('shopSum')) $('shopSum').textContent = `💰 ${prof.profile.credits.toLocaleString('fr-FR')}`;
   if (!garCust || garCust.car !== id) garCust = { car: id, ...customOf(prof.profile, id) };
   renderCustom(open);
   $('garage').classList.toggle('vit', garView === 'vit');
@@ -2080,4 +2085,28 @@ function showRaceInfo() {
   el.innerHTML = `<b>${raceModeLabel()}</b><span>${track.def.name}</span>`;
   el.classList.remove('top', 'show'); void el.offsetWidth; el.classList.add('show');
   if (mode === 'online') { introT = 0; el.classList.add('top'); } else introT = 2.6;
+}
+
+// ---------- Boutique : voitures, jantes, stickers, sons moteur, payés en crédits gagnés en jeu ----------
+let shopKind = 'car';
+function shopItems(kind) {
+  const P = prof.profile;
+  if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).map((id) => ({ id, name: carNameHTML(id), sub: CARS[id].style.split(' · ')[0], price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
+  return CUSTOM_PARTS[kind].filter((x) => x.price > 0).map((x) => ({ id: x.id, name: x.name, sub: partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? `gagnée (${x.wins} victoire${x.wins > 1 ? 's' : ''})` : `ou ${x.wins} victoire${x.wins > 1 ? 's' : ''}`, price: x.price, owned: partOpen(P, kind, x.id) }));
+}
+function renderShop() {
+  const cr = prof.profile.credits;
+  $('shopCr').textContent = `💰 ${cr.toLocaleString('fr-FR')} crédits`;
+  for (const t of document.querySelectorAll('#shopTabs button')) t.classList.toggle('on', t.dataset.k === shopKind);
+  $('shopGrid').innerHTML = shopItems(shopKind).map((it) => `<button data-act="shopBuy" data-k="${shopKind}" data-id="${it.id}" class="${it.owned ? 'owned' : ''}"${!it.owned && cr < it.price ? ' disabled' : ''}><b>${it.name}</b><small>${it.sub}</small><span class="pr">${it.owned ? '✓ Possédé' : `${it.price.toLocaleString('fr-FR')} crédits`}</span></button>`).join('');
+  $('shopMsg').textContent = shopKind === 'car' ? 'Les voitures du Tour du monde et des modes se gagnent en jouant, pas en boutique.' : 'Ce que tu achètes s’applique dans le garage, sur toutes tes voitures.';
+}
+function shopBuy(kind, id) {
+  const it = shopItems(kind).find((x) => x.id === id);
+  if (!it || it.owned) return;
+  const ok = kind === 'car' ? prof.buy('car', id) : prof.buyPart(kind, id, it.price);
+  if (ok) { audio.sfx('best'); notify(`🛒 Acheté : <b>${it.name}</b>`, 'ok'); renderProfile(); }
+  else toast('Pas assez de crédits');
+  renderShop();
+  const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }

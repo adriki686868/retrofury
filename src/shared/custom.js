@@ -18,36 +18,40 @@ export const PAINTS = [
   { id: 'perso', name: 'Couleur personnalisée', color: null, wins: 15 },
 ];
 export const RIM_LIST = [
-  { id: 'auto', name: 'Jantes d’origine', wins: 0 },
-  { id: 'sport5', name: 'Sport 5 branches', wins: 0 },
-  { id: 'mesh', name: 'Croisillons', wins: 2 },
-  { id: 'deep', name: 'Jante creuse', wins: 5 },
-  { id: 'turbine', name: 'Turbine', wins: 10 },
-  { id: 'rally', name: 'Rallye', wins: 15 },
-  { id: 'aero', name: 'Aéro', wins: 25 },
+  { id: 'auto', name: 'Jantes d’origine', wins: 0, price: 0 },
+  { id: 'sport5', name: 'Sport 5 branches', wins: 1, price: 600 },
+  { id: 'mesh', name: 'Croisillons', wins: 2, price: 900 },
+  { id: 'deep', name: 'Jante creuse', wins: 5, price: 1400 },
+  { id: 'turbine', name: 'Turbine', wins: 10, price: 2200 },
+  { id: 'rally', name: 'Rallye', wins: 15, price: 3000 },
+  { id: 'aero', name: 'Aéro', wins: 25, price: 4200 },
 ];
 export const STICKERS = [
-  { id: 'aucun', name: 'Aucun', wins: 0 },
-  { id: 'numero', name: 'Numéro de course', wins: 1 },
-  { id: 'bandes', name: 'Bandes racing', wins: 3 },
-  { id: 'flammes', name: 'Flammes', wins: 6 },
-  { id: 'eclair', name: 'Éclair', wins: 8 },
-  { id: 'etoile', name: 'Étoile', wins: 12 },
-  { id: 'soleil', name: 'Soleil rétro', wins: 18 },
-  { id: 'damier', name: 'Damier', wins: 30 },
+  { id: 'aucun', name: 'Aucun', wins: 0, price: 0 },
+  { id: 'numero', name: 'Numéro de course', wins: 1, price: 400 },
+  { id: 'bandes', name: 'Bandes racing', wins: 3, price: 700 },
+  { id: 'flammes', name: 'Flammes', wins: 6, price: 1100 },
+  { id: 'eclair', name: 'Éclair', wins: 8, price: 1300 },
+  { id: 'etoile', name: 'Étoile', wins: 12, price: 1700 },
+  { id: 'soleil', name: 'Soleil rétro', wins: 18, price: 2300 },
+  { id: 'damier', name: 'Damier', wins: 30, price: 3200 },
 ];
 export const ENGINES = [
-  { id: 'v8', name: 'V8 rageur', wins: 0 },
-  { id: 'v6', name: 'V6 nerveux', wins: 4 },
-  { id: 'turbo4', name: '4 cylindres turbo', wins: 9 },
-  { id: 'v12', name: 'V12 hurlant', wins: 20 },
-  { id: 'electrique', name: 'Électrique', wins: 35 },
+  { id: 'v8', name: 'V8 rageur', wins: 0, price: 0 },
+  { id: 'v6', name: 'V6 nerveux', wins: 4, price: 900 },
+  { id: 'turbo4', name: '4 cylindres turbo', wins: 9, price: 1600 },
+  { id: 'v12', name: 'V12 hurlant', wins: 20, price: 3200 },
+  { id: 'electrique', name: 'Électrique', wins: 35, price: 4500 },
 ];
 export const CUSTOM_PARTS = { paint: PAINTS, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
 export const DEFAULT_CUSTOM = { paint: 'origine', rim: 'auto', sticker: 'aucun', engine: 'v8' };
 
 export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce((s, m) => s + (m?.wins || 0), 0);
-export const partOpen = (profile, kind, id) => { const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); return !!p && totalWins(profile) >= p.wins; };
+// Un élément est disponible s'il est gagné (victoires) ou acheté à la boutique (owned.part = 'type_id').
+export const partKey = (kind, id) => `${kind}_${id}`;
+export const partOpen = (profile, kind, id) => { const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); return !!p && (totalWins(profile) >= p.wins || (profile?.owned?.part || []).includes(partKey(kind, id))); };
+// Boutique : ce qui s'achète (jantes, stickers, sons moteur ; la peinture reste gagnée en course)
+export const SHOP_KINDS = [['rim', 'Jantes'], ['sticker', 'Stickers'], ['engine', 'Sons moteur']];
 
 /** Personnalisation d'une voiture (valeurs par défaut pour ce qui manque ou n'est pas valide). */
 export function customOf(profile, carId) {
