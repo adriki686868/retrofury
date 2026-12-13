@@ -693,12 +693,12 @@ export const PROC_LANDMARKS = {
   w_tsingy_de_pierre: [P(GLB(tsingy, 'rl_tsingy'))],
   w_montagne_de_la_table: [P(GLB(tableMountain, 'rl_table'), 200)],
   w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], /* Iguaçu : les chutes sont un fond lointain (src/shared/decorPlans.js) */ w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
-  w_patagonie: [P(GLB(granitePeaks, 'rl_patagonie'), 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(GLB(andesPeak, 'rl_andes'), 120)],
-  w_chutes_du_niagara: [P(horseshoeFalls, 30)],
+  w_patagonie: [P(GLB(granitePeaks, 'rl_patagonie'), 180)], w_glaciers_du_sud: [P(GLB(() => glacierFront(), 'rl_glacier'), 60)], l_route_des_andes: [P(GLB(andesPeak, 'rl_andes'), 120)],
+  w_chutes_du_niagara: [P(GLB(horseshoeFalls, 'rl_niagara'), 30)],
   w_mont_fuji: [P(GLB(fuji, 'rl_fuji'), 260)],
   w_pics_de_guilin: [P(GLB(karstPeaks, 'rl_guilin'), 160)],
   w_rocher_sacre: [P(GLB(monolith, 'rl_uluru'), 220)],
-  w_fjords_du_sud: [P(GLB(fjordPeak, 'rl_fjord'), 150)], w_glaciers_bleus: [P(() => glacierFront(60), 40)],
-  w_geysers: [P(bigGeyser)], w_plages_noires: [P(GLB(basaltColumns, 'rl_orgues'))],
+  w_fjords_du_sud: [P(GLB(fjordPeak, 'rl_fjord'), 150)], w_glaciers_bleus: [P(GLB(() => glacierFront(60), 'rl_glacier'), 40)],
+  w_geysers: [P(GLB(bigGeyser, 'rl_geyser'))], w_plages_noires: [P(GLB(basaltColumns, 'rl_orgues'))],
 };
 export const procLandmarksFor = (id) => PROC_LANDMARKS[id] || PROC_LANDMARKS[String(id).replace(/_inv$/, '')] || [];
