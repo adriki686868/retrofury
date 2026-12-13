@@ -69,14 +69,16 @@ export function addFeatures(root, T, quality) {
       rows([0x7cc23c, 0x8ad040, 0x6cb434], 0.6, 0.6, 1.8, dense ? 8 : 4, null);
     }
     if (k === 'dunes') {
-      const pts = []; for (let f = 0; f < (dense ? 40 : 20); f++) { const c = spot(45, T.def.theme === 'coast' ? 0 : 160); if (c) pts.push(c); }
-      inst(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ flatShading: true }), pts, (o, [x, z], i, c) => {
-        const s = 14 + ((i * 13) % 10) * 3; o.position.set(x, -1, z); o.rotation.y = i * 0.7; o.scale.set(s * 1.8, s * 0.32, s); c.setHex([0xe2bf7a, 0xd8b26a, 0xeac98a][i % 3]);
+      // la dune la plus large fait 1,8 × s de rayon : on la tient TOUJOURS à distance de la route
+      // (avant : rayon jusqu'à 74 m pour 45 m de marge, une dune traversait la piste — vidéo d'Adrien 13/12)
+      const pts = []; for (let f = 0; f < (dense ? 40 : 20); f++) { const s = 14 + ((f * 13) % 10) * 3, c = spot(s * 1.8 + 12, T.def.theme === 'coast' ? 0 : 160); if (c) pts.push([c[0], c[1], s]); }
+      inst(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ flatShading: true }), pts, (o, [x, z, s], i, c) => {
+        o.position.set(x, -1, z); o.rotation.y = i * 0.7; o.scale.set(s * 1.8, s * 0.32, s); c.setHex([0xe2bf7a, 0xd8b26a, 0xeac98a][i % 3]);
       }, true);
     }
     if (k === 'lave') {
       // coulées de lave refroidie (noire) avec fissures incandescentes
-      const pts = []; for (let f = 0; f < (dense ? 30 : 15); f++) { const c = spot(14); if (c) pts.push(c); }
+      const pts = []; for (let f = 0; f < (dense ? 30 : 15); f++) { const c = spot(25); if (c) pts.push(c); } // coulée : rayon jusqu’à 22 m
       inst(new THREE.CircleGeometry(1, 7).rotateX(-Math.PI / 2).translate(0, 0.04, 0), new THREE.MeshLambertMaterial({ flatShading: true }), pts, (o, [x, z], i, c) => { const s = 6 + ((i * 7) % 6) * 1.5; o.position.set(x, 0, z); o.rotation.y = i; o.scale.set(s * 1.6, 1, s); c.setHex(0x26232a); });
       const glow = new THREE.MeshBasicMaterial({ color: 0xff5a1a, toneMapped: false });
       inst(new THREE.BoxGeometry(1, 0.08, 0.25).translate(0, 0.07, 0), glow, pts.flatMap(([x, z], i) => [0, 1, 2].map((k2) => [x + Math.cos(i + k2 * 2) * 2.5, z + Math.sin(i + k2 * 2) * 2, i + k2])), (o, [x, z, a], i, c) => { o.position.set(x, 0, z); o.rotation.y = a; o.scale.set(3 + (i % 4), 1, 1); c.setHex(0xffffff); });
