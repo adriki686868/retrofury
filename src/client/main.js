@@ -1244,7 +1244,17 @@ const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
 const panelEls = [...document.querySelectorAll('.panel')];
 // Contournement d'affichage (cartes NVIDIA + superpositions Windows) : dans les menus, l'image 3D est recopiée
 // dans un canvas 2D et le canvas WebGL est masqué. Test : #c1 = copie à chaque image, #c2 = copie 4 fois par seconde
-const MENU_COPY = +((/#c([123])/.exec(location.hash) || [])[1] || 0);
+const MENU_COPY = +((/#c([0123])/.exec(location.hash) || [])[1] ?? 4);
+// Mode 4 (par défaut) : dans les menus sans voiture qui tourne, le fond 3D devient une simple IMAGE (pas de canvas
+// à l'écran du tout). Les rectangles noirs restaient même avec un canvas 2D figé (#c3) : on retire tout canvas.
+const menuImg = document.createElement('img'); menuImg.id = 'menuImg'; menuImg.alt = '';
+menuImg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none';
+canvas.after(menuImg);
+let stillOn = false, stillKey = '', stillN = 0;
+function setStill(on) {
+  if (on === stillOn) return; stillOn = on;
+  if (!on) { canvas.style.display = ''; menuImg.style.display = 'none'; stillKey = ''; }
+}
 let menuKey = '', menuFrames = 0; // #c3 : fond des menus figé (rendu puis recopié une seule fois par écran)
 const menuBg = $('menuBg'), menuCtx = menuBg.getContext('2d', { alpha: false });
 let menuCopyT = 0, menuCopyOn = false;
@@ -1349,14 +1359,30 @@ function frame() {
   if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
+  const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
+  const carLive = !garVit && (!!(previewShown && previewShown.root.parent) || !!(previewModel && previewModel.root.parent && previewModel.root.visible) || !!camPrevCar);
+  const wantStill = MENU_COPY === 4 && state !== 'tour' && state !== 'race' && state !== 'paused' && !carLive && panelEls.some((e) => e.classList.contains('show'));
+  if (!wantStill) setStill(false);
+  else {
+    stillOn = true;
+    const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state + optTab;
+    if (key !== stillKey) { stillKey = key; stillN = 0; }
+  }
   if (MENU_COPY === 3) { const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state; if (key !== menuKey || !menuCopyOn) { menuKey = key; menuFrames = 0; } else menuFrames++; }
-  if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
+  if (stillOn && stillN > 3) { /* fond = image fixe : rien à redessiner */ }
+  else if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
   else {
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
     else if (post) post.render(scene, camera);
     else renderer.render(scene, camera);
     drawVeils();
+    if (stillOn && ++stillN === 3) {
+      const k = stillKey, url = canvas.toDataURL('image/jpeg', 0.92);
+      const im = new Image();
+      im.onload = () => { if (!stillOn || stillKey !== k) return; menuImg.src = url; menuImg.style.display = 'block'; canvas.style.display = 'none'; };
+      im.src = url;
+    }
   }
   menuCopy(dt);
   for (const m of hiddenCars) m.root.visible = true;
