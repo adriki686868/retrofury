@@ -681,14 +681,14 @@ export const PROC_LANDMARKS = {
   w_cap_des_tempetes: [P(capeLighthouse)], w_piste_du_safari: [P(safariLodge)], w_montagne_de_la_table: [P(tableMountain, 200)], w_route_des_vins: [P(capeFarm)], l_boucle_du_karoo: [P(windpump)],
   w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], w_chutes_d_iguacu: [P(iguacu)], w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
   w_pampa_infinie: [P(estancia)], w_tango_de_buenos_aires: [P(laBoca)], w_patagonie: [P(granitePeaks, 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(andesChrist), P(andesPeak, 120)],
-  w_dia_de_los_muertos: [P(calaveraAltar)], w_lagon_de_cancun: [P(palapa)], l_carrera_del_sol: [P(hacienda)],
+  w_lagon_de_cancun: [P(palapa)], l_carrera_del_sol: [P(hacienda)],
   w_rocheuses: [P(mountainHotel)], w_chutes_du_niagara: [P(horseshoeFalls, 30)], w_vieux_quebec: [P(chateauQuebec)], w_toundra_polaire: [P(inukshuk)], l_transcanadienne: [P(gasTotem)],
   w_mont_fuji: [P(fujiPagoda), P(fuji, 260)], w_cerisiers_de_kyoto: [P(toriiSakura)], w_carrefour_de_tokyo: [P(screenTower)], l_grand_ring_de_honshu: [P(honshuStand)],
-  w_grande_muraille: [P(greatWall)], w_rizieres_en_terrasses: [P(ricePavilion)], w_shanghai_de_nuit: [P(pearlTower)], w_pics_de_guilin: [P(karstPeaks, 160)], l_route_de_la_soie: [P(caravanserai)],
+  w_grande_muraille: [P(greatWall)], w_rizieres_en_terrasses: [P(ricePavilion)], w_pics_de_guilin: [P(karstPeaks, 160)], 
   w_bazar_de_delhi: [P(rickshawStalls)], w_plages_de_goa: [P(goaChurch)], w_contreforts_de_l_himalaya: [P(monastery)], l_grand_trunk_road: [P(decoratedTruck)],
-  w_outback_rouge: [P(outbackWindmill)], w_rocher_sacre: [P(monolith, 220)], w_baie_de_sydney: [P(operaHouse, 20, true)], w_grande_barriere: [P(reefPontoon)], l_nullarbor_infini: [P(roadTrain)],
+  w_outback_rouge: [P(outbackWindmill)], w_rocher_sacre: [P(monolith, 220)], w_grande_barriere: [P(reefPontoon)], l_nullarbor_infini: [P(roadTrain)],
   w_fjords_du_sud: [P(fjordPeak, 150)], w_glaciers_bleus: [P(glacierHut, 40)], w_collines_vertes: [P(hillHouse)], l_alpes_du_sud: [P(lakeChurch)],
   w_geysers: [P(bigGeyser)], w_plages_noires: [P(basaltColumns)], l_route_circulaire: [P(icelandChurch)],
-  w_route_66: [P(diner)], w_golden_gate: [P(goldenBridge, 60, true)], w_manhattan: [P(spireTower)], l_grand_prix_d_amerique: [P(usStand)],
+  w_route_66: [P(diner)], w_manhattan: [P(spireTower)], l_grand_prix_d_amerique: [P(usStand)],
 };
 export const procLandmarksFor = (id) => PROC_LANDMARKS[id] || PROC_LANDMARKS[String(id).replace(/_inv$/, '')] || [];

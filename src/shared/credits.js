@@ -33,6 +33,18 @@ export const COUNTRY_TREES = {
   // madagascar (baobab) et inde (banian) : à faire (Hunyuan3D), gardent le palmier en attendant
 };
 
+// Monuments (Adrien 13/12 : modèles Sketchfab au style lisse, pas de scans réalistes)
+export const LANDMARK_MODELS = [
+  { what: 'Christ Rédempteur', name: 'Christ the Redeemer', author: 'juang3d', uid: 'd143e5357efd42529777438d0f72c79c' },
+  { what: 'Opéra de Sydney', name: 'Sydney Opera House', author: 'Nickardiamond', uid: '317b2d540f0a4f7e8d87dd3b0372712d' },
+  { what: 'Golden Gate', name: 'Golden Gate Bridge', author: 'juang3d', uid: 'a0ee5a9c285849c0819af5f366be3835' },
+  { what: 'Tour de la Perle', name: 'Oriental Pearl Tower', author: 'nancy.Z', uid: '0bc2d057bbbb4ef0a753ccc02bd862e5' },
+  { what: 'Rorbu', name: 'Rorbu Lowpoly', author: 'lyningsknallis', uid: 'e217b74f39f34216a7180393acaba083' },
+  { what: 'Crâne du Día de los Muertos', name: 'Dia de los Muertos - Skull - Katrina - Mexico', author: 'Gher', uid: '37679e1567c049ad8d737e9b211d84fe' },
+  { what: 'Caravansérail', name: 'Horozluhan Ruzbe Caravanserai', author: 'BegumMoralioglu', uid: '2d81c28590ad45949422e4cf6243ba98' },
+];
+for (const t of LANDMARK_MODELS) { t.lic = 'CC-BY 4.0'; t.link = SF + t.uid; }
+
 // Autres éléments à citer
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },

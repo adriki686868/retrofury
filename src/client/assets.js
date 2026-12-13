@@ -68,7 +68,11 @@ async function propGeometry(url) {
     const parts = [], mats = [];
     // attributs compressés (entiers normalisés, meshopt) remis en flottants : sinon déplacer/agrandir la géométrie l'écrase
     const toFloat = (g) => { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized) continue; const f = new Float32Array(a.count * a.itemSize); const get = [(i) => a.getX(i), (i) => a.getY(i), (i) => a.getZ(i), (i) => a.getW(i)]; for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = get[j](i); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
-    src.traverse((m) => { if (m.isMesh) { const g = toFloat(m.geometry.clone()); g.applyMatrix4(m.matrixWorld); parts.push(g); mats.push(Array.isArray(m.material) ? m.material[0] : m.material); } });
+    // un maillage instancié (EXT_mesh_gpu_instancing, ex. sphères répétées d'une tour) : une copie par instance, sinon toutes au même endroit
+    const im4 = new THREE.Matrix4(), w4 = new THREE.Matrix4();
+    src.traverse((m) => { if (!m.isMesh) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material;
+      const n = m.isInstancedMesh ? m.count : 1;
+      for (let i = 0; i < n; i++) { const g = toFloat(m.geometry.clone()); if (m.isInstancedMesh) { m.getMatrixAt(i, im4); w4.multiplyMatrices(m.matrixWorld, im4); g.applyMatrix4(w4); } else g.applyMatrix4(m.matrixWorld); parts.push(g); mats.push(mt); } });
     if (!parts.length) return null;
     // Feuillages (arbres Sketchfab : écorce + feuilles en texture découpée) : découpe nette, deux faces, ombre découpée aussi
     for (const mt of mats) if (mt.transparent || mt.alphaTest > 0 || mt.alphaMap) { mt.transparent = false; mt.depthWrite = true; mt.alphaTest = 0.3; mt.side = THREE.DoubleSide; }
