@@ -174,6 +174,28 @@ let fx = null; // { traffic: [models], barrels: [meshes], booms: [] }
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
 let wasLookBack = false;
+let camAcc = 0, camLastSpeed = 0;
+const CAM_NAMES = ['Caméra : derrière', 'Caméra : vue basse', 'Caméra : capot', 'Caméra : immersive', 'Caméra : personnalisée'];
+// Traînées de vitesse (caméra immersive) : traits qui filent depuis le centre de l'écran
+const SL = [];
+function drawSpeedLines(k, dt) {
+  const cv = $('speedLines');
+  if (k <= 0.01) { if (cv.style.display !== 'none') { cv.style.display = 'none'; SL.length = 0; } return; }
+  cv.style.display = 'block';
+  const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.46, R0 = Math.hypot(W, H) / 2;
+  while (SL.length < 70 * Math.min(1.5, k)) SL.push({ a: Math.random() * Math.PI * 2, r: 0.25 + Math.random() * 0.5, v: 0.9 + Math.random() * 1.4 });
+  if (SL.length > 70 * Math.min(1.5, k) + 5) SL.length = Math.floor(70 * Math.min(1.5, k));
+  x.lineCap = 'round';
+  for (const s of SL) {
+    s.r += s.v * dt * (1.4 + k * 1.6);
+    if (s.r > 1.05) { s.a = Math.random() * Math.PI * 2; s.r = 0.25 + Math.random() * 0.2; }
+    const r1 = s.r * R0, r2 = (s.r + 0.08 + k * 0.1) * R0, ca = Math.cos(s.a), sa = Math.sin(s.a);
+    x.strokeStyle = `rgba(255,255,255,${(Math.min(1, k) * 0.32 * Math.min(1, (s.r - 0.25) * 4)).toFixed(3)})`; x.lineWidth = 1 + s.r * 2.2;
+    x.beginPath(); x.moveTo(cx + ca * r1, cy + sa * r1 * 0.75); x.lineTo(cx + ca * r2, cy + sa * r2 * 0.75); x.stroke();
+  }
+}
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
@@ -248,6 +270,7 @@ function setupRace() {
 }
 
 function setState(s) {
+  if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
   document.body.classList.toggle('resState', s === 'results');
@@ -483,6 +506,9 @@ function syncOpts() {
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
+  for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
+  $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
+  $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
   $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
   $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
@@ -491,7 +517,8 @@ function syncOpts() {
 $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.autoDrift; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
-$('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); });
+$('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
+for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
@@ -1203,7 +1230,7 @@ function frame() {
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
-    if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 3; saveSettings(); }
+    if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 5; saveSettings(); toast(CAM_NAMES[settings.camera]); }
     if (inputMod.padPressed('fullscreen')) toggleFullscreen();
     if (consumePress('hud')) { document.body.classList.toggle('minimal'); toast(document.body.classList.contains('minimal') ? 'Mode minimaliste' : 'Interface affichée'); }
     if (consumePress('ghost')) { settings.ghost = settings.ghost === false; saveSettings(); toast(settings.ghost ? 'Fantôme affiché' : 'Fantôme masqué'); }
@@ -1501,13 +1528,16 @@ function renderRace(dt) {
   if (info.speed > 6) { let d = vAng - h; d = Math.atan2(Math.sin(d), Math.cos(d)); target = h + d * 0.35; }
   let dy = target - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   camYaw += dy * Math.min(1, dt * 6);
-  const cams = [[8.6, 3.4, 1.3, 5], [6.6, 2.3, 1.2, 6], null]; // Derrière, Vue basse, Capot (capot visible)
+  // Derrière, Vue basse, Capot (capot visible), Immersive (rapprochée, réagit à l'accélération), Personnalisée (Paramètres / molette)
+  const cams = [[8.6, 3.4, 1.3, 5], [6.6, 2.3, 1.2, 6], null, [5.2, 1.65, 1.05, 9], [settings.camDist, settings.camHeight, Math.min(1.4, 0.4 + settings.camHeight * 0.3), 5]];
   if (!(settings.camera >= 0 && settings.camera < cams.length)) settings.camera = 0;
   const hood = settings.camera === 2;
   const [dist, hgt, lookH, ahead] = cams[settings.camera] || cams[0];
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   const speedK = Math.min(1, info.speed / view.cfg.maxSpeed);
-  const back = dist + speedK * 1.4;
+  const immersive = settings.camera === 3;
+  camAcc += ((info.speed - camLastSpeed) / Math.max(dt, 1e-3) - camAcc) * Math.min(1, dt * 5); camLastSpeed = info.speed;
+  const back = dist + speedK * (immersive ? 2.4 : 1.4) + (immersive ? Math.max(-0.5, Math.min(1.4, camAcc * 0.09)) + (me.boosting ? 0.8 : 0) : 0);
   const cx = pos.x - fx * back, cz = pos.z - fz * back;
   const gy = pos.y, camY = Math.max(gy + hgt, hAt(cx, cz) + 1.6); // relief : la caméra suit la hauteur de la voiture sans passer sous le sol
   // Vue capot : caméra derrière le pare-brise, fixée à la voiture ; on voit le capot en bas de l'image.
@@ -1523,7 +1553,8 @@ function renderRace(dt) {
   else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, hAt(pos.x + Math.sin(h) * 30, pos.z + Math.cos(h) * 30) + 0.75, pos.z + Math.cos(h) * 30);
   else camera.lookAt(pos.x + fx * ahead, gy + lookH, pos.z + fz * ahead);
   // Écran de fin : caméra qui tourne lentement autour du vainqueur
-  let fovT = 60 + speedK * 14 + (me.boosting ? 8 : 0);
+  let fovT = settings.camera === 4 ? settings.camFov + speedK * 10 + (me.boosting ? 6 : 0) : immersive ? 58 + speedK * 24 + (me.boosting ? 14 : 0) : 60 + speedK * 14 + (me.boosting ? 8 : 0);
+  drawSpeedLines(immersive && state === 'race' && !lookBack ? Math.max(0, speedK - 0.35) / 0.65 + (me.boosting ? 0.5 : 0) : 0, dt);
   if (state === 'results' && !local) {
     const win = R.cars.find((c) => c.place === 1 && !c.out) || view, wm = models[R.cars.indexOf(win)];
     if (wm) {
@@ -2286,3 +2317,12 @@ function shopBuy(kind, id) {
   showPreview(true); renderShop();
   const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }
+
+// Caméra personnalisée : la molette rapproche / éloigne la caméra en course (Maj + molette : hauteur)
+window.addEventListener('wheel', (e) => {
+  if (state !== 'race' || settings.camera !== 4) return;
+  const d = Math.sign(e.deltaY) * 0.4;
+  if (e.shiftKey) settings.camHeight = Math.max(0.8, Math.min(8, +(settings.camHeight + d * 0.5).toFixed(1)));
+  else settings.camDist = Math.max(3.5, Math.min(16, +(settings.camDist + d).toFixed(1)));
+  saveSettings();
+}, { passive: true });
