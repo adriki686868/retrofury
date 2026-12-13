@@ -41,7 +41,7 @@ test('contre-la-montre en ligne : sans IA, 3 tours, classement au meilleur tour'
   assert.equal(room.race.cars.length, 1);
 });
 
-test('endurance : circuits fixes selon le niveau, IA qui montent par tiers, reprise de l’hôte', async () => {
+test('endurance : circuits fixes selon le niveau, IA qui montent par paliers, reprise de l’hôte', async () => {
   const { ENDUR_ORDER } = await import('../src/shared/courseCareer.js');
   let { room, sent } = setup({ mode: 'endur', endurL: 'debutant', ai: 1 });
   msg(room, 'p1', { t: 'start' });
@@ -52,12 +52,12 @@ test('endurance : circuits fixes selon le niveau, IA qui montent par tiers, repr
   assert.equal(room.settings.endurL, 'intermediaire');
   ({ room, sent } = setup({ mode: 'endur', endurL: 'debutant', ai: 1, endurRes: { idx: 4, table: [{ name: 'Adri', pts: 40 }, { name: 'Nova', pts: 30 }] } }));
   msg(room, 'p1', { t: 'start' });
-  assert.equal(room.champ.idx, 4); assert.equal(room.champ.pts.p1, 40); assert.equal(room.race.aiLvl, 'expert');
+  assert.equal(room.champ.idx, 4); assert.equal(room.champ.pts.p1, 40); assert.equal(room.race.aiLvl, 'intermediaire'); // palier Inter+ (nom et gains du niveau Intermédiaire)
   const r = runToResults(room, sent);
   assert.equal(r.champ.L, 'debutant'); assert.equal(r.champ.idx, 4); assert.equal(r.champ.last, false);
   ({ room, sent } = setup({ mode: 'endur', endurL: 'allstar', ai: 1 }));
   msg(room, 'p1', { t: 'start' });
-  assert.equal(room.champ.tracks.length, ENDUR_ORDER.length); assert.equal(room.race.aiLvl, 'debutant');
+  assert.equal(room.champ.tracks.length, ENDUR_ORDER.length); assert.equal(room.race.aiLvl, 'intermediaire'); // All Star commence en Inter+
 });
 
 test('Tour du monde en ligne : l’épreuve fixe mode, circuits et IA', async () => {
