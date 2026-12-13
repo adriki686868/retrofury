@@ -7,8 +7,9 @@ import { decorContext } from './kit.js';
 import { FAR } from './far.js';
 import * as commun from './kits/commun.js';
 import * as bresil from './kits/bresil.js';
+import * as europe from './kits/europe.js';
 
-const KITS = { ...commun, ...bresil };
+const KITS = { ...commun, ...bresil, ...europe };
 
 export function buildDecor(root, T, quality) {
   const plan = decorPlanFor(T.def.id);
@@ -33,7 +34,7 @@ function mergeFar(root, list) {
   for (const [mat, ms] of byMat) {
     if (ms.length < 2) continue;
     const geos = ms.map((m) => { m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(mat.vertexColors ? ['color'] : [])].includes(k)) g.deleteAttribute(k);
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       if (!g.attributes.normal) g.computeVertexNormals(); return g; });
     const merged = mergeGeometries(geos, false); geos.forEach((g) => g.dispose());
