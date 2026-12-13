@@ -409,7 +409,7 @@ function buildCoast(scene, root, T, quality) {
   }, false);
   // Village côtier : maisons pastel
   // peu de maisons, espacées : un hameau crédible plutôt qu'une rangée (voulu par Adrien)
-  const houses = scatter(Math.round((dense ? 16 : 8) * W), 10, 18, 60).filter((p, i, a) => a.slice(0, i).every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 30));
+  const houses = scatter(Math.round((dense ? 16 : 8) * W), 14, 18, 60).filter((p, i, a) => a.slice(0, i).every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 30));
   const HS = BI.house || 'eu';
   const faceRot = (x, z, i) => Math.atan2(cx - x, cz - z) + ((i * 2.399) % 1.6 - 0.8) + (i % 3 === 0 ? Math.PI / 2 : 0);
   if (HS === 'eu') {
@@ -598,7 +598,7 @@ export function favelaStrip(root, T, quality, rand, from = 0.55, to = 0.8) {
     if (Math.abs(queryTrack(T, x, z).lat) > T.limit + 7) spots.push([x, z, row * 2.2]);
   }
   // jamais sur la piste ni sur le trottoir (certaines débordaient, retour d'Adrien 13/12)
-  buildFavela(spots, instanced, rand, (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 3 + r);
+  buildFavela(spots, instanced, rand, (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 4.5 + r); // marge avec la barrière (Adrien 13/12)
   rioFestive(root, T, quality, rand, from, to);
   return (x, z) => { const q = queryTrack(T, x, z); const f = (q.i ?? q.idx ?? 0) / T.N; return f >= from - 0.03 && f <= to + 0.03 && Math.abs(q.lat) < T.limit + 70; };
 }

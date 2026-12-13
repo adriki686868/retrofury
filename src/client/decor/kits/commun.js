@@ -72,7 +72,7 @@ export function gradins(ctx, z, o = {}) {
     if (o.towers !== false && n % 7 === 3) { const [x, zz] = ctx.side(i, sd, T.limit + 6 + tiers * 2.2); towers.push([x, zz, h]); }
   });
   const conc = mat('gradin' + (o.color || 0), () => new THREE.MeshLambertMaterial({ color: o.color || 0xd8d2e0 }));
-  instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, 0), conc, steps, (d, [x, zz, h, len, y, t], i, c) => { d.position.set(x, y, zz); d.rotation.y = h; d.scale.set(2.3, y, len); c.setHex(t % 2 ? 0xe6e0ee : 0xc8c0d6); });
+  for (const c of instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, 0), conc, steps, (d, [x, zz, h, len, y, t], i, c) => { d.position.set(x, y, zz); d.rotation.y = h; d.scale.set(2.3, y, len); c.setHex(t % 2 ? 0xe6e0ee : 0xc8c0d6); })) c.userData.nearOk = true; // gradins du sambadrome : collés à la piste exprès
   const CROWD = o.crowd || [0xffd23f, 0x18b04f, 0x2f6fd6, 0xffffff, 0xff4fa3, 0xff8c1a, 0x18b04f, 0xffd23f, 0x7b61ff];
   instanced(ctx.root, new THREE.BoxGeometry(0.55, 1.15, 0.5).translate(0, 0.58, 0), mat('foule', () => new THREE.MeshLambertMaterial()), crowd, (d, [x, zz, y, k], i, c) => { d.position.set(x, y, zz); d.scale.y = 0.85 + (i % 5) * 0.08; c.setHex(CROWD[k]); }, { shadow: false });
   // tours d'éclairage : mât + rampe lumineuse tournée vers la piste

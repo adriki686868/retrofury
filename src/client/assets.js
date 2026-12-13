@@ -120,7 +120,7 @@ export async function upgradeProps(root) {
       idx.forEach((k, j) => { nm.setMatrixAt(j, mats[k]); if (cols[k] >= 0) nm.setColorAt(j, c.setHex(cols[k])); });
       nm.castShadow = im.castShadow; nm.receiveShadow = true; nm.matrix.copy(im.matrix); nm.matrixAutoUpdate = im.matrixAutoUpdate;
       nm.position.copy(im.position); nm.rotation.copy(im.rotation); nm.scale.copy(im.scale);
-      nm.computeBoundingSphere(); nm.userData.propChunk = true;
+      nm.computeBoundingSphere(); nm.userData.propChunk = true; nm.userData.propUrl = P.url;
       im.parent.add(nm);
     }
     for (const x of [im, ...(P.also || [])]) { x.parent?.remove(x); x.geometry.dispose(); }
