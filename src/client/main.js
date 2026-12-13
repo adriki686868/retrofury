@@ -1253,7 +1253,10 @@ const MENU_COPY = +((/#c([0123])/.exec(location.hash) || [])[1] ?? 4);
 const menuImg = document.createElement('img'); menuImg.id = 'menuImg'; menuImg.alt = '';
 menuImg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none';
 canvas.after(menuImg);
-let stillOn = false, stillKey = '', stillN = 0, stillFlip = false;
+let stillOn = false, stillKey = '', stillN = 0, stillFlip = false, dmgFlip = false;
+const dmgEl = document.createElement('div'); dmgEl.id = 'dmg';
+dmgEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;background:#000;opacity:0.01;display:none';
+document.body.appendChild(dmgEl);
 function setStill(on) {
   if (on === stillOn) return; stillOn = on;
   if (!on) { canvas.style.display = ''; menuImg.style.display = 'none'; stillKey = ''; }
@@ -1376,6 +1379,11 @@ function frame() {
   // Image fixe : on force quand même Chrome à recomposer TOUT l'écran à chaque image (opacité qui alterne
   // imperceptiblement). Sinon, sur les cartes NVIDIA, des zones gardent une ancienne image (capture d'Adrien 13/12 5h37).
   if (stillOn) { stillFlip = !stillFlip; menuImg.style.opacity = stillFlip ? '0.999' : '1'; }
+  // Hors course : un voile invisible au-dessus de TOUT change à chaque image, pour que l'écran entier soit
+  // recomposé (en course c'est déjà le cas, et le bug n'y apparaît pas).
+  if (state !== 'race') { dmgFlip = !dmgFlip; dmgEl.style.opacity = dmgFlip ? '0.011' : '0.01'; if (dmgEl.style.display !== 'block') dmgEl.style.display = 'block'; }
+  else if (dmgEl.style.display !== 'none') dmgEl.style.display = 'none';
+  $('confetti').style.display = state === 'results' ? '' : 'none';
   if (stillOn && stillN > 3) { /* fond = image fixe : rien à redessiner */ }
   else if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
   else {
