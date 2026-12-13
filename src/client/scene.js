@@ -335,7 +335,7 @@ function buildCoast(scene, root, T, quality) {
   };
 
   // Palmiers (les arbres à large couronne, comme le banian, sont plantés plus loin pour ne pas déborder sur la route)
-  const WIDE_TREES = new Set(['Banian']);
+  const WIDE_TREES = new Set(['Banian', 'Fern']);
   const palms = BI.region && !BI.tree ? [] : scatter(Math.round((dense ? 150 : 70) * W * (BI.tree && BI.tree !== 'palmier' ? 0.8 : 1)), BI.ctree && WIDE_TREES.has(BI.ctree.name) ? 10 : 3, 14, 22);
   {
     const trunk = new THREE.CylinderGeometry(0.22, 0.38, 7, 6); trunk.translate(0, 3.5, 0); trunk.rotateZ(0.12);

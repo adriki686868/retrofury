@@ -29,7 +29,7 @@ export function checkDecor(root, T, heightAt = () => 0, { margin = 0.4, keepOut 
     if (hit && maxY > 0.35) add('sur la route', name, hit);
     else if (verge && maxY > 1.5) add('bas-côté', name, verge);
     // bâtiment (plus de 5 m de haut, plus de 3,5 m de large) collé à la barrière : Adrien veut une marge (13/12)
-    else if (near && !nearOk && maxY > 5 && Math.max(x1 - x0, z1 - z0) > 3.5) add('bâtiment trop près', name, near);
+    else if (near && !nearOk && maxY > 5 && maxY - minY > 4 && Math.max(x1 - x0, z1 - z0) > 3.5) add('bâtiment trop près', name, near);
     v.setFromMatrixPosition(mw);
     if (ground && minY > 0.8 && minY < 5) { const q = queryTrack(T, v.x, v.z); if (Math.abs(q.lat) > T.limit + 1) add('flotte', name, { at: +(q.idx / T.N).toFixed(3), dy: +minY.toFixed(1), x: Math.round(v.x), z: Math.round(v.z) }); }
   };
