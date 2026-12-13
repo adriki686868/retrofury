@@ -473,6 +473,40 @@ function peakGeo(rTop = 0.18) { // pain de sucre : dôme haut et arrondi, flancs
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), n = 1 + 0.08 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1); p.setX(i, x * n); p.setZ(i, z * n); }
   g.computeVertexNormals(); return g;
 }
+function sugarGeo() { // dôme de granite haut et penché, flanc côté mer presque vertical
+  const g = peakGeo(0.12), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - 0.1 * y) + 0.16 * y * y); }
+  g.computeVertexNormals(); return g;
+}
+function graniteTint(g) { // roche gris rosé striée, base boisée
+  const p = g.attributes.position, col = [], c = new THREE.Color(), fo = new THREE.Color(0x2f6a40), gr = new THREE.Color(0xa99a9c), dk = new THREE.Color(0x6f6670);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); const t = THREE.MathUtils.smoothstep(y + 0.06 * Math.sin(a * 6), 0.1, 0.22);
+    c.copy(gr).lerp(dk, 0.5 + 0.5 * Math.sin(a * 13 + y * 3)).lerp(gr, 0.45); c.lerp(fo, 1 - t); c.offsetHSL(0, 0, 0.05 * y); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+}
+function rioSugarloaf(root, at, a, d, mat) {
+  const [px, pz] = at(a, d), H = 300;
+  const pao = new THREE.Mesh(graniteTint(sugarGeo()), mat); pao.scale.set(105, H, 80); pao.position.set(px, -3, pz);
+  const [ox, oz] = at(a, d - 400); pao.rotation.y = Math.atan2(px - ox, pz - oz) + Math.PI / 2; // flanc vertical tourné vers la piste
+  pao.name = 'paoDeAcucar'; pao.userData.flat = true; root.add(pao);
+  // Morro da Urca : bosse boisée plus basse, côté terre
+  const [ux, uz] = at(a + 0.2, d - 90), UH = 125;
+  const urca = new THREE.Mesh(tintPeak(peakGeo(0.3), 0x24563a, 0x5c7a58, 0.75), mat); urca.scale.set(150, UH, 120); urca.position.set(ux, -3, uz); urca.userData.flat = true; root.add(urca);
+  const [sx, sz] = at(a + 0.42, d - 260); // gare du bas (Praia Vermelha)
+  // câbles + cabines entre les sommets
+  const cab = new THREE.MeshBasicMaterial({ color: 0x1a1426, fog: false }), cabin = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x6a4a10, fog: false });
+  const tops = [[sx, 6, sz], [ux, UH - 4, uz], [px, H - 8, pz]];
+  for (let k = 0; k < 2; k++) {
+    const A = new THREE.Vector3(...tops[k]), B = new THREE.Vector3(...tops[k + 1]);
+    for (const off of [-3, 3]) {
+      const n = new THREE.Vector3(B.z - A.z, 0, A.x - B.x).normalize().multiplyScalar(off);
+      const a1 = A.clone().add(n), b1 = B.clone().add(n), len = a1.distanceTo(b1);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len, 4), cab); c.position.copy(a1).lerp(b1, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b1.clone().sub(a1).normalize()); c.userData.flat = true; root.add(c);
+      const q = new THREE.Mesh(new THREE.BoxGeometry(9, 7, 9), cabin); q.position.copy(a1).lerp(b1, off < 0 ? 0.35 : 0.68); q.position.y -= 5; q.userData.flat = true; root.add(q);
+    }
+    const st = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 16), new THREE.MeshLambertMaterial({ color: 0xe8e0d4, fog: false })); st.position.set(B.x, B.y + 1, B.z); st.userData.flat = true; root.add(st);
+  }
+}
 export function buildRioBackdrop(root, T, quality, { bay = true, christ = true } = {}) {
   let cx = 0, cz = 0, R = 0;
   for (let i = 0; i < T.N; i++) { cx += T.px[i]; cz += T.pz[i]; } cx /= T.N; cz /= T.N;
@@ -487,10 +521,8 @@ export function buildRioBackdrop(root, T, quality, { bay = true, christ = true }
     const w = new THREE.Mesh(new THREE.PlaneGeometry(2800, 2800, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5a3f8e, roughness: 0.2, metalness: 0.2 }));
     w.position.set(x, 0.08, z); w.rotation.y = -a0; w.userData.flat = true; root.add(w);
   }
-  // Pain de Sucre + Morro da Urca, dans la baie
-  for (const [da, d, h, r, mat, tone] of [[-0.28, R + 700, 220, 95, rock, GRANITE], [-0.2, R + 620, 120, 110, forest, WOOD]]) {
-    const [x, z] = at(a0 + da, d); const m = new THREE.Mesh(tintPeak(peakGeo(), ...tone), mat); m.scale.set(r, h, r * 0.8); m.position.set(x, -2, z); m.userData.flat = true; root.add(m);
-  }
+  // Pain de Sucre (grand, isolé dans l'eau, à l'écart du soleil pour ne pas être en contre-jour) + Morro da Urca + téléphérique (Adrien 13/12)
+  rioSugarloaf(root, at, a0 - 0.62, R + 430, rock);
   // Corcovado : piton boisé, Christ au sommet (visible de partout)
   const [kx, kz] = at(a0 + 0.75, R + 520), kh = 330;
   const k = new THREE.Mesh(tintPeak(peakGeo(0.05), 0x24563a, 0x4a7a50, 0.7), forest); k.scale.set(200, kh, 170); k.position.set(kx, -2, kz); k.userData.flat = true; root.add(k);
