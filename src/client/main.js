@@ -29,6 +29,7 @@ const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? '<b class
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
+import { dailyChallenge, todayUTC } from '../shared/daily.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,8 @@ if (!TRACKS[settings.track]) settings.track = 'corniche';
 if (!CARS[settings.car] || !prof.unlocked('car', settings.car)) settings.car = 'solstice';
 if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
 let track = buildTrack(TRACKS[settings.track]);
-const ghostKey = () => `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
+let lastOpts = {};
+const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defi.${lastOpts.daily}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
 // ---------- Rendu ----------
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
@@ -137,12 +139,13 @@ addEventListener('resize', resize);
 
 let pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
 // Changement de circuit : on remplace le décor, les bonus, la mini-carte et le fantôme
-function loadTrack(id) {
+function loadTrack(id, weather) {
   if (!TRACKS[id]) id = 'corniche';
-  if (track.def.id === id) return;
+  const want = weather || TRACKS[id].weather || null;
+  if (track.def.id === id && (track.def.weather || null) === want) return;
   world.dispose();
   for (const p of pickupMeshes) scene.remove(p.g);
-  track = buildTrack(TRACKS[id]);
+  track = buildTrack(weather ? { ...TRACKS[id], weather } : TRACKS[id]);
   world = buildWorld(scene, track, qualityName()); applySun();
   setEnv();
   pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
@@ -178,12 +181,12 @@ let introT = 0; // présentation du mode et du circuit avant le compte à rebour
 let local = null, localInps = [], localCams = []; // partie locale en écran scindé : { n, devs, ids }
 
 // opts (Tour du monde / championnat) : track, laps, ai (niveau des IA), cars (nombre de voitures en élimination)
-let lastOpts = {};
 function startRace(m, opts = {}) {
   mode = m; lastOpts = opts; local = opts.local || null;
-  loadTrack(opts.track || settings.track);
+  loadTrack(opts.track || settings.track, opts.weather);
   ghostBest = loadJSON(ghostKey(), null);
-  const player = { id: 'p1', name: local ? 'Joueur 1' : 'Toi', cfg: carCfg(settings.car, paintColor(customOf(prof.profile, settings.car).paint, customOf(prof.profile, settings.car))), ai: false };
+  const pc = opts.car || settings.car, pcu = customOf(prof.profile, pc);
+  const player = { id: 'p1', name: local ? 'Joueur 1' : 'Toi', cfg: carCfg(pc, paintColor(pcu.paint, pcu)), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
@@ -246,10 +249,11 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
+  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
   if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
+  if (s === 'daily') { $('daily').classList.add('show'); renderDaily(); }
   if (s === 'local') { $('local').classList.add('show'); renderLocal(); }
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
@@ -418,6 +422,8 @@ document.addEventListener('click', (e) => {
   if (a === 'mpGlobe' && net) { if (isHost()) net.send({ t: 'lobby' }); openOnlineGlobe(); }
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
+  if (a === 'daily') { tourEv = null; champ = null; setState('daily'); }
+  if (a === 'dailyGo') { const ch = dailyChallenge(); tourEv = null; champ = null; startRace('tt', { track: ch.track, car: ch.car, weather: ch.weather, laps: ch.laps, daily: ch.date }); }
   if (a === 'toPlay') setState('play');
   if (a === 'local') setState('local');
   if (a === 'shop') setState('shop');
@@ -1138,7 +1144,8 @@ function handleEvent(ev) {
   if (ev.type === 'finish' && ev.winner && ev.car !== myId) { const c = R.cars.find((x) => x.id === ev.car); toast(`${c ? c.name : '?'} gagne l’élimination !`); if (mode !== 'online') finishShownAt = R.t; return; }
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); }
-  if (ev.type === 'lap') Acc.submitLap(R.T.def.id, ev.time);
+  if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
+  else if (ev.type === 'lap') Acc.submitLap(R.T.def.id, ev.time);
   if (ev.type === 'lap' && mode === 'online') { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); if (ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400); return; }
   if (ev.type === 'lap') {
     const isBest = !ghostBest || ev.time < ghostBest.time;
@@ -1278,7 +1285,7 @@ function stepValue(el, d) {
 }
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
@@ -2173,6 +2180,30 @@ function tickIntro() {
   el.innerHTML = `<b class="${wx ? 'wx' : ''}">${introSteps[k]}</b>`;
 }
 function raceInfoTop() { const el = $('raceInfo'); el.innerHTML = `<b>${el.dataset.line || ''}</b>`; el.classList.add('top'); }
+
+// ---------- Défi du jour : même épreuve pour tous (circuit, voiture, météo), meilleur tour, classement entre potes ----------
+const WX_LABEL = { clear: 'Temps clair', snow: 'Neige', rain: 'Pluie · route glissante', storm: 'Orage · rafales de vent', blizzard: 'Tempête de neige' };
+const dailyBest = () => { const d = loadJSON('rf_defi', null); return d && d.date === todayUTC() ? d.best : 0; };
+function dailyLap(t) {
+  const date = lastOpts.daily, b = dailyBest();
+  if (date !== todayUTC()) return;
+  if (!b || t < b) { localStorage.setItem('rf_defi', JSON.stringify({ date, best: t })); toast(`Défi du jour : nouveau record ${fmt(t)}`, 'good'); }
+  if (Acc.account.user) Acc.defiTime(t, date).then((r) => { if (r && r.best && r.rank) toast(`Défi du jour : ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}`, 'good'); });
+}
+async function renderDaily() {
+  const ch = dailyChallenge(), b = dailyBest();
+  const [d, m] = ch.date.split('-').slice(1).reverse();
+  $('dailyInfo').innerHTML = `<div class="dcard"><small>Circuit</small><b>${TRACKS[ch.track].name}</b></div><div class="dcard"><small>Voiture imposée</small><b>${carNameHTML(ch.car)}</b></div><div class="dcard"><small>Météo</small><b>${WX_LABEL[ch.weather] || ch.weather}</b></div><div class="dcard"><small>Ton meilleur tour</small><b>${b ? fmt(b) : '—'}</b></div>`;
+  $('dailyDate').textContent = `${d}/${m} · ${ch.laps} tours, ton meilleur tour compte · nouveau défi chaque jour à 1 h`;
+  const el = $('dailyBoard');
+  if (!Acc.account.user) { el.innerHTML = '<p class="sub">Connecte-toi pour entrer au classement et voir les temps de tes amis.</p>'; return; }
+  el.innerHTML = '<p class="sub">Chargement du classement…</p>';
+  const r = await Acc.defiBoard();
+  if (state !== 'daily') return;
+  if (!r || r.err) { el.innerHTML = `<p class="sub">${r?.err || 'Classement indisponible.'}</p>`; return; }
+  const rows = (list) => list.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank}</td><td>${escapeHtml(e.name)}</td><td class="num">${fmt(e.t)}</td></tr>`).join('');
+  el.innerHTML = r.count ? `<div class="dcols"><div><h3>Amis</h3><table>${rows(r.friends) || '<tr><td>Aucun ami n’a encore joué</td></tr>'}</table></div><div><h3>Monde · ${r.count} pilote${r.count > 1 ? 's' : ''}</h3><table>${rows(r.top)}</table></div></div>` : '<p class="sub">Personne n’a encore relevé le défi aujourd’hui. À toi d’ouvrir le bal !</p>';
+}
 
 // ---------- Boutique : voitures, jantes, stickers, sons moteur, payés en crédits gagnés en jeu ----------
 let shopKind = 'car';

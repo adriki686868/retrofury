@@ -10,6 +10,7 @@
 import { REF } from '../src/shared/tour.js';
 import { cleanCustom } from '../src/shared/custom.js';
 import { TRACKS } from '../src/shared/track.js';
+import { dailyChallenge } from '../src/shared/daily.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -278,6 +279,34 @@ export class Accounts {
         await this.store.put(key, day.slice(0, 100));
       }
       return { best };
+    }
+
+    // Défi du jour : meilleur tour sur l'épreuve imposée (même circuit/voiture/météo pour tous), jour UTC
+    if (method === 'POST' && path === '/api/defi') {
+      const ch = dailyChallenge(today()), t = +b.time;
+      if (b.date !== ch.date) return { status: 400, body: { err: 'Le défi a changé, recharge la page.' } };
+      if (!(t >= minLap(ch.track)) || t > 600) return { status: 400, body: { err: 'Temps refusé.' } };
+      const now = Date.now();
+      if (u.lastDefi && now - u.lastDefi < t * 900) return { status: 429, body: { err: 'Trop de tours envoyés.' } };
+      u.lastDefi = now; await this.store.put('user:' + u.id, u);
+      const key = `defi:${ch.date}`, day = (await this.store.get(key)) || [];
+      const i = day.findIndex((e) => e.uid === u.id), best = i < 0 || t < day[i].t;
+      if (best) {
+        if (i >= 0) day.splice(i, 1);
+        day.push({ uid: u.id, name: u.name, t: +t.toFixed(3) });
+        day.sort((a, b2) => a.t - b2.t);
+        await this.store.put(key, day.slice(0, 300));
+      }
+      const r = day.findIndex((e) => e.uid === u.id);
+      return { best, rank: r + 1, count: day.length };
+    }
+    if (method === 'GET' && path === '/api/defi') {
+      const ch = dailyChallenge(today()), day = (await this.store.get(`defi:${ch.date}`)) || [];
+      const fr = new Set([u.id, ...(u.friends || [])]);
+      const row = (e, k) => ({ rank: k + 1, name: e.name, t: e.t, me: e.uid === u.id });
+      const mi = day.findIndex((e) => e.uid === u.id);
+      return { date: ch.date, me: mi >= 0 ? row(day[mi], mi) : null, count: day.length,
+        top: day.slice(0, 10).map(row), friends: day.map(row).filter((e, k) => fr.has(day[k].uid)) };
     }
 
     if (method === 'GET' && path === '/api/leaderboard') {
