@@ -667,6 +667,89 @@ def ca_lac_banff():
     box(8,0.12,0.14,(-8,-26.1,0.8),NEON(),bev=0)
     cone(0.6,0.5,(-10,-19,1.2),mat('ffc27a',3.0),v=8)  # lanterne
 
+# ---------- Reliefs (grands fonds) : mêmes règles, facettes à deux tons + neige ----------
+def peak(x,y,r,h,c1,c2,snow=0.3,v=6,seed=0):
+    rnd=random.Random(seed)
+    bpy.ops.mesh.primitive_cone_add(vertices=v,radius1=r,radius2=0,depth=h,location=(x,y,h/2)); o=bpy.context.object
+    for vv in o.data.vertices:
+        if vv.co.z<h/2-0.01: vv.co.x*=rnd.uniform(0.85,1.15); vv.co.y*=rnd.uniform(0.85,1.15)
+    o.data.materials.append(c1)
+    cone(r*0.55,h*0.5,(x+r*0.25,y-r*0.1,h*0.25),c2,v=v,r2=0,rot=(0,0,rnd.uniform(0,1)))
+    if snow: cone(r*snow*1.05,h*snow,(x,y,h*(1-snow/2)+0.05),mat('f3f6fa'),v=v,r2=0,rot=(0,0,rnd.uniform(0,1)))
+
+@build
+def rl_fuji():
+    peak(0,0,160,120,mat('5a6a86'),mat('4a5876'),snow=0.34,v=14,seed=1)
+    for k in range(10):
+        a=k/10*math.tau; cone(12,22,(math.cos(a)*150,math.sin(a)*150,8),mat('2a6b48'),v=6,r2=0)
+
+@build
+def rl_guilin():
+    rnd=random.Random(11); Rk=mat('5a7a6a'); Rk2=mat('4a6a5a'); Gr=mat('3f8f4a'); Wt=mat('2f9ab8',0.4,rough=0.1)
+    box(240,30,0.4,(0,30,0.2),Wt,bev=0)
+    for i in range(11):
+        x=(rnd.random()-0.5)*220; y=(rnd.random()-0.5)*80; h=50+rnd.random()*60; w=14+rnd.random()*10
+        cone(w*0.7,h,(x,y,h/2),Rk if i%2 else Rk2,v=7,r2=w*0.45)
+        blob(w*0.55,(x,y,h),Gr,scale=(1,1,0.7),seed=i)
+
+@build
+def rl_uluru():
+    R=mat('c8562a'); R2=mat('a8441f'); R3=mat('e07a3a')
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=1,location=(0,0,0)); o=bpy.context.object
+    o.scale=(160,60,48); bpy.ops.object.transform_apply(scale=True)
+    import bmesh
+    bm=bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.co.z< -0.01],context='VERTS'); bm.to_mesh(o.data); bm.free()
+    rnd=random.Random(3)
+    for v in o.data.vertices:
+        if v.co.z>1: v.co.z*=rnd.uniform(0.9,1.05)
+    o.data.materials.append(R)
+    for k in range(7): box(4,122,3,(-120+k*40,0,30+ (k%3)*6),R2,bev=0.5,rot=(0,0,0.05)) if False else None
+    box(300,0.2,0.2,(0,-62,0.4),R3,bev=0)
+
+@build
+def rl_table():
+    Rk=mat('7a7e6a'); Rk2=mat('6a6e5c'); Fy=mat('5a8a4a'); Cl=mat('f3f6fa')
+    cone(150,70,(0,0,35),Rk,v=12,r2=110); cone(112,3,(0,0,71.5),Fy,v=12)
+    for k in range(12): a=k/12*math.tau; cone(14,40,(math.cos(a)*128,math.sin(a)*128,18),Rk2,v=5,r2=6)
+    cone(36,60,(150,30,30),Rk2,v=7,r2=0)
+    for k in range(6): blob(18,(-60+k*24,10,76),Cl,scale=(1.4,1,0.35),seed=k)  # la « nappe »
+
+@build
+def rl_patagonie():
+    Rk=mat('6a6a74'); Rk2=mat('55555f')
+    for i,(x,y,r,h) in enumerate([(0,0,26,120),(-48,12,20,90),(44,8,22,100),(-22,-30,16,80),(24,-26,18,84)]):
+        peak(x,y,r,h,Rk,Rk2,snow=0.32,v=5,seed=i)
+    box(140,40,0.4,(0,-55,0.2),mat('3fa8c8',0.4,rough=0.1),bev=0)
+
+@build
+def rl_andes():
+    peak(0,0,60,90,mat('7a6e66'),mat('665a52'),snow=0.36,v=7,seed=4)
+    peak(-55,20,36,55,mat('6e625a'),mat('5a4e46'),snow=0.3,v=6,seed=5)
+
+@build
+def rl_fjord():
+    peak(0,-20,50,130,mat('4a5a52'),mat('3a4a42'),snow=0.3,v=7,seed=6)
+    box(5,0.6,60,(26,2,30),mat('d8f2ff',1.0),bev=0,rot=(0,0,-0.5))
+
+@build
+def rl_tsingy():
+    rnd=random.Random(7); cols=[mat('8a8a86'),mat('9a9892'),mat('6e6e6a')]
+    blob(18,(0,0,-1),mat('7a7a74'),scale=(1,0.6,0.15),seed=1)
+    for i in range(34):
+        x=(rnd.random()-0.5)*30; y=(rnd.random()-0.5)*16; h=6+rnd.random()*14
+        cone(1.4+rnd.random()*1.6,h,(x,y,h/2),cols[i%3],v=5,r2=0)
+    for k in range(6): cone(1.6,4,(rnd.uniform(-14,14),rnd.uniform(-7,7),2),mat('3f8f4a'),v=6,r2=0)
+
+@build
+def rl_orgues():  # orgues basaltiques (plages noires)
+    cols=[mat('2a2a2e'),mat('34343a'),mat('222226')]
+    for i in range(50):
+        x=(i%10)*2.1-10+((i//10)%2)*1.05; y=(i//10)*1.8; h=6+math.sin(i*1.7)*3+(i//10)*3
+        cone(1.1,h,(x,y,h/2),cols[i%3],v=6)
+    box(30,10,0.2,(0,-6,0.1),mat('1a1a1e'),bev=0)
+    box(30,0.12,0.14,(0,-1.1,0.4),NEON(),bev=0)
+
 for name,f in B.items():
     if WANT and name not in WANT: continue
     new(); f(); export(name)
