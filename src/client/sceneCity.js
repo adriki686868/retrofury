@@ -130,6 +130,9 @@ export function buildCity(scene, root, T, quality) {
     const g = new THREE.PlaneGeometry(3200, 3200, 240, 240); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4a4258 }));
     m.userData.groundStep = 14; m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
+    // anneau de sol jusqu'à l'horizon : avant, le sol s'arrêtait et l'on voyait le vide sous l'horizon (Adrien 13/12)
+    const rg = new THREE.RingGeometry(1580, 9000, 72, 1); rg.rotateX(-Math.PI / 2);
+    const ring = new THREE.Mesh(rg, m.material); ring.position.set(cx, -0.06, cz); ring.userData.flat = true; root.add(ring);
   }
   // Trottoirs (entre le vibreur et le mur)
   {

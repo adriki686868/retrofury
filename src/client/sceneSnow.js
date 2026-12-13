@@ -33,6 +33,9 @@ export function buildSnow(scene, root, T, quality) {
     const g = new THREE.PlaneGeometry(3400, 3400, 240, 240); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xdbe4f4 }));
     m.userData.groundStep = 14; m.position.set(cx, -0.02, cz); m.receiveShadow = true; root.add(m);
+    // anneau de sol jusqu'à l'horizon : avant, le sol s'arrêtait et l'on voyait le vide sous l'horizon (Adrien 13/12)
+    const rg = new THREE.RingGeometry(1680, 9000, 72, 1); rg.rotateX(-Math.PI / 2);
+    const ring = new THREE.Mesh(rg, m.material); ring.position.set(cx, -0.06, cz); ring.userData.flat = true; root.add(ring);
   }
   // Lacs gelés sous les zones de glace (disques bleutés)
   for (const [x, z, half] of T.def.ice || []) {
