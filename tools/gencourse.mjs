@@ -27,7 +27,7 @@ for (let i = 0; i < N; i++) { // une carte au hasard dans chaque tranche de diff
   const a = Math.floor((i * courseRows.length) / N), b = Math.max(a + 1, Math.floor(((i + 1) * courseRows.length) / N));
   picks.push(courseRows[a + Math.floor(rand() * (b - a))].id);
 }
-const MODES = ['race', 'race', 'race', 'elim', 'tt', 'fracas'];
+const MODES = ['race']; // Adrien 13/12 18h25 : la Course ne contient que des courses (plus d'élimination, CLM ni Fracas)
 const LV = ['debutant', 'intermediaire', 'expert'], out = {};
 LV.forEach((L, li) => {
   out[L] = [];
