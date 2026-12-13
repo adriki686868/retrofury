@@ -53,7 +53,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #placeBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:min(22vh,190px);font-weight:900;line-height:1;pointer-events:none;opacity:0;z-index:4;-webkit-text-stroke:3px rgba(255,243,224,.9);text-shadow:0 0 40px rgba(0,0,0,.45),0 8px 0 rgba(0,0,0,.35);transition:opacity .6s}
 #placeBanner small{font-size:.38em;margin-left:.06em;vertical-align:.95em}
 #placeBanner.show{animation:placeIn .9s cubic-bezier(.2,.9,.3,1.2) forwards}
-@keyframes placeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8);filter:blur(8px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes placeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}60%{opacity:1}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:18px;pointer-events:none;opacity:0;transition:opacity .3s;padding:6px 16px;border-radius:999px;background:rgba(42,20,51,.6);white-space:nowrap}
 body.racing #toast{top:66px}
 #toast.show{opacity:1}
@@ -63,7 +63,7 @@ body.racing #toast{top:66px}
 @font-face{font-family:"Retro Sport";src:url(assets/fonts/sarpanch-900.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @font-face{font-family:"Retro Sport";src:url(assets/fonts/sarpanch-900-ext.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF,U+20A0-20AB,U+20AD-20CF,U+2C60-2C7F,U+A720-A7FF}
 /* Titres façon « retro sport » : blanc qui vire au rose en bas, halo néon rose/violet (voulu par Adrien) */
-.neo,h1,h2,#banner,#raceInfo b,#raceInfo span{font-family:"Retro Sport","Russo One",sans-serif;font-weight:900;font-style:normal;text-transform:uppercase;letter-spacing:.02em;color:#fff;background:linear-gradient(180deg,#fff 0%,#fff 52%,#ffc4f2 66%,#ff4fd8 84%,#d42cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 6px rgba(255,60,220,.85)) drop-shadow(0 0 18px rgba(160,40,255,.6));transform:translateZ(0);backface-visibility:hidden}
+.neo,h1,h2,#banner,#raceInfo b,#raceInfo span{font-family:"Retro Sport","Russo One",sans-serif;font-weight:900;font-style:normal;text-transform:uppercase;letter-spacing:.02em;color:#fff;background:linear-gradient(180deg,#fff 0%,#fff 52%,#ffc4f2 66%,#ff4fd8 84%,#d42cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;}
 h2 small,h2 span{-webkit-text-fill-color:currentColor;background:none;filter:none;text-transform:none;letter-spacing:0;font-family:"Chakra Petch",sans-serif}
 h1{font-size:clamp(44px,9vw,78px);line-height:1;margin:0}
 h2{font-size:32px;line-height:1.05;margin:0 0 14px}
@@ -170,7 +170,7 @@ body.local .hud{display:none}body.local #banner{display:block}
 body.local #game{background:#000}
 #raceInfo{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;display:none;text-shadow:0 3px 0 rgba(42,20,51,.6),0 0 24px rgba(42,20,51,.5);transition:top .6s ease,transform .6s ease}
 body.racing #raceInfo.show{display:block}
-#raceInfo b{display:block;white-space:nowrap;font-size:min(8vh,64px);color:#ffd23f;animation:riIn .35s ease both}#raceInfo b.wx{font-size:min(5vh,40px);background:linear-gradient(180deg,#fff,#9fd4ff);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 8px rgba(80,170,255,.8))}
+#raceInfo b{display:block;white-space:nowrap;font-size:min(8vh,64px);color:#ffd23f;animation:riIn .35s ease both}#raceInfo b.wx{font-size:min(5vh,40px);background:linear-gradient(180deg,#fff,#9fd4ff);-webkit-background-clip:text;background-clip:text}
 #raceInfo span{display:block;white-space:nowrap;font-size:min(4.6vh,36px);margin-top:6px;color:#fff;animation:riIn .5s ease .9s both}
 #raceInfo.top{top:12px;transform:translate(-50%,0)}#raceInfo.top b{font-size:15px;animation:riTop .4s ease both}@keyframes riTop{from{opacity:0}to{opacity:1}}#raceInfo.top span{font-size:13px;animation:none;opacity:.85}
 @keyframes riIn{from{opacity:0;transform:translateY(20px) scale(.9)}to{opacity:1;transform:none}}
@@ -236,8 +236,8 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 #podium .p1 .blk{height:130px}#podium .p2 .blk{height:90px}#podium .p3 .blk{height:65px}
 #podium .p1 .blk{background:linear-gradient(180deg,#fff2a8,#f2c230 30%,#b8860b 75%,#7a5a10);box-shadow:0 0 26px rgba(255,200,60,.55)}#podium .p2 .blk{background:linear-gradient(180deg,#ffffff,#d8dce4 30%,#9aa0ac 75%,#646a76);box-shadow:0 0 22px rgba(220,230,255,.45)}#podium .p3 .blk{background:linear-gradient(180deg,#ffd0a0,#d08a4a 30%,#9a5a2a 75%,#5e3418);box-shadow:0 0 22px rgba(230,140,70,.45)}#podium .blk b{font:900 34px "Retro Sport",sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 @keyframes pdUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
-.trophy{text-align:center;padding:14px 0 6px}.trophy .cup{font-size:96px;line-height:1;animation:cupIn .9s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 24px rgba(255,210,63,.7))}
-.trophy.silver .cup{filter:drop-shadow(0 0 24px rgba(220,230,255,.7))}.trophy.bronze .cup{filter:drop-shadow(0 0 24px rgba(255,150,80,.7))}
+.trophy{text-align:center;padding:14px 0 6px}.trophy .cup{font-size:96px;line-height:1;animation:cupIn .9s cubic-bezier(.2,1.6,.4,1) both}
+.trophy.silver .cup{}.trophy.bronze .cup{}
 .trophy b{display:block;font-size:40px;margin-top:10px}.trophy small{display:block;opacity:.85;margin-top:6px}
 @keyframes cupIn{from{opacity:0;transform:scale(.2) rotate(-25deg)}to{opacity:1;transform:none}}
 #daily .card{width:min(640px,100%)}
