@@ -14,6 +14,14 @@ function moundGeo(seed = 1, seg = 18) {
   g.computeVertexNormals(); return g;
 }
 
+/** Position lointaine à l'angle a, repoussée vers l'extérieur tant qu'elle est à moins de `need` m de la piste
+ *  (sur les grands circuits non circulaires, un massif pouvait toucher la route). */
+function farAt(ctx, a, d, need) {
+  const T = ctx.T, gap = (x, z) => { let m = Infinity; for (let i = 0; i < T.N; i += 3) m = Math.min(m, (T.px[i] - x) ** 2 + (T.pz[i] - z) ** 2); return Math.sqrt(m); };
+  let [x, z] = ctx.at(a, d); for (let k = 0; k < 40 && gap(x, z) < need + T.limit + 30; k++) { d += 50; [x, z] = ctx.at(a, d); }
+  return [x, z];
+}
+
 export const FAR = {
   /** Chaîne de montagnes en arc : { a: angle par rapport au soleil, span, d: distance au-delà du circuit, n, h, r, c, snow } */
   chaine(ctx, o) { // massifs aux flancs creusés et crêtes irrégulières (plus de cônes « pyramides »), neige en dégradé
@@ -21,7 +29,7 @@ export const FAR = {
     const m = mat('chaineV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true }));
     for (let j = 0; j < n; j++) {
       const t = n === 1 ? 0.5 : j / (n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 1.2), h = (o.h || 160) * (0.65 + ((j * 37) % 10) / 25), r = (o.r || 140) * (0.8 + ((j * 13) % 10) / 30);
-      const [x, z] = ctx.at(a, ctx.R + (o.d || 600) + ((j * 53) % 5) * 40);
+      const [x, z] = farAt(ctx, a, ctx.R + (o.d || 600) + ((j * 53) % 5) * 40, r * 1.45);
       const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9, rr = o.snow ? (1 - u) ** 1.1 * (1 + 0.3 * Math.sin(u * Math.PI)) : (1 - u ** 1.8) ** 0.9; pts.push(new THREE.Vector2(Math.max(0.02, rr * (1 + 0.12 * Math.sin(u * 9 + j))), u)); } // sans neige : collines arrondies (pas de « tentes » vertes)
       const g = new THREE.LatheGeometry(pts, 9), p = g.attributes.position, col = [];
       for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), y = p.getY(i), an = Math.atan2(pz, px), k = 1 + 0.28 * Math.sin(an * 2 + j) + 0.16 * Math.sin(an * 5 + j * 3);
@@ -33,7 +41,7 @@ export const FAR = {
   },
   /** Montagne de la Table : massif au sommet plat, falaises, nappe de nuage. { a, d, w, h } */
   table(ctx, o) {
-    const [x, z] = ctx.at(ctx.a0 + (o.a || 0), ctx.R + (o.d || 600)), w = o.w || 900, h = o.h || 220;
+    const w = o.w || 900, h = o.h || 220, [x, z] = farAt(ctx, ctx.a0 + (o.a || 0), ctx.R + (o.d || 600), w * 0.6);
     const g = new THREE.BoxGeometry(1, 1, 1, 8, 1, 2).translate(0, 0.5, 0), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), xx = p.getX(i); const k = y > 0.5 ? 0.78 + 0.03 * Math.sin(xx * 20) : 1.25; p.setX(i, xx * (y > 0.5 ? 0.92 : 1.1)); p.setZ(i, p.getZ(i) * k); }
     g.computeVertexNormals();
@@ -42,21 +50,42 @@ export const FAR = {
   },
   /** Volcan conique à cratère, lueur de lave au sommet, panache de fumée : { a, d, h, r, c } */
   volcan(ctx, o) {
-    const [x, z] = ctx.at(ctx.a0 + (o.a || 0), ctx.R + (o.d || 700)), h = o.h || 320, r = o.r || 420;
-    const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new THREE.Vector2(Math.max(0.09, (1 - u) ** 1.6 * (1 + 0.08 * Math.sin(u * 9))), u)); }
-    const g = new THREE.LatheGeometry(pts, 20), p = g.attributes.position, col = [];
-    const rock = new THREE.Color(o.c || 0x6a5a6a), ash = new THREE.Color(0x3a3040), lava = new THREE.Color(0xff6a2a);
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = THREE.MathUtils.smoothstep(y, 0.55, 0.95); const c = rock.clone().lerp(ash, t); if (y > 0.97) c.copy(lava); col.push(c.r, c.g, c.b); }
+    const h = o.h || 320, r = o.r || 420, [x, z] = farAt(ctx, ctx.a0 + (o.a || 0), ctx.R + (o.d || 700), r);
+    // profil de stratovolcan : pentes concaves, épaulement, cratère creusé ; ravines verticales et flancs irréguliers
+    const prof = (u) => u < 0.94 ? (1 - u) ** 1.9 * 0.92 + 0.08 : 0.08 + (u - 0.94) * 0.6;
+    const pts = []; for (let i = 0; i <= 18; i++) { const u = i / 18 * 1.0; pts.push(new THREE.Vector2(prof(u), Math.min(u, 0.96) - (u > 0.97 ? 0.04 : 0))); }
+    const g = new THREE.LatheGeometry(pts, 36).toNonIndexed(), p = g.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), y = p.getY(i), a = Math.atan2(Z, X);
+      const k = 1 + (0.07 * Math.sin(a * 11 + 1) + 0.04 * Math.sin(a * 23)) * Math.min(1, y * 6) * (1 - y) + 0.03 * Math.sin(a * 3 + 2); p.setX(i, X * k); p.setZ(i, Z * k); }
+    const C = { pied: new THREE.Color(0x6a8c52), mi: new THREE.Color(0xa47260), haut: new THREE.Color(0x6a4a5a), cendre: new THREE.Color(0x2e2634), braise: new THREE.Color(0xc8401e) }, cc = new THREE.Color();
+    for (let i = 0; i < p.count; i += 3) { // une couleur par facette (style maison : aplats)
+      const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, a = Math.atan2(p.getZ(i), p.getX(i)), n = (Math.sin(a * 5 + y * 12) + 1) / 2;
+      if (y < 0.22) cc.copy(C.pied).lerp(C.mi, y / 0.22 * 0.6 + n * 0.15); else if (y < 0.62) cc.copy(C.mi).lerp(C.haut, (y - 0.22) / 0.4 + n * 0.1); else if (y < 0.93) cc.copy(C.haut).lerp(C.cendre, (y - 0.62) / 0.31); else cc.copy(C.braise);
+      cc.offsetHSL(0, 0, (n - 0.5) * 0.03); for (let v = 0; v < 3; v++) col.push(cc.r, cc.g, cc.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const m = flat(new THREE.Mesh(g, mat('volcanV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true })))); m.scale.set(r, h, r); m.position.set(x, -2, z); ctx.root.add(m);
-    const glow = flat(new THREE.Mesh(new THREE.CircleGeometry(r * 0.09, 12).rotateX(-Math.PI / 2), farMat(0xff7a30, { emissive: 0xff4a10 }))); glow.position.set(x, h * 0.99, z); ctx.root.add(glow);
-    const smoke = farMat(0x8a7a8a, { transparent: true, opacity: 0.75, emissive: 0x2a2030 });
-    const puffs = [[0, 0.05, 0.09], [0.06, 0.16, 0.12], [-0.05, 0.22, 0.1], [0.14, 0.3, 0.15], [0.05, 0.38, 0.13], [0.26, 0.42, 0.17], [0.2, 0.52, 0.12]];
-    for (const [dx, dy, sz] of puffs) { const b = flat(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), smoke)); const s = r * sz; b.scale.set(s * 1.3, s * 0.8, s * 1.1); b.rotation.set(dx * 9, dy * 7, 0); b.position.set(x + dx * r, h + dy * r, z + dx * r * 0.4); ctx.root.add(b); }
+    const m = flat(new THREE.Mesh(g, mat('volcanV2', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true, emissive: 0x2a1a24 })))); m.scale.set(r, h, r); m.position.set(x, -2, z); ctx.root.add(m);
+    // coulées de lave : rubans lumineux qui suivent la pente depuis le cratère, en se rétrécissant
+    const lavaM = farMat(0xff8a2a, { emissive: 0xff5a10, side: THREE.DoubleSide });
+    for (const [a0, len, w] of [[-0.35, 0.58, 0.05], [0.2, 0.42, 0.04], [0.7, 0.62, 0.045]]) {
+      const pos = [], idx = [], N = 14; let mx = 0, mz = 0; for (let i = 0; i < ctx.T.N; i++) { mx += ctx.T.px[i] / ctx.T.N; mz += ctx.T.pz[i] / ctx.T.N; } const face = Math.atan2(mz - z, mx - x); // coulées tournées vers la piste
+      for (let j = 0; j <= N; j++) { const u = 0.94 - j / N * len, a = a0 + face + Math.sin(j * 0.9) * 0.05, kk = (aa0) => 1 + (0.07 * Math.sin(aa0 * 11 + 1) + 0.04 * Math.sin(aa0 * 23)) * Math.min(1, u * 6) * (1 - u) + 0.03 * Math.sin(aa0 * 3 + 2), rr = prof(u) * 1.07, ww = w * (1 - j / N * 0.6) * (0.8 + 0.4 * Math.sin(j * 1.7));
+        for (const sd of [-1, 1]) { const aa = a + sd * ww / Math.max(0.1, rr), ka = Math.max(kk(aa), kk(a), kk(aa + 0.09), kk(aa - 0.09)); pos.push(x + Math.cos(aa) * rr * ka * r, -2 + u * h + 4, z + Math.sin(aa) * rr * ka * r); } }
+      for (let j = 0; j < N; j++) idx.push(2 * j, 2 * j + 1, 2 * j + 2, 2 * j + 1, 2 * j + 3, 2 * j + 2);
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setIndex(idx); lg.computeVertexNormals();
+      ctx.root.add(flat(new THREE.Mesh(lg, lavaM)));
+    }
+    const glow = flat(new THREE.Mesh(new THREE.CircleGeometry(r * 0.075, 14).rotateX(-Math.PI / 2), farMat(0xffb040, { emissive: 0xff6a10 }))); glow.position.set(x, -2 + h * 0.93, z); ctx.root.add(glow);
+    // panache : boules à facettes, ventre gris sombre et sommets éclairés par le couchant, qui s'élargissent et dérivent avec le vent
+    const dark = farMat(0x8a7a8e, { transparent: true, opacity: 0.93, emissive: 0x3a2c3e }), lit = farMat(0xf0dce4, { transparent: true, opacity: 0.92, emissive: 0x6a4a5a }), warm = farMat(0xff9a5a, { transparent: true, opacity: 0.85, emissive: 0xc04a1a });
+    for (let k = 0; k < 14; k++) { const t = k / 13, s = r * (0.08 + t * 0.16) * (0.85 + ((k * 37) % 10) / 25), drift = t * t * 0.55, side = ((k * 53) % 7 - 3) / 3 * 0.06 * (0.3 + t);
+      const px = x + (drift + side) * r, py = -2 + h * 0.95 + t * r * 0.62, pz = z + side * r * 0.6;
+      const b = flat(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), k < 2 ? warm : dark)); b.scale.set(s * 1.25, s * 0.9, s * 1.1); b.position.set(px, py, pz); b.rotation.set(k, k * 2, 0); ctx.root.add(b);
+      if (k >= 2) { const c2 = flat(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), lit)); c2.scale.set(s * 0.95, s * 0.6, s * 0.85); c2.position.set(px - s * 0.15, py + s * 0.45, pz); ctx.root.add(c2); }
+    }
   },
   /** Pyramide maya à degrés avec escalier central et temple au sommet : { a, d, h, c } */
   maya(ctx, o) {
-    const a = ctx.a0 + (o.a || 0), [x, z] = ctx.at(a, ctx.R + (o.d || 160)), h = o.h || 45, n = 9, base = h * 1.9;
+    const a = ctx.a0 + (o.a || 0), h = o.h || 45, n = 9, base = h * 1.9, [x, z] = farAt(ctx, a, ctx.R + (o.d || 160), base * 0.8);
     const stone = farMat(o.c || 0xb8a888, { emissive: 0x1a1410 }), dark = farMat(0x8a7a60), roof = -a + Math.PI / 2;
     const grp = new THREE.Group(); grp.name = 'pyramideMaya'; grp.position.set(x, -1, z); grp.rotation.y = roof;
     for (let k = 0; k < n; k++) { const w = base * (1 - k / n * 0.72), b = flat(new THREE.Mesh(new THREE.BoxGeometry(w, h / n, w), k % 2 ? dark : stone)); b.position.y = (k + 0.5) * h / n; grp.add(b); }
@@ -72,7 +101,7 @@ export const FAR = {
     for (let i = 0; i < p.count; i++) { const c = rk.clone().lerp(vg, THREE.MathUtils.smoothstep(p.getY(i), 0.3, 0.75)); col.push(c.r, c.g, c.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
     const m0 = mat('karstV', () => new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true }));
-    for (let j = 0; j < n; j++) { const t = j / Math.max(1, n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 3), [x, z] = ctx.at(a, ctx.R + (o.d || 380) + ((j * 37) % 5) * 70);
+    for (let j = 0; j < n; j++) { const t = j / Math.max(1, n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 3), [x, z] = farAt(ctx, a, ctx.R + (o.d || 380) + ((j * 37) % 5) * 70, (o.r || 45) * 1.3);
       const h = (o.h || 160) * (0.6 + ((j * 31) % 10) / 14), r = (o.r || 45) * (0.7 + ((j * 13) % 5) / 8), m = flat(new THREE.Mesh(g, m0)); m.scale.set(r, h, r * 0.9); m.position.set(x, -2, z); ctx.root.add(m); }
   },
   /** Collines de forêt (canopée lointaine) : { a, span, d, n, h, r, c } */

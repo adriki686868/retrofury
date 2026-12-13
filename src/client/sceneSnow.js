@@ -70,7 +70,8 @@ export function buildSnow(scene, root, T, quality) {
   {
     // Islande : quasiment pas d'arbres (lande, lave, mousse) ; on n'en garde qu'une poignée
     const isl = biomeFor(T.def).region === 'islande';
-    const pines = scatter(isl ? 25 : dense ? 700 : 300, T.limit + 4, 620);
+    const wideTree = ['Banian', 'Fern'].includes(biomeFor(T.def).ctree?.name); // couronne large : plus loin de la route
+    const pines = scatter(isl ? 25 : dense ? 700 : 300, T.limit + (wideTree ? 10 : 4), 620);
     const g1 = new THREE.ConeGeometry(3.2, 5, 7); g1.translate(0, 4.5, 0);
     const g2 = new THREE.ConeGeometry(2.5, 4.4, 7); g2.translate(0, 7.4, 0);
     const g3 = new THREE.ConeGeometry(1.7, 3.6, 7); g3.translate(0, 10, 0);
@@ -109,7 +110,7 @@ export function buildSnow(scene, root, T, quality) {
     const trackGap = (x, z) => { let d = Infinity; for (let i = 0; i < T.N; i += 2) d = Math.min(d, (T.px[i] - x) ** 2 + (T.pz[i] - z) ** 2); return Math.sqrt(d); };
     for (let j = 0; j < 22; j++) {
       const a = (j / 22) * Math.PI * 2 + rand() * 0.2; let r = 900 + rand() * 500; const s = 0.7 + rand() * 0.9; // même tirage qu'avant
-      const need = 220 * s + (T.limit || 12) + 60; // rayon du pied de la montagne + route + marge
+      const need = 290 * s + (T.limit || 12) + 60; // rayon du pied de la montagne + route + marge
       for (let k = 0; k < 40 && trackGap(cx + Math.cos(a) * r, cz + Math.sin(a) * r) < need; k++) r += 60;
       peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, s]);
     }
@@ -132,7 +133,8 @@ export function buildSnow(scene, root, T, quality) {
     for (let i = 17; i < T.N; i += 97) {
       const s = i % 2 ? 1 : -1, lat = s * (T.limit + 16);
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
-      if (!onIce(x, z)) chalets.push([x, z, T.heading[i]]);
+      let near = false; for (let j = 0; j < T.N && !near; j += 2) near = (T.px[j] - x) ** 2 + (T.pz[j] - z) ** 2 < (T.limit + 11) ** 2; // pas contre une autre portion de la piste
+      if (!onIce(x, z) && !near) chalets.push([x, z, T.heading[i]]);
     }
     // Cohérence du lieu : maisons japonaises au Fuji, maisons de pierre à toit plat dans l'Himalaya ; chalets ailleurs
     const LOCAL = { lumiere: 'japan', inde: 'himalaya', chine: 'chinese', islande: 'nordic', boreal: 'nordic' }[biomeFor(T.def).region || ''] || null;
