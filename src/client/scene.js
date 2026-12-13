@@ -37,11 +37,16 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         c += (${v3(sunGlow)} * pow(s, 24.0) * 0.42 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
         // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
-        gl_FragColor = vec4(pow(min(c, vec3(0.92)), vec3(2.2)), 1.0);
+        // plafond doux (un plafond net dessinait une « montagne » à facettes autour du soleil, Adrien 13/12)
+        vec3 k = vec3(0.78); c = mix(c, k + 0.14 * (1.0 - exp(-(c - k) / 0.14)), step(k, c));
+        gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
   sky.frustumCulled = false;
+  // le ciel suit la caméra : centré sur l'origine, une partie du dôme passait au-delà du plan lointain sur les
+  // grandes cartes et laissait un trou à facettes (la « montagne » rose à l'horizon, Adrien 13/12)
+  sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
   sky.userData.flat = true;
   return sky;
 }
@@ -186,6 +191,17 @@ function buildFavela(spots, instanced, rand) {
   if (tanks.length) instanced(HG.cyl, HMAT, tanks, (o, B, i, c) => { o.position.set(B.x + 0.8, B.y + 3.2, B.z); o.scale.set(1.1, 1, 1.1); c.setHex(0x2f6fb5); }, false);
 }
 
+
+// Colline arrondie (dôme bosselé) : remplace les cônes à facettes qui ressemblaient à des pyramides (Adrien 13/12)
+function domeGeo(seed = 1) {
+  const g = new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+    const n = 1 + 0.12 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 5 + seed * 2.3) + 0.05 * Math.sin(y * 6 + a * 2);
+    p.setXYZ(i, x * n, y * (0.85 + 0.15 * n), z * n);
+  }
+  g.computeVertexNormals(); return g;
+}
 function buildCoast(scene, root, T, quality) {
   const rand = rng(7);
   const BI = biomeFor(T.def);
@@ -371,9 +387,15 @@ function buildCoast(scene, root, T, quality) {
   }).userData.prop = { url: 'assets/props/rocher.glb', height: 2.6, upright: true };
   // Collines au centre de l'île
   const hills = scatter(Math.round((dense ? 14 : 8) * W * W), 75, 80).filter(([x, z]) => { for (let i = 0; i < T.N; i += 3) if (Math.hypot(T.px[i] - x, T.pz[i] - z) < 62 + T.limit) return false; return true; }); // base des collines (rayon ≤ 58 m) jamais sur la route
-  instanced(new THREE.ConeGeometry(30, 22, 7), new THREE.MeshLambertMaterial({ flatShading: true }), hills, (o, [x, z], i, c) => {
-    const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, 10 * s, z); o.scale.set(s * 1.4, s, s); o.rotation.y = i;
-    c.setHex(BI.hill || 0x7aa84a).offsetHSL(0, 0, ((i * 7) % 10) / 80);
+  // couleur selon le sol : terre rouge (Madagascar, Australie), dunes de sable (déserts), sable noir (Islande)
+  const HILL = { red: 0xa8583a, sand: 0xd8b878, black: 0x4a4e46 }[T.def.soil] || BI.hill || 0x7aa84a;
+  const sandy = T.def.soil === 'sand';
+  instanced(domeGeo(3), new THREE.MeshLambertMaterial(), hills, (o, [x, z], i, c) => {
+    const s = 0.6 + ((i * 31) % 10) / 12; o.position.set(x, -9 * s, z); // enfoncées : jamais de bord qui flotte sur une pente (relief)
+    // dunes : basses et allongées ; collines : rondes
+    if (sandy) o.scale.set(s * 46, s * 19, s * 28); else o.scale.set(s * 40, s * 27, s * 32);
+    o.rotation.y = i;
+    c.setHex(HILL).offsetHSL(0, 0, ((i * 7) % 10) / 80 - 0.03);
   }, false);
   // Village côtier : maisons pastel
   // peu de maisons, espacées : un hameau crédible plutôt qu'une rangée (voulu par Adrien)
@@ -397,12 +419,13 @@ function buildCoast(scene, root, T, quality) {
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     if (roadFar(x, z, 60 * s * 1.6 + T.limit + 25)) { isles.push([x, z, s]); j++; }
   }
-  instanced(new THREE.ConeGeometry(60, 70, 6), new THREE.MeshLambertMaterial({ flatShading: true }), isles, (o, [x, z, s], i, c) => {
-    o.position.set(x, 10, z); o.scale.set(s * 1.6, s, s); c.setHex(0x8a6aa8);
+  instanced(domeGeo(7), new THREE.MeshLambertMaterial(), isles, (o, [x, z, s], i, c) => {
+    o.position.set(x, -4, z); o.scale.set(s * 95, s * 48, s * 70); o.rotation.y = i * 1.3;
+    c.setHex(HILL).offsetHSL(0, -0.1, -0.12); // îles au loin : même roche/végétation que le pays, assombries par la distance
   }, false);
 
-  // Phare (repère visuel)
-  {
+  // Phare (repère visuel) : pas dans les déserts ni l'outback
+  if (T.def.soil !== 'sand' && T.def.soil !== 'red') {
     const a = Math.atan2(SUN_DIR.z, SUN_DIR.x);
     let x = cx + Math.cos(a) * 30, z = cz + Math.sin(a) * 30;
     const r = islandR(x, z); x = cx + Math.cos(a) * (r + 6); z = cz + Math.sin(a) * (r + 6);
