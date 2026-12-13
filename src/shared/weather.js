@@ -5,6 +5,7 @@ import { REGIONS } from './tour.js';
 // Pays froids : tempête de neige ; pays pluvieux : pluie
 const COLD = new Set(['boreal', 'canada', 'islande']);
 const RAINY = new Set(['royaumeuni', 'nz', 'inde', 'bresil']);
+const DRY = new Set(['egypte', 'australie', 'mexique', 'espagne']);
 const REGION_OF = {};
 for (const r of REGIONS) for (const e of r.events) for (const t of [e.track, ...(e.tracks || [])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
 
@@ -18,6 +19,7 @@ export function weatherFor(def) {
   if (def.theme === 'snow') return COLD.has(reg) ? 'blizzard' : 'snow';
   if (COLD.has(reg)) return h < 0.6 ? 'blizzard' : 'snow';
   if (RAINY.has(reg)) return h < 0.7 ? 'rain' : 'storm';
+  if (DRY.has(reg)) return 'clear'; // pas de pluie au Caire, dans l'outback ou au Mexique sec
   if (def.theme === 'city') return h < 0.25 ? 'rain' : 'clear';
   return h < 0.12 ? 'rain' : 'clear';
 }

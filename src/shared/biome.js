@@ -24,7 +24,7 @@ export const BIOMES = {
   royaumeuni: B('lush', 'arbre', 'arbre', { house: 'brick' }),
   allemagne: B('temper', 'arbre', 'arbre', { house: 'eu' }), // sapin.glb est enneigé : réservé aux cartes froides
   boreal: B('moss', 'sapin', 'sapin', { house: 'nordic' }),
-  egypte: B('dry', 'palmier', 'cactus', { house: 'mud' }),
+  egypte: B('dry', 'palmier', 'rocher', { house: 'mud' }) /* pas de cactus en Égypte (plante d'Amérique) */,
   madagascar: B('lush', 'palmier', 'arbre', { house: 'malagasy' }),
   afriquesud: B('savane', 'arbre', 'arbre', { treeFlat: true, house: 'cape' }),
   bresil: B('lush', 'palmier', 'arbre', { house: 'favela' }),
@@ -34,7 +34,7 @@ export const BIOMES = {
   lumiere: B('temper', 'arbre', 'arbre', { blossom: true, house: 'japan' }),
   chine: B('lush', 'arbre', 'arbre', { house: 'chinese' }),
   inde: B('lush', 'palmier', 'arbre', { house: 'indian' }),
-  australie: B('savane', 'arbre', 'cactus', { house: 'aussie' }),
+  australie: B('savane', 'arbre', 'arbre', { treeFlat: true, house: 'aussie' }),
   nz: B('lush', 'arbre', 'arbre', { house: 'aussie' }),
   islande: B('moss', null, 'rocher', { house: 'nordic' }),
   final: B('dry', 'palmier', 'cactus', { house: 'eu' }),
@@ -43,10 +43,12 @@ export const BIOMES = {
 const OLD_TOWN = new Set(['w_route_des_chateaux', 'w_colisee_express', 'w_canaux_de_venise', 'w_ramblas_de_minuit', 'w_plaza_flamenca', 'w_brouillard_de_londres', 'w_docks_de_liverpool', 'w_berlin_neon', 'w_vieux_quebec', 'w_tango_de_buenos_aires', 'w_bazar_du_caire', 'w_bazar_de_delhi']);
 export const PARIS = 'w_route_des_chateaux';
 
+// Favelas seulement à Rio : la jungle et les chutes ont des maisons rurales
+const HOUSE_OF = { w_chutes_d_iguacu: 'med', l_circuit_de_l_amazonie: 'malagasy' };
 export function biomeFor(def) {
   const reg = REGION_OF[def.id] || def.biome;
   const b = (reg && BIOMES[reg]) || null;
-  return { region: reg || null, ...(b || {}), oldTown: OLD_TOWN.has(def.id), paris: def.id === PARIS };
+  return { region: reg || null, ...(b || {}), ...(HOUSE_OF[def.id.replace(/_inv$/, '')] ? { house: HOUSE_OF[def.id.replace(/_inv$/, '')] } : {}), oldTown: OLD_TOWN.has(def.id), paris: def.id === PARIS };
 }
 
 // Villes : chaque carte a son style d'immeubles et des enseignes dans la langue du pays

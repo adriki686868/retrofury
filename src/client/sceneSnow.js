@@ -65,7 +65,9 @@ export function buildSnow(scene, root, T, quality) {
 
   // Sapins (tronc + 3 étages de branches enneigées, fusionnés en une géométrie)
   {
-    const pines = scatter(dense ? 700 : 300, T.limit + 4, 620);
+    // Islande : quasiment pas d'arbres (lande, lave, mousse) ; on n'en garde qu'une poignée
+    const isl = biomeFor(T.def).region === 'islande';
+    const pines = scatter(isl ? 25 : dense ? 700 : 300, T.limit + 4, 620);
     const g1 = new THREE.ConeGeometry(3.2, 5, 7); g1.translate(0, 4.5, 0);
     const g2 = new THREE.ConeGeometry(2.5, 4.4, 7); g2.translate(0, 7.4, 0);
     const g3 = new THREE.ConeGeometry(1.7, 3.6, 7); g3.translate(0, 10, 0);
@@ -117,7 +119,7 @@ export function buildSnow(scene, root, T, quality) {
       if (!onIce(x, z)) chalets.push([x, z, T.heading[i]]);
     }
     // Cohérence du lieu : maisons japonaises au Fuji, maisons de pierre à toit plat dans l'Himalaya ; chalets ailleurs
-    const LOCAL = { lumiere: 'japan', inde: 'himalaya', chine: 'chinese' }[biomeFor(T.def).region || ''] || null;
+    const LOCAL = { lumiere: 'japan', inde: 'himalaya', chine: 'chinese', islande: 'nordic', boreal: 'nordic' }[biomeFor(T.def).region || ''] || null;
     if (LOCAL) { buildHouses(LOCAL, chalets.map(([x, z]) => [x, z]), instanced, (x, z, i) => chalets[i][2], rand); }
     else {
     const body = new THREE.BoxGeometry(7, 4, 6); body.translate(0, 2, 0);
