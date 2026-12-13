@@ -65,6 +65,8 @@ export function fitTo(o, { length, rotY = 0, lift = 0 }) {
   return o;
 }
 /** Précharge en tâche de fond une liste de fichiers (sans bloquer le jeu). */
+/** Attend la fin de tous les chargements de modèles en cours (départ synchronisé en ligne). */
+export function allLoaded() { return Promise.allSettled([...cache.values()]); }
 export function preload(urls) { for (const u of urls) loadGLB(u); }
 
 // ---- Décor : remplace les objets instanciés procéduraux par des modèles GLB (Meshy) quand ils sont chargés ----

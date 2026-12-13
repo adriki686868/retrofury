@@ -1,7 +1,7 @@
 // Client réseau : connexion au salon, envoi des commandes, prédiction de SA voiture,
 // réconciliation avec le serveur, interpolation des autres voitures.
-import { PROTOCOL_VERSION, packInput } from '../shared/protocol.js';
-import { stepCar, DT, emptyInput } from '../shared/physics.js';
+import { PROTOCOL_VERSION, INPUT_BATCH, packInput, unpackInput } from '../shared/protocol.js';
+import { stepCar, collidePair, DT, emptyInput } from '../shared/physics.js';
 
 // Les autres voitures sont affichées un peu dans le passé ; ce délai s'adapte à la gigue mesurée
 // (60 ms sur une bonne connexion, jusqu'à 200 ms si les paquets arrivent irrégulièrement).
@@ -25,6 +25,10 @@ export class NetClient {
     this.clockOff = null;  // horloge locale - horloge serveur (s), estimée sur les instantanés
     this.jitter = 0.01;    // gigue d'arrivée des paquets (s)
     this.delay = 0.1;
+    this.pend = [];        // commandes pas encore envoyées (paquet de INPUT_BATCH pas)
+    this.hits = [];        // chocs que j'ai donnés aux autres voitures, en attendant que le serveur les confirme
+    this.vis = new Map();  // id -> lissage visuel des autres voitures
+    this.waiting = false;  // départ en attente du chargement de tous les joueurs
   }
 
   connect(name, code) {
@@ -55,18 +59,27 @@ export class NetClient {
   handle(m) {
     if (m.t === 'welcome') { this.id = m.id; this.code = m.code; }
     if (m.t === 'pong') this.rtt = this.rtt * 0.7 + ((performance.now() - m.c) / 1000) * 0.3;
-    if (m.t === 'start') { this.history = []; this.buffers.clear(); this.latest = null; this.tick = 0; this.lastSent = null; }
+    if (m.t === 'start') {
+      this.history = []; this.buffers.clear(); this.latest = null; this.tick = 0; this.lastSent = null;
+      this.pend = []; this.hits = []; this.vis.clear(); this.correction = { x: 0, z: 0, h: 0 };
+      this.leadS = null; this.clockOff = null; // les trames repartent de 0 à chaque course (sinon les autres voitures saccadaient dès la 2e course)
+      this.waiting = !!m.wait;
+    }
+    if (m.t === 'go') this.waiting = false;
     if (m.t === 'snap') {
       const now = performance.now() / 1000;
       this.latest = m;
       // Horodatage par la trame serveur (régulière), pas par l'heure d'arrivée (irrégulière) :
       // c'est ce qui supprime les petites saccades des autres voitures.
       const off = now - m.f * DT;
-      if (this.clockOff == null || off < this.clockOff) this.clockOff = off;
-      else this.clockOff += Math.min(off - this.clockOff, 0.0005); // dérive lente (horloges différentes)
+      // décalage d'horloge = les paquets les plus rapides. Il bouge doucement (avant : sauts de plusieurs ms
+      // à chaque paquet rapide, qui faisaient trembler toutes les autres voitures)
+      if (this.clockOff == null || off < this.clockOff - 0.25) this.clockOff = off;
+      else if (off < this.clockOff) this.clockOff += (off - this.clockOff) * 0.1;
+      else this.clockOff += Math.min(off - this.clockOff, 0.00002); // dérive lente (horloges différentes)
       this.jitter = this.jitter * 0.95 + (off - this.clockOff) * 0.05;
       this.delay = Math.max(DELAY_MIN, Math.min(DELAY_MAX, 2 * DT + this.jitter * 2.5));
-      const ts = m.f * DT + this.clockOff;
+      const ts = m.f * DT; // temps serveur : l'horloge locale n'intervient qu'à la lecture
       for (const c of m.c) {
         let b = this.buffers.get(c[0]);
         if (!b) this.buffers.set(c[0], (b = []));
@@ -77,25 +90,40 @@ export class NetClient {
     this.onMessage(m);
   }
 
-  /** Avance la prédiction locale d'un pas et envoie les commandes si elles ont changé. */
-  predict(car, input, T, frozen = false) {
+  /** Avance la prédiction locale d'un pas. phase : 'pre' (avant le départ), 'fin' (arrivé), 'still' (épave) ou ''.
+   *  obstacles : autres voitures au présent (sampleRemote), avec lesquelles ma voiture se cogne localement. */
+  predict(car, input, T, phase = '', obstacles = null) {
     this.tick++;
     const packed = packInput(input);
-    const key = packed.join(',');
-    const now = performance.now();
-    // Envoi dès que les commandes changent (au même pas que la prédiction : sinon le serveur applique
-    // le changement en retard et la voiture est recalée = saccade), sinon rappel toutes les 500 ms.
-    if (key !== this.lastSent || now - this.lastSentAt > 500) {
-      this.raw({ t: 'in', s: this.tick, i: packed });
-      this.lastSent = key; this.lastSentAt = now;
-    }
-    const sim = frozen ? emptyInput() : input; // avant le départ / après l'arrivée : le serveur ignore les gaz
-    this.history.push({ tick: this.tick, input: sim });
+    // Une commande par pas, envoyées par paquets : le serveur les rejoue toutes, dans l'ordre
+    this.pend.push(packed);
+    if (this.pend.length >= INPUT_BATCH) { this.raw({ t: 'in', s: this.tick, i: this.pend }); this.pend = []; }
+    // On simule avec la commande telle que le serveur la décodera (volant arrondi au centième, etc.)
+    const q = unpackInput(packed);
+    const sim = phase === 'pre' || phase === 'still' ? emptyInput() : phase === 'fin' ? { ...emptyInput(), steer: q.steer } : q;
+    const obs = obstacles ? obstacles.filter((o) => (o.x - car.x) ** 2 + (o.z - car.z) ** 2 < 144) : [];
+    this.history.push({ tick: this.tick, input: sim, obs });
     if (this.history.length > 240) this.history.shift();
     stepCar(car, sim, T, DT);
+    if (phase !== 'still') for (const o of obs) this.bump(car, o, true);
   }
 
-  /** Réconciliation : repart de l'état serveur et rejoue les commandes non encore prises en compte. */
+  /** Choc entre ma voiture et une autre : calculé comme sur le serveur (les deux bougent, selon leur masse).
+   *  Ma voiture encaisse sa part ; la part de l'autre est gardée (hits) et ajoutée à son affichage
+   *  jusqu'à ce que le serveur renvoie le choc. Sans ça, ma voiture rebondissait comme sur un mur (2× trop). */
+  bump(car, o, record) {
+    const b = { ...o, spin: o.spin || 0, hit: 0 };
+    if (!collidePair(car, b)) return;
+    if (!record) return;
+    const dvx = b.vx - o.vx, dvz = b.vz - o.vz, dx = b.x - o.x, dz = b.z - o.z;
+    if (Math.abs(dvx) + Math.abs(dvz) + Math.abs(dx) + Math.abs(dz) < 1e-4) return;
+    // l'obstacle de ce pas encaisse aussi le choc (sinon le pas suivant recommencerait le même choc)
+    o.x = b.x; o.z = b.z; o.vx = b.vx; o.vz = b.vz;
+    this.hits.push({ id: o.id, t: performance.now() / 1000, life: this.lead(), dx, dz, dvx, dvz });
+  }
+
+  /** Réconciliation : repart de l'état serveur et rejoue les commandes non encore prises en compte
+   *  (avec les mêmes chocs qu'à la prédiction). */
   reconcile(car, T) {
     const m = this.latest;
     if (!m || m.reconciled) return;
@@ -105,14 +133,67 @@ export class NetClient {
     if (!s || ack == null) return;
     const before = { x: car.x, z: car.z, h: car.h };
     applyState(car, s);
-    for (const h of this.history) if (h.tick > ack) stepCar(car, h.input, T, DT);
     this.history = this.history.filter((h) => h.tick > ack);
+    for (const h of this.history) {
+      stepCar(car, h.input, T, DT);
+      for (const o of h.obs) this.bump(car, o, false);
+    }
     const dx = before.x - car.x, dz = before.z - car.z;
     let dh = before.h - car.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     this.stats = this.stats || { n: 0, sum: 0, max: 0 };
-    const err = Math.hypot(dx, dz); this.stats.n++; this.stats.sum += err; this.stats.max = Math.max(this.stats.max, err);
+    const err = Math.hypot(dx, dz); this.stats.n++; this.stats.sum += err; this.stats.max = Math.max(this.stats.max, err); this.stats.last = err;
     if (dx * dx + dz * dz > 64) { this.correction = { x: 0, z: 0, h: 0 }; return; } // trop loin : on recale net
     this.correction.x += dx; this.correction.z += dz; this.correction.h += dh;
+  }
+
+  /** Phase du pas suivant vue par le serveur : avant le départ, le serveur ignore les gaz. */
+  phaseFor(car) {
+    const m = this.latest, R = this.raceGo;
+    if (this.waiting || !m || R == null) return 'pre';
+    const ack = m.acks[this.id];
+    // trame serveur où sera appliqué le prochain pas
+    const f = ack == null ? m.f + 1 : m.f + (this.tick + 1 - ack);
+    if (f < R) return 'pre';
+    return car.finished ? 'fin' : '';
+  }
+
+  /** Avance à donner aux autres voitures (s) : de l'état affiché (passé) jusqu'au pas serveur où ma commande sera appliquée. */
+  lead() {
+    const m = this.latest;
+    if (!m || this.clockOff == null) return Math.min(0.3, this.delay + this.rtt);
+    const ack = m.acks[this.id];
+    const f = ack == null ? m.f : m.f + (this.tick - ack);
+    const now = performance.now() / 1000;
+    const raw = Math.max(this.delay, Math.min(0.35, f * DT + this.clockOff - now + this.delay));
+    // valeur lissée : la valeur brute fait des marches de 16 ms (un pas) qui faisaient trembler les autres voitures
+    if (this.leadS == null || Math.abs(raw - this.leadS) > 0.15) this.leadS = raw;
+    else if (now !== this.leadT) this.leadS += (raw - this.leadS) * (1 - Math.exp(-(now - (this.leadT ?? now)) / 0.4));
+    this.leadT = now;
+    return this.leadS;
+  }
+
+  /** Autre voiture, au présent, telle qu'on l'affiche et qu'on la percute : projetée (sampleNow),
+   *  plus les chocs que je lui ai donnés et pas encore confirmés, plus un lissage qui efface les sauts
+   *  quand un nouvel état serveur corrige la projection. À appeler une fois par image et par voiture. */
+  sampleRemote(id, dt) {
+    const out = this.sampleNow(id);
+    if (!out) return null;
+    const now = performance.now() / 1000;
+    if (this.hits.length) this.hits = this.hits.filter((h) => now - h.t < h.life);
+    for (const h of this.hits) if (h.id === id) { const a = now - h.t; out[1] += h.dx + h.dvx * a; out[2] += h.dz + h.dvz * a; out[4] += h.dvx; out[5] += h.dvz; }
+    let v = this.vis.get(id);
+    if (!v) { v = { x: out[1], z: out[2], h: out[3], vx: out[4], vz: out[5], yaw: out.yaw || 0, ox: 0, oz: 0, oh: 0 }; this.vis.set(id, v); }
+    else {
+      // là où la cible aurait dû être d'après son mouvement : l'écart avec la nouvelle cible est un saut, qu'on lisse
+      const ex = v.x + v.vx * dt - out[1], ez = v.z + v.vz * dt - out[2];
+      let eh = v.h + v.yaw * dt - out[3]; eh = Math.atan2(Math.sin(eh), Math.cos(eh));
+      if (ex * ex + ez * ez < 16) { v.ox += ex; v.oz += ez; v.oh += eh; } else { v.ox = v.oz = v.oh = 0; } // replacée sur la piste : net
+      const k = Math.exp(-dt / 0.1);
+      v.ox *= k; v.oz *= k; v.oh *= k;
+      Object.assign(v, { x: out[1], z: out[2], h: out[3], vx: out[4], vz: out[5], yaw: out.yaw || 0 });
+    }
+    out[1] += v.ox; out[2] += v.oz; out[3] += v.oh;
+    return out;
   }
 
   /** Décalage visuel restant (se résorbe en ~120 ms). */
@@ -126,7 +207,7 @@ export class NetClient {
   sample(id) {
     const b = this.buffers.get(id);
     if (!b || !b.length) return null;
-    const t = performance.now() / 1000 - this.delay;
+    const t = performance.now() / 1000 - (this.clockOff || 0) - this.delay;
     let i = b.length - 1;
     while (i > 0 && b[i - 1].t > t) i--;
     const A = b[Math.max(0, i - 1)], B = b[i];
@@ -138,7 +219,11 @@ export class NetClient {
     }
     const f = Math.max(0, Math.min(1, (t - A.t) / (B.t - A.t)));
     const a = A.s, c = B.s, out = c.slice();
-    out[1] = a[1] + (c[1] - a[1]) * f; out[2] = a[2] + (c[2] - a[2]) * f;
+    // courbe d'Hermite (positions ET vitesses des deux états) : trajectoire sans cassure à chaque nouvel état
+    const T = B.t - A.t, f2 = f * f, f3 = f2 * f;
+    const h00 = 2 * f3 - 3 * f2 + 1, h10 = (f3 - 2 * f2 + f) * T, h01 = -2 * f3 + 3 * f2, h11 = (f3 - f2) * T;
+    out[1] = h00 * a[1] + h10 * a[4] + h01 * c[1] + h11 * c[4];
+    out[2] = h00 * a[2] + h10 * a[5] + h01 * c[2] + h11 * c[5];
     out[4] = a[4] + (c[4] - a[4]) * f; out[5] = a[5] + (c[5] - a[5]) * f;
     let dh = c[3] - a[3]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     out[3] = a[3] + dh * f;
@@ -152,7 +237,7 @@ export class NetClient {
   sampleNow(id) {
     const out = this.sample(id);
     if (!out) return null;
-    const lead = Math.min(0.3, this.delay + this.rtt);
+    const lead = this.lead();
     // trajectoire en arc (la voiture qui tourne continue de tourner) : pas de raccourci dans les virages
     const ang = Math.max(-0.6, Math.min(0.6, (out.yaw || 0) * lead)), m = -ang / 2;
     const vx = out[4] * Math.cos(m) - out[5] * Math.sin(m), vz = out[4] * Math.sin(m) + out[5] * Math.cos(m);

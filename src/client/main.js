@@ -5,7 +5,7 @@ import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
-import { DT, engineInfo, emptyInput, collidePair } from '../shared/physics.js';
+import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
@@ -578,7 +578,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -1080,6 +1080,8 @@ function onNet(m) {
     }
   }
   if (m.t === 'start') startOnlineRace(m);
+  if (m.t === 'wait') showWait(m);
+  if (m.t === 'go') showWait(null);
   if (m.t === 'snap') { net.latestAt = performance.now() / 1000; if (R && R.traffic && m.tr) { m.tr.forEach((t, i) => { const o = R.traffic[i]; if (o) { o.x = t[0]; o.z = t[1]; o.h = t[2]; } }); (m.br || []).forEach((a, i) => { if (R.barrels[i]) R.barrels[i].alive = !!a; }); } }
   if (m.t === 'ev') for (const e of m.l) handleEvent(e);
   if (m.t === 'results') { if (m.group && lobby && lobby.save) lobby.save.tour = m.group.tour; showOnlineResults(m.res, m.champ, m.group); }
@@ -1199,6 +1201,20 @@ function startOnlineRace(m) {
   spectating = !R.cars.some((c) => c.id === myId);
   setupRace();
   audio.initAudio(settings); audio.startMusic(2);
+  net.raceGo = R.goFrame;
+  // Départ synchronisé : on prévient le serveur quand le circuit, les voitures et les shaders sont prêts ;
+  // le décompte 3, 2, 1 ne commence qu'une fois tous les joueurs chargés (ou après 20 s).
+  showWait(m.wait ? { n: 0, of: m.entrants.filter((e) => !e.ai).length, left: 20, missing: [] } : null);
+  const race = R, cap = new Promise((r) => setTimeout(r, 15000));
+  Promise.race([Promise.allSettled([import('./assets.js').then((A) => A.allLoaded()), renderer.compileAsync?.(scene, camera)]), cap])
+    .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    .then(() => { if (R === race && net && mode === 'online') net.send({ t: 'loaded' }); });
+}
+function showWait(w) {
+  const el = $('waitMsg'); if (!el) return;
+  el.hidden = !w;
+  if (!w) return;
+  el.innerHTML = `<b>En attente des pilotes</b><span>${w.n} / ${w.of} prêts · départ dans ${w.left} s au plus tard</span>` + (w.missing && w.missing.length ? `<small>Chargement : ${w.missing.map(escapeHtml).join(', ')}</small>` : '');
 }
 function showOnlineResults(res, ch = null, group = null) {
   $('resTable').innerHTML = '<tr><td class="lbl">#</td><td class="lbl">Pilote</td><td class="lbl">Meilleur tour</td><td class="lbl">Temps</td></tr>' + res.map((r) => {
@@ -1480,7 +1496,7 @@ function frame() {
       if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
       if (resumeT > 0 && state === 'race') { resumeT -= dt; if (resumeT <= 0) { resumeT = 0; resumeGo = 0.7; } }
       else if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
-      if (mode === 'online') onlineStep(inp);
+      if (mode === 'online') onlineStep(inp, dt);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
       if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.25 + me.hit; }
       if (me.boosting && !lastBoosting) audio.sfx('boostStart');
@@ -1740,33 +1756,36 @@ addEventListener('keydown', (e) => {
 });
 
 // Pas réseau : prédiction de ma voiture, réconciliation, interpolation des autres
-function onlineStep(inp) {
+function onlineStep(inp, frameDt = 1 / 60) {
   if (!net) return;
   if (net.latest) {
     R.t = net.latest.tt + (performance.now() / 1000 - (net.latestAt || 0));
     if (!spectating) net.reconcile(me, track);
   }
-  while (acc >= DT) {
-    prev.set(me.id, [me.x, me.z, me.h]);
-    if (me.wreck > 0) wreckSlide(me); // épave (mode Fracas) : glisse et tourne, comme sur le serveur
-    if (!spectating) net.predict(me, inp, track, R.t < 0 || me.finished || me.wreck > 0);
-    // la voiture prédite ne traverse plus les autres (le serveur reste l'arbitre)
-    if (!spectating && !me.out && R.mode !== 'tt') for (const c of R.cars) if (c !== me && !c.out) collidePair(me, c, true);
-    me.braking = inp.brake > 0;
-    acc -= DT;
-  }
+  if (net.waiting) acc = 0; // départ en attente du chargement de tous les joueurs : rien ne bouge
+  // autres voitures au présent (une fois par image) : affichage ET obstacles de ma prédiction
   for (const c of R.cars) {
     if (c === me && !spectating) {
       const s = net.latest && net.latest.c.find((x) => x[0] === myId);
       if (s) { c.lap = s[9]; c.place = s[10]; c.finished = !!(s[8] & 8); c.lapStart = s[14]; c.pickupList = s[15]; if (s[8] & 64) { c.out = true; spectating = true; } }
       continue;
     }
-    const s = net.sampleNow(c.id);
+    const s = net.sampleRemote(c.id, frameDt);
     if (!s) continue;
     applyState(c, s);
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     c.slip = Math.abs(c.vx * -fz + c.vz * fx);
     prev.set(c.id, [c.x, c.z, c.h]);
+  }
+  const obstacles = spectating || me.out || R.mode === 'tt' ? null
+    : R.cars.filter((c) => c !== me && !c.out && !(R.traffic && ((c.wreck || 0) > 0 || (c.safe || 0) > 0))).map((c) => ({ id: c.id, x: c.x, z: c.z, h: c.h, vx: c.vx, vz: c.vz, cfg: c.cfg }));
+  while (acc >= DT) {
+    prev.set(me.id, [me.x, me.z, me.h]);
+    if (me.wreck > 0) wreckSlide(me); // épave (mode Fracas) : glisse et tourne, comme sur le serveur
+    // une commande par pas, rejouée telle quelle par le serveur ; chocs calculés comme sur le serveur
+    if (!spectating) net.predict(me, inp, track, me.wreck > 0 ? 'still' : net.phaseFor(me), obstacles);
+    me.braking = inp.brake > 0;
+    acc -= DT;
   }
 }
 
@@ -1890,7 +1909,7 @@ function renderRace(dt) {
   // HUD
   const count = Math.ceil(-R.t);
   if (resumeGo > 0) resumeGo -= dt;
-  const banner = resumeT > 0 ? String(Math.ceil(resumeT)) : resumeGo > 0 ? 'GO !' : introT > 0 ? '' : R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
+  const banner = resumeT > 0 ? String(Math.ceil(resumeT)) : resumeGo > 0 ? 'GO !' : introT > 0 || (mode === 'online' && net && net.waiting) ? '' : R.t < 0 ? String(count) : R.t < 1 ? 'GO !' : '';
   if (banner !== lastBanner) {
     if (banner && banner !== 'GO !') audio.sfx('count');
     $('banner').textContent = banner; $('banner').classList.toggle('show', !!banner); lastBanner = banner;
