@@ -1297,13 +1297,13 @@ function frame() {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   drawConfetti(dt);
+  autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
   else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
   else if (post) post.render(scene, camera);
   else renderer.render(scene, camera);
   endDevFrame();
-  autoQuality(dt);
   fpsMeter(dt);
 }
 
