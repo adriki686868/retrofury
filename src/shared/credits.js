@@ -48,7 +48,7 @@ for (const t of LANDMARK_MODELS) { t.lic = 'CC-BY 4.0'; t.link = SF + t.uid; }
 // Autres éléments à citer
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },
-  { what: 'Taj Mahal', who: 'Généré pour Retrofury (Hunyuan3D 2.1)', lic: 'Propriété du projet' },
+  { what: 'Taj Mahal', who: 'Fait pour Retrofury (Blender, style maison)', lic: 'Propriété du projet' },
   { what: 'Carte du globe', who: 'Natural Earth (world-atlas)', lic: 'Domaine public' },
   { what: 'Moteur 3D', who: 'three.js', lic: 'MIT' },
 ];
