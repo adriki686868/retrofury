@@ -36,7 +36,14 @@ for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOC
 // Course (Adrien 13/12) : 3 voitures par niveau (3 niveaux), gagnées à la 7e, 14e et 20e épreuve réussie.
 // alt = ancienne condition : une voiture déjà gagnée n'est jamais reprise.
 export const COURSE_CARS = { debutant: ['etincelle', 'milano', 'ace'], intermediaire: ['fleche', 'kiri', 'asti'], expert: ['mistral', 'zenith', 'saba'] };
-for (const [L, ids] of Object.entries(COURSE_CARS)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `race:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
+// Élimination, Contre-la-montre, Fracas : même principe (3 voitures par niveau, à 7/14/20 cartes) ; places vides = voitures à venir
+export const STEP_CARS = {
+  race: COURSE_CARS,
+  elim: { debutant: ['rempart'], intermediaire: ['belier'], expert: ['kodiak', 'titan'] },
+  tt: { debutant: ['seconde'], intermediaire: ['chrono'], expert: ['metronome', 'phenix'] },
+  fracas: { debutant: [], intermediaire: [], expert: [] },
+};
+for (const [m, lv] of Object.entries(STEP_CARS)) for (const [L, ids] of Object.entries(lv)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `${m}:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
@@ -74,7 +81,7 @@ export function isUnlocked(profile, kind, id) {
 export function unlockHint(kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u) return '';
-  if (u.done && u.done.split(':').length === 3) { const [, l, k] = u.done.split(':'); return `Réussis ${[7, 14, 20][k - 1]} épreuves du niveau ${LEVEL_NAMES[l]} en Course.`; }
+  if (u.done && u.done.split(':').length === 3) { const [m, l, k] = u.done.split(':'); return `Réussis ${[7, 14, 20][k - 1]} épreuves du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.countryS) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert dans le Tour du monde.`;
   if (u.countrySX) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star dans le Tour du monde.`;

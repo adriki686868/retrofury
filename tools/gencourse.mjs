@@ -27,6 +27,12 @@ for (let i = 0; i < N; i++) { // une carte au hasard dans chaque tranche de diff
   const a = Math.floor((i * courseRows.length) / N), b = Math.max(a + 1, Math.floor(((i + 1) * courseRows.length) / N));
   picks.push(courseRows[a + Math.floor(rand() * (b - a))].id);
 }
+// Élimination, Contre-la-montre, Fracas (Adrien 13/12 18h35) : même carrière que la Course, chacun son tirage de cartes
+function pick60(sd) {
+  seed = sd; const out = [];
+  for (let i = 0; i < N; i++) { const a = Math.floor((i * courseRows.length) / N), b = Math.max(a + 1, Math.floor(((i + 1) * courseRows.length) / N)); out.push(courseRows[a + Math.floor(rand() * (b - a))].id); }
+  return out;
+}
 const MODES = ['race']; // Adrien 13/12 18h25 : la Course ne contient que des courses (plus d'élimination, CLM ni Fracas)
 const LV = ['debutant', 'intermediaire', 'expert'], out = {};
 LV.forEach((L, li) => {
@@ -34,11 +40,13 @@ LV.forEach((L, li) => {
   for (let k = 0; k < 20; k++) {
     let m = k === 0 ? 'race' : MODES[Math.floor(rand() * MODES.length)];
     const prev = out[L].slice(-2).map((e) => e[1]);
-    if (prev.length === 2 && prev[0] === m && prev[1] === m) m = m === 'race' ? 'elim' : 'race'; // pas 3 fois le même mode d'affilée
     out[L].push([picks[li * 20 + k], m]);
   }
 });
 console.log('// Généré par tools/gencourse.mjs : carrière Course hors ligne, [carte, mode] du plus simple au plus complexe.');
 console.log('export const COURSE_CAREER = ' + JSON.stringify(out) + ';');
+const MODE = {}; [['elim', 20261214], ['tt', 20261215], ['fracas', 20261216]].forEach(([m, sd]) => { const p = pick60(sd); MODE[m] = {}; LV.forEach((L, li) => { MODE[m][L] = p.slice(li * 20, li * 20 + 20).map((id) => [id, m]); }); });
+console.log('// Élimination, Contre-la-montre, Fracas : 3 niveaux × 20 cartes, du plus simple au plus complexe.');
+console.log('export const MODE_CAREER = { race: COURSE_CAREER, ...' + JSON.stringify(MODE) + ' };');
 console.log('// Endurance : tous les circuits, ordre fixe du plus simple au plus complexe.');
 console.log('export const ENDUR_ORDER = ' + JSON.stringify(ENDUR) + ';');

@@ -31,7 +31,7 @@ import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurLevelOpen } from '../shared/endurance.js';
-import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS } from '../shared/career.js';
+import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
 import { dailyChallenge, todayUTC } from '../shared/daily.js';
@@ -381,9 +381,9 @@ function openLevel(a) {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
     let prize = car ? (got ? `✓ ${carNameHTML(car)} gagnée` : `🔒 À gagner : ${carNameHTML(car)}`) : '';
-    if (a === 'race') { const cars = Object.keys(UNLOCKS.car).filter((id) => (UNLOCKS.car[id].done || '').startsWith(`race:${l}:`)); prize = cars.length ? cars.map((id) => (prof.unlocked('car', id) ? '✓ ' : '🔒 ') + carNameHTML(id)).join(' · ') : ''; }
+    if (isStepMode(a)) { const cars = Object.keys(UNLOCKS.car).filter((id) => (UNLOCKS.car[id].done || '').startsWith(`${a}:${l}:`)); prize = cars.length ? cars.map((id) => (prof.unlocked('car', id) ? '✓ ' : '🔒 ') + carNameHTML(id)).join(' · ') : ''; }
     if (CAREER_MODES.includes(a)) {
-      const LV = careerLevels(a), open = careerLevelOpen(prof.profile, a, l), n = careerCount(prof.profile, a, l), prev = LV[LV.indexOf(l) - 1], tot = careerMaps(a, l).length, unit = a === 'race' ? 'épreuves' : 'cartes';
+      const LV = careerLevels(a), open = careerLevelOpen(prof.profile, a, l), n = careerCount(prof.profile, a, l), prev = LV[LV.indexOf(l) - 1], tot = careerMaps(a, l).length, unit = isStepMode(a) ? 'épreuves' : 'cartes';
       if (!open) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}<small>Réussis d’abord les ${careerMaps(a, prev).length} ${unit} du niveau ${LEVEL_NAMES[prev]}</small></button>`;
       return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n}/${tot} ${unit}</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
     }
@@ -412,9 +412,9 @@ function renderCareer() {
   const m = lvlFor, L = settings.aiLevel || 'debutant', maps = careerMaps(m, L), P = prof.profile, n = careerCount(P, m, L);
   $('crMode').textContent = `${MODE_NAME[m]} · ${LEVEL_NAMES[L]}`;
   const LVs = careerLevels(m), nextL = LVs[LVs.indexOf(L) + 1];
-  const carsTxt = m === 'race' ? ` Voitures à ${COURSE_STEPS.join(', ')} épreuves.` : '';
+  const carsTxt = isStepMode(m) ? ` Voitures à ${COURSE_STEPS.join(', ')} épreuves.` : '';
   $('crProg').innerHTML = `<b>${n}/${maps.length}</b> · ${CAREER_GOAL[m]}${nextL ? ` pour ouvrir le niveau ${LEVEL_NAMES[nextL]}` : ''}.${carsTxt}`;
-  const card = (id, act, k) => { const d = TRACKS[id], ok = mapDone(P, m, L, id), em = m === 'race' ? `<em class="evMode">${k + 1}. ${MODE_NAME[careerEvMode(m, L, id)]}</em>` : ''; return `<button class="cmap${ok ? ' done' : ''}${act ? '' : ' static'}" ${act ? `data-act="cmap" data-id="${id}"` : 'tabindex="-1"'}>${ok ? '<span class="ok">✓</span>' : ''}${em}${trackSvg(id)}<b>${escapeHtml(d?.name || id)}</b><small>${escapeHtml(d?.region || '')}</small></button>`; };
+  const card = (id, act, k) => { const d = TRACKS[id], ok = mapDone(P, m, L, id), em = false ? `<em class="evMode">${k + 1}. ${MODE_NAME[careerEvMode(m, L, id)]}</em>` : ''; return `<button class="cmap${ok ? ' done' : ''}${act ? '' : ' static'}" ${act ? `data-act="cmap" data-id="${id}"` : 'tabindex="-1"'}>${ok ? '<span class="ok">✓</span>' : ''}${em}${trackSvg(id)}<b>${escapeHtml(d?.name || id)}</b><small>${escapeHtml(d?.region || '')}</small></button>`; };
   let html = '';
   if (m === 'champ') cupsOf(m, L).forEach((cup, i) => { const ok = cup.every((id) => mapDone(P, m, L, id)); html += `<div class="cup"><b>Coupe ${i + 1}${ok ? ' ✓' : ''}</b><button class="${ok ? '' : 'primary'}" data-act="ccup" data-i="${i}">Lancer la coupe ${i + 1} (3 courses)</button></div>` + cup.map((id) => card(id, false)).join(''); });
   else if (m === 'endur') html = maps.map((id) => card(id, false)).join('');
@@ -2149,7 +2149,7 @@ function showResults() {
     const wasDone = careerLevelDone(prof.profile, CR.mode, CR.L);
     if (okRun) { const fresh = CR.tracks.filter((id) => !mapDone(prof.profile, CR.mode, CR.L, id)); prof.markDone(CR.tracks.map((id) => cevKey(CR.mode, CR.L, id))); if (fresh.length) unlocks.push({ kind: 'Carte réussie', name: `${careerCount(prof.profile, CR.mode, CR.L)}/${careerMaps(CR.mode, CR.L).length} · ${escapeHtml(TRACKS[fresh[0]]?.name || '')}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}` }); }
     // Course : une voiture à la 7e, 14e et 20e épreuve réussie du niveau
-    if (CR.mode === 'race') { const cnt = careerCount(prof.profile, 'race', CR.L); COURSE_STEPS.forEach((st, k) => { if (cnt >= st) keys.push(`race:${CR.L}:${k + 1}`); }); }
+    if (isStepMode(CR.mode)) { const cnt = careerCount(prof.profile, CR.mode, CR.L); COURSE_STEPS.forEach((st, k) => { if (cnt >= st) keys.push(`${CR.mode}:${CR.L}:${k + 1}`); }); }
     if (!wasDone && careerLevelDone(prof.profile, CR.mode, CR.L)) {
       careerLvlDone = true; if (CR.mode !== 'race') keys.push(`${CR.mode}:${CR.L}`);
       const LVs = careerLevels(CR.mode), nx = LVs[LVs.indexOf(CR.L) + 1];

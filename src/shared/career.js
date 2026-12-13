@@ -5,7 +5,7 @@
 //  - Championnat : 2 coupes de 3 cartes ; être champion valide les 3 cartes de la coupe.
 //  - Endurance : les 6 cartes enchaînées ; gagner valide le niveau.
 import { CAREER } from './careerTracks.js';
-import { COURSE_CAREER } from './courseCareer.js';
+import { COURSE_CAREER, MODE_CAREER } from './courseCareer.js';
 import { LEVEL_IDS } from './progression.js';
 export { CAREER };
 // Endurance : plus de cartes par niveau, tous les circuits du jeu dans un ordre fixe (choix du nombre, Adrien 13/12)
@@ -13,9 +13,12 @@ export const CAREER_MODES = ['race', 'elim', 'tt', 'champ', 'fracas'];
 // Course (Adrien 13/12 17h09) : 3 niveaux × 20 épreuves, carte + mode tirés au hasard, du plus simple au plus complexe.
 // 3 voitures par niveau, gagnées à la 7e, 14e et 20e épreuve réussie.
 export const COURSE_STEPS = [7, 14, 20];
+// Même carrière pour Élimination, Contre-la-montre et Fracas (Adrien 13/12 18h35) : 3 niveaux × 20 cartes, 3 voitures par niveau
+export const STEP_MODES = ['race', 'elim', 'tt', 'fracas'];
+export const isStepMode = (mode) => STEP_MODES.includes(mode);
 const COURSE_MODE = {}; for (const [L, evs] of Object.entries(COURSE_CAREER)) for (const [id, m] of evs) COURSE_MODE[L + ':' + id] = m;
-export const careerLevels = (mode) => (mode === 'race' ? Object.keys(COURSE_CAREER) : LEVEL_IDS);
-export const careerMaps = (mode, L) => (mode === 'race' ? (COURSE_CAREER[L] || []).map((e) => e[0]) : (CAREER[mode] && CAREER[mode][L]) || []);
+export const careerLevels = (mode) => (isStepMode(mode) ? Object.keys(MODE_CAREER[mode]) : LEVEL_IDS);
+export const careerMaps = (mode, L) => (isStepMode(mode) ? (MODE_CAREER[mode][L] || []).map((e) => e[0]) : (CAREER[mode] && CAREER[mode][L]) || []);
 /** Mode réellement joué sur une carte de carrière (Course : tiré au hasard par épreuve). */
 export const careerEvMode = (mode, L, id) => (mode === 'race' ? COURSE_MODE[L + ':' + id] || 'race' : mode);
 export const cevKey = (mode, L, id) => `cev:${mode}:${L}:${id}`;
