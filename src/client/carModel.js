@@ -181,7 +181,7 @@ function glowMap() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(cv); return glowTex;
 }
 
-export function createCarModel(color, { ghost = false, id = 'solstice', custom = null } = {}) {
+export function createCarModel(color, { ghost = false, id = 'solstice', custom = null, hd = false } = {}) {
   const S = shapeOf(id);
   const G = sharedGeo(id);
   const root = new THREE.Group();
@@ -232,7 +232,7 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
+  const m = { hd, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
   if (!ghost && modelSpec(id)) {
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
@@ -247,7 +247,10 @@ const modelSpec = (id) => CAR_MODELS[id] || CAR_MODELS[CARS[id]?.base] || CAR_MO
 async function attachModel(m, id) {
   const spec = modelSpec(id);
   const A = await import('./assets.js');
-  const o = await A.instance(spec.url);
+  // aperçu (garage, boutique) : version nette en 2048 px, libérée quand la voiture change (mémoire graphique)
+  const hdUrl = m.hd ? spec.url.replace('assets/cars/', 'assets/cars/hd/') : null;
+  let o = hdUrl ? await A.instance(hdUrl) : null;
+  if (o) m.modelUrl = hdUrl; else o = await A.instance(spec.url);
   if (!o) return;
   A.fitTo(o, { length: (CARS[id]?.hl || 2.2) * 2, rotY: spec.rotY || 0, lift: spec.lift || 0 });
   const glbWheels = [];

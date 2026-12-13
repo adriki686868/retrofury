@@ -74,11 +74,14 @@ const QUALITY = {
   high: { ratio: 1.5, shadow: 2048, budget: 4.2 },
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
+let menuSharp = false; // aperçu de voiture affiché hors course (voir showPreview)
 const ratioCap = () => {
   const q = QUALITY[qualityName()], dpr = window.devicePixelRatio || 1;
   // Suréchantillonnage (au-delà de l'écran) seulement en qualité auto, et seulement si la machine a de la marge :
   // la résolution démarre à celle de l'écran et ne monte que si les images restent rapides.
   const top = settings.quality === 'auto' ? Math.max(dpr, q.ratio) : Math.min(dpr, q.ratio);
+  // aperçu des voitures (garage, boutique, choix) : image suréchantillonnée ×1,5 pour une voiture bien nette (seule la voiture est dessinée)
+  if (menuSharp) return Math.min(2, dpr * 1.5);
   return Math.min(top, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
 };
 // Champ de vision : sur écran ultra-large, on limite l'angle horizontal (sinon image déformée
@@ -847,22 +850,29 @@ function setPreviewCar() {
   previewId = key;
   let cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
   if (state === 'shop' && shopSel && shopSel.k !== 'car') cu = { ...cu, [shopSel.k]: shopSel.id };
-  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
+  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu, hd: true });
   if (locked) toSilhouette(previewModel.root);
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
   const nm = previewModel;
   const swap = () => {
-    if (previewModel !== nm) { scene.remove(nm.root); return; }
-    if (previewShown && previewShown !== nm) scene.remove(previewShown.root);
+    if (previewModel !== nm) { scene.remove(nm.root); releaseHd(nm); return; }
+    if (previewShown && previewShown !== nm) { scene.remove(previewShown.root); releaseHd(previewShown); }
     previewShown = nm;
   };
   if (nm.ready) { if (previewShown) nm.root.visible = false; nm.ready.then(() => { nm.root.visible = true; swap(); }, () => { nm.root.visible = true; swap(); }); } else swap();
 }
+// Version nette d'une voiture d'aperçu : libérée dès qu'aucun aperçu ne l'utilise plus
+function releaseHd(m) {
+  const u = m && m.modelUrl; if (!u) return;
+  if ([previewModel, previewShown].some((x) => x && x !== m && x.modelUrl === u)) return;
+  import('./assets.js').then((A) => A.release(u));
+}
 function showPreview(on) {
-  previewOn = on;
+  const was = menuSharp; previewOn = on; menuSharp = on;
+  if (was !== on) { pixelRatio = on ? ratioCap() : Math.min(ratioCap(), window.devicePixelRatio || 1); renderer.setPixelRatio(pixelRatio); resize(); }
   if (on) { previewId = null; setPreviewCar(); }
-  else { if (previewModel) scene.remove(previewModel.root); if (previewShown) scene.remove(previewShown.root); previewModel = null; previewShown = null; previewId = null; }
+  else { const old = [previewModel, previewShown]; if (previewModel) scene.remove(previewModel.root); if (previewShown) scene.remove(previewShown.root); previewModel = null; previewShown = null; previewId = null; for (const m of old) releaseHd(m); }
 }
 function renderGarage() {
   const car = CARS[settings.car], T = TRACKS[settings.track];

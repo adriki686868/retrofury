@@ -15,6 +15,17 @@ loader.setDRACOLoader(draco);
 loader.setMeshoptDecoder(MeshoptDecoder);
 
 const cache = new Map();
+/** Libère un fichier chargé (textures, géométries, matériaux en mémoire graphique) : version nette de l'aperçu. */
+export async function release(url) {
+  const p = cache.get(url); if (!p) return; cache.delete(url);
+  const sc = await p.catch(() => null); if (!sc) return;
+  const done = new Set();
+  sc.traverse((m) => {
+    if (!m.isMesh) return;
+    if (!done.has(m.geometry)) { done.add(m.geometry); m.geometry.dispose(); }
+    for (const mt of [].concat(m.material || [])) for (const k of Object.keys(mt)) { const t = mt[k]; if (t && t.isTexture && !done.has(t)) { done.add(t); t.dispose(); } }
+  });
+}
 /** Scène d'origine du fichier (partagée, ne pas modifier). null si le chargement échoue. */
 export function loadGLB(url) {
   if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => {
