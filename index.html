@@ -614,10 +614,11 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
   <h2>Partie locale</h2>
   <div class="tabs" id="locN"><button data-act="locN" data-n="2">2 joueurs</button><button data-act="locN" data-n="4">4 joueurs</button></div>
   <div id="locSlots"></div>
+  <div class="row"><label for="locMode">Mode</label><select id="locMode"></select></div>
   <div class="row"><label for="locTrack">Circuit</label><select id="locTrack"></select></div>
   <div class="row"><label for="locAI">Adversaires IA</label><select id="locAI"><option value="0">Aucun</option><option value="4">4</option><option value="8">8</option></select></div>
   <p class="sub" id="locMsg"></p>
-  <div class="btns"><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
+  <div class="btns"><button class="primary" id="locResume" data-act="locResume" hidden></button><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
   <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
 

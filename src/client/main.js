@@ -444,7 +444,7 @@ document.addEventListener('click', (e) => {
   if (a === 'country') openCountry(b.dataset.c);
   if (a === 'globeBack') closeCountry();
   if (a === 'ev') { careerRun = null; const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
-  if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi() }); }
+  if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi(), local: champ.def.local }); }
   if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
   if (a === 'toTrack') { if (careerRun) setState('career'); else if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ') setState('offline'); else setState('selTrack'); }
   // aperçu ouvert depuis la vitrine : Retour ramène au même endroit de la vitrine, sur la même voiture (Adrien 13/12)
@@ -499,7 +499,7 @@ document.addEventListener('click', (e) => {
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
-  if (a === 'restart' && champ && (state === 'paused' || b.id === 'pRestart')) { startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi() }); return; }
+  if (a === 'restart' && champ && (state === 'paused' || b.id === 'pRestart')) { startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi(), local: champ.def.local }); return; }
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
@@ -525,6 +525,7 @@ document.addEventListener('click', (e) => {
   if (a === 'shopBuy') { if (shopSel) shopBuy(shopSel.k, shopSel.id); }
   if (a === 'locN') { localSetup.n = +b.dataset.n; renderLocal(); }
   if (a === 'locGo') startLocal();
+  if (a === 'locResume') startLocal(true);
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
   if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
   if (a === 'carPeek') { openPeek(b.dataset.id); return; }
@@ -636,15 +637,15 @@ function startEvent(ev) {
 function startChamp(def, ev = null, resume = null) {
   champ = { def, ev, tracks: def.tracks, laps: def.laps, ai: def.ai, idx: 0, pts: {}, names: {}, endur: !!def.endur, L: def.L };
   if (resume) Object.assign(champ, { idx: Math.min(resume.idx, def.tracks.length - 1), pts: { ...resume.pts }, names: { ...resume.names } }); // reprise d'une endurance sauvegardée
-  startRace('race', { track: def.tracks[champ.idx], laps: def.laps, ai: champAi() });
+  startRace('race', { track: def.tracks[champ.idx], laps: def.laps, ai: champAi(), local: def.local });
 }
-// Endurance : les IA montent en puissance au fil des circuits (Adrien 13/12). Les circuits sont coupés en 3 tiers :
-// ex. Débutant (6) = 2 courses IA Débutant, 2 Intermédiaire, 2 Expert. Chaque tiers monte d'un niveau (plafond All Star).
+// Endurance : les IA montent en puissance au fil des circuits (Adrien 13/12). Les circuits sont coupés en 3 tiers,
+// chacun avec la force d'IA du tableau : Débutant (6) = 2 Débutant, 2 Intermédiaire, 2 Expert ; Intermédiaire (15) = 5/5/5 pareil.
+const ENDUR_TIERS = { debutant: ['debutant', 'intermediaire', 'expert'], intermediaire: ['debutant', 'intermediaire', 'expert'], expert: ['intermediaire', 'expert', 'allstar'], allstar: ['debutant', 'intermediaire', 'expert', 'allstar'] }; // All Star : 1/4 de chaque niveau
 function champAi() {
   if (!champ || !champ.endur || !champ.L) return champ ? champ.ai : 0;
-  const LV = ['debutant', 'intermediaire', 'expert', 'allstar'], i = LV.indexOf(champ.L);
-  const tier = Math.min(2, Math.floor((champ.idx * 3) / champ.tracks.length));
-  return AI_LEVELS[LV[Math.min(3, i + tier)]].skill;
+  const T = ENDUR_TIERS[champ.L] || ENDUR_TIERS.debutant, tier = Math.min(T.length - 1, Math.floor((champ.idx * T.length) / champ.tracks.length));
+  return AI_LEVELS[T[tier]].skill;
 }
 const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.42">${'★'.repeat(3 - n)}</span>`;
 // ---- Tour du monde : globe 3D (rendu dans globe.js) + étiquettes et pop-up des pays ----
@@ -2068,6 +2069,7 @@ function showResults() {
     const order = Object.keys(champ.pts).sort((a, b) => champ.pts[b] - champ.pts[a] || R.cars.find((c) => c.id === a).place - R.cars.find((c) => c.id === b).place);
     last = champ.idx === champ.tracks.length - 1;
     if (champ.endur && champ.L && !local) prof.saveEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names }); // sauvegarde auto après chaque circuit
+    if (champ.endur && champ.L && local) saveLocalEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names, n: local.n, cars: champ.def.local.cars }); // écran scindé : sauvegarde à part
     starsPlace = order.indexOf('p1') + 1;
     champHtml = `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
@@ -2472,7 +2474,12 @@ setTimeout(async () => {
 
 // ---------- Partie locale : 2 ou 4 joueurs en écran scindé (manettes, clavier + souris) ----------
 const LOCAL_COLORS = [null, 0x3a86ff, 0x2ec4b6, 0xffc93c];
-let localSetup = { n: 2, cars: [settings.car, 'tempete', 'lynx', 'solstice'], track: null, ai: 0 };
+let localSetup = { n: 2, cars: [settings.car, 'tempete', 'lynx', 'solstice'], track: null, ai: 0, mode: 'race' };
+// Endurance en écran scindé : niveaux ouverts selon la progression du joueur 1 (l'hôte), sauvegarde après chaque circuit
+const LOCAL_ENDUR_KEY = 'retrofury.endurLocal.v1';
+const localEndurSaves = () => { try { return JSON.parse(localStorage.getItem(LOCAL_ENDUR_KEY)) || {}; } catch { return {}; } };
+function saveLocalEndur(L, run) { const all = localEndurSaves(); if (run) all[L] = run; else delete all[L]; try { localStorage.setItem(LOCAL_ENDUR_KEY, JSON.stringify(all)); } catch {} }
+const endurOpen = (done, L) => { const i = LEVEL_IDS.indexOf(L); return i === 0 || !!(done || {})[`endur:${LEVEL_IDS[i - 1]}`]; };
 function localDevs(n) { const pads = listPads(); return (pads.length >= n ? pads : ['kb', ...pads]).slice(0, n); }
 const devLabel = (d) => (d === 'kb' ? 'Clavier et souris' : 'Manette ' + (d + 1));
 function renderLocal() {
@@ -2485,6 +2492,14 @@ function renderLocal() {
     return `<div class="row"><label>Joueur ${i + 1} · <b class="${devs[i] == null ? 'lk' : ''}">${devs[i] == null ? 'branche une manette' : devLabel(devs[i])}</b></label><select data-loc="${i}">${cars.map((c) => `<option value="${c}"${c === L.cars[i] ? ' selected' : ''}>${CARS[c].name}${CARS[c].sVer ? (CARS[c].sVer === 'SX' ? ' SX' : ' S') : ''}</option>`).join('')}</select></div>`;
   }).join('');
   $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
+  const lvls = LEVEL_IDS.filter((l) => endurOpen(prof.profile.done, l));
+  if (L.mode !== 'race' && !lvls.includes(L.mode.slice(6))) L.mode = 'race';
+  $('locMode').innerHTML = `<option value="race">Course simple</option>` + lvls.map((l) => `<option value="endur:${l}"${L.mode === 'endur:' + l ? ' selected' : ''}>Endurance ${LEVEL_NAMES[l]} · ${endurCount(l)} circuits</option>`).join('');
+  $('locMode').value = L.mode;
+  const en = L.mode !== 'race', sv = en && localEndurSaves()[L.mode.slice(6)];
+  $('locTrack').closest('.row').style.display = en ? 'none' : '';
+  $('locResume').hidden = !sv; if (sv) $('locResume').innerHTML = `Reprendre l’endurance<small>Circuit ${sv.idx + 1} sur ${endurCount(L.mode.slice(6))} · ${sv.n} joueurs</small>`;
+  $('locGo').textContent = en ? (sv ? 'Recommencer depuis le début' : 'Lancer l’endurance') : 'Lancer la course';
   $('locAI').value = String(L.ai);
   const missing = L.n - devs.length;
   $('locMsg').textContent = missing > 0 ? `Il manque ${missing} manette${missing > 1 ? 's' : ''} : branche-la et appuie sur un bouton.` : 'Clic gauche = accélérer, clic droit = freiner pour le joueur au clavier.';
@@ -2497,15 +2512,23 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.loc != null) localSetup.cars[+t.dataset.loc] = t.value;
   else if (t.id === 'locTrack') localSetup.track = t.value;
+  else if (t.id === 'locMode') { localSetup.mode = t.value; renderLocal(); }
   else if (t.id === 'locAI') localSetup.ai = +t.value;
 });
-function startLocal() {
+function startLocal(resume = false) {
   const L = localSetup, devs = localDevs(L.n);
   if (devs.length < L.n) return;
   settings.car = L.cars[0]; saveSettings();
   localCams = Array.from({ length: L.n }, () => ({ cam: new THREE.PerspectiveCamera(62, 1, 0.5, 4000), yaw: null }));
   champ = null; tourEv = null;
-  startRace('race', { track: L.track, local: { n: L.n, devs, cars: L.cars.slice(0, L.n), ai: L.ai } });
+  const lo = { n: L.n, devs, cars: L.cars.slice(0, L.n), ai: L.ai };
+  if (L.mode !== 'race') { // endurance : mêmes circuits et même montée des IA qu'en solo
+    const lv = L.mode.slice(6), sv = resume ? localEndurSaves()[lv] : null;
+    if (!resume) saveLocalEndur(lv, null);
+    if (sv && sv.cars) sv.cars.forEach((c, i) => { if (i < lo.cars.length && CARS[c]) lo.cars[i] = c; });
+    settings.aiLevel = lv; return startChamp({ tracks: endurTracks(lv), laps: 2, ai: 0, endur: true, L: lv, local: lo }, null, sv);
+  }
+  startRace('race', { track: L.track, local: lo });
 }
 function localHud() {
   let el = $('locHud');
