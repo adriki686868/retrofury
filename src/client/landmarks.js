@@ -679,7 +679,7 @@ export const PROC_LANDMARKS = {
   pyramides: [P(pyramidSphinx, 40)], w_delta_du_nil: [P(felucca)], w_dunes_du_sinai: [P(bedouinCamp)], w_bazar_du_caire: [P(minaret)], l_traversee_du_desert: [P(camels)],
   w_allee_des_baobabs: [P(baobabs)], w_foret_des_lemuriens: [P(rainforestTree)], w_tsingy_de_pierre: [P(tsingy)], w_plages_de_nosy_be: [P(paillote)], l_grand_raid_de_l_ile_rouge: [P(redHuts)],
   w_cap_des_tempetes: [P(capeLighthouse)], w_piste_du_safari: [P(safariLodge)], w_montagne_de_la_table: [P(tableMountain, 200)], w_route_des_vins: [P(capeFarm)], l_boucle_du_karoo: [P(windpump)],
-  w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], w_chutes_d_iguacu: [P(iguacu)], w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
+  w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], /* Iguaçu : les chutes sont un fond lointain (src/shared/decorPlans.js) */ w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
   w_pampa_infinie: [P(estancia)], w_tango_de_buenos_aires: [P(laBoca)], w_patagonie: [P(granitePeaks, 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(andesChrist), P(andesPeak, 120)],
   w_lagon_de_cancun: [P(palapa)], l_carrera_del_sol: [P(hacienda)],
   w_rocheuses: [P(mountainHotel)], w_chutes_du_niagara: [P(horseshoeFalls, 30)], w_vieux_quebec: [P(chateauQuebec)], w_toundra_polaire: [P(inukshuk)], l_transcanadienne: [P(gasTotem)],

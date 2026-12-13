@@ -1,0 +1,139 @@
+// Kits génériques (pensés pour l'Europe, réutilisables ailleurs) : village du pays, port et barques,
+// terrasses de café, cultures en rangs, grande roue, animaux, murets, mobilier urbain, remontées
+// mécaniques, portiques d'autoroute. Tout en code, instancié.
+import * as THREE from 'three';
+import { instanced, indicesIn, mat, clearCorridor } from '../kit.js';
+import { buildHouses } from '../../scene.js';
+import { biomeFor } from '../../../shared/biome.js';
+
+const L = (k, c, o = {}) => mat(k, () => new THREE.MeshLambertMaterial({ color: c, ...o }));
+const box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const ground = (ims) => { ims.forEach((im) => { im.userData.ground = true; }); return ims; };
+
+/** Points d'un côté (ou des deux) d'un quartier, tous les `every` m, à lat donnée (± jitter). */
+function spotsAlong(ctx, z, { every = 20, lat = 10, jitter = 3, sides = [-1, 1], r = 4 } = {}) {
+  const T = ctx.T, out = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(every / T.ds)))) for (const sd of (z.side ? [z.side === 'mer' ? ctx.outward(i) : z.side === 'terre' ? -ctx.outward(i) : z.side] : sides)) {
+    const [x, zz, h] = ctx.side(i, sd, T.limit + lat + (ctx.rand() - 0.5) * jitter);
+    if (ctx.clear(x, zz, r)) out.push([x, zz, h, i, sd]);
+  }
+  return out;
+}
+
+/** Village : maisons du style du pays (ou o.house) en grappes, tournées vers la route. o = { house, rows, every } */
+export function village(ctx, z, o = {}) {
+  const T = ctx.T, style = o.house || biomeFor(T.def).house || 'med';
+  clearCorridor(ctx.root, T, z.from, z.to, T.limit + 12 + (o.rows || 2) * 13, T.limit + 6);
+  const spots = [];
+  for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 11 + row * 13, jitter: 4, r: 6 }).forEach((s) => spots.push(s));
+  const rot = new Map(spots.map((s) => [s[0] + ',' + s[1], s[2]]));
+  const adapter = (geo, m, list, fn) => { const ims = instanced(ctx.root, geo, m, list.map((D) => [D.x, D.z, D]), (d, s, i, c) => fn(d, s[2], i, c)); ground(ims); return ims[0] || { userData: {} }; };
+  buildHouses(style, spots.map(([x, zz]) => [x, zz]), adapter, (x, zz) => rot.get(x + ',' + zz) ?? 0, ctx.rand);
+}
+
+/** Port : quai de pierre côté mer, barques colorées amarrées, bittes d'amarrage. o = { colors } */
+export function port(ctx, z, o = {}) {
+  const T = ctx.T, quai = [], boats = [], bitts = [];
+  for (const i of indicesIn(T, z.from, z.to, 3)) {
+    const sd = ctx.outward(i), [x, zz] = ctx.side(i, sd, T.limit + 6);
+    if (ctx.clear(x, zz, 3)) quai.push([x, zz, T.heading[i]]);
+    if (i % 9 === 0) { const [bx, bz] = ctx.side(i, sd, T.limit + 12 + ctx.rand() * 6); if (ctx.clear(bx, bz, 4)) boats.push([bx, bz, T.heading[i] + (ctx.rand() - 0.5) * 0.6, ctx.rand()]); }
+    if (i % 12 === 0) bitts.push(ctx.side(i, sd, T.limit + 8.5));
+  }
+  instanced(ctx.root, box(), L('quai', 0xb8ac98), quai, (d, [x, zz, h]) => { d.position.set(x, -0.6, zz); d.rotation.y = h; d.scale.set(7, 1.2, 6.4); });
+  const COL = o.colors || [0x2f6fd6, 0xe8402a, 0xffd23f, 0x3ab86a, 0xf2eee6];
+  const hull = new THREE.CapsuleGeometry(0.9, 3.6, 3, 8).rotateX(Math.PI / 2); hull.scale(1, 0.55, 1);
+  instanced(ctx.root, hull, L('coque', 0xffffff), boats, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.3, zz); d.rotation.set(0, h, (k - 0.5) * 0.1); c.setHex(COL[i % COL.length]); });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 0.7, 6).translate(0, 0.35, 0), L('bitte', 0x2a2a30), bitts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+}
+
+/** Terrasses de café : tables rondes, chaises, parasols, au bord de la route. o = { colors } */
+export function terrasses(ctx, z, o = {}) {
+  const sp = spotsAlong(ctx, z, { every: o.every || 26, lat: 4.5, jitter: 1.5, r: 2.5 }), tables = [], paras = [];
+  sp.forEach(([x, zz, h], n) => { for (let k = 0; k < 3; k++) { const ox = Math.sin(h + Math.PI / 2) * (k - 1) * 2.6, oz = Math.cos(h + Math.PI / 2) * (k - 1) * 2.6; tables.push([x + ox, zz + oz]); if (k !== 1) paras.push([x + ox, zz + oz, n + k]); } });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.45, 0.45, 0.06, 10).translate(0, 0.75, 0), L('table', 0xf2eee6), tables, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.05, 0.08, 0.75, 5).translate(0, 0.37, 0), L('pied', 0x2a2a30), tables, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  const COL = o.colors || [0xc8322a, 0xf2eee6, 0x2f6f4a];
+  instanced(ctx.root, new THREE.ConeGeometry(1.5, 0.6, 8).translate(0, 2.5, 0), L('parasol', 0xffffff), paras, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); c.setHex(COL[k % COL.length]); });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.04, 0.04, 2.3, 4).translate(0, 1.15, 0), L('pied', 0x2a2a30), paras, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false });
+}
+
+/** Cultures en rangs : tournesols, oliviers, orangers, blé, vignes (o.type). Parcelles des deux côtés. */
+export function rangees(ctx, z, o = {}) {
+  const T = ctx.T, type = o.type || 'tournesol', pts = [];
+  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] } }[type];
+  clearCorridor(ctx.root, T, z.from, z.to, T.limit + 70, T.limit + 6, (oo) => !/Cone|Circle|Dodeca/.test(oo.geometry.type));
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(P.gap * 2 / T.ds)))) for (const sd of [-1, 1]) for (let row = 0; row < (ctx.dense ? 8 : 4); row++) {
+    const [x, zz] = ctx.side(i, sd, T.limit + 8 + row * P.gap * 2.2);
+    if (ctx.clear(x, zz, 2)) pts.push([x, zz, ctx.rand()]);
+  }
+  const geo = type === 'olivier' || type === 'oranger' ? new THREE.IcosahedronGeometry(1, 0).translate(0, 1.3, 0) : new THREE.CylinderGeometry(0.5, 0.35, 1, 5).translate(0, 0.5, 0);
+  ground(instanced(ctx.root, geo, L('culture' + type, 0xffffff, { flatShading: true }), pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.scale.set(P.gap * 0.45, P.h * (0.85 + k * 0.3), P.gap * 0.45); d.rotation.y = k * 6; c.setHex(P.c[i % P.c.length]); }, { cell: 300 }));
+  if (type === 'oranger') instanced(ctx.root, new THREE.SphereGeometry(0.18, 5, 4), L('orange', 0xff8c1a), pts.filter((_, i) => i % 2 === 0), (d, [x, zz, k]) => { d.position.set(x + (k - 0.5) * 1.6, 2.8 + k * 0.6, zz + (0.5 - k) * 1.2); }, { shadow: false, cell: 300 });
+}
+
+/** Grande roue (une par quartier, côté o.side ou extérieur). */
+export function grandeRoue(ctx, z, o = {}) {
+  const T = ctx.T, list = indicesIn(T, z.from, z.to), i = list[Math.floor(list.length / 2)], sd = o.side || -ctx.outward(i);
+  const R = o.r || 22, [x, zz] = ctx.side(i, sd, T.limit + R + 12); if (!ctx.clear(x, zz, R * 0.6)) return;
+  const g = new THREE.Group(); g.position.set(x, 0, zz); g.rotation.y = T.heading[i]; g.userData.decor = true;
+  const steel = L('acier', 0xe8e4f0), cabC = [0xff4fa3, 0x2fd0ff, 0xffd23f, 0x3ee08a];
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.5, 6, 40), mat('roueNeon', () => new THREE.MeshBasicMaterial({ color: 0xff7ad8, toneMapped: false }))); rim.position.y = R + 4; g.add(rim);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, sp = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, R, 4).translate(0, R / 2, 0), steel); sp.position.y = R + 4; sp.rotation.z = a; g.add(sp);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), L('cab' + (k % 4), cabC[k % 4])); cab.position.set(Math.sin(-a) * R, R + 4 + Math.cos(a) * R - 1.4, 0); g.add(cab); }
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, R + 6, 6).translate(0, (R + 6) / 2, 0), steel); leg.position.set(s * R * 0.35, 0, 0); leg.rotation.z = -s * 0.33; g.add(leg); }
+  ctx.root.add(g);
+}
+
+/** Animaux de pré (moutons, vaches) en troupeaux. o = { type: 'mouton' | 'vache' | 'highland' } */
+export function animaux(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], type = o.type || 'mouton';
+  for (const [x, zz, h] of spotsAlong(ctx, z, { every: 60, lat: 18, jitter: 10, r: 8 })) for (let k = 0; k < 6; k++) { const px = x + (ctx.rand() - 0.5) * 14, pz = zz + (ctx.rand() - 0.5) * 14; if (ctx.clear(px, pz, 3)) pts.push([px, pz, ctx.rand() * 6]); }
+  const C = { mouton: [0xf2eee6, 0xe8e2d8, 0x2a2a30], vache: [0xf2eee6, 0x2a2a30, 0x8a5a3a], highland: [0xb8642a, 0xa85a26, 0xc8783a] }[type];
+  const sc = type === 'mouton' ? [1.1, 0.8, 0.7] : [2, 1.3, 0.9];
+  ground(instanced(ctx.root, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.9, 0), L('bete', 0xffffff, { flatShading: true }), pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(sc[2], sc[1], sc[0]); c.setHex(C[i % C.length]); }));
+  instanced(ctx.root, new THREE.BoxGeometry(0.5, 0.5, 0.6), L('tete', 0x2a2a30), pts, (d, [x, zz, h]) => { d.position.set(x + Math.sin(h) * sc[0] * 0.6, 1.4 * sc[1], zz + Math.cos(h) * sc[0] * 0.6); d.rotation.y = h; }, { shadow: false });
+}
+
+/** Murets de pierre sèche le long de la route (les deux côtés). */
+export function murets(ctx, z, o = {}) {
+  const T = ctx.T, segs = [];
+  for (const i of indicesIn(T, z.from, z.to, 2)) for (const sd of [-1, 1]) { const [x, zz] = ctx.side(i, sd, T.limit + (o.lat || 3)); if (ctx.clear(x, zz, 1.5)) segs.push([x, zz, T.heading[i]]); }
+  instanced(ctx.root, box(), L('muret', o.c || 0x9a8e7e, { flatShading: true }), segs, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.set(0.8, 0.9 + (i % 3) * 0.1, T.ds + 0.3); c.setHex(o.c || 0x9a8e7e).offsetHSL(0, 0, ((i * 7) % 5) / 60 - 0.03); }, { cell: 300 });
+}
+
+/**
+ * Mobilier urbain au bord de la route, par type : morris (colonne d'affiches), kiosque, cabine (rouge), reverbere,
+ * mai (mât de mai bavarois), metro (bouche de métro), fontaine. o = { types: [...], every }
+ */
+export function mobilier(ctx, z, o = {}) {
+  const types = o.types || ['reverbere'], sp = spotsAlong(ctx, z, { every: o.every || 40, lat: 3.2, jitter: 0.6, r: 1.8 });
+  const by = {}; sp.forEach((s, n) => { const t = types[n % types.length]; (by[t] ||= []).push(s); });
+  const at = (list, geo, m, y = 0, sc = [1, 1, 1]) => instanced(ctx.root, geo, m, list, (d, [x, zz, h]) => { d.position.set(x, y, zz); d.rotation.y = h; d.scale.set(...sc); });
+  if (by.morris) { at(by.morris, new THREE.CylinderGeometry(0.75, 0.8, 3.2, 12).translate(0, 1.6, 0), L('morris', 0x2f5a3a)); at(by.morris, new THREE.CylinderGeometry(0.8, 0.82, 2, 12).translate(0, 1.6, 0), L('affiches', 0xf2d8a0, { emissive: 0x3a2a10 })); at(by.morris, new THREE.SphereGeometry(0.8, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 3.2, 0), L('morris', 0x2f5a3a)); }
+  if (by.kiosque) { at(by.kiosque, new THREE.BoxGeometry(2.4, 2.6, 2.4).translate(0, 1.3, 0), L('kiosque', 0x2f5a3a)); at(by.kiosque, new THREE.ConeGeometry(2.1, 1.2, 6).translate(0, 3.2, 0), L('kiosqueT', 0x3a3a40)); }
+  if (by.cabine) { at(by.cabine, new THREE.BoxGeometry(1, 2.5, 1).translate(0, 1.25, 0), L('cabine', 0xd8241e)); at(by.cabine, new THREE.BoxGeometry(1.1, 0.25, 1.1).translate(0, 2.6, 0), L('cabine', 0xd8241e)); }
+  if (by.reverbere) { at(by.reverbere, new THREE.CylinderGeometry(0.08, 0.14, 4, 6).translate(0, 2, 0), L('fonte', 0x2a2a30)); at(by.reverbere, new THREE.BoxGeometry(0.5, 0.6, 0.5).translate(0, 4.2, 0), mat('lanterne', () => new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }))); }
+  if (by.mai) { at(by.mai, new THREE.CylinderGeometry(0.2, 0.3, 16, 8).translate(0, 8, 0), L('maiB', 0xf2eee6)); for (let k = 0; k < 4; k++) at(by.mai, new THREE.CylinderGeometry(0.22, 0.22, 1.4, 8).translate(0, 3 + k * 3, 0), L('maiC', 0x2f6fd6)); at(by.mai, new THREE.TorusGeometry(1.2, 0.2, 5, 12).rotateX(Math.PI / 2).translate(0, 15, 0), L('maiV', 0x2f7a3a)); }
+  if (by.metro) { at(by.metro, new THREE.TorusGeometry(1.3, 0.12, 5, 16, Math.PI).translate(0, 1.6, 0), L('guimard', 0x3a6a4a)); at(by.metro, new THREE.BoxGeometry(1.4, 0.4, 0.1).translate(0, 3, 0), mat('metroS', () => new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false }))); }
+  if (by.fontaine) { at(by.fontaine, new THREE.CylinderGeometry(2, 2.2, 0.7, 14).translate(0, 0.35, 0), L('pierre', 0xd8ccb4)); at(by.fontaine, new THREE.CylinderGeometry(1.8, 1.8, 0.1, 14).translate(0, 0.66, 0), L('eauF', 0x6fd3e8, { emissive: 0x1a4a5a })); at(by.fontaine, new THREE.CylinderGeometry(0.3, 0.4, 2.2, 8).translate(0, 1.1, 0), L('pierre', 0xd8ccb4)); }
+}
+
+/** Remontées mécaniques : pylônes en ligne qui montent loin de la route, câble, sièges. */
+export function remontees(ctx, z) {
+  const T = ctx.T, list = indicesIn(T, z.from, z.to), i = list[Math.floor(list.length / 2)], sd = -ctx.outward(i);
+  const pyl = [], seats = []; let prev = null;
+  for (let k = 0; k < 9; k++) { const [x, zz] = ctx.side(i + k * 3, sd, T.limit + 16 + k * 26); if (!ctx.clear(x, zz, 3)) continue; const h = 10 + k * 5; pyl.push([x, zz, h]);
+    if (prev) for (let s = 1; s < 4; s++) { const t = s / 4; seats.push([prev[0] + (x - prev[0]) * t, prev[1] + (zz - prev[1]) * t, prev[2] + (h - prev[2]) * t - 2.2]); } prev = [x, zz, h]; }
+  instanced(ctx.root, new THREE.CylinderGeometry(0.3, 0.45, 1, 6).translate(0, 0.5, 0), L('pylone', 0x8a8e9a), pyl, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.scale.set(1, h, 1); });
+  instanced(ctx.root, new THREE.BoxGeometry(1.6, 0.9, 0.8), L('siege', 0xe8402a), seats, (d, [x, zz, y]) => { d.position.set(x, y, zz); }, { shadow: false });
+}
+
+/** Portiques d'autoroute au-dessus de la route (panneaux bleus), tous les o.every m. Hauts de 7 m. */
+export function portiques(ctx, z, o = {}) {
+  const T = ctx.T, legs = [], boards = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.round((o.every || 380) / T.ds))) { for (const sd of [-1, 1]) legs.push(ctx.side(i, sd, T.limit + 1.5)); boards.push([T.px[i], T.pz[i], T.heading[i]]); }
+  instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 8, 6).translate(0, 4, 0), L('acierP', 0x9aa0aa), legs, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.BoxGeometry(T.limit * 2 + 3, 0.5, 0.5).translate(0, 7.6, 0), L('acierP', 0x9aa0aa), boards, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; });
+  instanced(ctx.root, new THREE.BoxGeometry(7, 2.6, 0.2).translate(0, 9.2, 0), mat('panneauBleu', () => new THREE.MeshLambertMaterial({ color: 0x1f4fb8, emissive: 0x0a1a40 })), boards.flatMap(([x, zz, h]) => [[x - Math.cos(h) * 4.5, zz + Math.sin(h) * 4.5, h], [x + Math.cos(h) * 4.5, zz - Math.sin(h) * 4.5, h]]), (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
+}
