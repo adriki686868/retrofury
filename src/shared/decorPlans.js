@@ -3,6 +3,62 @@
 // from à to du tour (to < from = passe par la ligne d'arrivée), chacun construit par un kit (src/client/decor/kits).
 // Évaluation complète de tous les circuits : https://claude.ai/artifact/SCRbn77jAd8C8GXEizjA9z
 export const DECOR_PLANS = {
+  // ---------- Italie ----------
+  w_cote_amalfitaine: { far: [{ kind: 'chaine', a: 2.6, span: 1.8, d: 600, n: 7, h: 210, r: 150, c: 0x5a7a5a }], zones: [
+    { kit: 'village', from: 0.05, to: 0.22, side: 'terre', house: 'med', rows: 3 }, { kit: 'rangees', from: 0.26, to: 0.42, type: 'citron' },
+    { kit: 'port', from: 0.46, to: 0.62 }, { kit: 'terrasses', from: 0.46, to: 0.62, side: 'terre', colors: [0xffd23f, 0xf2eee6, 0x2f6fd6] }, { kit: 'village', from: 0.7, to: 0.86, side: 'terre', house: 'med' }] },
+  w_colisee_express: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'fontaine', 'reverbere', 'kiosque'], every: 36 }, { kit: 'terrasses', from: 0.15, to: 0.35, colors: [0x2f8a4a, 0xf2eee6, 0xd8302a] }, { kit: 'banderoles', from: 0.55, to: 0.85, text: 'ROMA', every: 120 }] },
+  w_canaux_de_venise: { cityGap: 14, zones: [{ kit: 'canal', from: 0.04, to: 0.3, side: 1, w: 11.5 }, { kit: 'canal', from: 0.36, to: 0.62, side: -1, w: 11.5 }, { kit: 'canal', from: 0.68, to: 0.94, side: 1, w: 11.5 }, { kit: 'guirlandes', from: 0.3, to: 0.36, n: 3 }] },
+  w_collines_de_toscane: { far: [{ kind: 'canopee', a: 1.5, span: 3, d: 420, n: 12, h: 45, r: 210, c: 0x6a8a4a }], zones: [
+    { kit: 'rangees', from: 0.04, to: 0.2, type: 'cypres' }, { kit: 'rangees', from: 0.24, to: 0.44, type: 'vigne' }, { kit: 'village', from: 0.48, to: 0.58, house: 'med' },
+    { kit: 'rangees', from: 0.62, to: 0.78, type: 'olivier' }, { kit: 'rangees', from: 0.82, to: 0.96, type: 'tournesol' }] },
+  l_anneau_des_apennins: { far: [{ kind: 'chaine', a: 0, span: 3, d: 700, n: 10, h: 200, r: 170, c: 0x5a6a5a, snow: true }], zones: [
+    { kit: 'rangees', from: 0.05, to: 0.18, type: 'cypres' }, { kit: 'village', from: 0.22, to: 0.32, house: 'med' }, { kit: 'rangees', from: 0.36, to: 0.5, type: 'vigne' },
+    { kit: 'animaux', from: 0.55, to: 0.68, type: 'mouton' }, { kit: 'rangees', from: 0.72, to: 0.86, type: 'olivier' }, { kit: 'murets', from: 0.88, to: 0.98 }] },
+  m_petit_port: { zones: [{ kit: 'port', from: 0.06, to: 0.4 }, { kit: 'village', from: 0.06, to: 0.4, side: 'terre', house: 'med' }, { kit: 'terrasses', from: 0.45, to: 0.6 }] },
+  m_ville_haute: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'fontaine'], every: 50 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5 }] },
+  c_vallon_des_oliviers: { zones: [{ kit: 'rangees', from: 0.04, to: 0.44, type: 'olivier' }, { kit: 'village', from: 0.47, to: 0.55, house: 'med' }, { kit: 'rangees', from: 0.58, to: 0.95, type: 'olivier' }] },
+  c_escaliers_de_pierre: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'fontaine', 'reverbere'], every: 40 }, { kit: 'terrasses', from: 0.3, to: 0.5 }] },
+  c_longue_corniche: { zones: [{ kit: 'port', from: 0.1, to: 0.3 }, { kit: 'rangees', from: 0.35, to: 0.55, type: 'citron' }, { kit: 'village', from: 0.6, to: 0.8, side: 'terre', house: 'med' }] },
+  // ---------- Espagne ----------
+  w_sierra_andalouse: { far: [{ kind: 'chaine', a: 2, span: 2.4, d: 650, n: 9, h: 230, r: 170, c: 0x8a6a5a, snow: true }], zones: [
+    { kit: 'rangees', from: 0.05, to: 0.3, type: 'olivier' }, { kit: 'village', from: 0.34, to: 0.46, house: 'med' }, { kit: 'rangees', from: 0.5, to: 0.75, type: 'olivier' }, { kit: 'moulins', from: 0.8, to: 0.96 }] },
+  w_ramblas_de_minuit: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'kiosque', 'reverbere', 'fontaine'], every: 30 }, { kit: 'terrasses', from: 0.1, to: 0.4, colors: [0xd8302a, 0xffd23f] }, { kit: 'guirlandes', from: 0.5, to: 0.7, n: 6 }] },
+  w_plaza_flamenca: { zones: [{ kit: 'gradins', from: 0.42, to: 0.56, tiers: 6 }, { kit: 'guirlandes', from: 0.6, to: 0.9, n: 8, text: 'OLÉ', textColors: ['#d8302a', '#ffd23f', '#ffd23f'] }, { kit: 'terrasses', from: 0.1, to: 0.3, colors: [0xd8302a, 0xffd23f] }] },
+  w_costa_brava: { zones: [{ kit: 'port', from: 0.06, to: 0.26 }, { kit: 'village', from: 0.06, to: 0.26, side: 'terre', house: 'med' }, { kit: 'rangees', from: 0.32, to: 0.5, type: 'oranger' }, { kit: 'terrasses', from: 0.55, to: 0.7, colors: [0xd8302a, 0xffd23f] }, { kit: 'phare', from: 0.8, to: 0.9 }] },
+  l_ruta_de_la_meseta: { far: [{ kind: 'chaine', a: 1, span: 2.4, d: 800, n: 8, h: 150, r: 200, c: 0x9a7a5a }], zones: [
+    { kit: 'rangees', from: 0.04, to: 0.22, type: 'ble' }, { kit: 'moulins', from: 0.04, to: 0.3 }, { kit: 'village', from: 0.3, to: 0.4, house: 'med' },
+    { kit: 'rangees', from: 0.44, to: 0.62, type: 'olivier' }, { kit: 'rangees', from: 0.66, to: 0.82, type: 'vigne' }, { kit: 'moulins', from: 0.84, to: 0.98 }] },
+  m_arene_rouge: { zones: [{ kit: 'gradins', from: 0.0, to: 0.12, tiers: 7 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5, text: 'OLÉ', textColors: ['#d8302a', '#ffd23f', '#ffd23f'] }] },
+  c_route_des_agrumes: { zones: [{ kit: 'rangees', from: 0.04, to: 0.44, type: 'oranger' }, { kit: 'village', from: 0.47, to: 0.55, house: 'med' }, { kit: 'rangees', from: 0.58, to: 0.95, type: 'citron' }] },
+  c_place_des_arenes: { zones: [{ kit: 'gradins', from: 0.45, to: 0.58, tiers: 6 }, { kit: 'mobilier', from: 0.6, to: 0.4, types: ['reverbere', 'fontaine'], every: 45 }] },
+  c_circuit_du_soleil: { zones: [{ kit: 'rangees', from: 0.1, to: 0.4, type: 'tournesol' }, { kit: 'moulins', from: 0.45, to: 0.7 }, { kit: 'rangees', from: 0.72, to: 0.95, type: 'olivier' }] },
+  // ---------- Royaume-Uni ----------
+  w_brouillard_de_londres: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'cabine', 'reverbere', 'kiosque'], every: 34 }, { kit: 'banderoles', from: 0.4, to: 0.7, text: 'LONDON', colors: ['#c8102e', '#ffffff', '#012169'], every: 140 }] },
+  w_lacs_des_highlands: { far: [{ kind: 'chaine', a: 0, span: 3.4, d: 650, n: 10, h: 190, r: 200, c: 0x5a6a52 }], zones: [{ kit: 'animaux', from: 0.1, to: 0.3, type: 'highland' }, { kit: 'murets', from: 0.32, to: 0.55, c: 0x7a7a72 }, { kit: 'animaux', from: 0.6, to: 0.8, type: 'mouton' }, { kit: 'village', from: 0.84, to: 0.94, house: 'brick' }] },
+  w_falaises_blanches: { zones: [{ kit: 'phare', from: 0.2, to: 0.3 }, { kit: 'animaux', from: 0.35, to: 0.6, type: 'mouton' }, { kit: 'murets', from: 0.62, to: 0.85, c: 0xd8d4c8 }, { kit: 'village', from: 0.88, to: 0.98, house: 'brick' }] },
+  w_docks_de_liverpool: { zones: [{ kit: 'conteneurs', from: 0.05, to: 0.35, side: 1 }, { kit: 'conteneurs', from: 0.55, to: 0.8, side: -1 }, { kit: 'mobilier', from: 0.36, to: 0.54, types: ['reverbere', 'cabine'], every: 40 }] },
+  l_grand_prix_des_landes_ecossaises: { far: [{ kind: 'chaine', a: 0, span: 3.6, d: 700, n: 11, h: 200, r: 210, c: 0x5a6a52, snow: true }], zones: [
+    { kit: 'animaux', from: 0.05, to: 0.2, type: 'highland' }, { kit: 'murets', from: 0.22, to: 0.4, c: 0x7a7a72 }, { kit: 'village', from: 0.44, to: 0.52, house: 'brick' },
+    { kit: 'animaux', from: 0.56, to: 0.72, type: 'mouton' }, { kit: 'phare', from: 0.76, to: 0.84 }, { kit: 'murets', from: 0.86, to: 0.98, c: 0x7a7a72 }] },
+  m_circuit_du_grand_phare: { zones: [{ kit: 'phare', from: 0.4, to: 0.5 }, { kit: 'port', from: 0.05, to: 0.25, colors: [0xd8302a, 0x2f5fa0, 0xf2eee6] }, { kit: 'animaux', from: 0.6, to: 0.8, type: 'mouton' }] },
+  m_dedale_des_docks: { zones: [{ kit: 'conteneurs', from: 0.1, to: 0.45 }, { kit: 'conteneurs', from: 0.55, to: 0.9 }] },
+  c_quartier_des_docks: { zones: [{ kit: 'conteneurs', from: 0.15, to: 0.5 }, { kit: 'mobilier', from: 0.55, to: 0.95, types: ['reverbere', 'cabine'], every: 40 }] },
+  c_epingle_du_phare: { zones: [{ kit: 'phare', from: 0.45, to: 0.55 }, { kit: 'murets', from: 0.1, to: 0.35, c: 0x7a7a72 }, { kit: 'animaux', from: 0.6, to: 0.85, type: 'mouton' }] },
+  c_quai_des_conteneurs: { zones: [{ kit: 'conteneurs', from: 0.05, to: 0.45 }, { kit: 'conteneurs', from: 0.55, to: 0.95 }] },
+  // ---------- Allemagne ----------
+  autobahn: { zones: [{ kit: 'portiques', from: 0, to: 0.999, every: 420 }, { kit: 'moulins', from: 0.1, to: 0.5, type: 'eolienne' }, { kit: 'rangees', from: 0.55, to: 0.8, type: 'ble' }] },
+  oktoberfest: { zones: [{ kit: 'guirlandes', from: 0.1, to: 0.45, n: 8, text: 'PROST', textColors: ['#2f6fd6', '#ffffff', '#ffffff'] }, { kit: 'mobilier', from: 0.5, to: 0.95, types: ['mai', 'reverbere'], every: 60 }, { kit: 'grandeRoue', from: 0.6, to: 0.8 }, { kit: 'village', from: 0.5, to: 0.95, house: 'fachwerk' }] },
+  w_foret_noire: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 450, n: 16, h: 55, r: 220, c: 0x1f4a32 }], zones: [{ kit: 'village', from: 0.3, to: 0.42, house: 'fachwerk' }, { kit: 'animaux', from: 0.6, to: 0.72, type: 'vache' }] },
+  w_berlin_neon: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'kiosque', 'reverbere', 'metro'], every: 34 }, { kit: 'guirlandes', from: 0.4, to: 0.55, n: 5, bulbs: [0xff3c8a, 0x3cf0ff, 0x9d5cff] }] },
+  l_ring_des_forets: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 520, n: 18, h: 60, r: 230, c: 0x1f4a32 }, { kind: 'chaine', a: 0.6, span: 1.4, d: 900, n: 5, h: 220, r: 180, snow: true }], zones: [
+    { kit: 'village', from: 0.1, to: 0.2, house: 'fachwerk' }, { kit: 'animaux', from: 0.3, to: 0.42, type: 'vache' }, { kit: 'rangees', from: 0.5, to: 0.62, type: 'vigne' }, { kit: 'village', from: 0.7, to: 0.8, house: 'fachwerk' }, { kit: 'moulins', from: 0.84, to: 0.98, type: 'eolienne' }] },
+  m_circuit_des_pins: { zones: [{ kit: 'village', from: 0.4, to: 0.5, house: 'fachwerk' }] },
+  m_grande_ceinture: { zones: [{ kit: 'portiques', from: 0, to: 0.999, every: 380 }, { kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere'], every: 40 }] },
+  c_plaine_aux_moulins: { zones: [{ kit: 'moulins', from: 0.05, to: 0.95, type: 'eolienne' }, { kit: 'rangees', from: 0.1, to: 0.4, type: 'ble' }, { kit: 'village', from: 0.45, to: 0.55, house: 'fachwerk' }, { kit: 'rangees', from: 0.6, to: 0.9, type: 'tournesol' }] },
+  c_chicane_des_pins: { zones: [{ kit: 'village', from: 0.2, to: 0.3, house: 'fachwerk' }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'vache' }] },
+  c_autodrome_des_pinedes: { zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 6 }, { kit: 'banderoles', from: 0.2, to: 0.5, text: 'GRAND PRIX', every: 120 }] },
+  c_zone_industrielle: { zones: [{ kit: 'conteneurs', from: 0.1, to: 0.4 }, { kit: 'moulins', from: 0.5, to: 0.9, type: 'eolienne' }] },
   // ---------- France (Côte d'Ambre) ----------
   corniche: { far: [{ kind: 'chaine', a: 2.4, span: 1.6, d: 700, n: 6, h: 170, r: 150, c: 0x7a6a96 }], zones: [
     { kit: 'port', from: 0.04, to: 0.2 }, { kit: 'terrasses', from: 0.05, to: 0.2, side: 'terre' },
