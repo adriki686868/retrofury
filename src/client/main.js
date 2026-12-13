@@ -1751,6 +1751,14 @@ function menuPad(dt) {
     if (!m[k] || !items.length) continue;
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
+    // Depuis un bouton fixe des coins (Amis, plein écran, compte…) : on revient toujours dans le panneau
+    // (avant, au choix de voiture, la manette restait coincée entre Amis et Plein écran — Adrien 13/12 22h38)
+    if (!inPanel.includes(cur)) {
+      const back = spatialNext(inPanel, cur, dx, dy) || inPanel.find((e) => e.classList.contains('primary')) || inPanel[0];
+      const g = (dx && spatialNext(extras, cur, dx, 0)) || back; // gauche/droite : bouton voisin de la même barre ; sinon le panneau
+      if (g) { padFocus(g); g.scrollIntoView?.({ block: 'nearest' }); cur = g; }
+      continue;
+    }
     // Choix de voiture / circuit et garage (Détails) : gauche/droite = voiture précédente/suivante, rien d'autre
     // (avant, le focus glissait aussi vers les onglets Vitrine/Détails, retour d'Adrien 13/12)
     if (dx && (state === 'selCar' || state === 'selTrack' || (state === 'garage' && garView !== 'vit')) && !cur.closest('#garCustom, .sws, .crow, .persoRow')) continue;
