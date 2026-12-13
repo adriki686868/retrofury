@@ -30,7 +30,7 @@ const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
-import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurLevelOpen } from '../shared/endurance.js';
+import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
 const tourLevelFull = (P, L) => Object.keys(EVENTS).every((id) => (((P.tourL || {})[L] || {})[id] || 0) >= 3);
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
@@ -655,7 +655,7 @@ function startChamp(def, ev = null, resume = null) {
 }
 function champAi() {
   if (!champ || !champ.endur || !champ.L) return champ ? champ.ai : 0;
-  return AI_LEVELS[endurAiLevel(champ.L, champ.idx, champ.tracks.length)].skill;
+  return endurAiSkill(endurAiLevel(champ.L, champ.idx, champ.tracks.length));
 }
 const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.42">${'★'.repeat(3 - n)}</span>`;
 // ---- Tour du monde : globe 3D (rendu dans globe.js) + étiquettes et pop-up des pays ----
