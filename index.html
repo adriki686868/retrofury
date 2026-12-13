@@ -424,6 +424,8 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 #fsBtn{transform:none!important;box-shadow:none!important;background:rgba(255,243,224,.08)!important;color:var(--cream)!important}
 
 .duo.trio{grid-template-columns:1fr 1fr 1fr}
+/* Salon plus grand (Adrien 13/12 18h38) ; l'étape voiture (.side) garde sa place pour l'aperçu */
+#lobby:not(.side)>.card{width:min(860px,100%);zoom:1.22}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
