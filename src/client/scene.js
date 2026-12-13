@@ -334,8 +334,9 @@ function buildCoast(scene, root, T, quality) {
     return im;
   };
 
-  // Palmiers
-  const palms = BI.region && !BI.tree ? [] : scatter(Math.round((dense ? 150 : 70) * W * (BI.tree && BI.tree !== 'palmier' ? 0.8 : 1)), 3, 14, 22);
+  // Palmiers (les arbres à large couronne, comme le banian, sont plantés plus loin pour ne pas déborder sur la route)
+  const WIDE_TREES = new Set(['Banian']);
+  const palms = BI.region && !BI.tree ? [] : scatter(Math.round((dense ? 150 : 70) * W * (BI.tree && BI.tree !== 'palmier' ? 0.8 : 1)), BI.ctree && WIDE_TREES.has(BI.ctree.name) ? 10 : 3, 14, 22);
   {
     const trunk = new THREE.CylinderGeometry(0.22, 0.38, 7, 6); trunk.translate(0, 3.5, 0); trunk.rotateZ(0.12);
     const frondsParts = [];
@@ -356,7 +357,7 @@ function buildCoast(scene, root, T, quality) {
     tIm.userData.prop.also.push(instanced(fronds, fmat, palms, (o, p, i, c) => { place(o, p, i); c.setHex(0x3f9b4a).offsetHSL(((i * 13) % 10) / 200 - 0.025, 0, ((i * 7) % 10) / 120); }));
   }
   // Buissons et arbres ronds à l'intérieur
-  const bushes = scatter(Math.round((dense ? 170 : 80) * W * W * 0.75), 5, 30);
+  const bushes = scatter(Math.round((dense ? 170 : 80) * W * W * 0.75), BI.cbush && WIDE_TREES.has(BI.cbush.name) ? 13 : 5, 30);
   // modèle : cactus dans les déserts, arbre ailleurs
   const bIm = instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
