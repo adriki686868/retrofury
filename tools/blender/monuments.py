@@ -419,6 +419,254 @@ def ca_totem():  # station-service avec totem (Transcanadienne)
     box(3.0,0.1,2.8,(10,-4.33,10.4),mat('ffffff',2.0),bev=0)
     box(14,0.1,0.14,(0,-4.12,5.25),NEON(),bev=0); box(3.7,0.1,0.14,(10,-4.33,12.3),NEON(),bev=0)
 
+# ---------- Lot 4 : Norvège, Japon, Chine, Inde, Australie, Nouvelle-Zélande, États-Unis ----------
+@build
+def no_cabane_lac():  # cabane sur pilotis
+    Wd=mat('b03a2e'); Wh=mat('f3efe6'); Rf=mat('3a3043'); Pl=mat('5a3626')
+    for sx in (-2,2):
+        for sy in (-1.6,1.6): cone(0.15,3,(sx,sy,0.5),Pl,v=6)
+    box(6,5,0.3,(0,0,1.9),Pl,bev=0.05); box(5,4,3,(0,0,3.5),Wd,bev=0.08); gable(5.6,4.6,2,(0,0,5),Rf,axis='x')
+    for x in (-1.3,1.3): box(0.9,0.1,1.0,(x,-2.03,3.6),GLOW(),bev=0); box(1.1,0.12,1.2,(x,-2.0,3.6),Wh,bev=0)
+    box(1.2,4,0.2,(3.6,0,1.9),Pl,bev=0)
+    box(5,0.1,0.12,(0,-2.1,4.9),NEON(),bev=0)
+
+@build
+def no_village_fjord():
+    cols=['b03a2e','f2c14e','f3efe6','2f6fd6','b03a2e']; Rf=mat('3a3043'); Pl=mat('5a3626')
+    for i,c in enumerate(cols):
+        x=-10+i*5; box(4,6,3.4+i%2,(x,0,1.7+(i%2)/2),mat(c),bev=0.08); gable(4.4,6.4,2,(x,0,3.4+i%2),Rf,axis='y')
+        box(1,0.1,1.1,(x,-3.03,1.8),GLOW(),bev=0)
+        for sy in (-2,2): cone(0.15,2,(x+1.6,sy-5,0),Pl,v=5)
+    box(26,3,0.25,(0,-5,1.0),Pl,bev=0)
+    box(24,0.1,0.12,(0,-6.55,1.15),NEON(),bev=0)
+
+@build
+def no_observatoire():
+    Wt=mat('e9eef2'); Dm=mat('c9ced6'); Dk=mat('3a3043')
+    cone(4,6,(0,0,3),Wt,v=12)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=6,radius=3.9,location=(0,0,6)); bpy.context.object.data.materials.append(Dm)
+    box(1.2,8.2,0.4,(0,0,9.6),Dk,bev=0,rot=(0,0,0.4))
+    box(3,3,2.5,(5,0,1.25),Wt,bev=0.08); box(1,0.1,1.4,(5,-1.53,1.2),GLOW(),bev=0)
+    cone(4.05,0.15,(0,0,0.8),NEON(),v=12)
+
+@build
+def no_globe_cap_nord():
+    Mt=mat('b9c0c8'); St=mat('6b6158')
+    box(5,5,1.2,(0,0,0.6),St,bev=0.15)
+    for k in range(6):
+        bpy.ops.mesh.primitive_torus_add(major_radius=3,minor_radius=0.12,major_segments=24,minor_segments=4,location=(0,0,5),rotation=(math.pi/2,0,k*math.pi/6))
+        bpy.context.object.data.materials.append(Mt)
+    bpy.ops.mesh.primitive_torus_add(major_radius=3,minor_radius=0.14,major_segments=24,minor_segments=4,location=(0,0,5)); bpy.context.object.data.materials.append(NEON())
+    cone(0.3,2,(0,0,1.8),Mt,v=6)
+
+@build
+def jp_torii():
+    Rd=mat('d9352b'); Dk=mat('2b2440'); Pk=mat('f6a6c8'); Pk2=mat('f9c6dc'); Bk=mat('5a3a28')
+    for x in (-3,3): cone(0.4,7,(x,0,3.5),Rd,v=8)
+    box(9,0.8,0.6,(0,0,7.2),Dk,bev=0.1); box(8,0.6,0.5,(0,0,6.0),Rd,bev=0.08); box(0.5,0.5,1.2,(0,0,6.6),Rd,bev=0)
+    for x in (-8,8):
+        cone(0.4,4,(x,2,2),Bk,v=6)
+        for k in range(4): blob(1.6,(x+math.cos(k*1.6)*1.2,2+math.sin(k*1.6)*1.2,4.8+k%2*0.6),Pk if k%2 else Pk2,scale=(1.2,1.2,0.8),seed=k)
+    box(8.2,0.1,0.12,(0,-0.45,5.6),NEON(),bev=0)
+
+@build
+def jp_tour_ecrans():  # tour à écrans (Shibuya)
+    Dk=mat('2b2440'); Gl=mat('3a4a6a'); Sc=[mat('ff4fa3',3.0),mat('22e8ff',3.0),mat('ffc27a',3.0)]
+    box(10,10,30,(0,0,15),Dk,bev=0.1)
+    for k in range(12): box(10.05,10.05,0.12,(0,0,2+k*2.4),Gl,bev=0)
+    box(8,0.2,6,(0,-5.1,20),Sc[0],bev=0); box(0.2,7,9,(5.1,0,12),Sc[1],bev=0); box(8,0.2,3,(0,-5.1,10),Sc[2],bev=0)
+    box(3,3,4,(0,0,32),Dk,bev=0.1); cone(0.15,4,(0,0,36),Gl,v=5)
+    box(10.2,0.12,0.15,(0,-5.15,29.8),NEON(),bev=0)
+
+@build
+def jp_tribune():
+    Wt=mat('f3efe6'); Rd=mat('d9352b'); Gr=mat('9aa0a8')
+    for k in range(5): box(30,2,1,(0,k*2,0.5+k*1),Gr,bev=0.05)
+    for x in (-14,-7,0,7,14): box(0.4,0.4,8,(x,9,4),Wt,bev=0)
+    box(32,12,0.4,(0,4,8.2),Rd,bev=0.08,rot=(-0.12,0,0))
+    box(30,0.1,0.15,(0,-1.05,0.95),NEON(),bev=0)
+
+@build
+def cn_muraille():
+    St=mat('a89a80'); St2=mat('8d8070'); Rf=mat('3a3043')
+    for k in range(5):
+        x=k*10; z=k*1.5
+        box(10.4,4,4,(x,0,2+z),St,bev=0.1)
+        for m in range(5): box(1,4.2,0.8,(x-4+m*2,0,4.4+z),St2,bev=0.05)
+    for k in (0,2,4):
+        x=k*10; z=k*1.5; box(5,5,7,(x,0,3.5+z),St2,bev=0.1); gable(5.6,5.6,2,(x,0,7+z),Rf,axis='x')
+        box(1,0.1,1.4,(x,-2.53,5+z),GLOW(),bev=0)
+    box(42,0.1,0.12,(20,-2.05,3.9),NEON(),bev=0)
+
+@build
+def cn_pavillon_rizieres():
+    Rd=mat('b03a2e'); Rf=mat('3a5a4a'); Gr=mat('7ac043'); Wt=mat('8fd3ff',rough=0.2)
+    for k in range(4): box(18-k*3,14-k*2.4,1,(0,0,0.5+k*1),Gr if k%2 else mat('5aa04a'),bev=0.2)
+    for k in range(3): box(18-k*3+0.2,0.3,0.15,(0,-(7-k*1.2),1.02+k),Wt,bev=0)
+    z=4
+    for sx in (-1.6,1.6):
+        for sy in (-1.6,1.6): cone(0.18,3,(sx,sy,z+1.5),Rd,v=6)
+    cone(4,1.4,(0,0,z+3.6),Rf,v=4,r2=1,rot=(0,0,math.pi/4)); cone(1.2,1.0,(0,0,z+4.8),Rf,v=4,r2=0,rot=(0,0,math.pi/4))
+    box(4.6,0.1,0.12,(0,-2.3,z+2.9),NEON(),bev=0)
+
+@build
+def in_echoppes():  # bazar et rickshaws
+    cols=['e15554','f2c14e','3bb273','4d9de0']; Ck=mat('2b2440'); Yl=mat('f2c14e'); Gn=mat('2e8b57')
+    for i,c in enumerate(cols):
+        x=-9+i*6; box(5,4,3,(x,0,1.5),mat('d8c3a0'),bev=0.06); box(5.4,2,0.15,(x,-2.8,3),mat(c),bev=0,rot=(0.25,0,0))
+        box(4,0.1,1.6,(x,-2.03,1.3),GLOW(),bev=0)
+    def rick(x,y):
+        box(2.2,1.4,1.4,(x,y,1.0),Yl,bev=0.15); box(2.2,1.4,0.15,(x,y,2.0),Gn,bev=0.05)
+        for dx in (-0.7,0.7): cone(0.35,0.2,(x+dx,y-0.75,0.35),Ck,v=8,rot=(math.pi/2,0,0))
+        cone(0.35,0.2,(x+1.2,y,0.35),Ck,v=8,rot=(math.pi/2,0,0))
+    rick(-6,-6); rick(2,-6.5)
+    box(24,0.1,0.12,(-0,-2.1,2.9),NEONP(),bev=0)
+
+@build
+def in_eglise_goa():
+    Wt=mat('f3efe6'); Rf=mat('c8553d'); Yl=mat('f2c14e')
+    box(8,14,7,(0,0,3.5),Wt,bev=0.1); gable(8.6,14.6,3,(0,0,7),Rf)
+    box(10,1.2,10,(0,-7,5),Wt,bev=0.1); box(5,1,2.4,(0,-7.1,11.2),Wt,bev=0.1); box(0.3,0.2,1.6,(0,-7.65,13.2),Yl,bev=0); box(1,0.2,0.3,(0,-7.65,13.4),Yl,bev=0)
+    for sx in (-4,4): box(2,2,13,(sx,-7,6.5),Wt,bev=0.1); cone(1.2,1.6,(sx,-7,13.8),Yl,v=8,r2=0.1)
+    box(2,0.1,3,(0,-7.65,1.5),GLOW(),bev=0)
+    for x in (-2,2): box(0.8,0.1,1.6,(x,-7.65,6),GLOW(),bev=0)
+    box(10.2,0.1,0.14,(0,-7.65,9.9),NEON(),bev=0)
+
+@build
+def in_monastere():
+    Wt=mat('f3efe6'); Rd=mat('8f2d2a'); Au=mat('e8b84a',rough=0.4); Rk=mat('8d8a86')
+    blob(9,(0,0,-2),Rk,scale=(1.3,1.0,0.4),seed=3)
+    box(16,8,6,(0,0,3),Wt,bev=0.1); box(16.2,8.2,1.2,(0,0,6.6),Rd,bev=0.05)
+    box(8,6,4,(0,0,9.2),Wt,bev=0.1); box(8.2,6.2,1,(0,0,11.6),Rd,bev=0.05); cone(1.2,1.6,(0,0,12.9),Au,v=8,r2=0.2)
+    for x in (-6,-3,3,6): box(1,0.1,1.6,(x,-4.03,3.6),GLOW(),bev=0)
+    for k in range(9): box(1.2,0.04,0.8,(-8+k*2,-6,7.5-abs(k-4)*0.4),mat(['e15554','f2c14e','3bb273','4d9de0','f3efe6'][k%5]),bev=0)
+    box(16,0.1,0.14,(0,-4.12,6.0),NEON(),bev=0)
+
+@build
+def in_camion():  # camion décoré
+    Cb=mat('f2c14e'); Bd=mat('e15554'); Bl=mat('2f6fd6'); Ck=mat('2b2440'); Gr=mat('3bb273')
+    box(2.6,2.6,2.4,(4,0,2.0),Cb,bev=0.15); box(2.7,2.8,0.8,(4.1,0,3.6),Gr,bev=0.1)
+    box(7,2.8,3.4,(-1,0,2.5),Bd,bev=0.12); box(7.1,2.9,0.5,(-1,0,4.4),Bl,bev=0.08)
+    for x in (-3.5,-1.5,4): cone(0.55,0.4,(x,-1.45,0.6),Ck,v=10,rot=(math.pi/2,0,0)); cone(0.55,0.4,(x,1.45,0.6),Ck,v=10,rot=(math.pi/2,0,0))
+    box(1.6,0.1,1.0,(5.3,0,2.6),mat('8fd3ff',rough=0.2),bev=0,rot=(0,0,math.pi/2))
+    for k in range(5): box(0.8,0.1,0.8,(-4+k*1.5,-1.43,2.5),mat(['f2c14e','3bb273','f3efe6','4d9de0','ff8a3d'][k]),bev=0)
+    box(7,0.1,0.12,(-1,-1.47,4.1),NEONP(),bev=0)
+
+@build
+def au_eolienne_outback():
+    Mt=mat('9aa0a8'); Rd=mat('c8553d'); Wt=mat('2f6fd6',rough=0.3); Er=mat('b8583c')
+    blob(5,(0,0,-1),Er,scale=(1.4,1.2,0.25),seed=1)
+    for sx in (-1,1):
+        for sy in (-1,1): tube((sx*1.4,sy*1.4,0),(sx*0.25,sy*0.25,9),0.08,Mt,v=4)
+    for k in range(10): a=k/10*math.tau; tube((0,-0.5,9.5),(math.cos(a)*2.2,-0.5,9.5+math.sin(a)*2.2),0.12,Mt,v=4,r2=0.3)
+    box(0.1,3,1.1,(0,1.6,9.5),Rd,bev=0)
+    box(4,2,1.6,(4,2,0.8),Mt,bev=0.05); box(3.8,1.8,0.1,(4,2,1.55),Wt,bev=0)
+    box(4.1,0.1,0.12,(4,0.95,1.4),NEON(),bev=0)
+
+@build
+def au_ponton():
+    Wd=mat('a0673a'); Wt=mat('f3efe6'); Bl=mat('22b8c9'); Rd=mat('e15554')
+    box(14,8,0.5,(0,0,0.8),Wd,bev=0.08)
+    for sx in (-6,6):
+        for sy in (-3,3): cone(0.2,2,(sx,sy,0),Wd,v=6)
+    box(5,4,2.6,(-3,0,2.4),Wt,bev=0.08); box(6,5,0.3,(-3,0,3.9),Bl,bev=0.05)
+    box(1.8,0.1,1.2,(-3,-2.03,2.4),GLOW(),bev=0)
+    for k in range(3): box(0.15,0.15,3,(3+k*1.5,0,2.5),Wt,bev=0); cone(1.2,0.8,(3+k*1.5,0,4.2),Rd if k%2 else Bl,v=8,r2=0.05)
+    box(14,0.1,0.12,(0,-4.05,1.05),NEON(),bev=0)
+
+@build
+def au_road_train():
+    Cb=mat('e15554'); Tr=mat('c9ced6'); Ck=mat('2b2440'); Ch=mat('9aa0a8')
+    box(3,2.6,3,(7,0,2.1),Cb,bev=0.15); box(2,2.6,1.6,(9,0,1.4),Cb,bev=0.15)
+    box(1.4,0.1,1,(9.8,0,1.8),mat('8fd3ff',rough=0.2),bev=0,rot=(0,0,math.pi/2))
+    for k in range(3):
+        x=2-k*9; box(8,2.6,2.8,(x,0,2.2),Tr,bev=0.1)
+        for dx in (-2.5,2.5): cone(0.5,0.3,(x+dx,-1.35,0.5),Ck,v=10,rot=(math.pi/2,0,0)); cone(0.5,0.3,(x+dx,1.35,0.5),Ck,v=10,rot=(math.pi/2,0,0))
+        box(8,0.1,0.12,(x,-1.33,3.4),NEON(),bev=0)
+    for dx in (6,8.5): cone(0.5,0.3,(dx,-1.35,0.5),Ck,v=10,rot=(math.pi/2,0,0)); cone(0.5,0.3,(dx,1.35,0.5),Ck,v=10,rot=(math.pi/2,0,0))
+    cone(0.15,2.4,(6,1,4.6),Ch,v=6)
+
+@build
+def nz_refuge_glacier():
+    Rd=mat('d9352b'); Rf=mat('9aa0a8'); Sn=mat('e9eef2'); Rk=mat('8d8a86')
+    blob(5,(0,0,-1.2),Rk,scale=(1.3,1.1,0.4),seed=2); blob(4,(0,0,-0.6),Sn,scale=(1.2,1.0,0.2),seed=5)
+    box(6,4,2.8,(0,0,1.4),Rd,bev=0.08); gable(6.4,4.4,1.4,(0,0,2.8),Rf,axis='x')
+    for x in (-1.5,1.5): box(0.9,0.1,0.9,(x,-2.03,1.6),GLOW(),bev=0)
+    box(6,0.1,0.12,(0,-2.1,2.7),NEON(),bev=0)
+
+@build
+def nz_maison_colline():  # maison de colline (porte ronde, toit d'herbe)
+    Gr=mat('5aa04a'); Gr2=mat('7ac043'); Wd=mat('a0673a'); Yl=mat('f2c14e'); Wt=mat('f3efe6')
+    blob(7,(0,2,0),Gr,scale=(1.3,1.0,0.6),sub=2,seed=1)
+    box(14,4,0.2,(0,-4.5,0.1),Gr2,bev=0)
+    cone(1.6,0.3,(0,-4.0,1.7),Yl,v=16,rot=(math.pi/2,0,0)); cone(1.9,0.25,(0,-3.9,1.7),Wd,v=16,rot=(math.pi/2,0,0))
+    for x in (-3.4,3.4): cone(0.7,0.2,(x,-3.6,1.9),GLOW(),v=12,rot=(math.pi/2,0,0))
+    for k in range(5): box(0.12,0.12,0.8,(-5+k*0.6,-6,0.5),Wt,bev=0)
+    box(3,0.12,0.12,(-3.8,-6,0.8),Wt,bev=0)
+    cone(1.95,0.1,(0,-4.12,1.7),NEON(),v=16,rot=(math.pi/2,0,0))
+
+@build
+def us_diner():
+    Mt=mat('c9ced6'); Rd=mat('e15554'); Tl=mat('22b8c9'); Dk=mat('2b2440')
+    box(14,5,3.2,(0,0,1.8),Mt,bev=0.3); box(14.2,5.2,0.5,(0,0,0.45),Rd,bev=0.1)
+    for k in range(8): box(1.2,0.1,1.2,(-5.6+k*1.6,-2.53,2.2),GLOW(),bev=0)
+    box(14.2,5.2,0.3,(0,0,3.5),Tl,bev=0.1)
+    box(0.5,0.5,8,(9,-2,4),Dk,bev=0); box(5,0.6,2,(9,-2,8.4),Rd,bev=0.1); box(4.4,0.1,1.4,(9,-2.33,8.4),mat('ffc27a',3.0),bev=0)
+    box(14,0.1,0.14,(0,-2.6,3.2),NEONP(),bev=0); box(5.1,0.1,0.14,(9,-2.33,9.5),NEON(),bev=0)
+
+@build
+def us_gratte_ciel():  # gratte-ciel Art déco à flèche
+    St=mat('c9c2b4'); St2=mat('a8a092'); Mt=mat('d9dde3',rough=0.35); Dk=mat('2b2440')
+    box(14,14,30,(0,0,15),St,bev=0.1)
+    box(11,11,14,(0,0,37),St2,bev=0.1); box(8,8,8,(0,0,48),St,bev=0.1)
+    for k in range(4): cone(3.6-k*0.8,2.4,(0,0,53.2+k*2.4),Mt,v=8,r2=3.0-k*0.8)
+    cone(0.4,14,(0,0,69),Mt,v=6,r2=0.05)
+    for z in range(2,30,3):
+        for x in (-4.5,-1.5,1.5,4.5): box(0.8,0.1,1.4,(x,-7.03,z),GLOW() if (z+x)%2 else mat('3a3043'),bev=0)
+    box(11.2,0.1,0.15,(0,-5.6,43.8),NEON(),bev=0)
+
+@build
+def us_tribune():
+    Wt=mat('f3efe6'); Rd=mat('e15554'); Bl=mat('2f6fd6'); Gr=mat('9aa0a8')
+    for k in range(6): box(36,2,1,(0,k*2,0.5+k*1),Gr,bev=0.05)
+    for x in range(-16,17,8): box(0.4,0.4,9,(x,11,4.5),Wt,bev=0)
+    box(38,14,0.4,(0,5,9.2),Bl,bev=0.08,rot=(-0.12,0,0))
+    for k in range(7): box(36/7,0.1,0.8,(-18+36/14+k*36/7,-1.05,0.6),Rd if k%2 else Wt,bev=0)
+    box(36,0.1,0.15,(0,-1.1,1.1),NEON(),bev=0)
+
+# ---------- Canada : lac turquoise façon Banff (Adrien 13/12) ----------
+@build
+def ca_lac_banff():
+    Wt=mat('00b8d4',1.4,rough=0.1); Wt2=mat('0097b8',1.0,rough=0.1); Rk=mat('8d8a86'); Rk2=mat('6f6c6a'); Sn=mat('f3f6fa')
+    Pn=mat('1f5a3e'); Pn2=mat('2a6b48'); Tr=mat('5a3a28'); Rd=mat('d9352b'); Wd=mat('8a5a34'); Sh=mat('b9a98c')
+    rnd=random.Random(11)
+    # rive et lac (ellipse 70 x 40)
+    cone(36,0.6,(0,0,0.0),Sh,v=24); o=bpy.context.object; o.scale=(1,0.62,1)
+    cone(32,0.3,(0,0,0.35),Wt,v=24); o=bpy.context.object; o.scale=(1,0.58,1)
+    cone(20,0.32,(6,4,0.36),Wt2,v=18); o=bpy.context.object; o.scale=(1,0.5,1)
+    # sommets derrière le lac (+y), roches + neige
+    for k,(x,h,w) in enumerate([(-30,22,18),(-10,30,22),(12,26,20),(32,20,16)]):
+        y=36+rnd.uniform(-3,3)
+        cone(w,h,(x,y,h/2),Rk if k%2 else Rk2,v=5,r2=0,rot=(0,0,rnd.uniform(0,1)))
+        cone(w*0.32,h*0.32,(x,y,h*0.84),Sn,v=5,r2=0,rot=(0,0,rnd.uniform(0,1)))
+    # éboulis au pied (Moraine)
+    for k in range(10): blob(rnd.uniform(1.5,3),(rnd.uniform(-34,34),rnd.uniform(18,24),0.5),Rk2,scale=(1.3,1,0.6),seed=k)
+    # forêt de sapins autour
+    def pine(x,y,h):
+        cone(0.3,h*0.25,(x,y,h*0.12),Tr,v=5)
+        for j in range(3): cone(h*(0.22-j*0.05),h*0.45,(x,y,h*(0.3+j*0.22)),Pn if j%2 else Pn2,v=6,r2=0)
+    for k in range(46):
+        a=rnd.uniform(0,math.tau); r=rnd.uniform(1.05,1.35)
+        x=math.cos(a)*36*r; y=math.sin(a)*22*r
+        if y>16: continue
+        pine(x,y,rnd.uniform(6,11))
+    # ponton et canoës rouges
+    box(3,10,0.4,(-8,-21,0.7),Wd,bev=0.05)
+    for k in range(3): box(1.1,4.2,0.6,(-6.2,-23+k*2.2,0.75),Rd,bev=0.25)
+    box(3,10.2,0.1,(-8,-21,0.95),NEON(),bev=0) if False else None
+    box(8,0.12,0.14,(-8,-26.1,0.8),NEON(),bev=0)
+    cone(0.6,0.5,(-10,-19,1.2),mat('ffc27a',3.0),v=8)  # lanterne
+
 for name,f in B.items():
     if WANT and name not in WANT: continue
     new(); f(); export(name)

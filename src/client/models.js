@@ -70,7 +70,7 @@ export const LANDMARKS = {
   w_baie_de_sydney: [L('au_opera', 28)],
   w_golden_gate: [L('us_goldengate', 45)],
   w_shanghai_de_nuit: [L('cn_perle', 150)],
-  fjord: [L('no_rorbu', 7)],
+  fjord: [L('no_rorbu', 7), L('no_village_fjord', 8)],
   w_dia_de_los_muertos: [L('mx_crane', 14)],
   l_route_de_la_soie: [L('cn_caravanserail', 18)],
   // Style maison (Blender par script, tools/blender/monuments.py), choisi par Adrien le 13/12
@@ -86,5 +86,12 @@ export const LANDMARKS = {
   w_cap_des_tempetes: [L('za_phare', 25)], w_piste_du_safari: [L('za_lodge', 10)], w_route_des_vins: [L('za_ferme_cap', 12)], l_boucle_du_karoo: [L('za_eolienne', 12)],
   w_pampa_infinie: [L('ar_estancia', 8)], w_tango_de_buenos_aires: [L('ar_caminito', 9)], l_route_des_andes: [L('ar_christ_andes', 14)],
   w_lagon_de_cancun: [L('mx_palapa', 10)], l_carrera_del_sol: [L('mx_hacienda', 9)],
-  w_rocheuses: [L('ca_hotel_rocheuses', 22)], w_vieux_quebec: [L('ca_chateau_quebec', 34)], l_transcanadienne: [L('ca_totem', 11)],
+  w_rocheuses: [L('ca_hotel_rocheuses', 22), L('ca_lac_banff', 42)], w_vieux_quebec: [L('ca_chateau_quebec', 34)], l_transcanadienne: [L('ca_totem', 11), L('ca_lac_banff', 42)],
+  cristal: [L('no_cabane_lac', 8)], w_aurore_boreale: [L('no_observatoire', 12)], l_route_du_cap_nord: [L('no_globe_cap_nord', 10)],
+  w_cerisiers_de_kyoto: [L('jp_torii', 10)], w_carrefour_de_tokyo: [L('jp_tour_ecrans', 45)], l_grand_ring_de_honshu: [L('jp_tribune', 10)],
+  w_grande_muraille: [L('cn_muraille', 14)], w_rizieres_en_terrasses: [L('cn_pavillon_rizieres', 10)],
+  w_bazar_de_delhi: [L('in_echoppes', 6)], w_plages_de_goa: [L('in_eglise_goa', 18)], w_contreforts_de_l_himalaya: [L('in_monastere', 16)], l_grand_trunk_road: [L('in_camion', 5)],
+  w_outback_rouge: [L('au_eolienne_outback', 12)], w_grande_barriere: [L('au_ponton', 7)], l_nullarbor_infini: [L('au_road_train', 5)],
+  w_glaciers_bleus: [L('nz_refuge_glacier', 7)], w_collines_vertes: [L('nz_maison_colline', 8)],
+  w_route_66: [L('us_diner', 10)], w_manhattan: [L('us_gratte_ciel', 90)], l_grand_prix_d_amerique: [L('us_tribune', 11)],
 };
