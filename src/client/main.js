@@ -570,11 +570,11 @@ document.addEventListener('click', (e) => {
     const link = inviteLink();
     navigator.clipboard?.writeText(link).then(() => toastMenu('Lien copié, envoie-le à tes potes !'), () => toastMenu('Copie refusée : ' + link));
   }
-  if (a === 'opts') { optsFrom = state; for (const id of ['menu', 'pause']) $(id).classList.remove('show'); $('opts').classList.add('show'); syncOpts(); }
+  if (a === 'opts') { optsFrom = state; for (const id of ['menu', 'pause', 'lobby']) $(id).classList.remove('show'); $('opts').classList.add('show'); syncOpts(); }
   if (a === 'binds') { setState('opts'); showOptTab('ctl'); }
   if (a === 'bindReset') { cancelCapture(); resetBindings(); renderBinds(); renderCtrl(); }
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
-  if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
+  if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
 function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
@@ -1071,7 +1071,8 @@ function onNet(m) {
   }
   if (m.t === 'lobby') {
     lobby = m; renderLobby();
-    if (m.state === 'lobby' && state !== 'lobby') {
+    // on reste sur l'écran d'invitation d'amis ou les réglages ouverts depuis le salon (avant : retour forcé au salon à chaque mise à jour)
+    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby')) {
       if (mode === 'online') clearRaceModels();
       mode = 'online'; setState('lobby');
     }
@@ -1446,7 +1447,7 @@ function frame() {
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
-  if (state === 'lobby' && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
+  if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
   // Écran de fin : X sur une voiture débloquée = prévisualisation ; dans l'aperçu, Y = garage, B = retour
   if (state === 'results') {
     if (peekId) { if (padJustPressed(3)) $('peekGarage').click(); else if (padJustPressed(1)) closePeek(); }
@@ -2314,7 +2315,7 @@ function joinInvite(code) {
 function acceptInviteFromKey() { if (inviteToastEl && state !== 'race' && state !== 'paused') { const c = inviteToastEl.dataset.code; inviteToastEl.close(); joinInvite(c); return true; } return false; }
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyY' && !e.target.closest?.('input')) acceptInviteFromKey(); });
 // Salon : R (clavier) pour se dire prêt / pas prêt
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && !e.target.closest?.('input,select')) { e.preventDefault(); $('lReady').click(); } });
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && $('lobby').classList.contains('show') && !e.target.closest?.('input,select')) { e.preventDefault(); $('lReady').click(); } });
 async function answerRequest(name, yes) {
   const r = await (yes ? Acc.acceptFriend(name) : Acc.declineFriend(name));
   notif.requests = notif.requests.filter((x) => x !== name); updateFrBtn();

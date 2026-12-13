@@ -422,6 +422,7 @@ button:disabled,button:disabled:hover{opacity:.45;transform:skewX(-10deg)}
 button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbIcon){background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 2px,transparent 2px 9px),linear-gradient(100deg,#ff7a4a,var(--cor) 60%);color:#fff;box-shadow:inset 0 0 0 2px var(--cor),inset 0 0 0 3.5px var(--sun),5px 5px 0 rgba(20,6,26,.45)}
 #fsBtn{transform:none!important;box-shadow:none!important;background:rgba(255,243,224,.08)!important;color:var(--cream)!important}
 
+.duo.trio{grid-template-columns:1fr 1fr 1fr}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -790,7 +791,7 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
   <h2>Salon <span class="num" id="lCode"></span></h2>
   <div class="lstep" data-s="0">
     <p class="sub" id="lInfo"></p>
-    <div class="btns duo" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami</button></div>
+    <div class="btns duo trio" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami</button><button data-act="opts">Réglages</button></div>
     <div id="lSave"></div>
     <div id="lChamp"></div>
     <ul class="players" id="lPlayers"></ul>
