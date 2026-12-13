@@ -138,8 +138,10 @@ const HOUSE_STYLES = {
   cape:     { walls: [0xfbf8f0, 0xf4efe2], roof: 'gable', roofC: [0x8c7350, 0x7d6646], size: [6, 3.6, 9], roofH: 3.2 },
   japan:    { walls: [0xf1e9da, 0x5a4636, 0xe8dfcf], roof: 'hip', roofC: [0x3c4150, 0x45474f], size: [6, 3.2, 7], roofH: 1.6, wide: 1.45 },
   chinese:  { walls: [0xb8322a, 0xeae0cc, 0xa82e26], roof: 'hip', roofC: [0x2f4a3e, 0x3a3a40], size: [6, 3.4, 7], roofH: 1.7, wide: 1.4 },
+  himalaya: { walls: [0xe9e2d2, 0xd8cfbd, 0xc9bca6, 0xf0ead8], roof: 'flat', roofC: [0x5a3e2e, 0x6b4630], size: [6, 4.2, 6], floors2: 0.3 },
   aussie:   { walls: [0xf4f1e8, 0xd9e6e1, 0xe9dcc6, 0xc9d8c0], roof: 'hip', roofC: [0xaab2b8, 0x8f989f, 0xa83a2e], size: [7, 3.4, 8], roofH: 1.6, wide: 1.15 },
 };
+export { buildHouses };
 function buildHouses(style, spots, instanced, faceRot, rand) {
   if (style === 'favela') return buildFavela(spots, instanced, rand);
   const S = HOUSE_STYLES[style] || HOUSE_STYLES.med, pick = (a, i) => a[(i * 7 + 3) % a.length];
@@ -167,13 +169,13 @@ function buildHouses(style, spots, instanced, faceRot, rand) {
 function buildFavela(spots, instanced, rand) {
   const blocks = [];
   const COL = [0xe76f51, 0xf4a261, 0xe9c46a, 0x2a9d8f, 0x8ecae6, 0xf2e8cf, 0xb5523b, 0xc8553d, 0xffb4a2, 0x6d9dc5];
-  spots.forEach(([x, z], j) => {
+  spots.forEach(([x, z, gy = 0], j) => {
     const n = 7 + Math.floor(rand() * 7), a = rand() * Math.PI;
     for (let k = 0; k < n; k++) {
       const gx = (k % 4) - 1.5, gz = Math.floor(k / 4) - 1;
       const lx = gx * 4.2 + (rand() - 0.5) * 0.8, lz = gz * 4.6 + (rand() - 0.5) * 0.8;
       const px = x + lx * Math.cos(a) + lz * Math.sin(a), pz = z - lx * Math.sin(a) + lz * Math.cos(a);
-      const lv = 1 + Math.floor(rand() * 3), base = Math.max(0, gz + 1) * 1.6; // gradins : plus haut vers l'arrière
+      const lv = 1 + Math.floor(rand() * 3), base = gy + Math.max(0, gz + 1) * 1.6; // gradins : plus haut vers l'arrière
       for (let f = 0; f < lv; f++) blocks.push({ x: px, z: pz, y: base + f * 3, r: a + (rand() < 0.2 ? 0.2 : 0), w: 3.6 + rand() * 0.8, d: 4 + rand(), brick: rand() < 0.35, c: COL[Math.floor(rand() * COL.length)], tank: f === lv - 1 && rand() < 0.3 });
     }
   });
@@ -420,6 +422,30 @@ function buildCoast(scene, root, T, quality) {
 }
 
 // ---------- Piste : asphalte, vibreurs, lignes, barrière, portique de départ ----------
+/** Mornes de Rio couverts de favelas, autour d'une carte de ville (cohérence du décor, Adrien 13/12). */
+export function buildFavelaHills(root, cx, cz, R, quality, rand) {
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, spots, fn, shadow = true) => {
+    const im = new THREE.InstancedMesh(geo, mat, spots.length), c = new THREE.Color();
+    spots.forEach((p, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(dummy, p, i, c); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c); });
+    im.castShadow = shadow && quality !== 'low'; im.receiveShadow = false; root.add(im); return im;
+  };
+  const hillG = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const hillM = new THREE.MeshLambertMaterial({ color: 0x5f8a42 });
+  const spots = [], n = quality === 'low' ? 3 : 5;
+  for (let h = 0; h < n; h++) {
+    const a = (h / n) * Math.PI * 2 + rand() * 0.6, d = R + 260 + rand() * 120, hr = 110 + rand() * 60, hh = 45 + rand() * 35;
+    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    const m = new THREE.Mesh(hillG, hillM); m.position.set(x, -2, z); m.scale.set(hr, hh, hr * 0.85); m.receiveShadow = true; root.add(m);
+    // grappes sur le flanc tourné vers la ville
+    for (let k = 0; k < (quality === 'low' ? 10 : 22); k++) {
+      const u = 0.15 + rand() * 0.75, b = a + Math.PI + (rand() - 0.5) * 2.2;
+      const px = x + Math.cos(b) * hr * u, pz = z + Math.sin(b) * hr * 0.85 * u;
+      spots.push([px, pz, -2 + hh * Math.sqrt(Math.max(0, 1 - u * u)) - 1.5]);
+    }
+  }
+  buildFavela(spots, instanced, rand);
+}
 export function buildRoad(T, theme = {}) {
   const group = new THREE.Group();
   const strip = (latA, latB, y, colorFn, every = 1) => {

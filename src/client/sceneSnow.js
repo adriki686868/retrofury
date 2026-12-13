@@ -2,7 +2,8 @@
 // Même règles d'optimisation : décor répétitif instancié, flocons dans un seul objet.
 import * as THREE from 'three';
 import { queryTrack } from '../shared/track.js';
-import { SUN_DIR, makeSky, buildRoad } from './scene.js';
+import { SUN_DIR, makeSky, buildRoad, buildHouses } from './scene.js';
+import { biomeFor } from '../shared/biome.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
@@ -115,10 +116,15 @@ export function buildSnow(scene, root, T, quality) {
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
       if (!onIce(x, z)) chalets.push([x, z, T.heading[i]]);
     }
+    // Cohérence du lieu : maisons japonaises au Fuji, maisons de pierre à toit plat dans l'Himalaya ; chalets ailleurs
+    const LOCAL = { lumiere: 'japan', inde: 'himalaya', chine: 'chinese' }[biomeFor(T.def).region || ''] || null;
+    if (LOCAL) { buildHouses(LOCAL, chalets.map(([x, z]) => [x, z]), instanced, (x, z, i) => chalets[i][2], rand); }
+    else {
     const body = new THREE.BoxGeometry(7, 4, 6); body.translate(0, 2, 0);
     const bIm = instanced(body, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex([0x9a5a3c, 0xb06a44, 0x7a4a34][i % 3]); });
     const roof = new THREE.ConeGeometry(6.2, 3.2, 4); roof.rotateY(Math.PI / 4); roof.scale(1.1, 1, 1); roof.translate(0, 5.6, 0);
     bIm.userData.prop = { url: 'assets/props/chalet.glb', height: 8.5, also: [instanced(roof, new THREE.MeshLambertMaterial({ flatShading: true }), chalets, (o, [x, z, h], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, h, 0); o.scale.set(1, 1, 1); c.setHex(0xffffff); })] };
+    }
   }
 
   // Neige qui tombe : un seul nuage de points qui suit la caméra (le mouvement est fait dans le shader)

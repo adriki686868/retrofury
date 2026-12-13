@@ -2,7 +2,8 @@
 // Même règles d'optimisation que la côte : tout le répétitif est instancié (1 draw call par type).
 import * as THREE from 'three';
 import { queryTrack } from '../shared/track.js';
-import { SUN_DIR, makeSky, buildRoad } from './scene.js';
+import { SUN_DIR, makeSky, buildRoad, buildFavelaHills } from './scene.js';
+import { biomeFor } from '../shared/biome.js';
 import { cityStyle } from '../shared/biome.js';
 
 const FOG = 0x8a5a8c;
@@ -180,6 +181,7 @@ export function buildCity(scene, root, T, quality) {
       if (tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i])) front.push({ b: blds[blds.length - 1], i, s, lat });
     }
   }
+  if (biomeFor(T.def).house === 'favela') buildFavelaHills(root, (minX + maxX) / 2, (minZ + maxZ) / 2, Math.max(maxX - minX, maxZ - minZ) / 2, quality, rand);
   const fillN = dense ? 900 : 400;
   for (let j = 0; j < fillN; j++) {
     const x = minX - 160 + rand() * (maxX - minX + 320), z = minZ - 160 + rand() * (maxZ - minZ + 320);
