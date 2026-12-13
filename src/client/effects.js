@@ -69,3 +69,55 @@ export function createSmoke(scene, max = 180) {
     },
   };
 }
+
+/** Étincelles des chocs et des frottements de tôle : points additifs, gravité, vie courte (1 draw call). */
+export function createSparks(scene, max = 220) {
+  const pos = new Float32Array(max * 3), vel = new Float32Array(max * 3), life = new Float32Array(max), alpha = new Float32Array(max), floor = new Float32Array(max);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { scale: { value: 400 } },
+    vertexShader: `attribute float alpha; varying float vA; uniform float scale;
+      void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = max(1.5, 0.16 * scale / -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; vec3 c = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.78, 0.35), vA * vA);
+      gl_FragColor = vec4(c * 1.35, vA * smoothstep(0.5, 0.0, d)); }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false; pts.renderOrder = 2;
+  scene.add(pts);
+  let head = 0, alive = 0;
+  return {
+    material: m,
+    /** n étincelles en (x, y, z), projetées surtout selon (dx, dz), plus la vitesse de la voiture (vx, vz). */
+    burst(x, y, z, dx, dz, vx, vz, n, power = 1) {
+      for (let k = 0; k < n; k++) {
+        const i = head; head = (head + 1) % max;
+        const s = (2 + Math.random() * 5) * power;
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; floor[i] = y - 0.42;
+        vel[i * 3] = vx * 0.85 + dx * s + (Math.random() - 0.5) * 3 * power;
+        vel[i * 3 + 1] = 1 + Math.random() * 3.5 * power;
+        vel[i * 3 + 2] = vz * 0.85 + dz * s + (Math.random() - 0.5) * 3 * power;
+        life[i] = 0.25 + Math.random() * 0.3;
+      }
+      alive = 1;
+    },
+    update(dt) {
+      if (!alive) return;
+      let any = 0;
+      for (let i = 0; i < max; i++) {
+        if (life[i] <= 0) { alpha[i] = 0; continue; }
+        any = 1; life[i] -= dt;
+        vel[i * 3 + 1] -= 14 * dt;
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        if (pos[i * 3 + 1] < floor[i]) { pos[i * 3 + 1] = floor[i]; vel[i * 3 + 1] *= -0.3; }
+        alpha[i] = Math.min(1, Math.max(0, life[i]) * 3);
+      }
+      alive = any;
+      g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true;
+    },
+    clear() { life.fill(0); alpha.fill(0); g.attributes.alpha.needsUpdate = true; },
+  };
+}

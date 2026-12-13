@@ -238,3 +238,14 @@ for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (
   const all = Object.values(CARS).map(pw), lo = Math.min(...all), hi = Math.max(...all);
   for (const c of Object.values(CARS)) c.stats = { ...(c.stats || {}), nitro: Math.max(1, Math.min(5, Math.round(1 + 4 * (pw(c) - lo) / (hi - lo || 1)))) };
 }
+
+// Poids (Adrien 13/12 : chocs réalistes selon le gabarit ET le poids) : empreinte au sol × densité selon le type.
+// Un pick-up ou une berline lourde pousse plus qu'il n'est poussé ; une citadine ou une monoplace est chahutée.
+{
+  const DENS = [[/pick-up|blindé/i, 1.5], [/tout-terrain|rallye|lourde|costaud|muscle|utilitaire/i, 1.18], [/grand tourisme|gt lourde/i, 1.08],
+    [/monoplace|golf/i, 0.62], [/mini|citadine/i, 0.85], [/compacte|roadster/i, 0.92]];
+  for (const c of Object.values(CARS)) {
+    const st = String(c.style || ''), d = (DENS.find(([re]) => re.test(st)) || [0, 1])[1];
+    c.mass = Math.round(1350 * d * ((c.hw || 1) * (c.hl || 2.25)) / (0.97 * 2.28));
+  }
+}

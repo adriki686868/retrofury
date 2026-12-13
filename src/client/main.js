@@ -15,8 +15,8 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 // Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar } from './carModel.js';
-import { createSkids, createSmoke } from './effects.js';
+import { createCarModel, animateCar, joltCar } from './carModel.js';
+import { createSkids, createSmoke, createSparks } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
 import { readInputDev, listPads, devPressed, endDevFrame } from './input.js';
@@ -179,6 +179,7 @@ function seat(root, x, z, h) {
 }
 liftPickups(); skids.heightAt = hAt;
 const smoke = createSmoke(scene);
+const sparks = createSparks(scene);
 
 // ---------- État du jeu ----------
 let friendsFrom = 'menu', notif = { requests: [], online: 0 }, inviteToastEl = null;
@@ -1553,7 +1554,7 @@ function frame() {
     }
   }
   menuPad(dt);
-  smoke.update(dt);
+  smoke.update(dt); sparks.update(dt);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   drawConfetti(dt);
@@ -1808,6 +1809,39 @@ function onlineStep(inp, frameDt = 1 / 60) {
   }
 }
 
+/** Animation des chocs (Adrien 13/12 : chocs réalistes) : la caisse encaisse sur ses suspensions, étincelles au point
+ *  de contact, frottement de tôle côte à côte, secousse de caméra et son à la mesure du choc. Purement visuel :
+ *  lit la trace laissée par la physique (c.jx, c.jz, c.jk…) puis l'efface ; en ligne, les autres voitures
+ *  reçoivent la trace des chocs que je leur donne (prédiction), sinon on la déduit d'un saut de vitesse. */
+let scrapeT = 0;
+function impactFx(c, md, dt) {
+  let jx = c.jx || 0, jz = c.jz || 0, jk = c.jk || 0, px = c.jpx, pz = c.jpz, rub = c.rub || 0;
+  c.jx = c.jz = c.jk = 0; c.rub = Math.max(0, rub - dt);
+  if (mode === 'online' && net && c !== me) {
+    const j = net.jolts.get(c.id);
+    if (j) { net.jolts.delete(c.id); jx += j.jx; jz += j.jz; if (j.jk > jk) { jk = j.jk; px = j.jpx; pz = j.jpz; } if (j.rub) { rub = j.rub; c.rub = j.rub; px = j.jpx; pz = j.jpz; } }
+    // chocs entre deux autres voitures : on les voit au saut de vitesse renvoyé par le serveur
+    const lv = c._lv; c._lv = [c.vx, c.vz];
+    if (lv && !jk) { const dx = c.vx - lv[0], dz = c.vz - lv[1], d = Math.hypot(dx, dz); if (d > 4.5 && d < 40) { jx = dx; jz = dz; jk = d; px = c.x - dx / d * (c.cfg.hw || 1); pz = c.z - dz / d * (c.cfg.hw || 1); } }
+  }
+  if (jk > 0.8) joltCar(md, jx, jz, c.h);
+  if (px == null) return;
+  const y = 0.45 + hAt(px, pz);
+  if (jk > 2.5) {
+    let ox = px - c.x, oz = pz - c.z; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+    sparks.burst(px, y, pz, ox, oz, c.vx, c.vz, Math.min(28, Math.round(4 + jk * 2)), Math.min(1.6, 0.6 + jk * 0.06));
+    if (jk > 7) for (let i = 0; i < 3; i++) smoke.emit(px, y, pz, c.vx, c.vz, 1.2);
+    if (c === me || (spectating && c === view0())) { shake = Math.max(shake, Math.min(0.55, 0.06 + jk * 0.035)); if (jk > 3.5 && !(me.hit > 0.25)) audio.sfx('hit'); }
+  }
+  if (rub > 0) {
+    md.rubT = 0.08;
+    const sp = Math.hypot(c.vx, c.vz);
+    if (sp > 8 && Math.random() < 0.6) sparks.burst(px, y - 0.1, pz, -Math.sin(c.h), -Math.cos(c.h), c.vx, c.vz, 2, 0.7);
+    if (c === me && sp > 8 && (scrapeT -= dt) <= 0) { scrapeT = 0.11; audio.sfx('scrape'); }
+  }
+}
+const view0 = () => { const alive = R.cars.filter((c) => !c.out); return alive.length ? alive[((specIdx % alive.length) + alive.length) % alive.length] : me; };
+
 function resetCar(c) {
   const q = queryTrack(track, c.x, c.z, c.idx);
   c.x = track.px[q.idx]; c.z = track.pz[q.idx]; c.h = track.heading[q.idx];
@@ -1838,6 +1872,7 @@ function renderRace(dt) {
     md.root.rotation.y = ryaw; seat(md.root, rxp, rzp, ryaw);
     if (md.tag) { const dx = md.root.position.x - camera.position.x, dz = md.root.position.z - camera.position.z; md.tag.visible = dx * dx + dz * dz < 220 * 220; }
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
+    impactFx(c, md, dt);
     animateCar(md, c, vf, dt, time);
     // Traces et fumée quand ça glisse
     // Glace / neige : la voiture glisse en permanence ; sans ce filtre, la fumée de pneus formait un brouillard
