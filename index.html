@@ -315,7 +315,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
 #garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
 .garSort{display:flex;gap:6px;margin-bottom:6px}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
-.garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:8px}/* marge : le cadre de sélection (manette) ne doit pas être coupé par le bord défilant */
 .garCard{display:flex;flex-direction:column;align-items:center;padding:6px 6px 8px;min-height:0;background:rgba(255,255,255,.06);color:inherit;border:2px solid transparent}
 .garCard.sel{border-color:var(--sun)}.garCard img{width:100%;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .3s}.garCard img.ok{opacity:1}
 .garCard b{font-size:13px;margin-top:4px}.garCard small{font-size:11px;opacity:.7}
@@ -389,6 +389,10 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 /* Menus sans cadre : seulement le titre et les boutons (Adrien 13/12 14h04) */
 #play .card,#offline .card,#mp .card,#local .card,#saves .card,#lvl .card,#endLen .card,#career .card{background:none!important;border:none!important;box-shadow:none!important;overflow:visible}
 #play h2,#offline h2,#mp h2,#local h2,#saves h2,#lvl h2,#endLen h2,#career h2{font-size:clamp(34px,3.6vw,54px)}
+/* Plus aucun grand cadre autour du contenu, dans TOUS les menus (Adrien 13/12 16h36) ; ombre de texte pour rester lisible */
+.panel>.card,.panel .card{background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important}
+.panel .card{text-shadow:0 1px 3px rgba(10,2,16,.85)}
+.garTabs{background:none;border:none;padding:0}
 
 /* ===== Tous les boutons au style des bandeaux du menu (Adrien 13/12 15h34) ===== */
 /* listes, cartes, touches, pastilles et sélecteurs gardent leur forme */
