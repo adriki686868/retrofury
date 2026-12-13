@@ -1892,6 +1892,9 @@ function showResults() {
 let slowWins = 0;
 function autoQuality(dt) {
   if (settings.quality !== 'auto') return;
+  // Hors course, la résolution ne bouge jamais : chaque changement réalloue l'image et faisait clignoter
+  // des rectangles sombres sur les menus (vidéos d'Adrien 13/12)
+  if (state !== 'race') { frameTimes = []; return; }
   frameTimes.push(dt);
   if (frameTimes.length < 45) return;
   // On regarde les images lentes (pas seulement la moyenne) : ce sont elles qu'on ressent comme des saccades.
@@ -1993,8 +1996,9 @@ function updateFrBtn() {
   $('prof').style.display = inMenus && state !== 'tour' ? 'flex' : 'none'; // globe : son propre bandeau d'étoiles, pas de chevauchement avec le titre
   $('prof').style.left = $('backFab').style.display === 'block' ? '150px' : '18px';
   // Menu principal : compte en haut à gauche, la barre de niveau juste en dessous
-  $('acct').style.display = state === 'menu' ? 'flex' : 'none';
-  $('prof').style.top = state === 'menu' ? '74px' : '18px';
+  const acctOn = state === 'menu' && $('backFab').style.display !== 'block'; // pas de compte sous le bouton Retour (Réglages ouverts par-dessus le menu)
+  $('acct').style.display = acctOn ? 'flex' : 'none';
+  $('prof').style.top = acctOn ? '74px' : '18px';
   const on = Acc.isLoggedIn() && inMenus;
   $('frBtn').style.display = on ? 'block' : 'none';
   $('frOn').textContent = notif.online ? ` · ${notif.online} en ligne` : '';
