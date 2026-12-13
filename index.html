@@ -337,6 +337,31 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 .pinkBar{position:absolute;right:2px;top:0;bottom:0;width:5px;border-radius:5px;background:rgba(255,79,163,.15)}
 .pinkBar i{position:absolute;left:0;right:0;border-radius:5px;background:#ff4fa3;box-shadow:0 0 8px #ff4fa3,0 0 18px rgba(255,79,163,.8);transition:top .08s linear}
 .camGrid{display:flex;gap:18px;align-items:flex-start}.camGrid>div{flex:1}#camPrev{width:300px;aspect-ratio:16/9;border-radius:12px;flex:none}#opts .card:has(#camPrev:not([hidden])){width:min(860px,100%)}@media(max-width:760px){.camGrid{flex-direction:column}#camPrev{width:100%}}
+
+/* ===== Boutons « bandeaux » des menus (13/12, référence d'Adrien, nos couleurs) ===== */
+#menu .btns,#play .btns,#offline .btns{gap:14px}
+#menu .btns>button,#menu .duo>button,#play .btns>button,#offline .btns>button{position:relative;transform:skewX(-10deg);border-radius:0;border:0;text-align:right;white-space:normal;
+  font:400 28px/1.05 "Russo One","Chakra Petch",sans-serif;text-transform:uppercase;letter-spacing:.5px;color:#fff;padding:16px 30px 14px;min-height:0;
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px),linear-gradient(100deg,#3b1d52,var(--plum) 70%);
+  box-shadow:inset 0 0 0 3px var(--plum),inset 0 0 0 5px var(--cor),7px 7px 0 rgba(20,6,26,.45);transition:transform .12s,background .12s}
+#menu .btns button small,#play .btns button small,#offline .btns button small{display:block;font:700 14px "Chakra Petch",sans-serif;color:var(--sun);opacity:1;margin-top:4px;letter-spacing:.4px}
+#menu .btns>button:hover,#menu .btns>button.sel,#menu .btns>button:focus-visible,#menu .duo>button.big:hover,
+#play .btns>button:hover,#play .btns>button.sel,#play .btns>button:focus-visible,#offline .btns>button:hover,#offline .btns>button.sel,#offline .btns>button:focus-visible{
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 2px,transparent 2px 9px),linear-gradient(100deg,#ff7a4a,var(--cor) 60%);color:#fff;outline:none;
+  box-shadow:inset 0 0 0 3px var(--cor),inset 0 0 0 5px var(--sun),9px 9px 0 rgba(20,6,26,.5);transform:skewX(-10deg) translateX(-8px)}
+#menu .btns>button.primary,#play .btns>button.primary,#offline .btns>button.primary{font-size:34px;padding:20px 30px 16px}
+/* boutons secondaires du menu : cartouches crème */
+#menu .duo{gap:14px}
+#menu .duo>button{font-size:19px;padding:11px 22px;color:var(--plum);text-align:center;
+  background:linear-gradient(180deg,#fffaf2,var(--cream));box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3.5px var(--plum),5px 5px 0 rgba(20,6,26,.4)}
+#menu .duo>button small{color:var(--cor)!important;font-size:12px}
+#menu .duo>button:hover,#menu .duo>button.sel,#menu .duo>button:focus-visible{background:var(--sun);color:var(--plum);outline:none;box-shadow:inset 0 0 0 2px var(--sun),inset 0 0 0 3.5px var(--plum),7px 7px 0 rgba(20,6,26,.5);transform:skewX(-10deg) translateY(-2px)}
+/* grand bandeau corail incliné derrière le menu principal */
+#menu{place-items:center start;padding-left:max(16px,6vw)}
+#menu .card{align-items:stretch;width:min(560px,100%);padding:10px 34px 30px}
+#menu::before{content:"";position:absolute;top:-6vh;bottom:-6vh;left:max(0px,calc(6vw - 40px));width:min(640px,96vw);transform:skewX(-8deg);pointer-events:none;
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3px,transparent 3px 14px),linear-gradient(180deg,#ff6a45,#e8394f);box-shadow:10px 0 0 rgba(42,20,51,.35)}
+#menu .logo{align-self:center;font-size:clamp(44px,6.2vw,92px);margin-bottom:22px}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -424,7 +449,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 <div class="panel" id="menu"><div class="card">
   <h1 class="logo" data-text="Retrofury">Retrofury</h1>
   <div class="btns">
-    <button class="primary" data-act="play">Jouer<small>Hors ligne ou en ligne</small></button>
+    <button class="primary" data-act="play">Jouer<small>Hors ligne, en ligne ou à plusieurs</small></button>
     <div class="duo"><button data-act="garage">Garage<small id="garSum">Tes voitures</small></button><button data-act="shop">Boutique<small id="shopSum"></small></button></div>
     <div class="duo"><button data-act="stats">Profil<small id="achSum"></small></button><button data-act="opts">Paramètres</button></div>
   </div>
@@ -517,9 +542,9 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 <div class="panel" id="play"><div class="card">
   <h2>Jouer</h2>
   <div class="btns">
-    <button class="primary" data-act="mp">En ligne<small>Rejoindre un salon avec tes potes, jusqu’à 10</small></button>
-    <button data-act="offline">Hors ligne<small>Tour du monde, championnat, course, élimination, contre-la-montre</small></button>
-    <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4, manettes et clavier-souris</small></button>
+    <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 10</small></button>
+    <button data-act="offline">Hors ligne<small>Tour du monde et 6 modes</small></button>
+    <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4</small></button>
   </div>
   <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
@@ -538,12 +563,12 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 <div class="panel" id="offline"><div class="card">
   <h2>Hors ligne</h2>
   <div class="btns">
-    <button class="primary" data-act="tour">Tour du monde<small>Pays, étoiles et voitures exclusives</small></button>
-    <button data-act="champ">Championnat<small>Plusieurs courses, points selon la place</small></button>
-    <button data-act="race">Course<small>Sur le circuit de ton choix ou au hasard</small></button>
-    <button data-act="elim">Élimination<small>Le dernier de chaque tour est éliminé</small></button>
-    <button data-act="fracas">Fracas<small>Takedowns, circulation en sens inverse, barils explosifs</small></button>
-    <button data-act="tt">Contre-la-montre<small>Seul face au fantôme de ton meilleur tour</small></button>
+    <button class="primary" data-act="tour">Tour du monde<small>20 pays à conquérir</small></button>
+    <button data-act="champ">Championnat<small>Points sur plusieurs courses</small></button>
+    <button data-act="race">Course<small>Le premier gagne</small></button>
+    <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
+    <button data-act="fracas">Fracas<small>Takedowns et circulation</small></button>
+    <button data-act="tt">Contre-la-montre<small>Face à ton fantôme</small></button>
     <button data-act="endur">Endurance<small>Un très long championnat : 15 à 90 courses</small></button>
     <button data-act="daily">Défi du jour<small>Même épreuve pour tous, classement entre potes</small></button>
   </div>

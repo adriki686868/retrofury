@@ -47,8 +47,8 @@ const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defi.${lastOpts.daily}
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
 function makeRenderer() {
   const tries = [
-    { antialias: true, powerPreference: 'high-performance' },
-    { antialias: false, powerPreference: 'default' },
+    { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true },
+    { antialias: false, powerPreference: 'default', preserveDrawingBuffer: true },
     { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
   ];
   let err;
@@ -1283,7 +1283,8 @@ const veilMat = new THREE.ShaderMaterial({
       } else if (uMode < 1.5) { // panneau latéral : sombre à gauche, transparent à droite
         float a = vUv.x < 0.55 ? mix(0.75, 0.15, vUv.x / 0.55) : mix(0.15, 0.0, (vUv.x - 0.55) / 0.45);
         c = vec4(0.165, 0.078, 0.2, a);
-      } else c = vec4(0.118, 0.055, 0.157, 0.78); // vitrine du garage
+      } else if (uMode < 2.5) c = vec4(0.118, 0.055, 0.157, 0.78); // vitrine du garage
+      else c = vec4(0.165, 0.078, 0.2, 0.1 + 0.15 * vUv.y); // menu principal : décor bien visible à droite du bandeau
       gl_FragColor = c;
     }`,
 });
@@ -1302,6 +1303,13 @@ let stillOn = false, stillKey = '', stillN = 0, stillFlip = false, dmgFlip = fal
 const dmgEl = document.createElement('div'); dmgEl.id = 'dmg';
 dmgEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;background:#000;opacity:0.01;display:none';
 document.body.appendChild(dmgEl);
+// Fond figé : tout dessin « hors boucle » dans le canvas (vignettes du garage, changement de taille…) efface
+// l'image gardée → on le note pour redessiner le fond tout de suite (sinon fond vide/sombre).
+let mainDraw = false, canvasDirty = false;
+{ const r0 = renderer.render.bind(renderer), s0 = renderer.setSize.bind(renderer), p0 = renderer.setPixelRatio.bind(renderer);
+  renderer.render = (sc, cam) => { if (!mainDraw && !renderer.getRenderTarget()) canvasDirty = true; return r0(sc, cam); };
+  renderer.setSize = (...a) => { canvasDirty = true; return s0(...a); };
+  renderer.setPixelRatio = (...a) => { canvasDirty = true; return p0(...a); }; }
 function setStill(on) {
   if (on === stillOn) return; stillOn = on;
   if (!on) { canvas.style.display = ''; menuImg.style.display = 'none'; stillKey = ''; }
@@ -1322,7 +1330,7 @@ function drawVeils() {
   let drawn = false;
   for (const el of panelEls) {
     if (!el.classList.contains('show') || el.id === 'tour' || el.id === 'binds') continue;
-    veilMat.uniforms.uMode.value = el.id === 'garage' && el.classList.contains('vit') ? 2 : el.classList.contains('side') ? 1 : 0;
+    veilMat.uniforms.uMode.value = el.id === 'menu' ? 3 : el.id === 'garage' && el.classList.contains('vit') ? 2 : el.classList.contains('side') ? 1 : 0;
     if (!drawn) { renderer.autoClear = false; drawn = true; renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); }
     renderer.render(veilScene, veilCam);
   }
@@ -1417,32 +1425,34 @@ function frame() {
   if (!wantStill) setStill(false);
   else {
     stillOn = true;
-    const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state + optTab;
+    // la clé change aussi quand le décor finit de charger (modèles, textures) : on redessine alors le fond
+    const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state + optTab + '|' + renderer.info.memory.geometries + ',' + renderer.info.memory.textures + ',' + (world?.root?.children.length || 0) + ',' + scene.children.length;
     if (key !== stillKey) { stillKey = key; stillN = 0; }
   }
   if (MENU_COPY === 3) { const key = panelEls.filter((e) => e.classList.contains('show')).map((e) => e.id + e.className).join(',') + innerWidth + 'x' + innerHeight + state; if (key !== menuKey || !menuCopyOn) { menuKey = key; menuFrames = 0; } else menuFrames++; }
   // Image fixe : on force quand même Chrome à recomposer TOUT l'écran à chaque image (opacité qui alterne
   // imperceptiblement). Sinon, sur les cartes NVIDIA, des zones gardent une ancienne image (capture d'Adrien 13/12 5h37).
-  if (stillOn) { stillFlip = !stillFlip; menuImg.style.opacity = stillFlip ? '0.999' : '1'; }
+  // Bug NVIDIA + Chrome (13/12 13h45) : la zone figée montrait une ANCIENNE image du canvas 3D alors qu'il était caché
+  // → le canvas plein écran passe en « plan matériel » (overlay MPO) qui n'est pas effacé. Hors course : canvas jamais
+  // caché et très légèrement transparent (0,999), ce qui l'empêche d'être promu en overlay ; en course, rendu normal.
+  { const op = state === 'race' && !local ? '' : '0.999'; if (canvas.style.opacity !== op) canvas.style.opacity = op; }
   // Hors course : un voile invisible au-dessus de TOUT change à chaque image, pour que l'écran entier soit
   // recomposé (en course c'est déjà le cas, et le bug n'y apparaît pas).
   if (state !== 'race') { dmgFlip = !dmgFlip; dmgEl.style.opacity = dmgFlip ? '0.011' : '0.01'; if (dmgEl.style.display !== 'block') dmgEl.style.display = 'block'; }
   else if (dmgEl.style.display !== 'none') dmgEl.style.display = 'none';
   $('confetti').style.display = state === 'results' ? '' : 'none';
+  if (canvasDirty) { canvasDirty = false; stillN = 0; }
   if (stillOn && stillN > 3) { /* fond = image fixe : rien à redessiner */ }
   else if (MENU_COPY === 3 && menuCopyOn && menuFrames > 4) { /* fond figé : rien à redessiner */ }
   else {
+    mainDraw = true;
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
     else if ((cullProps(camera), post)) post.render(scene, camera);
     else renderer.render(scene, camera);
     drawVeils();
-    if (stillOn && ++stillN === 3) {
-      const k = stillKey, url = canvas.toDataURL('image/jpeg', 0.92);
-      const im = new Image();
-      im.onload = () => { if (!stillOn || stillKey !== k) return; menuImg.src = url; menuImg.style.display = 'block'; canvas.style.display = 'none'; };
-      im.src = url;
-    }
+    mainDraw = false;
+    if (stillOn) stillN++; // après quelques images, le canvas garde la dernière : on arrête de dessiner (plus de canvas caché)
   }
   menuCopy(dt);
   for (const m of hiddenCars) m.root.visible = true;
