@@ -281,7 +281,7 @@ async function attachModel(m, id) {
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
-  if (!m.hd && !m.noLod) prepCarLod(m).catch(() => {}); // voitures de course : version lointaine allégée
+  if (!m.hd && !m.noLod) prepCarLod(m).catch((e) => console.warn("LOD voiture", e?.message || e)); // voitures de course : version lointaine allégée
 }
 // Remplace le pneu + jante procéduraux de chaque roue par la jante GLB choisie (diamètre 0,78 m, axe sur X).
 async function attachRims(m, A, rimId) {
@@ -423,19 +423,28 @@ export async function applySticker(m, id = m.sticker) {
 // ---- Niveau de détail des voitures (modèles de 15 000 à 50 000 triangles + 4 jantes) ----
 // Au-delà de ~30 m, une voiture fait moins de 10 % de l'écran : version allégée (mêmes sommets, mêmes textures).
 const CAR_LOD_IN = 26, CAR_LOD_OUT = 32;
+const LOD_PENDING = new Map();
 async function prepCarLod(m) {
   const L = await import('./lod.js');
+  // un seul passage par voiture, quand le navigateur est libre (~30 ms par modèle de 50 000 triangles, puis en cache)
+  await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 30)));
+  if (m.disposed) return;
   const meshes = [];
   m.root.traverse((n) => { if (n.isMesh && !n.isSprite && n.geometry?.index && n.renderOrder !== 2 && !(m.decals || []).includes(n)) meshes.push(n); });
   for (const n of meshes) {
     const g = n.userData.hiGeo || n.geometry;
-    if (L.LOD_OF.has(g)) continue;
-    await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 30))); // ~30 ms de calcul : quand le navigateur est libre
+    if (L.LOD_OF.get(g)) continue;
+    if (!LOD_PENDING.has(g)) LOD_PENDING.set(g, L.simplifyIndex(g, 0.3, 0.008, 1500).catch(() => null).then((r) => { if (r) L.LOD_OF.set(g, L.lodGeometry(g, r)); LOD_PENDING.delete(g); }));
+    await LOD_PENDING.get(g); // géométrie partagée (jantes, voitures identiques) : on attend le calcul déjà lancé
     if (m.disposed) return;
-    if (L.LOD_OF.has(g)) continue;
-    L.LOD_OF.set(g, null); // en cours
-    const r = await L.simplifyIndex(g, 0.3, 0.008, 1500).catch(() => null);
-    if (r) L.LOD_OF.set(g, L.lodGeometry(g, r)); else L.LOD_OF.delete(g);
+  }
+  if (m.disposed) return;
+  // ombre portée calculée sur la version allégée (invisible dans l'image, visible seulement pour la carte d'ombre)
+  for (const n of meshes) {
+    const lo = L.LOD_OF.get(n.userData.hiGeo || n.geometry);
+    if (!lo || !n.castShadow) continue;
+    const px = new THREE.Mesh(lo, L.shadowOnly(n.material)); px.castShadow = true; px.receiveShadow = false; px.userData.shadowProxy = true;
+    n.add(px); n.castShadow = false;
   }
   m.lodMeshes = meshes; m.lodLib = L.LOD_OF; m.lodFar = undefined;
 }

@@ -49,3 +49,30 @@ export function lodGeometry(g, L) {
   lo.userData.lodOf = g;
   return lo;
 }
+
+// ---- Ombres portées en version allégée ----
+// La carte d'ombre redessine chaque image tout ce qui projette une ombre près de la voiture : on y met une copie
+// allégée (mêmes sommets) au lieu du modèle détaillé. Ces copies ont des matériaux qui ne sont visibles que pendant
+// le calcul des ombres (voir wrapShadowPass) : elles ne coûtent rien dans l'image elle-même.
+export const SHADOW_MATS = new Set();
+const shadowMatOf = new WeakMap();
+/** Matériau « ombre seulement » : copie légère (mêmes textures, pour la découpe des feuillages). */
+const PLAIN = {};
+export function shadowOnly(mat) {
+  if (Array.isArray(mat)) return mat.map(shadowOnly);
+  // opaque (carrosseries, rochers…) : un seul matériau partagé suffit, la forme seule compte pour l'ombre
+  if (!(mat.alphaTest > 0 || mat.alphaMap || (mat.transparent && mat.map))) {
+    const k = mat.side + '|' + mat.shadowSide;
+    if (!PLAIN[k]) { const m = new THREE.MeshBasicMaterial({ side: mat.side, visible: false }); m.shadowSide = mat.shadowSide; m.userData = { shared: true, shadowOnly: true }; PLAIN[k] = m; SHADOW_MATS.add(m); }
+    return PLAIN[k];
+  }
+  let m = shadowMatOf.get(mat);
+  if (!m) { m = mat.clone(); m.visible = false; m.userData = { shared: true, shadowOnly: true }; shadowMatOf.set(mat, m); SHADOW_MATS.add(m); }
+  return m;
+}
+/** Les matériaux « ombre seulement » deviennent visibles le temps du calcul des ombres. */
+export function wrapShadowPass(renderer) {
+  const sm = renderer.shadowMap; if (sm.userData_rfWrapped) return; sm.userData_rfWrapped = true;
+  const r0 = sm.render.bind(sm);
+  sm.render = (...a) => { for (const m of SHADOW_MATS) m.visible = true; try { r0(...a); } finally { for (const m of SHADOW_MATS) m.visible = false; } };
+}
