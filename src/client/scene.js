@@ -109,6 +109,81 @@ export function buildWorld(scene, T, quality) {
   return w;
 }
 
+// ---------- Maisons propres à chaque pays (en code, cohérentes avec le lieu) ----------
+// Pièces de base d'une maison de 1 × 1 × 1 (mises à l'échelle par instance)
+const HG = (() => {
+  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  // toit à deux pans (prisme) de 1 de large, 1 de profondeur, 1 de haut, posé sur y = 0
+  const gable = new THREE.BufferGeometry();
+  const v = [-0.5,0,-0.5, 0.5,0,-0.5, 0,1,-0.5,  0.5,0,0.5, -0.5,0,0.5, 0,1,0.5,
+    -0.5,0,-0.5, 0,1,-0.5, 0,1,0.5, -0.5,0,-0.5, 0,1,0.5, -0.5,0,0.5,
+    0.5,0,-0.5, 0.5,0,0.5, 0,1,0.5, 0.5,0,-0.5, 0,1,0.5, 0,1,-0.5];
+  gable.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); gable.computeVertexNormals();
+  const hip = new THREE.ConeGeometry(0.71, 1, 4); hip.rotateY(Math.PI / 4); hip.translate(0, 0.5, 0);
+  const dome = new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  const slab = new THREE.BoxGeometry(1, 1, 1); slab.translate(0, 0.5, 0);
+  const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); cyl.translate(0, 0.5, 0);
+  return { box, gable, hip, dome, slab, cyl };
+})();
+const HMAT = new THREE.MeshLambertMaterial({ flatShading: true });
+// Styles : murs (teintes), toit (forme + teintes), dimensions (l, h, p) et détails
+const HOUSE_STYLES = {
+  med:      { walls: [0xfff1dc, 0xf6e3c4, 0xffe8d0, 0xf2dcc0], roof: 'hip', roofC: [0xc8643c, 0xb85a36, 0xd0703f], size: [6, 4, 7], roofH: 1.8 },
+  brick:    { walls: [0x9c4a36, 0xa8553c, 0x8f4432, 0xb0603f], roof: 'gable', roofC: [0x3f454f, 0x4a505a], size: [5, 5, 7], roofH: 2.8, chimney: 0x7a3a2a },
+  nordic:   { walls: [0xa8322a, 0x9a2c26, 0xd9c48a, 0x2f3a46, 0xf2efe6], roof: 'gable', roofC: [0x2b2b2e, 0x3a3532], size: [5, 4, 7], roofH: 3.2 },
+  mud:      { walls: [0xd9b98a, 0xceb07f, 0xe2c79a, 0xc9a774], roof: 'flat', roofC: [0xc4a273], size: [6, 3.6, 6], dome: 0xe8d6b0, domeK: 0.3 },
+  indian:   { walls: [0xf4a259, 0xe76f51, 0x8ecae6, 0xffd166, 0xf6bd60, 0xe9c46a], roof: 'flat', roofC: [0xd8c3a5], size: [5, 4.5, 6], floors2: 0.4 },
+  adobe:    { walls: [0xe8a87c, 0xd98e6a, 0xf2c18d, 0x7fc8a9, 0xe76f51], roof: 'flat', roofC: [0xc98a5e], size: [6, 3.4, 6], beams: 0x6b4a2e },
+  malagasy: { walls: [0xa0442c, 0xb2543a, 0x934030], roof: 'hip', roofC: [0x8a6a3a, 0x7a5c32], size: [5, 5.5, 6], roofH: 2.6 },
+  cape:     { walls: [0xfbf8f0, 0xf4efe2], roof: 'gable', roofC: [0x8c7350, 0x7d6646], size: [6, 3.6, 9], roofH: 3.2 },
+  japan:    { walls: [0xf1e9da, 0x5a4636, 0xe8dfcf], roof: 'hip', roofC: [0x3c4150, 0x45474f], size: [6, 3.2, 7], roofH: 1.6, wide: 1.45 },
+  chinese:  { walls: [0xb8322a, 0xeae0cc, 0xa82e26], roof: 'hip', roofC: [0x2f4a3e, 0x3a3a40], size: [6, 3.4, 7], roofH: 1.7, wide: 1.4 },
+  aussie:   { walls: [0xf4f1e8, 0xd9e6e1, 0xe9dcc6, 0xc9d8c0], roof: 'hip', roofC: [0xaab2b8, 0x8f989f, 0xa83a2e], size: [7, 3.4, 8], roofH: 1.6, wide: 1.15 },
+};
+function buildHouses(style, spots, instanced, faceRot, rand) {
+  if (style === 'favela') return buildFavela(spots, instanced, rand);
+  const S = HOUSE_STYLES[style] || HOUSE_STYLES.med, pick = (a, i) => a[(i * 7 + 3) % a.length];
+  const dims = spots.map(([x, z], i) => {
+    const k = 0.85 + ((i * 7) % 5) * 0.08, hk = S.floors2 && (i % 10) / 10 < S.floors2 ? 1.75 : 1;
+    return { x, z, r: faceRot(x, z, i), w: S.size[0] * k, h: S.size[1] * k * hk, d: S.size[2] * k };
+  });
+  const put = (o, D) => { o.position.set(D.x, 0, D.z); o.rotation.y = D.r; };
+  instanced(HG.box, HMAT, dims, (o, D, i, c) => { put(o, D); o.scale.set(D.w, D.h, D.d); c.setHex(pick(S.walls, i)); }).userData.houses = true;
+  if (S.roof === 'flat') {
+    // toit-terrasse avec rebord
+    instanced(HG.slab, HMAT, dims, (o, D, i, c) => { put(o, D); o.position.y = D.h; o.scale.set(D.w + 0.3, 0.45, D.d + 0.3); c.setHex(pick(S.roofC, i)).offsetHSL(0, 0, -0.04); }, false);
+  } else {
+    const wide = S.wide || 1.1, geo = S.roof === 'gable' ? HG.gable : HG.hip;
+    instanced(geo, HMAT, dims, (o, D, i, c) => { put(o, D); o.position.y = D.h; o.scale.set(D.w * wide, S.roofH * (D.h / S.size[1]), D.d * (S.roof === 'gable' ? 1.08 : wide)); c.setHex(pick(S.roofC, i)); });
+  }
+  // détails : coupoles (Égypte), poutres saillantes (Mexique), cheminées (Royaume-Uni), portes sombres
+  const sub = (f) => dims.filter((_, i) => ((i * 37) % 100) / 100 < f);
+  if (S.dome) instanced(HG.dome, HMAT, sub(S.domeK), (o, D, i, c) => { put(o, D); o.position.y = D.h + 0.4; o.scale.setScalar(Math.min(D.w, D.d) * 0.55); c.setHex(S.dome); });
+  if (S.beams) instanced(HG.cyl, HMAT, dims, (o, D, i, c) => { put(o, D); o.position.y = D.h - 0.5; o.rotateX(Math.PI / 2); o.translateY(-D.d * 0.5 - 0.5); o.scale.set(0.22, D.d + 1.2, 0.22); c.setHex(S.beams); }, false);
+  if (S.chimney) instanced(HG.box, HMAT, dims, (o, D, i, c) => { put(o, D); o.translateX(D.w * 0.3); o.position.y = D.h; o.scale.set(0.9, S.roofH * 1.1, 0.9); c.setHex(S.chimney); }, false);
+  instanced(HG.box, HMAT, dims, (o, D, i, c) => { put(o, D); o.translateZ(D.d / 2 + 0.02); o.scale.set(1.2, 2.2, 0.08); c.setHex(0x3a2a22); }, false);
+}
+// Favelas (Rio) : petits blocs de briques et façades colorées empilés en grappes à flanc de colline
+function buildFavela(spots, instanced, rand) {
+  const blocks = [];
+  const COL = [0xe76f51, 0xf4a261, 0xe9c46a, 0x2a9d8f, 0x8ecae6, 0xf2e8cf, 0xb5523b, 0xc8553d, 0xffb4a2, 0x6d9dc5];
+  spots.forEach(([x, z], j) => {
+    const n = 7 + Math.floor(rand() * 7), a = rand() * Math.PI;
+    for (let k = 0; k < n; k++) {
+      const gx = (k % 4) - 1.5, gz = Math.floor(k / 4) - 1;
+      const lx = gx * 4.2 + (rand() - 0.5) * 0.8, lz = gz * 4.6 + (rand() - 0.5) * 0.8;
+      const px = x + lx * Math.cos(a) + lz * Math.sin(a), pz = z - lx * Math.sin(a) + lz * Math.cos(a);
+      const lv = 1 + Math.floor(rand() * 3), base = Math.max(0, gz + 1) * 1.6; // gradins : plus haut vers l'arrière
+      for (let f = 0; f < lv; f++) blocks.push({ x: px, z: pz, y: base + f * 3, r: a + (rand() < 0.2 ? 0.2 : 0), w: 3.6 + rand() * 0.8, d: 4 + rand(), brick: rand() < 0.35, c: COL[Math.floor(rand() * COL.length)], tank: f === lv - 1 && rand() < 0.3 });
+    }
+  });
+  instanced(HG.box, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y, B.z); o.rotation.y = B.r; o.scale.set(B.w, 3, B.d); c.setHex(B.brick ? 0xa5523a : B.c); }).userData.houses = true;
+  instanced(HG.slab, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y + 3, B.z); o.rotation.y = B.r; o.scale.set(B.w + 0.2, 0.18, B.d + 0.2); c.setHex(0x9a958c); }, false);
+  instanced(HG.box, HMAT, blocks, (o, B, i, c) => { o.position.set(B.x, B.y + 1, B.z); o.rotation.y = B.r; o.translateZ(B.d / 2 + 0.03); o.scale.set(0.9, 1, 0.06); c.setHex(0x22303a); }, false);
+  const tanks = blocks.filter((b) => b.tank);
+  if (tanks.length) instanced(HG.cyl, HMAT, tanks, (o, B, i, c) => { o.position.set(B.x + 0.8, B.y + 3.2, B.z); o.scale.set(1.1, 1, 1.1); c.setHex(0x2f6fb5); }, false);
+}
+
 function buildCoast(scene, root, T, quality) {
   const rand = rng(7);
   const BI = biomeFor(T.def);
@@ -301,12 +376,16 @@ function buildCoast(scene, root, T, quality) {
   // Village côtier : maisons pastel
   // peu de maisons, espacées : un hameau crédible plutôt qu'une rangée (voulu par Adrien)
   const houses = scatter(Math.round((dense ? 16 : 8) * W), 10, 18, 60).filter((p, i, a) => a.slice(0, i).every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 30));
-  const houseGeo = (() => { const b = new THREE.BoxGeometry(5, 4, 6); b.translate(0, 2, 0); const r = new THREE.ConeGeometry(4.6, 2.6, 4); r.rotateY(Math.PI / 4); r.scale(1, 1, 1.25); r.translate(0, 5.3, 0); return mergeGeometries([b.toNonIndexed(), r.toNonIndexed()]); })();
-  instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
-    // orientations variées (pas toutes face au centre), tailles un peu différentes
-    o.position.set(x, 0, z); o.rotation.y = Math.atan2(cx - x, cz - z) + ((i * 2.399) % 1.6 - 0.8) + (i % 3 === 0 ? Math.PI / 2 : 0); o.scale.setScalar(0.8 + ((i * 7) % 5) * 0.09);
-    c.setHex([0xfff3e0, 0xffd6a5, 0xa0e7e5, 0xffadad, 0xfdffb6][i % 5]);
-  }).userData.prop = { url: 'assets/props/maison.glb', height: 7.5, tints: [0xffffff, 0xfff1d6, 0xffe0e0, 0xe3f1ff, 0xf3ffe0, 0xffe9c7] };
+  const HS = BI.house || 'eu';
+  const faceRot = (x, z, i) => Math.atan2(cx - x, cz - z) + ((i * 2.399) % 1.6 - 0.8) + (i % 3 === 0 ? Math.PI / 2 : 0);
+  if (HS === 'eu') {
+    const houseGeo = (() => { const b = new THREE.BoxGeometry(5, 4, 6); b.translate(0, 2, 0); const r = new THREE.ConeGeometry(4.6, 2.6, 4); r.rotateY(Math.PI / 4); r.scale(1, 1, 1.25); r.translate(0, 5.3, 0); return mergeGeometries([b.toNonIndexed(), r.toNonIndexed()]); })();
+    instanced(houseGeo, new THREE.MeshLambertMaterial({ flatShading: true }), houses, (o, [x, z], i, c) => {
+      // orientations variées (pas toutes face au centre), tailles un peu différentes
+      o.position.set(x, 0, z); o.rotation.y = faceRot(x, z, i); o.scale.setScalar(0.8 + ((i * 7) % 5) * 0.09);
+      c.setHex([0xfff3e0, 0xffd6a5, 0xa0e7e5, 0xffadad, 0xfdffb6][i % 5]);
+    }).userData.prop = { url: 'assets/props/maison.glb', height: 7.5, tints: [0xffffff, 0xfff1d6, 0xffe0e0, 0xe3f1ff, 0xf3ffe0, 0xffe9c7] };
+  } else buildHouses(HS, houses, instanced, faceRot, rand);
   // Îlots au large (silhouettes)
   const isles = [];
   // jamais sur la route : la base d'un îlot peut faire ~150 m de rayon (grands circuits comme l'Autobahn)

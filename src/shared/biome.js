@@ -15,27 +15,29 @@ const G = {
   moss:   { grass: [0x7a8a62, 0x80906a, 0x72825a, 0x889872], tuft: [0x6a7a54, 0x74845e, 0x60704c], hill: 0x6f7d5c },
 };
 const B = (g, tree, bush, extra = {}) => ({ ...G[g], tree, bush, ...extra });
+// house : style des maisons du pays (cohérence voulue par Adrien 13/12 : pas de maisons modernes en Égypte,
+// favelas à Rio…). 'eu' = maisons pastel à toit en pointe (modèle 3D Meshy), les autres sont faites en code.
 export const BIOMES = {
-  ambre: B('med', 'cypres', 'arbre'),
-  italie: B('med', 'cypres', 'arbre'),
-  espagne: B('dry', 'palmier', 'arbre'),
-  royaumeuni: B('lush', 'arbre', 'arbre'),
-  allemagne: B('temper', 'arbre', 'arbre'), // sapin.glb est enneigé : réservé aux cartes froides
-  boreal: B('moss', 'sapin', 'sapin'),
-  egypte: B('dry', 'palmier', 'cactus'),
-  madagascar: B('lush', 'palmier', 'arbre'),
-  afriquesud: B('savane', 'arbre', 'arbre', { treeFlat: true }),
-  bresil: B('lush', 'palmier', 'arbre'),
-  argentine: B('dry', 'arbre', 'arbre'),
-  mexique: B('dry', 'palmier', 'cactus'),
-  canada: B('temper', 'sapin', 'sapin'),
-  lumiere: B('temper', 'arbre', 'arbre', { blossom: true }),
-  chine: B('lush', 'arbre', 'arbre'),
-  inde: B('lush', 'palmier', 'arbre'),
-  australie: B('savane', 'arbre', 'cactus'),
-  nz: B('lush', 'arbre', 'arbre'),
-  islande: B('moss', null, 'rocher'),
-  final: B('dry', 'palmier', 'cactus'),
+  ambre: B('med', 'cypres', 'arbre', { house: 'eu' }),
+  italie: B('med', 'cypres', 'arbre', { house: 'med' }),
+  espagne: B('dry', 'palmier', 'arbre', { house: 'med' }),
+  royaumeuni: B('lush', 'arbre', 'arbre', { house: 'brick' }),
+  allemagne: B('temper', 'arbre', 'arbre', { house: 'eu' }), // sapin.glb est enneigé : réservé aux cartes froides
+  boreal: B('moss', 'sapin', 'sapin', { house: 'nordic' }),
+  egypte: B('dry', 'palmier', 'cactus', { house: 'mud' }),
+  madagascar: B('lush', 'palmier', 'arbre', { house: 'malagasy' }),
+  afriquesud: B('savane', 'arbre', 'arbre', { treeFlat: true, house: 'cape' }),
+  bresil: B('lush', 'palmier', 'arbre', { house: 'favela' }),
+  argentine: B('dry', 'arbre', 'arbre', { house: 'med' }),
+  mexique: B('dry', 'palmier', 'cactus', { house: 'adobe' }),
+  canada: B('temper', 'sapin', 'sapin', { house: 'nordic' }),
+  lumiere: B('temper', 'arbre', 'arbre', { blossom: true, house: 'japan' }),
+  chine: B('lush', 'arbre', 'arbre', { house: 'chinese' }),
+  inde: B('lush', 'palmier', 'arbre', { house: 'indian' }),
+  australie: B('savane', 'arbre', 'cactus', { house: 'aussie' }),
+  nz: B('lush', 'arbre', 'arbre', { house: 'aussie' }),
+  islande: B('moss', null, 'rocher', { house: 'nordic' }),
+  final: B('dry', 'palmier', 'cactus', { house: 'eu' }),
 };
 // Style des villes : vieille ville européenne (immeubles bas, façades crème, toits d'ardoise) ou néon moderne
 const OLD_TOWN = new Set(['w_route_des_chateaux', 'w_colisee_express', 'w_canaux_de_venise', 'w_ramblas_de_minuit', 'w_plaza_flamenca', 'w_brouillard_de_londres', 'w_docks_de_liverpool', 'w_berlin_neon', 'w_vieux_quebec', 'w_tango_de_buenos_aires', 'w_bazar_du_caire', 'w_bazar_de_delhi']);
