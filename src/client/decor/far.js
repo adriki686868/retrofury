@@ -22,7 +22,7 @@ export const FAR = {
     for (let j = 0; j < n; j++) {
       const t = n === 1 ? 0.5 : j / (n - 1), a = ctx.a0 + (o.a || 0) + (t - 0.5) * (o.span || 1.2), h = (o.h || 160) * (0.65 + ((j * 37) % 10) / 25), r = (o.r || 140) * (0.8 + ((j * 13) % 10) / 30);
       const [x, z] = ctx.at(a, ctx.R + (o.d || 600) + ((j * 53) % 5) * 40);
-      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9; pts.push(new THREE.Vector2(Math.max(0.02, (1 - u) ** 1.5 * (1 + 0.15 * Math.sin(u * 9 + j))), u)); }
+      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9, rr = o.snow ? (1 - u) ** 1.1 * (1 + 0.3 * Math.sin(u * Math.PI)) : (1 - u ** 1.8) ** 0.9; pts.push(new THREE.Vector2(Math.max(0.02, rr * (1 + 0.12 * Math.sin(u * 9 + j))), u)); } // sans neige : collines arrondies (pas de « tentes » vertes)
       const g = new THREE.LatheGeometry(pts, 9), p = g.attributes.position, col = [];
       for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), y = p.getY(i), an = Math.atan2(pz, px), k = 1 + 0.28 * Math.sin(an * 2 + j) + 0.16 * Math.sin(an * 5 + j * 3);
         p.setX(i, px * k); p.setZ(i, pz * k * 0.8); p.setY(i, y * (1 + 0.12 * Math.sin(an * 3 + j)));

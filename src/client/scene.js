@@ -136,6 +136,7 @@ const HMAT = new THREE.MeshLambertMaterial({ flatShading: true });
 // Styles : murs (teintes), toit (forme + teintes), dimensions (l, h, p) et détails
 const HOUSE_STYLES = {
   med:      { walls: [0xfff1dc, 0xf6e3c4, 0xffe8d0, 0xf2dcc0], roof: 'hip', roofC: [0xc8643c, 0xb85a36, 0xd0703f], size: [6, 4, 7], roofH: 1.8 },
+  fachwerk: { walls: [0xf2ece0, 0xefe6d2, 0xf6f0e4], roof: 'gable', roofC: [0x8a3a2a, 0x7a3426, 0x6a3a30], size: [5, 5, 7], roofH: 3.4, beams: 0x4a3222 }, // maisons à colombages (Allemagne)
   brick:    { walls: [0x9c4a36, 0xa8553c, 0x8f4432, 0xb0603f], roof: 'gable', roofC: [0x3f454f, 0x4a505a], size: [5, 5, 7], roofH: 2.8, chimney: 0x7a3a2a },
   nordic:   { walls: [0xa8322a, 0x9a2c26, 0xd9c48a, 0x2f3a46, 0xf2efe6], roof: 'gable', roofC: [0x2b2b2e, 0x3a3532], size: [5, 4, 7], roofH: 3.2 },
   mud:      { walls: [0xd9b98a, 0xceb07f, 0xe2c79a, 0xc9a774], roof: 'flat', roofC: [0xc4a273], size: [6, 3.6, 6], dome: 0xe8d6b0, domeK: 0.3 },
