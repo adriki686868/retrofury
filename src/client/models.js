@@ -65,7 +65,7 @@ export const LANDMARKS = {
   w_foret_noire: [L('de_fachwerk', 12)],
   w_berlin_neon: [L('de_brandenburg', 26)],
   l_ring_des_forets: [L('de_neuschwanstein', 65)],
-  w_palais_de_marbre: [L('in_taj', 30)], // Taj Mahal généré avec Hunyuan3D 2.1 (essai du 13/12)
+  w_palais_de_marbre: [L('in_taj_bl', 42)], // Taj Mahal style maison (Blender par script, tools/blender/taj.py, Adrien 13/12)
   // Modèles Sketchfab CC-BY (auteurs cités dans src/shared/credits.js, écran Crédits), choisis par Adrien le 13/12
   w_baie_de_sydney: [L('au_opera', 28)],
   w_golden_gate: [L('us_goldengate', 45)],
