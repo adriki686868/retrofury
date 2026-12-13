@@ -10,7 +10,7 @@ import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { buildWorld, buildPickups, SUN_DIR } from './scene.js';
-import { skyEnvironment, ROAD_GLARE } from './da.js';
+import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 // Globe 3D (et sa carte du monde, ~90 ko) chargé seulement quand on en a besoin, ou en tâche de fond après le démarrage
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
@@ -1442,8 +1442,13 @@ function resetCar(c) {
   prev.set(c.id, [c.x, c.z, c.h]);
 }
 
+const TAIL = new THREE.Color(0xff2a2a).multiplyScalar(0.55), tailLights = [];
 function renderRace(dt) {
   const alpha = acc / DT;
+  // feux arrière des voitures : traînées rouges sur la route mouillée
+  tailLights.length = 0;
+  for (const c of R.cars) if (!c.out) tailLights.push({ x: c.x - Math.sin(c.h) * 2.2, z: c.z - Math.cos(c.h) * 2.2, w: 1.3, k: (c.braking ? 1.6 : 0.8) * (world.roadNight ?? 1) * (c === me ? 0.5 : 1), c: TAIL });
+  updateRoadLights(camera, world.roadLights, tailLights, world.roadWet ?? 0.3);
   R.cars.forEach((c, i) => {
     const md = models[i], p = prev.get(c.id) || [c.x, c.z, c.h];
     let dh = c.h - p[2]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));

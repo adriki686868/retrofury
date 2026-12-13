@@ -11,6 +11,7 @@ import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
 import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
+import { weatherFor } from '../shared/weather.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
 const FOG = 0xf4a07a;
@@ -54,6 +55,9 @@ export function buildWorld(scene, T, quality) {
   w.weather = buildWeather(scene, root, T.def, quality);
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
+  // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
+  w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
+  { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
   import('./assets.js').then(async (A) => {
     await A.upgradeProps(root);

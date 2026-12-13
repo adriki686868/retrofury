@@ -46,11 +46,45 @@ export function wetRoadMaterial(pal) {
   // reflet du soleil dans les flaques plafonné (réglable avec l'intensité du soleil) : plus d'éblouissement
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uGlare = ROAD_GLARE;
-    sh.fragmentShader = 'uniform float uGlare;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(uGlare));\n#include <dithering_fragment>');
+    Object.assign(sh.uniforms, ROAD_LIGHTS);
+    sh.vertexShader = 'varying vec3 vRfW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRfW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = `uniform float uGlare;\nvarying vec3 vRfW;\nuniform vec4 uRL[${NRL}];\nuniform vec3 uRC[${NRL}];\nuniform vec3 uRCam;\nuniform float uRWet;\n` + sh.fragmentShader.replace('#include <dithering_fragment>', `gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(uGlare));
+  // Traînées de lumière sur la route mouillée : chaque lampe / feu arrière s'étire vers la caméra
+  { vec2 rv = vRfW.xz - uRCam.xz; float rdc = length(rv); vec2 vd = rv / max(rdc, 0.001); vec3 rf = vec3(0.0);
+    for (int i = 0; i < ${NRL}; i++) { vec4 L = uRL[i]; if (L.w <= 0.0) continue;
+      vec2 d = L.xy - vRfW.xz; float par = dot(d, vd); float perp = d.x * vd.y - d.y * vd.x;
+      float w = L.z * (0.12 + 0.025 * max(par, 0.0));
+      rf += uRC[i] * L.w * exp(-perp * perp / (w * w)) * exp(-max(par, 0.0) / (5.0 + L.z * 9.0)) * smoothstep(-1.5, 0.4, par) * smoothstep(2.0, 10.0, rdc); }
+    float pud = 1.0 - clamp(roughnessFactor, 0.0, 1.0);
+    gl_FragColor.rgb += rf * uRWet * (0.25 + pud * 1.4); }
+#include <dithering_fragment>`);
   };
   return m;
 }
 export const ROAD_GLARE = { value: 0.85 };
+// Lumières qui se reflètent sur la route (mises à jour chaque image : les plus proches de la caméra)
+const NRL = 24;
+export const ROAD_LIGHTS = {
+  uRL: { value: Array.from({ length: NRL }, () => new THREE.Vector4()) },
+  uRC: { value: Array.from({ length: NRL }, () => new THREE.Color()) },
+  uRCam: { value: new THREE.Vector3() }, uRWet: { value: 0 },
+};
+/** lights : [{ x, z, w (largeur), k (force), c (THREE.Color) }] ; dyn : feux des voitures, même format. */
+export function updateRoadLights(cam, lights, dyn, wet) {
+  const U = ROAD_LIGHTS, cx = cam.position.x, cz = cam.position.z;
+  U.uRCam.value.copy(cam.position); U.uRWet.value = wet;
+  const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y); // à peu près la direction du regard
+  const cand = [];
+  const push = (L) => { const dx = L.x - cx, dz = L.z - cz, d2 = dx * dx + dz * dz; if (d2 > 160 * 160) return; const ahead = dx * fx + dz * fz; if (ahead < -8) return; cand.push([d2, L]); };
+  for (const L of lights || []) push(L);
+  for (const L of dyn || []) push(L);
+  cand.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < NRL; i++) {
+    const L = cand[i]?.[1];
+    if (!L) { U.uRL.value[i].w = 0; continue; }
+    U.uRL.value[i].set(L.x, L.z, L.w, L.k); U.uRC.value[i].copy(L.c);
+  }
+}
 
 // Halo lumineux au sol (texture radiale partagée)
 let poolTex = null;
@@ -127,6 +161,14 @@ export function addNeonDressing(group, T, opt) {
   });
   poles.castShadow = true;
   group.add(poles, heads, pools);
+  // pour les traînées de lumière sur la route mouillée : position du bout de chaque lampadaire
+  const lc = new THREE.Color(pal.lamp).multiplyScalar(pal.night ? 1.1 : 0.55);
+  group.userData.roadLights = spots.map(([i, s]) => { const lat = s * (wl + 1.6 - 2.9); return { x: T.px[i] + T.rx[i] * lat, z: T.pz[i] + T.rz[i] * lat, w: 2.2, k: 1, c: lc }; });
+  // et quelques points des bandeaux néon, dans leurs deux couleurs
+  for (const side of [-1, 1]) for (let i = 12; i < T.N; i += 48) {
+    const lat = side * wl, c = (Math.floor(i / 24) % 2 ? cB : cA).clone().multiplyScalar((pal.night ? 0.16 : 0.06) / 4.6 * 3);
+    group.userData.roadLights.push({ x: T.px[i] + T.rx[i] * lat, z: T.pz[i] + T.rz[i] * lat, w: 1.6, k: 1, c });
+  }
 }
 
 /** Carte d'environnement tirée du ciel du circuit : reflets sur la route mouillée et les carrosseries. */
