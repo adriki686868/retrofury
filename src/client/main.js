@@ -246,6 +246,7 @@ function setState(s) {
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
   document.body.classList.toggle('resState', s === 'results');
+  if (s !== 'results' && peekId) closePeek(true);
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
@@ -434,12 +435,14 @@ document.addEventListener('click', (e) => {
   if (a === 'locGo') startLocal();
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
   if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
-  if (a === 'garageFrom') { garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
+  if (a === 'carPeek') { openPeek(b.dataset.id); return; }
+  if (a === 'peekClose') { closePeek(); return; }
+  if (a === 'garageFrom') { closePeek(true); garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; renderGarageScreen(); }
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
-  if (a === 'garCard') { garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
+  if (a === 'garCard') { seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { garReturn = null; setState('selCar'); } }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -680,9 +683,10 @@ function renderOneThumb() {
   for (const img of document.querySelectorAll(`img[data-thumb="${job.key}"]`)) { img.src = url; img.classList.add('ok'); }
 }
 function renderGarGrid() {
+  const NEW = newCars();
   const card = (id) => {
     const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
-    return `<button class="garCard${id === garageCar ? ' sel' : ''}" data-act="garCard" data-id="${id}"><img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
   const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button></div>`;
   let body;
@@ -1178,6 +1182,11 @@ function frame() {
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
   if (state === 'lobby' && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
+  // Écran de fin : X sur une voiture débloquée = prévisualisation ; dans l'aperçu, Y = garage, B = retour
+  if (state === 'results') {
+    if (peekId) { if (padJustPressed(3)) $('peekGarage').click(); else if (padJustPressed(1)) closePeek(); }
+    else if (padJustPressed(2)) { const f = document.activeElement?.closest?.('[data-act=carPeek]') || $('resUnlock').querySelector('[data-act=carPeek]'); if (f && !$('resUnlock').classList.contains('pg-off')) f.click(); }
+  }
   if (dt > 0.1) dt = 0.1;
   time += dt;
   world.seaUniforms.uTime.value = time;
@@ -1304,6 +1313,7 @@ function menuPad(dt) {
     const arrow = [...panel.querySelectorAll(m.nextTab ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null);
     if (arrow) { arrow.click(); return; }
   }
+  if (peekId) { if (m.ok) document.activeElement?.click?.(); else if (m.left || m.right || m.up || m.down) padFocus(document.activeElement === $('peekGarage') ? document.querySelector('#carPeek [data-act=peekClose]') : $('peekGarage')); return; }
   if (panel.id === 'results' && resPage < resPages.length - 1) { if (m.ok || m.back || m.up || m.down || m.left || m.right) nextResPage(); return; }
   // Globe du Tour du monde : stick (gauche ou droit) pour tourner, croix pour ouvrir le pays au centre
   if (panel.id === 'tour' && globe && !tourCountry && !(onlineGlobe && !isHost())) {
@@ -1589,7 +1599,10 @@ function revealResults({ title, stars, gain, unlocks, buttons }) {
   resStarsN = stars ? stars.n : 0;
   $('resStars').innerHTML = stars ? `<div class="sr">${[0, 1, 2].map((i) => `<span class="${i < stars.n ? 'on' : 'off'}">★</span>`).join('')}</div><div class="of">${stars.n} étoile${stars.n > 1 ? 's' : ''} sur 3${stars.note ? ' · ' + stars.note : ''}</div>` : '';
   $('resGain').innerHTML = gain || '';
-  $('resUnlock').innerHTML = (unlocks || []).map((u) => `<div class="unl"${u.carId ? ' style="flex-basis:100%"' : ''}><b>${u.kind}</b><span>${u.name}</span>${u.carId ? `<canvas data-car="${u.carId}"></canvas>` : ''}</div>`).join('');
+  for (const u of unlocks || []) if (u.carId) markNewCar(u.carId);
+  $('resUnlock').innerHTML = (unlocks || []).map((u) => u.carId
+    ? `<button class="unl car" data-act="carPeek" data-id="${u.carId}" style="flex-basis:100%"><em class="newTag">NOUVEAU</em><b>${u.kind}</b><span>${u.name}</span><canvas data-car="${u.carId}"></canvas><small class="peekHint">Clique ou appuie sur X pour prévisualiser</small></button>`
+    : `<div class="unl"><b>${u.kind}</b><span>${u.name}</span></div>`).join('');
   $('resBtns').innerHTML = buttons.map((b, i) => `<button class="${i === 0 ? 'primary' : ''}" data-act="${b.act}"${b.id ? ` data-id="${b.id}"` : ''}>${b.label}</button>`).join('');
   const has = (id) => $(id).innerHTML.trim() !== '';
   resPages = mode === 'tt' ? [] : [['resTable']]; // contre-la-montre : pas de classement
@@ -1625,9 +1638,30 @@ function showResPage(n) {
 }
 // Aperçu 3D de la voiture débloquée : elle apparaît en « pop » puis tourne
 let mini3d = null;
-function startMiniCar(canvas, id, delay) {
+// Voitures débloquées pas encore vues : badge NOUVEAU à l'écran de fin et dans la vitrine du garage
+const newCars = () => new Set(loadJSON('rf_newCars', []));
+function markNewCar(id) { const s = newCars(); s.add(id); saveJSON('rf_newCars', [...s]); }
+function seeCar(id) { const s = newCars(); if (s.delete(id)) saveJSON('rf_newCars', [...s]); }
+// Aperçu d'une voiture débloquée, par-dessus l'écran de fin
+let peekId = null;
+function openPeek(id) {
+  peekId = id; const car = CARS[id];
+  $('peekName').innerHTML = `${carNameHTML(id)}<small>${car.style.split(' · ')[0]}</small>`;
+  $('peekStats').innerHTML = perfLine(id, false) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift' }[k] || k}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+  $('peekGarage').dataset.id = id;
+  $('carPeek').classList.add('show');
+  startMiniCar($('peekCv'), id, 0, 380);
+  audio.sfx('click'); padFocus($('peekGarage'));
+}
+function closePeek(silent) {
+  if (!peekId) return;
+  peekId = null; $('carPeek').classList.remove('show'); stopMiniCar();
+  const cv = $('resUnlock').querySelector('canvas[data-car]'); if (cv && !silent) { startMiniCar(cv, cv.dataset.car, 0); mini3d.t = 1; }
+  if (!silent) { const b = $('resUnlock').querySelector('[data-act=carPeek]'); if (b) padFocus(b); }
+}
+function startMiniCar(canvas, id, delay, h = 150) {
   stopMiniCar();
-  const w = canvas.clientWidth || 380, h = 150;
+  const w = canvas.clientWidth || 380;
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(w, h, false);
   const sc = new THREE.Scene();
@@ -1659,8 +1693,11 @@ function countUp(instant) {
     requestAnimationFrame(tick);
   }
 }
-$('results').addEventListener('click', (e) => { if (!e.target.closest('button')) nextResPage(); });
-window.addEventListener('keydown', (e) => { if (!e.repeat && state === 'results' && !$('lb').classList.contains('show') && resPage < resPages.length - 1) { e.preventDefault(); nextResPage(); } }, true);
+$('results').addEventListener('click', (e) => { if (!peekId && !e.target.closest('button')) nextResPage(); });
+window.addEventListener('keydown', (e) => {
+  if (state === 'results' && peekId) { if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); closePeek(); } else if (e.key === 'g' || e.key === 'G') { e.preventDefault(); $('peekGarage').click(); } return; }
+  if (!e.repeat && state === 'results' && !$('lb').classList.contains('show') && resPage < resPages.length - 1) { e.preventDefault(); nextResPage(); }
+}, true);
 
 // Épreuve suivante du Tour du monde (dans la région, puis la région d'après si elle est ouverte)
 function nextTourEvent(ev) {

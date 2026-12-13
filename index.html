@@ -244,6 +244,18 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .dcard{background:rgba(255,243,224,.08);border-radius:12px;padding:10px 12px}.dcard small{display:block;opacity:.75;font-size:12px}.dcard b{font-size:17px}
 .dcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dcols h3{margin:6px 0;font-size:15px;color:#ffd27a}.dcols table{width:100%}.dcols tr.me td{color:#ffd23f;font-weight:800}
+#carPeek{position:fixed;inset:0;z-index:9;display:none;place-items:center;background:rgba(20,10,30,.72);backdrop-filter:blur(4px)}#carPeek.show{display:grid}
+#carPeek .pk{width:min(720px,94vw);background:rgba(42,20,51,.92);border:1px solid rgba(255,243,224,.18);border-radius:18px;padding:18px 22px;animation:cupIn .4s ease both;box-shadow:0 0 40px rgba(255,60,220,.25)}
+#peekName{font:900 34px "Retro Sport",sans-serif;text-transform:uppercase;color:#fff;text-align:center}#peekName small{display:block;font:600 14px "Chakra Petch",sans-serif;text-transform:none;opacity:.8}
+#peekCv{display:block;width:100%;height:380px}
+#carPeek kbd{font-size:11px;opacity:.75;margin-left:4px}
+.unl.car{text-align:left;cursor:pointer;font:inherit;color:inherit;margin:0;min-height:0;box-shadow:0 0 0 2px #ff3cc8,0 0 22px rgba(255,60,200,.45)}
+.unl.car:hover,.unl.car:focus-visible,.unl.car.padFocus{box-shadow:0 0 0 3px #ffd23f,0 0 30px rgba(255,210,63,.55)}
+.newTag{position:absolute;top:8px;right:10px;font:900 12px "Retro Sport",sans-serif;letter-spacing:.08em;color:#fff;background:#ff3cc8;padding:3px 8px;border-radius:999px;box-shadow:0 0 12px rgba(255,60,200,.7);animation:newPulse 1.4s ease-in-out infinite;z-index:2;font-style:normal}
+@keyframes newPulse{50%{box-shadow:0 0 22px rgba(255,60,200,1);transform:scale(1.06)}}
+.peekHint{display:block;text-align:center;font-size:12px;opacity:0;transition:opacity .2s;color:#ffd27a}
+.unl.car:hover .peekHint,.unl.car:focus .peekHint,.unl.car:focus-visible .peekHint{opacity:1}
+.garCard{position:relative}.garCard.isNew{box-shadow:0 0 0 2px #ff3cc8,0 0 18px rgba(255,60,200,.45)}
 #menu .card{background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(860px,100%);overflow:visible;display:flex;flex-direction:column;align-items:center}
 #menu .btns{width:min(500px,100%)}
 #menu h1{white-space:nowrap;font-size:clamp(56px,11vw,124px);text-align:center;margin-bottom:18px;filter:drop-shadow(0 0 10px rgba(255,60,220,.9)) drop-shadow(0 0 30px rgba(160,40,255,.7)) drop-shadow(0 4px 12px rgba(0,0,0,.5))}
@@ -685,7 +697,13 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
   </div>
 </div></div>
 
-<canvas id="confetti"></canvas><div id="podium"></div>
+<canvas id="confetti"></canvas>
+<div id="carPeek"><div class="pk">
+  <div id="peekName"></div>
+  <canvas id="peekCv"></canvas>
+  <div class="carstat" id="peekStats"></div>
+  <div class="btns"><button class="primary" id="peekGarage" data-act="garageFrom">Voir au garage <kbd>G</kbd> <kbd>Y</kbd></button><button data-act="peekClose">Retour <kbd>Échap</kbd> <kbd>B</kbd></button></div>
+</div></div><div id="podium"></div>
 <div class="panel side" id="results"><div class="card">
   <button class="lbIcon" data-act="lbOpen" title="Classements" aria-label="Classements">🏆</button>
   <h2 id="resTitle">Arrivée</h2>
