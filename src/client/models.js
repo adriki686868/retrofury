@@ -84,4 +84,7 @@ export const LANDMARKS = {
   w_delta_du_nil: [L('eg_felouque', 12)], w_dunes_du_sinai: [L('eg_campement', 6)], w_bazar_du_caire: [L('eg_mosquee', 30)],
   w_allee_des_baobabs: [L('mg_baobabs', 17)], w_foret_des_lemuriens: [L('mg_arbre_geant', 20)], w_plages_de_nosy_be: [L('mg_paillote', 9)], l_grand_raid_de_l_ile_rouge: [L('mg_cases_rouges', 10)],
   w_cap_des_tempetes: [L('za_phare', 25)], w_piste_du_safari: [L('za_lodge', 10)], w_route_des_vins: [L('za_ferme_cap', 12)], l_boucle_du_karoo: [L('za_eolienne', 12)],
+  w_pampa_infinie: [L('ar_estancia', 8)], w_tango_de_buenos_aires: [L('ar_caminito', 9)], l_route_des_andes: [L('ar_christ_andes', 14)],
+  w_lagon_de_cancun: [L('mx_palapa', 10)], l_carrera_del_sol: [L('mx_hacienda', 9)],
+  w_rocheuses: [L('ca_hotel_rocheuses', 22)], w_vieux_quebec: [L('ca_chateau_quebec', 34)], l_transcanadienne: [L('ca_totem', 11)],
 };
