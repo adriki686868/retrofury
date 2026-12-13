@@ -254,7 +254,8 @@ async function attachModel(m, id) {
   o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
   m.body.visible = false;
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
-  if (spec.tint) o.traverse((n) => { if (n.isMesh) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } });
+  const inWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (glbWheels.includes(p)) return true; return false; };
+  if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n))) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
@@ -268,6 +269,7 @@ async function attachModel(m, id) {
       }
     }
   }
+  if (spec.rims === false && glbWheels.length) { m.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(glbWheels[0]); m.wheelR = (b.max.y - b.min.y) / 2 / (m.root.scale.x || 1); } // rayon des roues d'origine (vitesse de rotation)
   if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5'); }
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
