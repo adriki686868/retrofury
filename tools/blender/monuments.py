@@ -200,6 +200,130 @@ def tr_olivier():
     for k,(x,y,z,r) in enumerate([(-0.4,0.2,3.6,1.5),(1.4,-0.4,3.4,1.3),(0.5,0.9,4.0,1.3),(0.4,-0.6,4.3,1.2)]):
         blob(r,(x,y,z),Lf if k%2 else Lf2,scale=(1.2,1.2,0.8),seed=k)
 
+# ---------- Lot 2 : Égypte, Madagascar, Afrique du Sud ----------
+@build
+def eg_felouque():
+    Wd=mat('8a5a34'); Sl=mat('f3efe6'); Wt=mat('2f7fb8',rough=0.2)
+    blob(6,(0,0,-0.6),Wt,scale=(1.6,1.0,0.12),seed=1)
+    cone(1.0,7,(0,0,0.5),Wd,v=6,r2=0.6,rot=(0,math.pi/2,0)); box(6,1.6,0.3,(0,0,0.9),Wd,bev=0.1)
+    cone(0.12,9,(0.5,0,5.3),Wd,v=5)
+    import bmesh
+    me=bpy.data.meshes.new('s'); bm=bmesh.new(); V=[bm.verts.new(p) for p in [(0.6,0,1.4),(3.2,0,1.6),(-0.6,0,9.6)]]; bm.faces.new(V); bm.to_mesh(me)
+    o=bpy.data.objects.new('s',me); bpy.context.collection.objects.link(o); o.data.materials.append(Sl)
+    o2=o.copy(); o2.data=o.data.copy(); o2.location.y=0.05; bpy.context.collection.objects.link(o2)
+    box(5.6,0.1,0.12,(0,-0.85,1.0),NEON(),bev=0)
+
+@build
+def eg_campement():
+    Tn=mat('4a3328'); Tn2=mat('c8553d'); Sd=mat('e0c48a'); Fi=mat('ff8a3d',4.0)
+    blob(6,(0,0,-1.0),Sd,scale=(2.0,1.4,0.3),seed=2)
+    for x,y,r in [(-4,0,0.0),(3,1,0.4),(0,-4,-0.3)]:
+        gable(4.6,6,2.4,(x,y,0),Tn if x else Tn2,axis='y'); box(1.2,0.1,1.4,(x,y-3.02,0.7),GLOW(),bev=0)
+    cone(0.6,0.5,(0,0,0.25),mat('6b6158'),v=8); cone(0.35,1.0,(0,0,0.9),Fi,v=5,r2=0)
+    for k in range(3): blob(0.6,(6+k*1.3,-3,0.5),mat('8a6a50'),scale=(1,0.7,0.6),seed=k)
+    box(4.4,0.1,0.12,(-4,-3.05,2.2),NEON(),bev=0)
+
+@build
+def eg_mosquee():  # minaret et coupole du Caire
+    St=mat('d8c3a0'); St2=mat('b9a07a'); Dm=mat('3c8f7a'); Au=mat('e8b84a',rough=0.4)
+    box(14,12,7,(0,0,3.5),St); box(14.4,12.4,0.6,(0,0,7.3),St2,bev=0.1)
+    cone(4.5,1.4,(0,0,8.3),St2,v=12); blob(4.4,(0,0,9.2),Dm,scale=(1,1,1.1),sub=2,seed=0); cone(0.2,2,(0,0,14.3),Au,v=6)
+    x,y=8.5,-4
+    box(3,3,10,(x,y,5),St); cone(1.6,12,(x,y,16),St,v=8,r2=1.3); box(3.6,3.6,0.6,(x,y,10.3),St2,bev=0.1)
+    cone(1.9,0.6,(x,y,22.3),St2,v=8); cone(1.0,5,(x,y,25),St,v=8,r2=0.7); cone(0.9,2.4,(x,y,28.7),Dm,v=8,r2=0); cone(0.12,1.6,(x,y,30.6),Au,v=5)
+    for k in range(5): box(1.2,0.15,2.4,(-5+k*2.5,-6.05,2.6),GLOW(),bev=0)
+    box(14.2,0.12,0.14,(0,-6.2,6.4),NEON(),bev=0)
+
+@build
+def mg_baobabs():  # allée de baobabs
+    Bk=mat('9b7b64'); Lf=mat('4f8a3b'); Gr=mat('b5764a')
+    box(8,40,0.3,(0,0,0.15),Gr,bev=0)
+    rnd=random.Random(7)
+    for i,y in enumerate([-16,-8,0,8,16]):
+        for sx in (-1,1):
+            x=sx*5.5; h=rnd.uniform(13,17); r=rnd.uniform(1.2,1.6)
+            cone(r,h,(x,y,h/2),Bk,v=8,r2=r*0.75)
+            for k in range(5):
+                a=k/5*math.tau+rnd.uniform(-.3,.3); L=rnd.uniform(1.5,2.4)
+                p1=(x+math.cos(a)*L,y+math.sin(a)*L,h+rnd.uniform(0.6,1.4))
+                tube((x,y,h-0.4),p1,0.25,Bk,v=5,r2=0.12); blob(0.8,p1,Lf,scale=(1.3,1.3,0.55),seed=i*10+k)
+
+@build
+def mg_arbre_geant():
+    Bk=mat('6b4a33'); Lf=mat('2f7a3e'); Lf2=mat('3e8f47'); Vn=mat('5aa04a')
+    cone(2.2,16,(0,0,8),Bk,v=9,r2=1.3)
+    for k in range(5):
+        a=k/5*math.tau; tube((math.cos(a)*1.6,math.sin(a)*1.6,2.0),(math.cos(a)*4,math.sin(a)*4,0),0.6,Bk,v=5,r2=0.3)
+    rnd=random.Random(3)
+    for k in range(8):
+        a=k/8*math.tau; r=rnd.uniform(3,6); p=(math.cos(a)*r,math.sin(a)*r,15+rnd.uniform(0,3))
+        tube((0,0,13),p,0.45,Bk,v=5,r2=0.25); blob(3.2,p,Lf if k%2 else Lf2,scale=(1.2,1.2,0.6),seed=k)
+    blob(4,(0,0,19),Lf,scale=(1.3,1.3,0.6),seed=9)
+    for k in range(3): blob(0.35,(1.5*math.cos(k*2),1.5*math.sin(k*2),9+k*1.5),mat('ffb347',3.0),seed=k)  # fleurs chaudes
+
+@build
+def mg_paillote():
+    Wd=mat('a0673a'); Th=mat('e0b45c'); Sd=mat('f1d9a7')
+    blob(6,(0,0,-0.8),Sd,scale=(1.6,1.3,0.2),seed=4)
+    box(6,5,0.4,(0,0,1.0),Wd,bev=0.08)
+    for sx in (-2.6,2.6):
+        for sy in (-2.1,2.1): cone(0.15,3.6,(sx,sy,1.0+1.8-0.6),Wd,v=6); cone(0.15,1.0,(sx,sy,0.4),Wd,v=6)
+    cone(4.8,2.6,(0,0,5.0),Th,v=4,r2=0.2,rot=(0,0,math.pi/4))
+    box(4.2,0.1,1.2,(0,-2.4,1.9),GLOW(),bev=0); box(5.8,0.1,0.12,(0,-2.55,3.7),NEONP(),bev=0)
+
+@build
+def mg_cases_rouges():  # maisons hautes en terre rouge (Hautes Terres)
+    Er=mat('b8583c'); Er2=mat('a04a32'); Rf=mat('d9a35a'); Wd=mat('6b4a33')
+    for i,(x,y,f) in enumerate([(0,0,2),(7,2,2),(-6,3,1),(3,-6,1)]):
+        h=2.8*f; box(5,4,h,(x,y,h/2),Er if i%2 else Er2,bev=0.1); gable(5.6,4.6,2.6,(x,y,h),Rf,axis='x')
+        box(5.2,0.6,0.15,(x,y-2.3,2.9),Wd,bev=0) if f>1 else None
+        for k in range(f): box(0.8,0.1,1.0,(x-1.2,y-2.03,1.4+2.8*k),GLOW(),bev=0); box(0.8,0.1,1.0,(x+1.2,y-2.03,1.4+2.8*k),GLOW(),bev=0)
+    box(5.2,0.1,0.12,(0,-2.1,5.5),NEON(),bev=0)
+
+@build
+def za_phare():  # phare du Cap
+    Wt=mat('f3efe6'); Rd=mat('d9352b'); Rk=mat('6b6158'); Gl=mat('ffe08a',5.0)
+    blob(5,(0,0,-1.4),Rk,scale=(1.4,1.2,0.5),seed=6)
+    for k in range(5): cone(1.8-k*0.18,4,(0,0,2+k*4),Wt if k%2==0 else Rd,v=10,r2=1.8-(k+1)*0.18)
+    cone(1.3,0.4,(0,0,22.2),Rk,v=10); cone(0.8,1.6,(0,0,23.2),Gl,v=8); cone(1.0,1.2,(0,0,24.6),Rd,v=8,r2=0.1)
+    box(3,4,2.6,(2.6,0,1.3),Wt,bev=0.08); gable(3.4,4.4,1.2,(2.6,0,2.6),Rd)
+    box(1.0,0.1,1.2,(2.6,-2.03,1.4),GLOW(),bev=0); cone(1.82,0.15,(0,0,4.05),NEON(),v=10)
+
+@build
+def za_lodge():  # lodge de safari
+    Wd=mat('8a5a34'); Th=mat('c9a45a'); Cv=mat('e9dcc0'); Gr=mat('a59a52')
+    box(16,10,0.3,(0,0,0.15),Gr,bev=0)
+    box(8,5,0.6,(0,0,1.6),Wd,bev=0.08)
+    for sx in (-3.6,3.6):
+        for sy in (-2.2,2.2): cone(0.18,1.6,(sx,sy,0.8),Wd,v=6); cone(0.12,3.2,(sx,sy,3.5),Wd,v=6)
+    box(7,4,2.4,(0,0,3.1),Cv,bev=0.1); cone(6.2,2.6,(0,0,5.6),Th,v=4,r2=0.3,rot=(0,0,math.pi/4))
+    for x in (-5.5,5.5): gable(3,3.6,2.4,(x,3,0.3),Cv,axis='y')
+    box(5,0.1,1.4,(0,-2.03,3.0),GLOW(),bev=0); box(7.6,0.12,0.12,(0,-2.6,1.95),NEON(),bev=0)
+
+@build
+def za_ferme_cap():  # ferme cap-hollandaise
+    Wt=mat('f3efe6'); Th=mat('5a4a3a'); Gn=mat('3c6b4a'); Vn=mat('5a8a3a')
+    box(16,6,4,(0,0,2),Wt,bev=0.1); gable(16.6,6.6,3,(0,0,4),Th,axis='x')
+    box(4,1.2,6.6,(0,-3.3,3.3),Wt,bev=0.1)
+    import bmesh
+    for k in range(3): box(4.2-k*1.2,1.0,0.8,(0,-3.4,6.9+k*0.8),Wt,bev=0.1)  # pignon à volutes simplifié
+    for x in (-6,-3.5,3.5,6): box(1.0,0.1,1.6,(x,-3.03,2.1),GLOW(),bev=0); box(1.2,0.1,1.8,(x,-3.05,2.1),Gn,bev=0) if False else None
+    box(1.4,0.1,2.4,(0,-3.92,1.2),GLOW(),bev=0)
+    for r in range(4): box(1.0,12,1.0,(-6+r*4,14,0.5),Vn,bev=0.2)  # rangs de vigne
+    box(15.8,0.12,0.12,(0,-3.08,3.9),NEON(),bev=0)
+
+@build
+def za_eolienne():  # pompe éolienne du Karoo
+    Mt=mat('9aa0a8'); Mt2=mat('d9352b'); Wt=mat('2f6fd6',rough=0.3); St=mat('b5a48a')
+    for sx in (-1,1):
+        for sy in (-1,1): tube((sx*1.6,sy*1.6,0),(sx*0.3,sy*0.3,10),0.08,Mt,v=4)
+    for z in (3,6.5): box(2.4-z*0.2,0.06,0.06,(0,-1.6+z*0.13,z),Mt,bev=0); box(0.06,2.4-z*0.2,0.06,(1.6-z*0.13,0,z),Mt,bev=0)
+    for k in range(12):
+        a=k/12*math.tau; tube((0,-0.6,10.5),(math.cos(a)*2.4,-0.6,10.5+math.sin(a)*2.4),0.12,Mt2 if k%2 else Mt,v=4,r2=0.3)
+    box(0.1,3.4,1.2,(0,1.8,10.5),Mt2,bev=0)
+    cone(2.6,1.6,(4,1,0.8),St,v=12); cone(2.4,0.1,(4,1,1.55),Wt,v=12)
+    box(4.8,0.1,0.12,(4,-1.5,1.4),NEON(),bev=0)
+
 for name,f in B.items():
     if WANT and name not in WANT: continue
     new(); f(); export(name)
