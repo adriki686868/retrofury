@@ -45,7 +45,7 @@ const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defi.${lastOpts.daily}
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
 function makeRenderer() {
   const tries = [
-    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }, // garder la dernière image : sinon, une fenêtre qui passait devant laissait un rectangle sombre (vidéo d'Adrien 13/12)
     { antialias: false, powerPreference: 'default' },
     { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
   ];
@@ -174,7 +174,7 @@ let fx = null; // { traffic: [models], barrels: [meshes], booms: [] }
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
 let wasLookBack = false;
-let camAcc = 0, camLastSpeed = 0;
+let camAcc = 0, camLastSpeed = 0, camPrevCar = null, camPrevKey = '';
 const CAM_NAMES = ['Caméra : derrière', 'Caméra : vue basse', 'Caméra : capot', 'Caméra : immersive', 'Caméra : personnalisée'];
 // Traînées de vitesse (caméra immersive) : traits qui filent depuis le centre de l'écran
 const SL = [];
@@ -507,7 +507,7 @@ function showOptTab(k) {
   if (optTab === 'ctl' && k !== 'ctl') cancelCapture();
   optTab = k;
   $('opts').querySelector('.card').classList.toggle('wide', k === 'ctl');
-  if (k === 'ctl') renderBinds();
+  if (k === 'ctl') { renderBinds(); requestAnimationFrame(syncBindBar); }
   for (const b of document.querySelectorAll('#opts .garTabs button')) b.classList.toggle('on', b.dataset.k === k);
   for (const d of document.querySelectorAll('#opts .optSec')) d.classList.toggle('on', d.dataset.k === k);
 }
@@ -1297,6 +1297,7 @@ function frame() {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   drawConfetti(dt);
+  if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
@@ -2339,3 +2340,36 @@ window.addEventListener('wheel', (e) => {
   else settings.camDist = Math.max(3.5, Math.min(16, +(settings.camDist + d).toFixed(1)));
   saveSettings();
 }, { passive: true });
+
+// Commandes : barre rose lumineuse qui montre où on en est dans la liste (elle suit la molette, le stick et la croix)
+function syncBindBar() {
+  const sc = $('bindScroll'), bar = $('bindBar'); if (!sc || !bar) return;
+  const vis = sc.clientHeight / Math.max(1, sc.scrollHeight);
+  bar.parentElement.style.display = vis >= 0.999 ? 'none' : '';
+  const hh = Math.max(24, sc.clientHeight * vis);
+  bar.style.height = hh + 'px';
+  bar.style.top = ((sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)) * (sc.clientHeight - hh)) + 'px';
+}
+$('bindScroll').addEventListener('scroll', syncBindBar);
+new ResizeObserver(syncBindBar).observe($('bindScroll'));
+
+// Caméra personnalisée : aperçu en direct dans les réglages (ta voiture sur la ligne de départ, vue avec tes réglages)
+const camPrevCam = new THREE.PerspectiveCamera(62, 16 / 9, 0.5, 4000);
+function renderCamPreview() {
+  const T = track, key = settings.car + '|' + T.def.id;
+  if (!camPrevCar || camPrevKey !== key) {
+    if (camPrevCar) scene.remove(camPrevCar.root);
+    camPrevCar = createCarModel(CARS[settings.car]?.color ?? 0xff3c6e, { id: settings.car, custom: customOf(prof.profile, settings.car) }); camPrevKey = key;
+    scene.add(camPrevCar.root);
+  }
+  const i = 4 % T.N, x = T.px[i], z = T.pz[i], h = T.heading[i];
+  camPrevCar.root.rotation.y = h; seat(camPrevCar.root, x, z, h);
+  const fx = Math.sin(h), fz = Math.cos(h), gy = camPrevCar.root.position.y, d = settings.camDist, ht = settings.camHeight;
+  const cx = x - fx * d, cz = z - fz * d;
+  camPrevCam.position.set(cx, Math.max(gy + ht, hAt(cx, cz) + 1.2), cz);
+  camPrevCam.lookAt(x + fx * 5, gy + Math.min(1.4, 0.4 + ht * 0.3), z + fz * 5);
+  const c = renderer.domElement; camPrevCam.aspect = c.width / c.height; camPrevCam.fov = settings.camFov; camPrevCam.updateProjectionMatrix();
+  renderer.render(scene, camPrevCam);
+  const out = $('camPrev'), g = out.getContext('2d'), ww = Math.min(c.width, c.height * 16 / 9), hh = ww * 9 / 16;
+  g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2, ww, hh, 0, 0, out.width, out.height);
+}

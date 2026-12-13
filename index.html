@@ -320,6 +320,11 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 #opts .garTabs button{padding:8px 14px}#opts .card.wide{margin-top:84px}#opts .optSec[data-k=ctl] .scroll{max-height:min(28vh,380px);overflow-y:auto;scrollbar-width:none}#opts .optSec[data-k=ctl] .scroll::-webkit-scrollbar{display:none}
 /* Réglages sobres : plus de cadre autour du panneau ni de traits entre les lignes (on garde les onglets et les boutons) */
 #opts .card{background:none;border:0;box-shadow:none;backdrop-filter:none}#opts .row{border-bottom:0}#opts .bindt td,#opts .bindt th,#opts .bindt tr{border:0!important;box-shadow:none}
+#opts .bindt{font-size:17px}#opts .bindt th{font-size:15px}#opts .bindt button{font-size:16px;min-height:42px}
+.bindWrap{position:relative;padding-right:18px}
+.pinkBar{position:absolute;right:2px;top:0;bottom:0;width:5px;border-radius:5px;background:rgba(255,79,163,.15)}
+.pinkBar i{position:absolute;left:0;right:0;border-radius:5px;background:#ff4fa3;box-shadow:0 0 8px #ff4fa3,0 0 18px rgba(255,79,163,.8);transition:top .08s linear}
+.camGrid{display:flex;gap:18px;align-items:flex-start}.camGrid>div{flex:1}#camPrev{width:300px;aspect-ratio:16/9;border-radius:12px;flex:none}#opts .card:has(#camPrev:not([hidden])){width:min(860px,100%)}@media(max-width:760px){.camGrid{flex-direction:column}#camPrev{width:100%}}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -624,11 +629,12 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
   <div class="row"><span>Sensibilité drift</span><span class="rng"><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"><b class="num" id="vDrift"></b></span></div>
   <div class="row"><span>Zone morte du stick</span><span class="rng"><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"><b class="num" id="vDz"></b></span></div>
   </div>
-  <div class="optSec" data-k="cam">
+  <div class="optSec" data-k="cam"><div class="camGrid"><div>
   <div class="row"><span>Caméra</span><select id="oCam"><option value="0">Derrière</option><option value="1">Vue basse</option><option value="2">Capot</option><option value="3">Immersive (rapprochée, traînées)</option><option value="4">Personnalisée</option></select></div>
   <div class="row camCust"><span>Recul de la caméra</span><span class="rng"><input type="range" id="oCamD" min="3.5" max="16" step="0.1"><b class="num" id="vCamD"></b></span></div>
   <div class="row camCust"><span>Hauteur de la caméra</span><span class="rng"><input type="range" id="oCamH" min="0.8" max="8" step="0.1"><b class="num" id="vCamH"></b></span></div>
   <div class="row camCust"><span>Champ de vision</span><span class="rng"><input type="range" id="oCamF" min="45" max="90" step="1"><b class="num" id="vCamF"></b></span></div>
+  </div><canvas id="camPrev" class="camCust" width="480" height="270"></canvas></div>
   </div>
   <div class="optSec" data-k="gfx">
   <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
@@ -642,7 +648,7 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
   </div>
   <div class="optSec" data-k="ctl">
   <p class="sub" id="bindHint">Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.</p>
-  <div class="scroll"><table class="ctrl bindt" id="bindTable"></table></div>
+  <div class="bindWrap"><div class="scroll" id="bindScroll"><table class="ctrl bindt" id="bindTable"></table></div><div class="pinkBar"><i id="bindBar"></i></div></div>
   <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
   <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button></div>
   </div>
