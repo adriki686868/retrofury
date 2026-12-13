@@ -166,7 +166,8 @@ export function buildCity(scene, root, T, quality) {
     root.add(im);
     return im;
   };
-  const clearOf = (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 3.5 + r;
+  const GAP = decorPlanFor(T.def.id)?.cityGap || 5; // recul des façades (Venise : place pour les canaux)
+  const clearOf = (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + GAP - 0.5 + r;
 
   // Immeubles : une rangée de chaque côté du boulevard + remplissage des pâtés de maisons
   const blds = [];
@@ -185,7 +186,7 @@ export function buildCity(scene, root, T, quality) {
   for (let i = 0; i < T.N; i += 7) {
     for (const s of [-1, 1]) {
       const w = 10 + rand() * 10, d = 10 + rand() * 12, h = bh();
-      const lat = s * (T.limit + 4.5 + d / 2 + rand() * 3); // marge avec la barrière : jamais d'immeuble au bord de la route (Adrien 13/12)
+      const lat = s * (T.limit + GAP + d / 2 + rand() * 3); // marge avec la barrière : jamais d'immeuble au bord de la route (Adrien 13/12)
       if (tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i])) front.push({ b: blds[blds.length - 1], i, s, lat });
     }
   }
@@ -280,9 +281,9 @@ export function buildCity(scene, root, T, quality) {
   {
     const palms = [];
     for (let i = 0; i < T.N; i += 11) if (Math.abs(T.curv[i]) > 0.02) {
-      const s = T.curv[i] > 0 ? -1 : 1, lat = s * (T.limit + 1.6);
+      const s = T.curv[i] > 0 ? -1 : 1, lat = s * (T.limit + 3.2); // le feuillage ne déborde plus sur le bas-côté
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
-      if (clearOf(x, z, -3)) palms.push([x, z]);
+      if (clearOf(x, z, -2)) palms.push([x, z]);
     }
     const trunk = new THREE.CylinderGeometry(0.18, 0.3, 8, 5); trunk.translate(0, 4, 0);
     const tIm = instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });

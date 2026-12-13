@@ -25,7 +25,7 @@ export function village(ctx, z, o = {}) {
   const T = ctx.T, style = o.house || biomeFor(T.def).house || 'med';
   clearCorridor(ctx.root, T, z.from, z.to, T.limit + 12 + (o.rows || 2) * 13, T.limit + 6);
   const spots = [];
-  for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 11 + row * 13, jitter: 4, r: 6 }).forEach((s) => spots.push(s));
+  for (let row = 0; row < (o.rows || 2); row++) spotsAlong(ctx, z, { every: o.every || 14, lat: 13 + row * 13, jitter: 3, r: 6 }).forEach((s) => spots.push(s));
   const rot = new Map(spots.map((s) => [s[0] + ',' + s[1], s[2]]));
   const adapter = (geo, m, list, fn) => { const ims = instanced(ctx.root, geo, m, list.map((D) => [D.x, D.z, D]), (d, s, i, c) => fn(d, s[2], i, c)); return ims[0] || { userData: {} }; };
   buildHouses(style, spots.map(([x, zz]) => [x, zz]), adapter, (x, zz) => rot.get(x + ',' + zz) ?? 0, ctx.rand);
@@ -72,7 +72,7 @@ export function terrasses(ctx, z, o = {}) {
 /** Cultures en rangs : tournesols, oliviers, orangers, blé, vignes (o.type). Parcelles des deux côtés. */
 export function rangees(ctx, z, o = {}) {
   const T = ctx.T, type = o.type || 'tournesol', pts = [];
-  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] }, lavande: { gap: 1.8, h: 0.9, c: [0x8a5cc8, 0x9a6ad6, 0x7c50b8] }, pommier: { gap: 5, h: 3, c: [0x4a8a3a, 0x56963e] } }[type];
+  const P = { tournesol: { gap: 2.2, h: 1.8, c: [0xffd23f, 0xf2c230, 0xffc61a] }, olivier: { gap: 6, h: 3.2, c: [0x8a9a5a, 0x7a8a52, 0x96a464] }, oranger: { gap: 5, h: 3, c: [0x3a7a34, 0x447f38] }, ble: { gap: 1.6, h: 0.9, c: [0xe8c46a, 0xdcb85a, 0xf0cc78] }, vigne: { gap: 2.4, h: 1.3, c: [0x4f8a32, 0x5c9638] }, cypres: { gap: 4, h: 9, c: [0x2a5a34, 0x2f6038] }, citron: { gap: 5, h: 3, c: [0x3f7f36, 0x4a8a3a] }, lavande: { gap: 1.8, h: 0.9, c: [0x8a5cc8, 0x9a6ad6, 0x7c50b8] }, pommier: { gap: 5, h: 3, c: [0x4a8a3a, 0x56963e] } }[type];
   clearCorridor(ctx.root, T, z.from, z.to, T.limit + 70, T.limit + 6, (oo) => !/Cone|Circle|Dodeca/.test(oo.geometry.type));
   if (type === 'lavande' || type === 'vigne') { // rangs continus parallèles à la route (vraie lavande de Provence / vignoble)
     const segs = [], step = 2, len = step * T.ds + 0.4, nRow = ctx.dense ? 9 : 6, gap = type === 'lavande' ? 2.4 : 2.8;
@@ -88,11 +88,11 @@ export function rangees(ctx, z, o = {}) {
     const [x, zz] = ctx.side(i, sd, T.limit + 8 + row * P.gap * 2.2);
     if (ctx.clear(x, zz, 2)) pts.push([x, zz, ctx.rand()]);
   }
-  const tree = type === 'olivier' || type === 'oranger' || type === 'pommier', geo = tree ? new THREE.IcosahedronGeometry(1, 0).translate(0, 1.3, 0) : new THREE.CylinderGeometry(0.5, 0.35, 1, 5).translate(0, 0.5, 0);
+  const tree = type === 'olivier' || type === 'oranger' || type === 'pommier' || type === 'citron' || type === 'cypres', geo = type === 'cypres' ? new THREE.ConeGeometry(0.35, 1, 6).translate(0, 0.62, 0) : tree ? new THREE.IcosahedronGeometry(1, 0).translate(0, 1.3, 0) : new THREE.CylinderGeometry(0.5, 0.35, 1, 5).translate(0, 0.5, 0);
   if (tree) ground(instanced(ctx.root, new THREE.CylinderGeometry(0.12, 0.2, 1.6, 5).translate(0, 0.8, 0), L('troncV', 0x6a4a36), pts, (d, [x, zz, k]) => { d.position.set(x, 0, zz); d.scale.set(1, P.h / 3, 1); }, { shadow: false, cell: 300 }));
   const crowns = instanced(ctx.root, geo, L('culture' + type, 0xffffff, { flatShading: true }), pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.scale.set(P.gap * 0.45, P.h * (0.85 + k * 0.3), P.gap * 0.45); d.rotation.y = k * 6; c.setHex(P.c[i % P.c.length]); }, { cell: 300 });
   if (!tree) ground(crowns); else crowns.forEach((c) => { c.userData.nearOk = true; }); // arbres : pas des bâtiments
-  if (tree && type !== 'olivier') instanced(ctx.root, new THREE.SphereGeometry(0.18, 5, 4), L('fruit' + type, type === 'pommier' ? 0xd8302a : 0xff8c1a), pts.filter((_, i) => i % 2 === 0), (d, [x, zz, k]) => { d.position.set(x + (k - 0.5) * 1.6, 2.8 + k * 0.6, zz + (0.5 - k) * 1.2); }, { shadow: false, cell: 300 });
+  if (tree && type !== 'olivier' && type !== 'cypres') instanced(ctx.root, new THREE.SphereGeometry(0.18, 5, 4), L('fruit' + type, type === 'pommier' ? 0xd8302a : type === 'citron' ? 0xffe03a : 0xff8c1a), pts.filter((_, i) => i % 2 === 0), (d, [x, zz, k]) => { d.position.set(x + (k - 0.5) * 1.6, 2.8 + k * 0.6, zz + (0.5 - k) * 1.2); }, { shadow: false, cell: 300 });
 }
 
 /** Grande roue (une par quartier, côté o.side ou extérieur). */
@@ -159,4 +159,55 @@ export function portiques(ctx, z, o = {}) {
   instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 8, 6).translate(0, 4, 0), L('acierP', 0x9aa0aa), legs, (d, [x, zz]) => { d.position.set(x, 0, zz); });
   instanced(ctx.root, new THREE.BoxGeometry(T.limit * 2 + 3, 0.5, 0.5).translate(0, 7.6, 0), L('acierP', 0x9aa0aa), boards, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; });
   instanced(ctx.root, new THREE.BoxGeometry(7, 2.6, 0.2).translate(0, 9.2, 0), mat('panneauBleu', () => new THREE.MeshLambertMaterial({ color: 0x1f4fb8, emissive: 0x0a1a40 })), boards.flatMap(([x, zz, h]) => [[x - Math.cos(h) * 4.5, zz + Math.sin(h) * 4.5, h], [x + Math.cos(h) * 4.5, zz - Math.sin(h) * 4.5, h]]), (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
+}
+
+/** Canal (Venise) : bande d'eau entre la route et les façades, d'un côté, gondoles amarrées et poteaux rayés. o = { side } */
+export function canal(ctx, z, o = {}) {
+  const T = ctx.T, sd0 = o.side || 1, list = [], gond = [], poles = [];
+  for (const i of indicesIn(T, z.from, z.to, 2)) { list.push([i, sd0]); if (i % 14 === 0) gond.push([...ctx.side(i, sd0, T.limit + (o.w || 3.2) * 0.65), i]); if (i % 7 === 0) poles.push(ctx.side(i, sd0, T.limit + (o.w || 3.2) + 0.9)); }
+  ribbon(ctx, list, 1.2, 1.2 + (o.w || 3.2), 0.25, mat('canalEau2', () => new THREE.MeshLambertMaterial({ color: 0x3fb0c8, emissive: 0x0c4a5a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
+  const hull = new THREE.CapsuleGeometry(0.42, 6, 3, 8).rotateX(Math.PI / 2); hull.scale(1, 0.5, 1);
+  instanced(ctx.root, hull, L('gondole', 0x16121c), gond, (d, [x, zz, h]) => { d.position.set(x, 0.35, zz); d.rotation.y = h + Math.PI / 2; });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.12, 0.12, 3.2, 6).translate(0, 1.6, 0), L('poteauRaye', 0xffffff), poles, (d, [x, zz], i, c) => { d.position.set(x, 0, zz); c.setHex(i % 2 ? 0x2f5fc8 : 0xe8402a); });
+}
+
+/** Docks : conteneurs colorés empilés et portiques de levage, côté o.side (sinon extérieur). Toujours à plus de 12 m de la barrière. */
+export function conteneurs(ctx, z, o = {}) {
+  const T = ctx.T, boxes = [], cranes = [];
+  clearCorridor(ctx.root, T, z.from, z.to, T.limit + 60, T.limit + 10);
+  for (const i of indicesIn(T, z.from, z.to, 4)) { const sd = o.side || ctx.outward(i);
+    for (let row = 0; row < 3; row++) { const [x, zz, h] = ctx.side(i, sd, T.limit + 14 + row * 3.2); if (!ctx.clear(x, zz, 4)) continue; const n = 1 + Math.floor(ctx.rand() * 3); for (let k = 0; k < n; k++) boxes.push([x, zz, h, k]); }
+    if (i % 60 === 0) { const [x, zz, h] = ctx.side(i, sd, T.limit + 30); if (ctx.clear(x, zz, 8)) cranes.push([x, zz, h]); } }
+  const C = [0xd8402a, 0x2f6fd6, 0xf2a922, 0x3a9a5a, 0x8a3ab8, 0xe8e4dc];
+  instanced(ctx.root, new THREE.BoxGeometry(2.4, 2.6, 6).translate(0, 1.3, 0), L('conteneur', 0xffffff), boxes, (d, [x, zz, h, k], i, c) => { d.position.set(x, k * 2.6, zz); d.rotation.y = h + Math.PI / 2 + (k % 2) * 0.04; c.setHex(C[(i * 7 + k) % C.length]); }, { cell: 300 });
+  const steel = L('grue', 0xf2c230);
+  instanced(ctx.root, new THREE.BoxGeometry(1, 34, 1).translate(0, 17, 0), steel, cranes.flatMap(([x, zz, h]) => [[-6, -5], [-6, 5], [6, -5], [6, 5]].map(([a, b]) => [x + Math.cos(h) * a + Math.sin(h) * b, zz - Math.sin(h) * a + Math.cos(h) * b])), (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.BoxGeometry(14, 2.4, 52).translate(0, 35, -8), steel, cranes, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI; });
+}
+
+/** Moulins : moulins blancs de la Mancha (o.type 'mancha') ou éoliennes modernes ('eolienne'), en ligne loin de la route. */
+export function moulins(ctx, z, o = {}) {
+  const T = ctx.T, type = o.type || 'mancha', pts = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.round((type === 'eolienne' ? 110 : 60) / T.ds))) { const sd = o.side || -ctx.outward(i), [x, zz, h] = ctx.side(i, sd, T.limit + (type === 'eolienne' ? 70 : 26) + ctx.rand() * 10); if (ctx.clear(x, zz, 8)) pts.push([x, zz, h, ctx.rand()]); }
+  if (type === 'eolienne') {
+    instanced(ctx.root, new THREE.CylinderGeometry(0.9, 1.6, 60, 8).translate(0, 30, 0), L('eolMat', 0xf2f2f6), pts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+    const blade = new THREE.BoxGeometry(1.4, 24, 0.4).translate(0, 12, 0);
+    for (let b = 0; b < 3; b++) instanced(ctx.root, blade, L('eolMat', 0xf2f2f6), pts, (d, [x, zz, h, k]) => { d.position.set(x + Math.sin(h) * 1.8, 60, zz + Math.cos(h) * 1.8); d.rotation.set(0, h, k * 6 + b * Math.PI * 2 / 3); }, { shadow: false });
+    return;
+  }
+  instanced(ctx.root, new THREE.CylinderGeometry(2.6, 3.2, 8, 10).translate(0, 4, 0), L('moulinMur', 0xf6f2ea), pts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  instanced(ctx.root, new THREE.ConeGeometry(3.3, 3, 10).translate(0, 9.5, 0), L('moulinToit', 0x2a2a34), pts, (d, [x, zz]) => { d.position.set(x, 0, zz); });
+  const sail = new THREE.BoxGeometry(1.6, 9, 0.15).translate(0, 4.5, 0);
+  for (let b = 0; b < 4; b++) instanced(ctx.root, sail, L('moulinAile', 0xd8c8a8), pts, (d, [x, zz, h, k]) => { d.position.set(x + Math.sin(h) * 3.4, 8.2, zz + Math.cos(h) * 3.4); d.rotation.set(0, h, k * 6 + b * Math.PI / 2); }, { shadow: false });
+}
+
+/** Phare rayé rouge et blanc, au bord de l'eau (un seul, au milieu du quartier). */
+export function phare(ctx, z) {
+  const T = ctx.T, list = indicesIn(T, z.from, z.to), i = list[Math.floor(list.length / 2)], sd = ctx.outward(i);
+  let L2 = T.limit + 14; for (; L2 < T.limit + 120; L2 += 4) { const [x, zz] = ctx.side(i, sd, L2); if (ctx.islandR(x, zz) - Math.hypot(x - ctx.cx, zz - ctx.cz) < 4) break; }
+  const [x, zz] = ctx.side(i, sd, L2 - 6), g = new THREE.Group(); g.position.set(x, 0, zz); g.userData.decor = true;
+  for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6 - k * 0.2, 2.8 - k * 0.2, 4, 12), L('phare' + (k % 2), k % 2 ? 0xf2eee6 : 0xd8302a)); m.position.y = 2 + k * 4; g.add(m); }
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.4, 10), mat('phareLampe', () => new THREE.MeshBasicMaterial({ color: 0xfff2b0, toneMapped: false }))); lamp.position.y = 25.2; g.add(lamp);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.2, 10), L('phareToit', 0x2a2a34)); top.position.y = 27.5; g.add(top);
+  ctx.root.add(g);
 }
