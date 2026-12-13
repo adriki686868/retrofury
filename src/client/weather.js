@@ -1,26 +1,9 @@
-// Météo par circuit : pluie, averse, tempête de neige (vent). Purement visuel (aucun effet sur la physique,
-// donc identique en solo et en ligne). Un nuage de particules qui suit la caméra, animé dans le shader.
+// Météo par circuit : pluie, averse, tempête de neige (vent). Le choix et les effets de conduite
+// sont dans src/shared/weather.js (identiques en solo et en ligne). Un nuage de particules qui suit la caméra, animé dans le shader.
 import * as THREE from 'three';
-import { REGIONS } from '../shared/tour.js';
 
-// Pays froids : tempête de neige ; pays pluvieux : pluie
-const COLD = new Set(['boreal', 'canada', 'islande']);
-const RAINY = new Set(['royaumeuni', 'nz', 'inde', 'bresil']);
-const REGION_OF = {};
-for (const r of REGIONS) for (const e of r.events) for (const t of [e.track, ...(e.tracks || [])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
-
-function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
-
-// Choix de la météo : défini à la main (def.weather) sinon selon le pays et le thème
-export function weatherFor(def) {
-  if (def.weather) return def.weather;
-  const reg = REGION_OF[def.id], h = hash(def.id || '');
-  if (def.theme === 'snow') return COLD.has(reg) ? 'blizzard' : 'snow';
-  if (COLD.has(reg)) return h < 0.6 ? 'blizzard' : 'snow';
-  if (RAINY.has(reg)) return h < 0.7 ? 'rain' : 'storm';
-  if (def.theme === 'city') return h < 0.25 ? 'rain' : 'clear';
-  return h < 0.12 ? 'rain' : 'clear';
-}
+import { weatherFor } from '../shared/weather.js';
+export { weatherFor };
 
 const KINDS = {
   rain:     { n: 3000, fall: 30, wind: 3,  len: 1.4, size: 2.6, color: [0.8, 0.86, 1.0],   alpha: 0.62,  fog: 0.7 },

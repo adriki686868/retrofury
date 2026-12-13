@@ -1,5 +1,6 @@
 // Client Retrofury : rendu, caméra, HUD, menus. La simulation (shared/) tourne à pas fixe
 // de 60 Hz et le rendu interpole entre deux pas : fluide à 60, 120 ou 144 Hz.
+import { weatherFor } from '../shared/weather.js';
 import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack } from '../shared/track.js';
@@ -2082,7 +2083,8 @@ function raceModeLabel() {
 }
 function showRaceInfo() {
   const el = $('raceInfo');
-  el.innerHTML = `<b>${raceModeLabel()}</b><span>${track.def.name}</span>`;
+  const WXN = { rain: 'Pluie · route glissante', storm: 'Orage · route glissante, rafales', blizzard: 'Tempête de neige · rafales de vent' }[weatherFor(track.def)];
+  el.innerHTML = `<b>${raceModeLabel()}</b><span>${track.def.name}</span>${WXN ? `<small class="wx">${WXN}</small>` : ''}`;
   el.classList.remove('top', 'show'); void el.offsetWidth; el.classList.add('show');
   if (mode === 'online') { introT = 0; el.classList.add('top'); } else introT = 2.6;
 }

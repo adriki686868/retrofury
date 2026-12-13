@@ -1,5 +1,6 @@
 // Physique arcade déterministe, pas fixe (1/60 s). Aucun accès au DOM ni à Three.js :
 // ce module tournera tel quel sur le serveur autoritaire du multijoueur.
+import { weatherFor, WEATHER_FX, windDir } from './weather.js';
 import { queryTrack } from './track.js';
 
 export const DT = 1 / 60;
@@ -112,6 +113,10 @@ export function stepCar(c, inp, T, dt = DT) {
   if (c.offroad) grip *= 1 - 0.35 * gk;
   if (c.ice) grip *= 0.16;
   else if (c.snow) grip *= Math.min(1, 0.6 * (k.snowGrip || 1));
+  // Météo : pluie/orage = route mouillée (moins d'adhérence) ; tempête = rafales de vent latérales
+  if (T.def && !T.wx) { const w = WEATHER_FX[weatherFor(T.def)] || WEATHER_FX.clear, d = windDir(T.def); T.wx = { ...w, wx: Math.sin(d), wz: Math.cos(d) }; }
+  const WX = T.wx;
+  if (WX && !c.ice && !c.snow) grip *= WX.grip;
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus
@@ -130,6 +135,10 @@ export function stepCar(c, inp, T, dt = DT) {
     vf = spd * scrub * Math.cos(ang);
     vl = spd * scrub * Math.sin(ang);
   } else vl *= keep;
+  if (WX && WX.wind && speed > 6) {
+    const gust = 0.35 + 0.65 * Math.max(0, Math.sin((c.s || 0) / 70) * Math.sin((c.s || 0) / 23 + 1.3));
+    vl += (WX.wx * rx + WX.wz * rz) * WX.wind * gust * Math.min(1, speed / 30) * dt;
+  }
   c.slip = Math.abs(vl);
 
   // Le drift recharge la jauge de boost, proportionnellement à la glisse
