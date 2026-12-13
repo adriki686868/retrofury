@@ -147,24 +147,46 @@ export function sfx(name) {
   if (name === 'click') tone(1200, t, 0.05, 'square', 0.08);
 }
 
-// ---------- Musique : boucle synthwave originale (Am – F – C – G) ----------
-const BPM = 112, STEP = 60 / BPM / 4;
-const CHORDS = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
-const ROOTS = [45, 41, 48, 43];
-const LEAD = [ // 4 mesures x 16 doubles-croches, 0 = silence
-  [76, 0, 0, 0, 74, 0, 72, 0, 0, 0, 69, 0, 72, 0, 0, 0],
-  [72, 0, 0, 0, 69, 0, 0, 0, 65, 0, 67, 0, 69, 0, 0, 0],
-  [67, 0, 0, 0, 72, 0, 0, 0, 76, 0, 79, 0, 76, 0, 0, 0],
-  [74, 0, 0, 0, 0, 0, 71, 0, 74, 0, 0, 0, 79, 0, 0, 0],
-];
+// ---------- Musique : boucles synthwave originales (composées pour le jeu) ----------
+// intensité 1 = menus (sans mélodie), 2 = course, 3 = dernier tour (mélodie doublée, charleston serré).
+const SONGS = {
+  menu: { bpm: 96, bass: 'half', drum: 'soft', lead: 'triangle', arp: 'sine',
+    chords: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]], roots: [41, 40, 38, 36],
+    melody: [[0, 0, 0, 0, 76, 0, 0, 0, 74, 0, 0, 0, 72, 0, 0, 0], [71, 0, 0, 0, 0, 0, 67, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [69, 0, 0, 0, 72, 0, 0, 0, 74, 0, 0, 0, 77, 0, 0, 0], [76, 0, 0, 0, 0, 0, 0, 0, 71, 0, 0, 0, 0, 0, 0, 0]] },
+  rivage: { bpm: 112, bass: '8th', drum: 'four', lead: 'triangle', arp: 'square',
+    chords: [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]], roots: [45, 41, 48, 43],
+    melody: [[76, 0, 0, 0, 74, 0, 72, 0, 0, 0, 69, 0, 72, 0, 0, 0], [72, 0, 0, 0, 69, 0, 0, 0, 65, 0, 67, 0, 69, 0, 0, 0],
+      [67, 0, 0, 0, 72, 0, 0, 0, 76, 0, 79, 0, 76, 0, 0, 0], [74, 0, 0, 0, 0, 0, 71, 0, 74, 0, 0, 0, 79, 0, 0, 0]] },
+  soleil: { bpm: 120, bass: '8th', drum: 'four', lead: 'square', arp: 'triangle',
+    chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], roots: [48, 43, 45, 41],
+    melody: [[72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 0, 0, 74, 0, 76, 0], [74, 0, 0, 0, 71, 0, 74, 0, 79, 0, 0, 0, 74, 0, 0, 0],
+      [76, 0, 0, 0, 72, 0, 76, 0, 81, 0, 79, 0, 76, 0, 0, 0], [77, 0, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0, 0, 0, 0, 0]] },
+  nuit: { bpm: 126, bass: '16th', drum: 'four', lead: 'sawtooth', arp: 'square',
+    chords: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 60, 64]], roots: [38, 34, 36, 33],
+    melody: [[74, 0, 72, 0, 69, 0, 0, 0, 74, 0, 76, 0, 77, 0, 0, 0], [74, 0, 0, 0, 70, 0, 72, 0, 74, 0, 0, 0, 70, 0, 0, 0],
+      [72, 0, 0, 0, 76, 0, 0, 0, 79, 0, 0, 0, 76, 0, 72, 0], [76, 0, 0, 0, 0, 0, 72, 0, 69, 0, 0, 0, 64, 0, 0, 0]] },
+  givre: { bpm: 100, bass: 'half', drum: 'half', lead: 'sine', arp: 'sine',
+    chords: [[64, 67, 71], [60, 64, 67], [67, 71, 74], [62, 66, 69]], roots: [40, 36, 43, 38],
+    melody: [[83, 0, 0, 0, 0, 0, 79, 0, 0, 0, 76, 0, 0, 0, 0, 0], [79, 0, 0, 0, 0, 0, 76, 0, 0, 0, 72, 0, 0, 0, 0, 0],
+      [74, 0, 0, 0, 79, 0, 0, 0, 83, 0, 0, 0, 86, 0, 0, 0], [81, 0, 0, 0, 0, 0, 78, 0, 0, 0, 74, 0, 0, 0, 0, 0]] },
+  mirage: { bpm: 116, bass: '8th', drum: 'four', lead: 'sawtooth', arp: 'triangle',
+    chords: [[64, 68, 71], [65, 69, 72], [64, 68, 71], [62, 65, 69]], roots: [40, 41, 40, 38],
+    melody: [[76, 0, 77, 0, 80, 0, 77, 0, 76, 0, 0, 0, 74, 0, 76, 0], [77, 0, 0, 0, 81, 0, 0, 0, 80, 0, 77, 0, 76, 0, 0, 0],
+      [76, 0, 0, 0, 71, 0, 72, 0, 74, 0, 72, 0, 71, 0, 0, 0], [69, 0, 0, 0, 74, 0, 0, 0, 72, 0, 71, 0, 69, 0, 68, 0]] },
+};
+let song = SONGS.menu, pendingSong = null, STEP = 60 / song.bpm / 4;
 let seq = null, step = 0, nextT = 0, intensity = 0;
 let delay;
 
+/** Morceau à jouer : 'menu', 'rivage', 'soleil', 'nuit', 'givre', 'mirage' (changé à la mesure suivante). */
+export function setSong(name) { const s2 = SONGS[name] || SONGS.rivage; if (s2 !== song) pendingSong = s2; }
 export function startMusic(level = 1) {
   if (!ctx) return;
   intensity = level;
   if (seq) return;
-  delay = ctx.createDelay(); delay.delayTime.value = STEP * 3;
+  if (pendingSong) { song = pendingSong; pendingSong = null; STEP = 60 / song.bpm / 4; }
+  delay = ctx.createDelay(1); delay.delayTime.value = STEP * 3;
   const fb = ctx.createGain(); fb.gain.value = 0.32;
   const dl = ctx.createGain(); dl.gain.value = 0.35;
   delay.connect(fb).connect(delay); delay.connect(dl).connect(musicBus);
@@ -176,34 +198,46 @@ export function stopMusic() { if (seq) { clearInterval(seq); seq = null; } }
 
 function schedule() {
   while (nextT < ctx.currentTime + 0.12) {
-    const bar = Math.floor(step / 16) % 4, s = step % 16, t = nextT;
-    const chord = CHORDS[bar];
-    // Basse en croches
-    if (s % 2 === 0) {
+    if (pendingSong && step % 16 === 0) { song = pendingSong; pendingSong = null; STEP = 60 / song.bpm / 4; delay.delayTime.setValueAtTime(STEP * 3, nextT); step = 0; }
+    const S = song, bar = Math.floor(step / 16) % 4, s = step % 16, t = nextT;
+    const chord = S.chords[bar], hot = intensity > 2;
+    // Basse
+    const bassHit = S.bass === '16th' ? true : S.bass === 'half' ? s % 8 === 0 : s % 2 === 0;
+    if (bassHit) {
+      const len = S.bass === 'half' ? STEP * 7.5 : S.bass === '16th' ? STEP * 0.95 : STEP * 1.9;
       const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.value = mtof(ROOTS[bar] + (s % 8 === 6 ? 12 : 0));
-      f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(180, t + STEP * 1.8);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + STEP * 1.9);
-      o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t + STEP * 2);
+      o.type = 'sawtooth'; o.frequency.value = mtof(S.roots[bar] + (S.bass !== 'half' && s % 8 === 6 ? 12 : 0));
+      f.type = 'lowpass'; f.frequency.setValueAtTime(hot ? 1300 : 900, t); f.frequency.exponentialRampToValueAtTime(180, t + len * 0.95);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(S.bass === '16th' ? 0.16 : 0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t + len + 0.05);
     }
     // Nappe au début de chaque mesure
     if (s === 0) for (const m of chord) for (const det of [-6, 6]) {
       const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det;
-      f.type = 'lowpass'; f.frequency.value = 1300;
-      const L = STEP * 16;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.025, t + 0.25); g.gain.setValueAtTime(0.025, t + L - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + L);
+      f.type = 'lowpass'; f.frequency.value = S === SONGS.givre ? 900 : 1300;
+      const L = STEP * 16, v = 0.075 / chord.length;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.25); g.gain.setValueAtTime(v, t + L - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + L);
       o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t + L + 0.05);
     }
     // Arpège
-    if (intensity > 0) tone(mtof(chord[s % 3] + 12 + (s % 8 >= 4 ? 12 : 0)), t, STEP * 0.9, 'square', 0.03, delay);
-    // Mélodie (en course)
-    if (intensity > 1 && LEAD[bar][s]) tone(mtof(LEAD[bar][s]), t, STEP * 3.5, 'triangle', 0.09, musicBus), tone(mtof(LEAD[bar][s]), t, STEP * 3.5, 'triangle', 0.04, delay);
+    if (intensity > 0 && (S.drum !== 'soft' || s % 2 === 0)) tone(mtof(chord[s % chord.length] + 12 + (s % 8 >= 4 ? 12 : 0)), t, STEP * 0.9, S.arp, S.arp === 'sine' ? 0.05 : 0.03, delay);
+    // Mélodie (en course), doublée à l'octave au dernier tour
+    const n = S.melody[bar][s];
+    if (intensity > 1 && n) {
+      const lv = S.lead === 'sawtooth' ? 0.06 : S.lead === 'sine' ? 0.11 : 0.09;
+      tone(mtof(n), t, STEP * 3.5, S.lead, lv, musicBus); tone(mtof(n), t, STEP * 3.5, S.lead, lv * 0.45, delay);
+      if (hot) tone(mtof(n + 12), t, STEP * 2.5, 'triangle', lv * 0.5, musicBus);
+    }
     // Batterie
     if (intensity > 0) {
-      if (s % 4 === 0) tone(120, t, 0.22, 'sine', 0.55, musicBus, 0.3);
-      if (s === 4 || s === 12) { noiseHit(t, 0.16, 1900, 0.28, musicBus); tone(190, t, 0.1, 'triangle', 0.12, musicBus, 0.7); }
-      if (s % 2 === 1) noiseHit(t, 0.04, 8000, 0.07, musicBus, 'highpass');
+      const soft = S.drum === 'soft';
+      const kick = S.drum === 'half' ? s === 0 || s === 10 : s % 4 === 0;
+      if (kick) tone(120, t, 0.22, 'sine', soft ? 0.3 : 0.55, musicBus, 0.3);
+      const snare = S.drum === 'half' ? s === 8 : s === 4 || s === 12;
+      if (snare && !soft) { noiseHit(t, 0.16, 1900, 0.28, musicBus); tone(190, t, 0.1, 'triangle', 0.12, musicBus, 0.7); }
+      if (hot ? true : s % 2 === 1) noiseHit(t, 0.04, 8000, soft ? 0.04 : hot && s % 2 === 0 ? 0.05 : 0.07, musicBus, 'highpass');
+      if (hot && bar === 3 && s >= 12) noiseHit(t, 0.08, 1700, 0.12 + (s - 12) * 0.04, musicBus); // roulement avant la boucle
     }
     nextT += STEP; step++;
   }

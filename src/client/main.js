@@ -219,6 +219,8 @@ function setupRace() {
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) scene.remove(md.root);
   const myC = customOf(prof.profile, me.cfg.id); { const e = engineFor(me.cfg.id, myC.engine); audio.setEngine(e.id, e.pitch); }
+  { const d = track.def, th0 = d.theme || 'coast'; let h = 0; for (const ch of d.id || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
+    audio.setSong(th0 === 'snow' ? 'givre' : th0 === 'city' ? 'nuit' : d.soil === 'sand' || d.soil === 'red' ? 'mirage' : (h >>> 0) % 2 ? 'soleil' : 'rivage'); }
   { const w = weatherFor(track.def), th = track.def.theme || 'coast';
     audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
@@ -283,7 +285,7 @@ function setState(s) {
   for (const id of ['hudTL', 'hudTR', 'hudBR', 'hudBL']) $(id).style.display = hud ? '' : 'none';
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
-  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar') audio.setMusicIntensity(1);
+  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') { audio.setMusicIntensity(1); audio.setSong('menu'); }
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
   if (s !== 'results') stopMiniCar();
@@ -1153,6 +1155,7 @@ function handleEvent(ev) {
   if (ev.type === 'pickup') { audio.sfx('pickup'); }
   if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
   else if (ev.type === 'lap') Acc.submitLap(R.T.def.id, ev.time);
+  if (ev.type === 'lap' && ev.lap + 1 === R.laps && mode !== 'tt') audio.setMusicIntensity(3); // dernier tour : la musique s'emballe
   if (ev.type === 'lap' && mode === 'online') { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); if (ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400); return; }
   if (ev.type === 'lap') {
     const isBest = !ghostBest || ev.time < ghostBest.time;
