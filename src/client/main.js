@@ -951,10 +951,14 @@ function renderCustom(open) {
   const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = partOpen(prof.profile, 'paint', cur.id);
   const hsl = new THREE.Color(garCust.hex).getHSL({});
   const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
+  // la ligne est redessinée à chaque choix : on garde le focus manette sur le même bouton (sinon il sautait ailleurs dans le menu)
+  const fa = el.contains(document.activeElement) ? document.activeElement : null;
+  const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
   el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
+  if (fKey) { const nb = el.querySelector(fKey); if (nb) { if (fPad) padFocus(nb); else nb.focus({ preventScroll: true }); } }
 }
 function pickPaint(id) {
   if (id === garCust.paint) id = 'origine'; // re-cliquer la teinte choisie rend la couleur d'origine
@@ -1519,9 +1523,11 @@ function frame() {
   } else {
     readInput(false);
     // vitrine du garage : gauche/droite servent à la grille (avant, ça changeait aussi de voiture en fond et la sélection sautait)
+    // sauf quand le focus est sur une rangée d'options (peinture, finition, 2e couleur…) : là gauche/droite parcourent la rangée
     if (state === 'selCar' || state === 'selTrack' || (state === 'garage' && garView !== 'vit')) {
-      if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
-      if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
+      const inRow = !!document.activeElement?.closest?.('#garCustom, .sws, .crow, .persoRow'); // appui consommé quand même (sinon il resservirait plus tard)
+      if (consumePress('left') && !inRow) document.querySelector(`#${state} [data-act$=Prev]`).click();
+      if (consumePress('right') && !inRow) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
     if ((state === 'selCar' || state === 'garage' || state === 'shop' || (state === 'lobby' && lobbyStep === 3)) && previewModel) {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
