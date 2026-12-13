@@ -93,7 +93,7 @@ export function addFeatures(root, T, quality) {
       const glow = new THREE.MeshBasicMaterial({ color: 0xff5a1a, toneMapped: false });
       inst(new THREE.BoxGeometry(1, 0.08, 0.25).translate(0, 0.07, 0), glow, pts.flatMap(([x, z], i) => [0, 1, 2].map((k2) => [x + Math.cos(i + k2 * 2) * 2.5, z + Math.sin(i + k2 * 2) * 2, i + k2])), (o, [x, z, a], i, c) => { o.position.set(x, 0, z); o.rotation.y = a; o.scale.set(3 + (i % 4), 1, 1); c.setHex(0xffffff); });
       const rocks = []; for (let f = 0; f < (dense ? 60 : 30); f++) { const c = spot(6); if (c) rocks.push(c); }
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z], i, c) => { const s = 0.8 + (i % 5) * 0.4; o.position.set(x, s * 0.3, z); o.rotation.set(i, i * 2, 0); o.scale.set(s * 1.4, s * 0.8, s); c.setHex(0x2e2b30); }, true);
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z], i, c) => { const s = 0.8 + (i % 5) * 0.4; o.position.set(x, s * 0.05, z); o.rotation.set(i, i * 2, 0); o.scale.set(s * 1.4, s * 0.8, s); c.setHex(0x2e2b30); }, true);
     }
     if (k === 'volcan') {
       const far = (() => { for (let t = 0; t < 80; t++) { const a = rand() * Math.PI * 2, r = Math.max(maxX - minX, maxZ - minZ) * 0.5 + 260 + rand() * 120, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (lat(x, z) > 180) return [x, z]; } return null; })();

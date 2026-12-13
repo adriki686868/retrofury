@@ -200,7 +200,7 @@ for (const id of ['w_geysers', 'l_route_circulaire', 'fjord', 'l_route_du_cap_no
   d.ice = [0.2, 0.55, 0.85].map((f) => [at(f)[0] * sc, at(f)[1] * sc, 55]);
 }
 const SOIL = {
-  sand: ['pyramides', 'pyramides_inv', 'w_delta_du_nil', 'w_dunes_du_sinai', 'l_traversee_du_desert', 'l_boucle_du_karoo', 'w_route_66', 'l_carrera_del_sol', 'm_marathon_des_dunes', 'w_piste_du_safari'],
+  sand: ['pyramides', 'pyramides_inv', 'w_delta_du_nil', 'w_dunes_du_sinai', 'l_traversee_du_desert', 'l_boucle_du_karoo', 'w_route_66', 'l_carrera_del_sol', 'm_marathon_des_dunes'],
   red: ['w_allee_des_baobabs', 'l_grand_raid_de_l_ile_rouge', 'w_outback_rouge', 'w_rocher_sacre', 'l_nullarbor_infini'],
   black: ['w_plages_noires'],
 };

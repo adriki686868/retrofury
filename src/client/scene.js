@@ -354,7 +354,7 @@ function buildCoast(scene, root, T, quality) {
   instanced(new THREE.IcosahedronGeometry(2.2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes, (o, [x, z], i, c) => {
     const s = 0.7 + ((i * 29) % 10) / 9; o.position.set(x, s * 1.4, z); o.scale.set(s, s * 1.25, s); o.rotation.set(i, i * 2, 0);
     c.setHex([0x4f9a3f, 0x6aab3c, 0x3d8a4f, 0xa6b843][i % 4]);
-  }).userData.prop = (BI.bush === 'cactus' || (!BI.bush && (T.def.soil === 'sand' || T.def.soil === 'red'))) ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : BI.bush === 'sapin' ? { url: 'assets/props/sapin.glb', height: 9, yBase: -1.4, upright: true } : BI.bush === 'rocher' ? { url: 'assets/props/rocher.glb', height: 2.6, yBase: -1.4, upright: true } : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true, ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8] } : {}) };
+  }).userData.prop = (BI.bush === 'cactus' || (!BI.bush && (T.def.soil === 'sand' || T.def.soil === 'red'))) ? { url: 'assets/props/cactus.glb', height: 5.5, yBase: -1.4, upright: true } : BI.bush === 'sapin' ? { url: 'assets/props/sapin.glb', height: 9, yBase: -1.4, upright: true } : BI.bush === 'rocher' ? { url: 'assets/props/rocher.glb', height: 2.6, yBase: -2.1, upright: true } /* enfoncé : pas de rocher qui flotte sur une pente */ : { url: 'assets/props/arbre.glb', height: 6, yBase: -1.4, upright: true, ...(BI.blossom ? { tints: [0xffffff, 0xffd0e0, 0xffc0d8] } : {}) };
   // Touffes d'herbe et fleurs (casse l'uniformité du sol, très peu coûteux en instancié)
   if (dense) {
     const tufts = [];
@@ -379,10 +379,12 @@ function buildCoast(scene, root, T, quality) {
   const rocks = [];
   for (let j = 0; j < Math.round((dense ? 90 : 40) * W); j++) {
     const a = rand() * Math.PI * 2, x0 = cx + Math.cos(a) * 10, z0 = cz + Math.sin(a) * 10;
-    const r = islandR(x0, z0) + 4 + rand() * 26; rocks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    const d = 2 + rand() * 20, r = islandR(x0, z0) + d; rocks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, d]);
   }
-  instanced(new THREE.DodecahedronGeometry(2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z], i, c) => {
-    const s = 0.6 + ((i * 17) % 10) / 6; o.position.set(x, -0.4, z); o.scale.set(s * 1.3, s, s); o.rotation.set(i, i * 1.7, i * 0.3);
+  // hauteur de la plage à cette distance du bord (profil du sol : +0 → 0,25 ; +10 → -0,6 ; +24 → -3,5)
+  const beachY = (d) => d < 10 ? 0.25 - 0.085 * d : d < 24 ? -0.6 - (d - 10) * 0.207 : -3.5;
+  instanced(new THREE.DodecahedronGeometry(2, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks, (o, [x, z, d], i, c) => {
+    const s = 0.6 + ((i * 17) % 10) / 6; o.position.set(x, beachY(d) - 0.35 * s, z); // posés sur le sable, un peu enfoncés (plus de rochers en lévitation) o.scale.set(s * 1.3, s, s); o.rotation.set(i, i * 1.7, i * 0.3);
     c.setHex(0xb78f8a).offsetHSL(0, 0, ((i * 11) % 10) / 60 - 0.08);
   }).userData.prop = { url: 'assets/props/rocher.glb', height: 2.6, upright: true };
   // Collines au centre de l'île
