@@ -133,6 +133,18 @@ function noiseHit(start, dur, freq, vol, bus = sfxBus, type = 'bandpass') {
   s.connect(f).connect(g).connect(bus); s.start(start, Math.random()); s.stop(start + dur + 0.05);
 }
 
+// Klaxon propre à chaque voiture : accord et durée selon le type de moteur, hauteur propre au modèle
+const HORNS = {
+  turbo4: { f: [560, 700], d: 0.28, w: 'square' }, electrique: { f: [640, 800], d: 0.22, w: 'triangle' },
+  flat6: { f: [470, 590], d: 0.34, w: 'square' }, v6: { f: [440, 554], d: 0.36, w: 'square' },
+  v8: { f: [350, 440], d: 0.45, w: 'sawtooth' }, v10: { f: [415, 523], d: 0.38, w: 'sawtooth' }, v12: { f: [392, 494, 587], d: 0.42, w: 'sawtooth' },
+  diesel: { f: [220, 277, 330], d: 0.7, w: 'sawtooth' }, f1: { f: [880], d: 0.18, w: 'square' },
+};
+export function horn(type, pitch = 1) {
+  if (!ctx) return;
+  const h = HORNS[type] || HORNS.v8, t = ctx.currentTime;
+  for (const f of h.f) { tone(f * pitch, t, h.d, h.w, 0.14 / h.f.length * 2); tone(f * pitch * 1.004, t, h.d, 'square', 0.05); }
+}
 export function sfx(name) {
   if (!ctx) return;
   const t = ctx.currentTime;

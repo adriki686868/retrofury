@@ -316,6 +316,8 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 #speedLines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
 .camCust[hidden]{display:none}
 .optSec{display:none;min-height:300px}.optSec.on{display:block}
+#opts .rng{display:flex;align-items:center;gap:10px}#opts .rng b{min-width:58px;text-align:right}
+#opts .garTabs button{padding:8px 14px}#opts .card.wide{margin-top:84px}#opts .optSec[data-k=ctl] .scroll{max-height:min(28vh,380px);overflow-y:auto;scrollbar-width:none}#opts .optSec[data-k=ctl] .scroll::-webkit-scrollbar{display:none}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -613,40 +615,39 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 
 <div class="panel" id="opts"><div class="card">
   <h2>Réglages</h2>
-  <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button></div>
+  <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button><button data-act="optTab" data-k="ctl">Commandes</button></div>
   <div class="optSec" data-k="drive">
   <div class="row"><span>Drift automatique</span><button class="toggle" id="oAuto"></button></div>
-  <div class="row"><span>Sensibilité direction <b class="num" id="vSteer"></b></span><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"></div>
-  <div class="row"><span>Sensibilité drift <b class="num" id="vDrift"></b></span><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"></div>
-  <div class="row"><span>Zone morte du stick <b class="num" id="vDz"></b></span><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"></div>
-  <div class="btns" style="margin-top:10px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button></div>
+  <div class="row"><span>Sensibilité direction</span><span class="rng"><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"><b class="num" id="vSteer"></b></span></div>
+  <div class="row"><span>Sensibilité drift</span><span class="rng"><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"><b class="num" id="vDrift"></b></span></div>
+  <div class="row"><span>Zone morte du stick</span><span class="rng"><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"><b class="num" id="vDz"></b></span></div>
   </div>
   <div class="optSec" data-k="cam">
   <div class="row"><span>Caméra</span><select id="oCam"><option value="0">Derrière</option><option value="1">Vue basse</option><option value="2">Capot</option><option value="3">Immersive (rapprochée, traînées)</option><option value="4">Personnalisée</option></select></div>
-  <div class="row camCust"><span>Recul de la caméra <b class="num" id="vCamD"></b></span><input type="range" id="oCamD" min="3.5" max="16" step="0.1"></div>
-  <div class="row camCust"><span>Hauteur de la caméra <b class="num" id="vCamH"></b></span><input type="range" id="oCamH" min="0.8" max="8" step="0.1"></div>
-  <div class="row camCust"><span>Champ de vision <b class="num" id="vCamF"></b></span><input type="range" id="oCamF" min="45" max="90" step="1"></div>
+  <div class="row camCust"><span>Recul de la caméra</span><span class="rng"><input type="range" id="oCamD" min="3.5" max="16" step="0.1"><b class="num" id="vCamD"></b></span></div>
+  <div class="row camCust"><span>Hauteur de la caméra</span><span class="rng"><input type="range" id="oCamH" min="0.8" max="8" step="0.1"><b class="num" id="vCamH"></b></span></div>
+  <div class="row camCust"><span>Champ de vision</span><span class="rng"><input type="range" id="oCamF" min="45" max="90" step="1"><b class="num" id="vCamF"></b></span></div>
   </div>
   <div class="optSec" data-k="gfx">
   <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
-  <div class="row"><span>Intensité du soleil et des lumières <b class="num" id="vSun"></b></span><input type="range" id="oSun" min="0" max="1" step="0.05"></div>
+  <div class="row"><span>Intensité du soleil et des lumières</span><span class="rng"><input type="range" id="oSun" min="0" max="1" step="0.05"><b class="num" id="vSun"></b></span></div>
   <div class="row"><span>Lueur néon</span><button class="toggle" id="oBloom"></button></div>
   <div class="row"><span>Afficher les images/s</span><button class="toggle" id="oFps"></button></div>
   </div>
   <div class="optSec" data-k="snd">
-  <div class="row"><span>Musique</span><input type="range" id="oMus" min="0" max="1" step="0.05"></div>
-  <div class="row"><span>Effets</span><input type="range" id="oSfx" min="0" max="1" step="0.05"></div>
+  <div class="row"><span>Musique</span><span class="rng"><input type="range" id="oMus" min="0" max="1" step="0.05"><b class="num" id="vMus"></b></span></div>
+  <div class="row"><span>Effets</span><span class="rng"><input type="range" id="oSfx" min="0" max="1" step="0.05"><b class="num" id="vSfx"></b></span></div>
+  </div>
+  <div class="optSec" data-k="ctl">
+  <p class="sub" id="bindHint">Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.</p>
+  <div class="scroll"><table class="ctrl bindt" id="bindTable"></table></div>
+  <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
+  <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button></div>
   </div>
   <div class="btns" style="margin-top:16px"><button class="backBtn" data-act="back">Retour</button></div>
 </div></div>
 
-<div class="panel" id="binds"><div class="card wide">
-  <h2>Commandes</h2>
-  <p class="sub" id="bindHint">Clique sur une case (ou sélectionne-la avec A), puis appuie sur la nouvelle touche ou le nouveau bouton. Échap annule.</p>
-  <div class="scroll"><table class="ctrl bindt" id="bindTable"></table></div>
-  <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
-  <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button><button class="backBtn" data-act="bindBack">Retour</button></div>
-</div></div>
+<div class="panel" id="binds"></div>
 
 <div class="panel" id="mp"><div class="card">
   <h2>Multijoueur</h2>

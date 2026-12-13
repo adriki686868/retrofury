@@ -463,8 +463,8 @@ function beamMap() {
 function addNightLights(m, S, ready) {
   const g = new THREE.Group(); g.visible = false; m.root.add(g); m.night = g;
   const spr = (hex, sc) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.setScalar(sc); g.add(s); return s; };
-  const heads = [spr(0x9a9080, 0.3), spr(0x9a9080, 0.3)], tails = [spr(0xa01420, 0.34), spr(0xa01420, 0.34)];
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: beamMap(), color: 0xfff0d0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  const heads = [spr(0x6a6458, 0.26), spr(0x6a6458, 0.26)], tails = [spr(0xa01420, 0.34), spr(0xa01420, 0.34)];
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: beamMap(), color: 0xfff0d0, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   beam.renderOrder = 2; g.add(beam);
   m.tailGlow = tails;
   const place = (front, rear, halfW, y) => {

@@ -496,7 +496,7 @@ document.addEventListener('click', (e) => {
     navigator.clipboard?.writeText(link).then(() => toastMenu('Lien copié, envoie-le à tes potes !'), () => toastMenu('Copie refusée : ' + link));
   }
   if (a === 'opts') { optsFrom = state; for (const id of ['menu', 'pause']) $(id).classList.remove('show'); $('opts').classList.add('show'); syncOpts(); }
-  if (a === 'binds') { $('opts').classList.remove('show'); $('binds').classList.add('show'); renderBinds(); }
+  if (a === 'binds') { setState('opts'); showOptTab('ctl'); }
   if (a === 'bindReset') { cancelCapture(); resetBindings(); renderBinds(); renderCtrl(); }
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
@@ -504,7 +504,10 @@ document.addEventListener('click', (e) => {
 function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 let optTab = 'drive';
 function showOptTab(k) {
+  if (optTab === 'ctl' && k !== 'ctl') cancelCapture();
   optTab = k;
+  $('opts').querySelector('.card').classList.toggle('wide', k === 'ctl');
+  if (k === 'ctl') renderBinds();
   for (const b of document.querySelectorAll('#opts .garTabs button')) b.classList.toggle('on', b.dataset.k === k);
   for (const d of document.querySelectorAll('#opts .optSec')) d.classList.toggle('on', d.dataset.k === k);
 }
@@ -518,7 +521,7 @@ function syncOpts() {
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
-  $('oMus').value = settings.music; $('oSfx').value = settings.sfx;
+  $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %';
   $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
   $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
   $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
@@ -530,7 +533,7 @@ $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value;
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
-for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); });
+for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); syncOpts(); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null, previewShown = null;
@@ -1239,6 +1242,7 @@ function frame() {
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
+    if (consumePress('horn')) { const e = engineFor(me.cfg.id, 'auto'); audio.horn(e.id, e.pitch); }
     if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 5; saveSettings(); toast(CAM_NAMES[settings.camera]); }
     if (inputMod.padPressed('fullscreen')) toggleFullscreen();
     if (consumePress('hud')) { document.body.classList.toggle('minimal'); toast(document.body.classList.contains('minimal') ? 'Mode minimaliste' : 'Interface affichée'); }
