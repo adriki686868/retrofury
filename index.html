@@ -392,7 +392,12 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 /* Plus aucun grand cadre autour du contenu, dans TOUS les menus (Adrien 13/12 16h36) ; ombre de texte pour rester lisible */
 .panel>.card,.panel .card{background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important}
 .panel .card{text-shadow:0 1px 3px rgba(10,2,16,.85)}
+.panel .card button{text-shadow:none}
+/* Étoiles du Tour du monde un peu plus visibles (Adrien 13/12 16h39) */
+.evs .st{color:#f5a300;font-size:17px;text-shadow:0 1px 0 rgba(110,60,0,.55),0 0 2px rgba(110,60,0,.45)}
 .garTabs{background:none;border:none;padding:0}
+/* boutons inclinés de fin d'épreuve : le texte sur 2 lignes reste à l'intérieur du liseré (Adrien 13/12 16h44) */
+#resBtns{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}#resBtns button{padding:10px 22px;font-size:13px;line-height:1.2}
 
 /* ===== Tous les boutons au style des bandeaux du menu (Adrien 13/12 15h34) ===== */
 /* listes, cartes, touches, pastilles et sélecteurs gardent leur forme */

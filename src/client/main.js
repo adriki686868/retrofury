@@ -165,7 +165,8 @@ function liftPickups() { for (const p of pickupMeshes) p.g.position.y = hAt(p.g.
 function seat(root, x, z, h) {
   root.rotation.order = 'YXZ';
   const fx = Math.sin(h) * 2.2, fz = Math.cos(h) * 2.2;
-  root.position.set(x, hAt(x, z), z);
+  // la route est posée 3 cm au-dessus du relief : sans ce décalage les pneus s'enfonçaient dans l'asphalte (effet de glisse, Adrien 13/12)
+  root.position.set(x, hAt(x, z) + 0.03, z);
   root.rotation.x = -Math.atan((hAt(x + fx, z + fz) - hAt(x - fx, z - fz)) / 4.4);
 }
 liftPickups(); skids.heightAt = hAt;
@@ -628,7 +629,7 @@ function startChamp(def, ev = null) {
   champ = { def, ev, tracks: def.tracks, laps: def.laps, ai: def.ai, idx: 0, pts: {}, names: {}, endur: !!def.endur };
   startRace('race', { track: def.tracks[0], laps: def.laps, ai: def.ai });
 }
-const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.3">${'★'.repeat(3 - n)}</span>`;
+const starTxt = (n) => '★'.repeat(n) + `<span style="opacity:.42">${'★'.repeat(3 - n)}</span>`;
 // ---- Tour du monde : globe 3D (rendu dans globe.js) + étiquettes et pop-up des pays ----
 let globe = null, tourCountry = null;
 const regionOf = (code) => REGIONS.find((r) => r.country === code);
@@ -2147,7 +2148,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe().
   if (globe) return;
   (window.requestIdleCallback || ((f) => setTimeout(f, 0)))(() => { if (globe) return; globe = createGlobe(); globe.resize(innerWidth, innerHeight); try { renderer.compile(globe.scene, globe.camera); } catch (e) { /* rien */ } });
 })), 2500);
-if (location.hash === '#debug') window.__rf = { THREE, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get cam() { return camera; }, get track() { return track; } };
+if (location.hash === '#debug') window.__rf = { THREE, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
