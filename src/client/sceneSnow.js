@@ -115,11 +115,11 @@ export function buildSnow(scene, root, T, quality) {
     }
     // massif aux flancs creusés, crête irrégulière, neige en dégradé (plus de cônes « pyramides », Adrien 13/12)
     const g = (() => {
-      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9; pts.push(new THREE.Vector2(Math.max(0.02, (1 - u) ** 1.5 * (1 + 0.15 * Math.sin(u * 9))) * 220, u * 300)); }
-      const geo = new THREE.LatheGeometry(pts, 9), p = geo.attributes.position, col = [], rock = new THREE.Color(0x7c86a8), snow = new THREE.Color(0xffffff), cc = new THREE.Color();
+      const pts = []; for (let i = 0; i <= 9; i++) { const u = i / 9; pts.push(new THREE.Vector2(Math.max(0.03, (1 - u) ** 1.1 * (1 + 0.3 * Math.sin(u * Math.PI)) * (1 + 0.1 * Math.sin(u * 9))) * 220, u * 300)); }
+      const geo = new THREE.LatheGeometry(pts, 9), p = geo.attributes.position, col = [], rock = new THREE.Color(0x5a6488), snow = new THREE.Color(0xffffff), cc = new THREE.Color();
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i) / 300, an = Math.atan2(z, x), k = 1 + 0.28 * Math.sin(an * 2) + 0.16 * Math.sin(an * 5);
         p.setX(i, x * k); p.setZ(i, z * k * 0.8); p.setY(i, p.getY(i) * (1 + 0.12 * Math.sin(an * 3)));
-        cc.copy(rock).offsetHSL(0, 0, 0.05 * Math.sin(an * 4 + y * 6)).lerp(snow, THREE.MathUtils.smoothstep(y + 0.08 * Math.sin(an * 7), 0.5, 0.62)); col.push(cc.r, cc.g, cc.b); }
+        cc.copy(rock).offsetHSL(0, 0, 0.05 * Math.sin(an * 4 + y * 6)).lerp(snow, THREE.MathUtils.smoothstep(y + 0.1 * Math.sin(an * 7), 0.56, 0.66)); col.push(cc.r, cc.g, cc.b); }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
     })();
     instanced(g, new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true }), peaks, (o, [x, z, s], i, c) => {
