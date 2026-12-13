@@ -675,20 +675,15 @@ function toriiSakura() { const k = new K(); const R = 0xd8382a;
 // Carte → monuments. far : posé loin du circuit (montagnes, ponts géants), tourné vers le centre
 const P = (build, far = 0, sea = false) => ({ build, far, sea });
 export const PROC_LANDMARKS = {
-  cristal: [P(stiltCabin)], fjord: [P(fjordVillage)], w_aurore_boreale: [P(observatory)], l_route_du_cap_nord: [P(globeMonument)],
-  
-  w_tsingy_de_pierre: [P(tsingy)], 
-  w_montagne_de_la_table: [P(tableMountain, 200)], 
+  w_tsingy_de_pierre: [P(tsingy)],
+  w_montagne_de_la_table: [P(tableMountain, 200)],
   w_copacabana: [P(beachKiosk)], carnaval: [P(carnivalFloat)], /* Iguaçu : les chutes sont un fond lointain (src/shared/decorPlans.js) */ w_christ_du_corcovado: [P(corcovado, 160)], l_circuit_de_l_amazonie: [P(amazonTree)],
   w_patagonie: [P(granitePeaks, 180)], w_glaciers_du_sud: [P(() => glacierFront(), 60)], l_route_des_andes: [P(andesPeak, 120)],
-  
-  w_chutes_du_niagara: [P(horseshoeFalls, 30)], 
-  w_mont_fuji: [P(fuji, 260)], w_cerisiers_de_kyoto: [P(toriiSakura)], w_carrefour_de_tokyo: [P(screenTower)], l_grand_ring_de_honshu: [P(honshuStand)],
-  w_grande_muraille: [P(greatWall)], w_rizieres_en_terrasses: [P(ricePavilion)], w_pics_de_guilin: [P(karstPeaks, 160)], 
-  w_bazar_de_delhi: [P(rickshawStalls)], w_plages_de_goa: [P(goaChurch)], w_contreforts_de_l_himalaya: [P(monastery)], l_grand_trunk_road: [P(decoratedTruck)],
-  w_outback_rouge: [P(outbackWindmill)], w_rocher_sacre: [P(monolith, 220)], w_grande_barriere: [P(reefPontoon)], l_nullarbor_infini: [P(roadTrain)],
-  w_fjords_du_sud: [P(fjordPeak, 150)], w_glaciers_bleus: [P(glacierHut, 40)], w_collines_vertes: [P(hillHouse)], 
-  w_geysers: [P(bigGeyser)], w_plages_noires: [P(basaltColumns)], 
-  w_route_66: [P(diner)], w_manhattan: [P(spireTower)], l_grand_prix_d_amerique: [P(usStand)],
+  w_chutes_du_niagara: [P(horseshoeFalls, 30)],
+  w_mont_fuji: [P(fuji, 260)],
+  w_pics_de_guilin: [P(karstPeaks, 160)],
+  w_rocher_sacre: [P(monolith, 220)],
+  w_fjords_du_sud: [P(fjordPeak, 150)],
+  w_geysers: [P(bigGeyser)], w_plages_noires: [P(basaltColumns)],
 };
 export const procLandmarksFor = (id) => PROC_LANDMARKS[id] || PROC_LANDMARKS[String(id).replace(/_inv$/, '')] || [];
