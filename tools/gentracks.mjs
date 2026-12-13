@@ -18,7 +18,7 @@ const SPECS = [
   [4, 'Forêt-Noire', 'coast'], [4, 'Berlin Néon', 'city'],
   [5, 'Aurore Boréale', 'ice'],
   [6, 'Delta du Nil', 'coast'], [6, 'Dunes du Sinaï', 'fast'], [6, 'Bazar du Caire', 'city'],
-  [7, 'Allée des Baobabs', 'fast'], [7, 'Forêt des Lémuriens', 'coast'], [7, 'Tsingy de Pierre', 'city'], [7, 'Plages de Nosy Be', 'coast'],
+  [7, 'Allée des Baobabs', 'fast'], [7, 'Forêt des Lémuriens', 'coast'], [7, 'Royaume de Pipo', 'city'], [7, 'Plages de Nosy Be', 'coast'],
   [8, 'Cap des Tempêtes', 'coast'], [8, 'Piste du Safari', 'fast'], [8, 'Montagne de la Table', 'coast'], [8, 'Route des Vins', 'fast'],
   [9, 'Copacabana', 'coast'], [9, 'Chutes d\'Iguaçu', 'coast'], [9, 'Christ du Corcovado', 'coast'],
   [10, 'Pampa Infinie', 'fast'], [10, 'Tango de Buenos Aires', 'city'], [10, 'Patagonie', 'snow'], [10, 'Glaciers du Sud', 'ice'],
