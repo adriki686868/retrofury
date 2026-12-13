@@ -577,7 +577,7 @@ function clearRaceModels() { clearFracasView(); for (const md of models) scene.r
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const trees = Object.values(TREE_MODELS).map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
+  const trees = Object.values(TREE_MODELS).filter((t) => !t.own).map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const lms = LANDMARK_MODELS.map((t) => `<li>${esc(t.what)} : « ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const cars = CAR_CREDITS.map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const other = OTHER_CREDITS.map((c) => `<li>${esc(c.what)} : ${esc(c.who)} (${esc(c.lic)})</li>`).join('');
