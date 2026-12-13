@@ -67,7 +67,7 @@ def no_stavkirke():  # église en bois debout (Norvège)
     box(7,13,5,(0,0,3.1),W); gable(8.4,14,3,(0,0,5.6),R)
     for sx in (-1,1): box(2.2,13.6,2.4,(sx*4.4,0,1.8),W); gable(3.0,14.2,1.2,(sx*4.6,0,3.0),R,axis='y')
     box(5,5,4,(0,0,9.6),W); gable(6,6,2.2,(0,0,11.6),R); gable(6,6,2.2,(0,0,11.6),R,axis='x')
-    box(3,3,3,(0,0,14.3),W); cone(2.4,7,(0,0,19.3),R,v=4,rot=(0,0,math.pi/4))
+    box(3,3,3,(0,0,14.3),W); cone(2.4,7,(0,0,19.3),R,v=4,r2=0,rot=(0,0,math.pi/4))
     for (x,y,z) in [(0,7.2,8.4),(0,-7.2,8.4),(0,3.1,13.2),(0,-3.1,13.2)]:
         cone(0.35,1.6,(x,y,z),T,v=4,rot=(0.9 if y>0 else -0.9,0,0))  # têtes de dragon
     box(1.6,0.2,2.6,(0,-6.6,1.9),GLOW(),bev=0)
@@ -323,6 +323,101 @@ def za_eolienne():  # pompe éolienne du Karoo
     box(0.1,3.4,1.2,(0,1.8,10.5),Mt2,bev=0)
     cone(2.6,1.6,(4,1,0.8),St,v=12); cone(2.4,0.1,(4,1,1.55),Wt,v=12)
     box(4.8,0.1,0.12,(4,-1.5,1.4),NEON(),bev=0)
+
+# ---------- Lot 3 : Argentine, Mexique, Canada ----------
+@build
+def ar_estancia():
+    Wt=mat('f3efe6'); Rf=mat('c8553d'); Wd=mat('8a5a34'); Gr=mat('7aa04a')
+    box(20,14,0.3,(0,0,0.15),Gr,bev=0)
+    box(12,6,3.6,(0,0,2.1),Wt,bev=0.1); gable(12.8,6.8,2.2,(0,0,3.9),Rf,axis='x')
+    box(12,1.8,0.2,(0,-3.9,3.0),Rf,bev=0)
+    for x in (-5,-2.5,0,2.5,5): cone(0.12,2.8,(x,-4.7,1.7),Wd,v=6)
+    for x in (-4,-1.3,1.3,4): box(1.0,0.1,1.6,(x,-3.03,2.0),GLOW(),bev=0)
+    cone(1.4,4,(8,4,2.3),Wd,v=8); cone(1.6,1.2,(8,4,4.9),Rf,v=8,r2=0.1)  # réservoir
+    for k in range(6): box(0.15,0.15,1.2,(-9+k*1.6,-6.5,0.9),Wd,bev=0)
+    box(9,0.12,0.12,(0,-6.5,1.3),Wd,bev=0)
+    box(11.8,0.12,0.12,(0,-3.08,3.6),NEON(),bev=0)
+
+@build
+def ar_caminito():  # La Boca : maisons de tôle colorées
+    cols=['f2c14e','4d9de0','e15554','3bb273','f78154','7768ae','22b8c9']
+    Rf=mat('9aa0a8')
+    rnd=random.Random(8); x=-12
+    for i in range(7):
+        w=rnd.uniform(3,4); f=rnd.randint(1,3); h=2.8*f
+        box(w,5,h,(x+w/2,0,h/2),mat(cols[i%7]),bev=0.06); gable(w+0.3,5.4,1.2,(x+w/2,0,h),Rf,axis='y')
+        for k in range(f):
+            box(0.8,0.1,1.2,(x+w/2,-2.53,1.5+2.8*k),GLOW(),bev=0)
+            if k: box(w*0.8,0.8,0.1,(x+w/2,-2.9,2.8*k),mat(cols[(i+3)%7]),bev=0)
+        x+=w+0.1
+    box(x+12,0.12,0.12,(-12+(x+12)/2,-2.6,2.8),NEONP(),bev=0)
+
+@build
+def ar_christ_andes():
+    St=mat('8d8a86'); Br=mat('6f8f7a'); Rk=mat('6b6158')
+    blob(4,(0,0,-1),Rk,scale=(1.3,1.3,0.5),seed=4)
+    cone(2.4,3,(0,0,1.5),St,v=8,r2=1.8); cone(1.6,4,(0,0,5),St,v=8,r2=1.0); box(1.4,1.4,1.0,(0,0,7.5),St,bev=0.1)
+    cone(0.55,4.6,(0,0,10.3),Br,v=8,r2=0.4)
+    box(4.6,0.5,0.5,(0,0,11.6),Br,bev=0.1)  # bras
+    blob(0.45,(0,0,13.1),Br,seed=1); box(0.12,1.6,0.12,(0.8,0,11),Br,bev=0) 
+    box(2.2,0.1,0.12,(0,-0.72,7.5),NEON(),bev=0)
+
+@build
+def mx_palapa():
+    Wd=mat('8a5a34'); Th=mat('d9a35a'); Sd=mat('f1d9a7'); Wt=mat('2fb8c8',rough=0.2)
+    blob(7,(0,0,-1),Sd,scale=(1.6,1.2,0.2),seed=5)
+    for k in range(8): a=k/8*math.tau; cone(0.15,3.2,(math.cos(a)*3.2,math.sin(a)*3.2,1.6),Wd,v=6)
+    cone(5,3.6,(0,0,5.0),Th,v=10,r2=0.2); box(4,1,1,(0,0,0.5),Wd,bev=0.1)
+    for x in (-1.2,0,1.2): box(0.6,0.6,0.1,(x,0,1.05),GLOW(),bev=0)
+    blob(2.4,(6,3,-0.3),Wt,scale=(1.4,1,0.15),seed=2)
+    cone(5.05,0.12,(0,0,3.35),NEONP(),v=10)
+
+@build
+def mx_hacienda():
+    Wl=mat('e7b87a'); Wl2=mat('c8553d'); Rf=mat('b8583c'); Wd=mat('5a3626')
+    box(16,12,0.3,(0,0,0.15),mat('c9a46a'),bev=0)
+    box(14,4,4,(0,-3,2),Wl,bev=0.1); box(4,10,4,(-5,2,2),Wl,bev=0.1); box(4,10,4,(5,2,2),Wl,bev=0.1)
+    for b in [(14.4,4.4,(0,-3,4)),(4.4,10.4,(-5,2,4)),(4.4,10.4,(5,2,4))]: box(b[0],b[1],0.4,b[2],Rf,bev=0.1)
+    for x in (-4.5,-1.5,1.5,4.5):
+        box(1.4,0.1,2.2,(x,-5.03,1.4),GLOW(),bev=0)
+    box(2.4,1.2,6.6,(0,-5,3.3),Wl2,bev=0.1); cone(1.4,1.6,(0,-5,7.4),Rf,v=4,r2=0.1,rot=(0,0,math.pi/4))
+    cone(0.3,0.5,(0,-5.65,5.4),mat('e8b84a',rough=0.4),v=8,rot=(math.pi/2,0,0))
+    box(14,0.12,0.12,(0,-5.1,3.7),NEON(),bev=0)
+
+@build
+def ca_hotel_rocheuses():  # grand hôtel de montagne (château ferroviaire)
+    St=mat('b6a58a'); Rf=mat('3f6b5a'); Wd=mat('5a3626')
+    box(18,8,9,(0,0,4.5),St,bev=0.12); gable(18.6,8.6,4.6,(0,0,9),Rf,axis='x')
+    box(6,6,15,(0,-1,7.5),St,bev=0.12); cone(4.4,6,(0,-1,18),Rf,v=4,r2=0,rot=(0,0,math.pi/4))
+    for x in (-8,8): box(3.6,3.6,11,(x,0,5.5),St,bev=0.1); cone(2.6,4,(x,0,13),Rf,v=4,r2=0,rot=(0,0,math.pi/4))
+    for z in (2,4.5,7):
+        for x in (-6,-4,-2,2,4,6): box(0.8,0.1,1.1,(x,-4.03,z),GLOW(),bev=0)
+    for z in (9.5,12): box(0.9,0.1,1.2,(0,-4.03,z),GLOW(),bev=0)
+    box(18,0.12,0.12,(0,-4.1,8.6),NEON(),bev=0)
+
+@build
+def ca_chateau_quebec():  # Château Frontenac
+    Br=mat('a8553a'); Br2=mat('8f4430'); Rf=mat('3f7a6a'); St=mat('cfc2a8')
+    box(22,10,0.6,(0,0,0.3),St,bev=0.1)
+    box(16,8,10,(0,0,5.6),Br,bev=0.1); gable(16.6,8.6,6,(0,0,10.6),Rf,axis='x')
+    box(6,6,20,(0,-1,10.6),Br2,bev=0.1); cone(4.6,9,(0,-1,25.1),Rf,v=4,r2=0,rot=(0,0,math.pi/4))
+    for x in (-9,9): cone(2.2,12,(x,-2,6.6),Br,v=8); cone(2.4,5,(x,-2,15.1),Rf,v=8,r2=0.1)
+    for z in (3,5.5,8):
+        for x in (-6,-4,4,6): box(0.8,0.1,1.2,(x,-4.03,z),GLOW(),bev=0)
+    for z in (13,16,19): box(1.0,0.1,1.4,(0,-4.03,z),GLOW(),bev=0)
+    box(16,0.12,0.12,(0,-4.1,10.2),NEON(),bev=0)
+
+@build
+def ca_totem():  # station-service avec totem (Transcanadienne)
+    Wt=mat('f3efe6'); Rd=mat('d9352b'); Dk=mat('3a3043'); Gr=mat('6b6158')
+    box(18,12,0.2,(0,0,0.1),Gr,bev=0)
+    box(14,8,0.6,(0,0,5.2),Wt,bev=0.08); box(14.2,8.2,0.5,(0,0,5.7),Rd,bev=0)
+    for x in (-5,5): box(0.5,0.5,5,(x,0,2.6),Wt,bev=0.05)
+    for x in (-2.5,2.5): box(1,1.6,1.6,(x,0,0.9),Rd,bev=0.08)
+    box(8,5,3.6,(0,8,1.9),Wt,bev=0.08); box(6,0.1,1.6,(0,5.47,1.6),GLOW(),bev=0)
+    box(0.6,0.6,10,(10,-4,5),Dk,bev=0.05); box(3.6,0.6,3.6,(10,-4,10.4),Rd,bev=0.1)
+    box(3.0,0.1,2.8,(10,-4.33,10.4),mat('ffffff',2.0),bev=0)
+    box(14,0.1,0.14,(0,-4.12,5.25),NEON(),bev=0); box(3.7,0.1,0.14,(10,-4.33,12.3),NEON(),bev=0)
 
 for name,f in B.items():
     if WANT and name not in WANT: continue
