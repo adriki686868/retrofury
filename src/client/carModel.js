@@ -281,6 +281,7 @@ async function attachModel(m, id) {
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
+  if (!m.hd && !m.noLod) prepCarLod(m).catch(() => {}); // voitures de course : version lointaine allégée
 }
 // Remplace le pneu + jante procéduraux de chaque roue par la jante GLB choisie (diamètre 0,78 m, axe sur X).
 async function attachRims(m, A, rimId) {
@@ -369,7 +370,7 @@ function fitWheels(m, o, manual) {
 }
 /** Teinte seulement la peinture (zones claires et peu colorées de la texture) : vitres, feux et pièces noires gardent leurs couleurs. */
 function paintMaterial(src, color, dark = false) {
-  const mat = src.clone(); mat.envMapIntensity = 1.6; mat.color.set(0xffffff);
+  const mat = src.clone(); delete mat.userData.glb; mat.envMapIntensity = 1.6; mat.color.set(0xffffff);
   // carrosserie sombre et métallisée dans la texture (monoplace) : on teinte aussi les gris foncés, moins de reflet chromé
   if (dark) { mat.metalnessMap = null; mat.metalness = 0.35; }
   const lo = dark ? '0.07, 0.2' : '0.28, 0.5', boost = dark ? '2.2' : '0.75';
@@ -419,6 +420,56 @@ export async function applySticker(m, id = m.sticker) {
   if (m.sticker === id) await S.placeSticker(m, id, m.geoKey);
 }
 
+// ---- Niveau de détail des voitures (modèles de 15 000 à 50 000 triangles + 4 jantes) ----
+// Au-delà de ~30 m, une voiture fait moins de 10 % de l'écran : version allégée (mêmes sommets, mêmes textures).
+const CAR_LOD_IN = 26, CAR_LOD_OUT = 32;
+async function prepCarLod(m) {
+  const L = await import('./lod.js');
+  const meshes = [];
+  m.root.traverse((n) => { if (n.isMesh && !n.isSprite && n.geometry?.index && n.renderOrder !== 2 && !(m.decals || []).includes(n)) meshes.push(n); });
+  for (const n of meshes) {
+    const g = n.userData.hiGeo || n.geometry;
+    if (L.LOD_OF.has(g)) continue;
+    await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 30))); // ~30 ms de calcul : quand le navigateur est libre
+    if (m.disposed) return;
+    if (L.LOD_OF.has(g)) continue;
+    L.LOD_OF.set(g, null); // en cours
+    const r = await L.simplifyIndex(g, 0.3, 0.008, 1500).catch(() => null);
+    if (r) L.LOD_OF.set(g, L.lodGeometry(g, r)); else L.LOD_OF.delete(g);
+  }
+  m.lodMeshes = meshes; m.lodLib = L.LOD_OF; m.lodFar = undefined;
+}
+/** Choisit chaque image la version détaillée ou allégée des voitures selon la distance à la caméra. */
+export function carLod(list, cam) {
+  for (const m of list) {
+    if (!m || !m.lodMeshes || m.hd || m.disposed) continue;
+    const d = m.root.position.distanceTo(cam.position), far = m.lodFar ? d > CAR_LOD_IN : d > CAR_LOD_OUT;
+    if (far === m.lodFar) continue;
+    m.lodFar = far;
+    for (const n of m.lodMeshes) {
+      const hi = (n.userData.hiGeo ??= n.geometry), lo = m.lodLib.get(hi);
+      n.geometry = far && lo ? lo : hi;
+    }
+  }
+}
+
+/** Libère ce qui appartient à cette voiture seule (matériaux, faisceau des phares, pseudo) quand elle quitte la scène.
+ *  Les géométries et textures partagées (modèles GLB en cache, formes de base, stickers) restent en mémoire. */
+const KEEP = new Set([INVISIBLE, SLICK_MAT]);
+export function disposeCarModel(m) {
+  if (!m || m.disposed) return; m.disposed = true;
+  const free = () => m.root.traverse((o) => {
+    if (o.geometry?.userData.own) o.geometry.dispose();
+    for (const mt of [].concat(o.material || [])) {
+      if (!mt || mt.userData.glb || mt.userData.shared || KEEP.has(mt) || mt === m.root.userData.silhouette) continue;
+      if (mt.userData.ownMap && mt.map) mt.map.dispose();
+      mt.dispose();
+    }
+  });
+  free();
+  if (m.ready) m.ready.then(free).catch(() => {}); // modèle encore en chargement : on libère aussi ce qu'il ajoutera
+}
+
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */
 // Feux de nuit : halos des phares et des feux arrière, faisceau des phares au sol (allumés sur les cartes de nuit)
 let beamTex = null;
@@ -437,7 +488,8 @@ function addNightLights(m, S, ready) {
   const g = new THREE.Group(); g.visible = false; m.root.add(g); m.night = g;
   const spr = (hex, sc) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.setScalar(sc); g.add(s); return s; };
   const heads = [spr(0x6a6458, 0.26), spr(0x6a6458, 0.26)], tails = [spr(0xa01420, 0.34), spr(0xa01420, 0.34)];
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: beamMap(), color: 0xfff0d0, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  const beamG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); beamG.userData.own = true;
+  const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ map: beamMap(), color: 0xfff0d0, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   beam.renderOrder = 2; g.add(beam);
   m.tailGlow = tails;
   const place = (front, rear, halfW, y) => {

@@ -34,6 +34,7 @@ export function checkDecor(root, T, heightAt = () => 0, { margin = 0.4, keepOut 
     if (ground && minY > 0.8 && minY < 5) { const q = queryTrack(T, v.x, v.z); if (Math.abs(q.lat) > T.limit + 1) add('flotte', name, { at: +(q.idx / T.N).toFixed(3), dy: +minY.toFixed(1), x: Math.round(v.x), z: Math.round(v.z) }); }
   };
   root.traverse((o) => {
+    if (o.userData.lodLow) return; // version lointaine d'un bloc déjà contrôlé (mêmes positions)
     if (o.userData.flat || o.userData.onRoad || o.isPoints || o.isSprite || !o.geometry?.attributes?.position) return;
     if (o.material?.transparent && o.material.depthWrite === false && o.geometry.type === 'PlaneGeometry') return; // particules (pluie, feuilles)
     const c = o.material?.color ? '#' + o.material.color.getHexString() : '';

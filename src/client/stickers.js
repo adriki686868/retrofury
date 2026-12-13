@@ -268,7 +268,7 @@ function stickerMat(p) {
   const k = p.tex + '|' + (p.glow || 0);
   if (matCache.has(k)) return matCache.get(k);
   const map = stickerTexture(p.tex);
-  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.28, metalness: 0.05, alphaTest: 0.02 });
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.28, metalness: 0.05, alphaTest: 0.02 }); mat.userData.shared = true;
   if (p.glow) { mat.emissive.set(0xffffff); mat.emissiveMap = map; mat.emissiveIntensity = p.glow * 0.55; }
   matCache.set(k, mat);
   return mat;
