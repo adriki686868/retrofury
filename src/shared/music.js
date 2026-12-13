@@ -16,10 +16,10 @@ export const MUSIC_FILES = {
 for (const m of Object.values(MUSIC_FILES)) m.gain ??= 0.6;
 
 export const MENU_MUSIC = 'neon_owl'; // id du morceau de menu (null = boucle synthétisée « menu »)
-export const RACE_MUSIC = ['driz', 'future_travel', 'path_zion', 'flight'];        // ids des morceaux de course tirés au hasard
-export const MAP_MUSIC = { givre: ['eyeless', 'driz'], cristal: ['eyeless', 'future_travel'] }; // cartes glace : plus planantes (proposition)         // id de circuit → [ids] : remplace le tirage sur ces cartes
+export const RACE_MUSIC = ['driz', 'future_travel', 'path_zion', 'flight', 'eyeless']; // Adrien 13/12 22h : pour l'instant, 1 des 5 au hasard sur toutes les cartes        // ids des morceaux de course tirés au hasard
+export const MAP_MUSIC = {};         // id de circuit → [ids] : remplace le tirage sur ces cartes (vide pour l'instant)
 
 // Morceaux outrun composés pour le jeu (synthé intégré), ajoutés au tirage des courses
-export const COMPOSED_RACE = ['nuit', 'fureur', 'nocturne', 'vitesse', 'chrome'];
+export const COMPOSED_RACE = []; // morceaux composés retirés du tirage (Adrien 13/12 22h) ; ex. ['nuit', 'fureur', 'nocturne', 'vitesse', 'chrome']
 
 export const musicCredits = () => Object.values(MUSIC_FILES).map((m) => ({ name: m.title, author: m.author, lic: m.lic, link: m.link }));
