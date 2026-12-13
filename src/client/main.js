@@ -318,7 +318,8 @@ function setState(s) {
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
   if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
-  if (s === 'paused') $('pause').classList.add('show');
+  if (s === 'paused') { renderCtrl(); $('pause').classList.add('show'); }
+  $('raceInfo').style.visibility = s === 'paused' ? 'hidden' : ''; // l'intro (« Tempête de neige »…) passait par-dessus le menu pause
   if (s === 'results') $('results').classList.add('show');
   if (s === 'mp') { $('mp').classList.add('show'); $('mpName').value = settings.name || ''; }
   if (s === 'lobby') { $('lobby').classList.add('show'); renderLobby(); }
@@ -1005,19 +1006,20 @@ function renderProfile() {
 }
 renderGarage();
 
-// Tableau des commandes (menu principal et pause), construit depuis les associations actuelles
+// Commandes affichées en pause : version allégée (Adrien 13/12 20h40 : « moins rempli »).
+// Une seule colonne, celle de l'appareil utilisé (manette ou clavier), et seulement l'essentiel.
+// Le tableau complet reste dans Réglages > Commandes.
 function renderCtrl() {
   const B = inputMod.bindings;
+  const pad = inputMod.usingPad && [...(navigator.getGamepads?.() || [])].some(Boolean);
   const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
+  const key = (a) => pad ? both(B.pad[a], padName) : both(B.kb[a], keyName);
   const rows = [
-    ['Accélérer', 'up'], ['Freiner, marche arrière', 'down'], ['Drift', 'drift'], ['Boost (rempli en driftant et par les cristaux)', 'boost'],
-    ['Changer de caméra', 'camera'], ['Se replacer sur la piste', 'reset'], ['Fantôme (contre-la-montre)', 'ghost'], ['Mode minimaliste (aucune info à l’écran)', 'hud'], ['Pause', 'pause'],
-  ].map(([label, a]) => [label, both(B.kb[a], keyName), both(B.pad[a], padName)]);
-  rows.splice(2, 0, ['Tourner', `${both(B.kb.left, keyName)} · ${both(B.kb.right, keyName)}`, `Stick gauche, ${both(B.pad.left, padName)} · ${both(B.pad.right, padName)}`]);
-  rows.push(['Menus', 'Souris', 'Croix/stick, A valider, B retour']);
-  rows.push(['Plein écran', both(B.kb.fullscreen, keyName), B.pad.fullscreen.some((v) => v != null) ? both(B.pad.fullscreen, padName) + ' / Select (menus)' : 'Select (menus)']);
-  const html = '<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>' + rows.map(([a, k, p]) => `<tr><td>${a}</td><td><kbd>${k}</kbd></td><td><kbd>${p}</kbd></td></tr>`).join('');
-  $('ctrlPause').innerHTML = html;
+    ['Drift', key('drift')], ['Boost', key('boost')], ['Caméra', key('camera')], ['Se replacer', key('reset')],
+    ...(pendingMode === 'tt' || (R && R.mode === 'tt') ? [['Fantôme', key('ghost')]] : []),
+    ['Masquer l’écran', key('hud')],
+  ];
+  $('ctrlPause').innerHTML = rows.map(([a, k]) => `<div><kbd>${k}</kbd><span>${a}</span></div>`).join('') + `<p class="ctrlHint">Toutes les commandes : Réglages › Commandes</p>`;
 }
 renderCtrl();
 
