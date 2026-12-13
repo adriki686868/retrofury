@@ -27,15 +27,29 @@ export const RIM_LIST = [
   { id: 'rally', name: 'Rallye', wins: 15, price: 3000 },
   { id: 'aero', name: 'Aéro', wins: 25, price: 4200 },
 ];
+// Stickers (dessins dans src/client/stickers.js) : victoires, niveau, succès ou boutique
 export const STICKERS = [
   { id: 'aucun', name: 'Aucun', wins: 0, price: 0 },
   { id: 'numero', name: 'Numéro de course', wins: 1, price: 400 },
+  { id: 'chevrons', name: 'Chevrons vitesse', wins: 2, price: 600 },
   { id: 'bandes', name: 'Bandes racing', wins: 3, price: 700 },
+  { id: 'vague', name: 'Vague néon', wins: 4, price: 900 },
   { id: 'flammes', name: 'Flammes', wins: 6, price: 1100 },
   { id: 'eclair', name: 'Éclair', wins: 8, price: 1300 },
+  { id: 'griffes', name: 'Griffes néon', wins: 10, price: 1500 },
   { id: 'etoile', name: 'Étoile', wins: 12, price: 1700 },
+  { id: 'circuit', name: 'Circuit imprimé', wins: 15, price: 2000 },
   { id: 'soleil', name: 'Soleil rétro', wins: 18, price: 2300 },
+  { id: 'eclats', name: 'Éclats de prisme', wins: 22, price: 2800 },
   { id: 'damier', name: 'Damier', wins: 30, price: 3200 },
+  { id: 'filets', name: 'Double filet néon', wins: 40, price: 3500 },
+  { id: 'palmiers', name: 'Palmiers au couchant', wins: SHOP_ONLY, level: 5, price: 1200 },
+  { id: 'horizon', name: 'Horizon synthwave', wins: SHOP_ONLY, level: 10, price: 2500 },
+  { id: 'capot', name: 'Soleil sur le capot', wins: SHOP_ONLY, level: 15, price: 3000 },
+  { id: 'num88', name: 'Numéro 88 néon', wins: SHOP_ONLY, level: 25, price: 4000 },
+  { id: 'logo', name: 'Logo Retrofury', wins: SHOP_ONLY, ach: 'champ', achName: 'Champion', price: 0, noShop: true },
+  { id: 'etoiles', name: 'Pluie d’étoiles', wins: SHOP_ONLY, ach: 's60', achName: 'Pluie d’étoiles', price: 0, noShop: true },
+  { id: 'livree', name: 'Livrée Fury complète', wins: SHOP_ONLY, ach: 'car15', achName: 'Collectionneur', price: 0, noShop: true },
 ];
 export const ENGINES = [
   { id: 'auto', name: 'Moteur d’origine', wins: 0, price: 0 },
@@ -130,6 +144,16 @@ export function cleanCustom(obj) {
     out[car] = e;
   }
   return out;
+}
+/** Apparence visible par les autres joueurs en ligne (peinture, finition, jantes, sticker ; pas le son). */
+const LOOK_KEYS = ['paint', 'finish', 'rim', 'sticker'];
+export function cleanLook(c) {
+  if (!c || typeof c !== 'object') return null;
+  const out = {};
+  for (const k of LOOK_KEYS) if (typeof c[k] === 'string' && CUSTOM_PARTS[k].some((x) => x.id === c[k])) out[k] = c[k];
+  if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) out.hex = c.hex;
+  if (typeof c.paint2 === 'string' && PAINT2.some((x) => x.id === c.paint2)) out.paint2 = c.paint2;
+  return Object.keys(out).length ? out : null;
 }
 /** Couleur de peinture (null = couleur d'origine de la voiture). cu = personnalisation, pour la couleur perso. */
 export const paintColor = (id, cu) => (id === 'perso' ? cu?.hex ?? null : PAINTS.find((p) => p.id === id)?.color ?? null);

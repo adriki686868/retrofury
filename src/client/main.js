@@ -16,6 +16,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
 import { createCarModel, animateCar, joltCar } from './carModel.js';
+import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
@@ -24,7 +25,7 @@ import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
@@ -261,7 +262,7 @@ function setupRace() {
   { const w = weatherFor(track.def), th = track.def.theme || 'coast';
     audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
-  models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
+  models = R.cars.map((c) => { const mine = c === me, oc = !mine && c.cfg.look ? { ...DEFAULT_CUSTOM, ...c.cfg.look } : null, cu = mine ? myC : oc; const md = createCarModel(cu ? paintColor(cu.paint, cu) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: cu }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
   import('./carModel.js').then((M) => { for (const md of models) M.setCarNight(md, world.roadNight === 1); });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
@@ -285,7 +286,15 @@ function setupRace() {
   renderer.compileAsync?.(scene, camera).catch(() => {});
 }
 
+// En ligne : on envoie sa voiture ET son apparence (peinture, finition, jantes, sticker) pour que les autres la voient
+function sendMyCar() {
+  if (!net) return;
+  const cu = customOf(prof.profile, settings.car), look = {};
+  for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex']) look[k] = cu[k];
+  net.send({ t: 'car', v: settings.car, look });
+}
 function setState(s) {
+  if (s === 'lobby' && state !== 'lobby') sendMyCar(); // retour au salon (garage, fin de course) : apparence à jour
   $('results').classList.remove('underLb'); $('lb').classList.remove('show');
   if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
   if (s === 'race' && state === 'paused' && mode !== 'online' && R && R.t > 0) { resumeT = 3; resumeGo = 0; acc = 0; } // reprise : décompte 3, 2, 1
@@ -505,7 +514,7 @@ document.addEventListener('click', (e) => {
     const kind = a === 'buyTrack' ? 'track' : 'car', id = kind === 'car' ? settings.car : settings.track;
     if (prof.buy(kind, id)) { audio.sfx('best'); renderGarage(); renderProfile(); }
   }
-  if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); if (net) net.send({ t: 'car', v: settings.car }); }
+  if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); sendMyCar(); }
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
@@ -548,6 +557,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garageFrom') { closePeek(true); garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
+  if (a === 'stickerPick') pickSticker(b.dataset.id);
   if (a === 'paint2Pick') pickPaint2(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
@@ -875,6 +885,7 @@ function releaseHd(m) {
   const u = m && m.modelUrl; if (!u) return;
   if ([previewModel, previewShown].some((x) => x && x !== m && x.modelUrl === u)) return;
   import('./assets.js').then((A) => A.release(u));
+  import('./stickers.js').then((S) => S.dropStickers(u));
 }
 function showPreview(on) {
   const was = menuSharp; previewOn = on; menuSharp = on;
@@ -960,9 +971,26 @@ function renderCustom(open) {
   const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
   el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint').map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
+    if (k === 'sticker') return stickerRow(list, p, ok, lockTxt);
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
   }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
   if (fKey) { const nb = el.querySelector(fKey); if (nb) { if (fPad) padFocus(nb); else nb.focus({ preventScroll: true }); } }
+}
+// Stickers : une vignette par dessin (comme les pastilles de peinture), plus lisible que ◀ ▶ avec 20 choix
+function stickerRow(list, cur, curOk, lockTxt) {
+  const n = list.filter((x) => partOpen(prof.profile, 'sticker', x.id)).length;
+  const chips = list.map((x) => {
+    const ok = partOpen(prof.profile, 'sticker', x.id), img = x.id === 'aucun' ? '' : `background-image:url(${stickerThumb(x.id)})`;
+    return `<button class="sw stk ${garCust.sticker === x.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="stickerPick" data-id="${x.id}" style="${img}" title="${x.name}${ok ? '' : ` (${lockTxt(x)})`}" aria-label="Sticker ${x.name}">${x.id === 'aucun' ? '∅' : ok ? '' : '🔒'}</button>`;
+  }).join('');
+  return `<div class="paintRow"><span>Sticker · ${n - 1} sur ${list.length - 1} débloqués</span><div class="sws">${chips}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}</small></div>`;
+}
+async function pickSticker(id) {
+  if (id === garCust.sticker && id !== 'aucun') id = 'aucun'; // re-cliquer le sticker choisi le retire
+  garCust.sticker = id;
+  if (partOpen(prof.profile, 'sticker', id)) prof.setCustom(garCust.car, 'sticker', id); // l'aperçu montre aussi les stickers verrouillés
+  renderCustom(true);
+  if (previewModel) (await import('./carModel.js')).applySticker(previewModel, id);
 }
 function pickPaint(id) {
   if (id === garCust.paint) id = 'origine'; // re-cliquer la teinte choisie rend la couleur d'origine
@@ -1080,7 +1108,7 @@ function leaveOnline() {
 function onNet(m) {
   if (m.t === 'err') { $('mpErr').textContent = m.msg; net && net.close(); net = null; return; }
   if (m.t === 'welcome') {
-    myId = m.id; $('mpErr').textContent = ''; net.send({ t: 'car', v: settings.car });
+    myId = m.id; $('mpErr').textContent = ''; sendMyCar();
     if (Acc.getToken()) net.send({ t: 'auth', tok: Acc.getToken() });
     if (pendingSave) { net.send({ t: 'saveLoad', id: pendingSave }); pendingSave = null; }
   }
@@ -1210,7 +1238,7 @@ $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline
 function startOnlineRace(m) {
   mode = 'online';
   loadTrack(m.track);
-  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: carCfg(e.car, e.color), ai: e.ai, skill: 0.9 }));
+  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...carCfg(e.car, e.color), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
   R = createRace(track, ['elim', 'tt', 'fracas'].includes(m.mode) ? m.mode : 'race', entrants);
   if (m.mode !== 'elim') R.laps = m.laps;
   onlineChamp = m.champ || null;
@@ -1740,6 +1768,17 @@ function menuPad(dt) {
       }
       if (g) { padFocus(g); g.scrollIntoView({ block: 'nearest' }); cur = g; }
       continue;
+    }
+    // Options du garage : haut/bas passe à la ligne de boutons voisine (sinon la grille des stickers « aspirait »
+    // le focus et sautait les lignes Finition et Jantes)
+    if (dy && state === 'garage' && cur.closest('#garCustom')) {
+      const bs = [...document.querySelectorAll('#garCustom button')].filter((e) => e.offsetParent !== null), top = (e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
+      const lines = bs.map(top).sort((a, b) => a - b).filter((t, i, a) => !i || t - a[i - 1] >= 6), li = lines.findIndex((t) => Math.abs(t - top(cur)) < 6) + dy;
+      if (li >= 0 && li < lines.length) {
+        const x0 = cur.getBoundingClientRect().left + cur.getBoundingClientRect().width / 2, cx = (e) => e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2;
+        const g = bs.filter((e) => Math.abs(top(e) - lines[li]) < 6).reduce((b, e) => (!b || Math.abs(cx(e) - x0) < Math.abs(cx(b) - x0) ? e : b), null);
+        if (g) { padFocus(g); g.scrollIntoView({ block: 'nearest' }); cur = g; continue; }
+      }
     }
     // d'abord les boutons du panneau ; les boutons fixes des coins seulement au-delà
     let nxt = (inPanel.includes(cur) && spatialNext(inPanel, cur, dx, dy)) || spatialNext(items, cur, dx, dy);
