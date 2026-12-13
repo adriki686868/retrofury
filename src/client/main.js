@@ -729,6 +729,18 @@ function drawTrackPreview() {
 // Aperçu 3D de la voiture (étape voiture) : posée sur la ligne de départ, elle tourne sur elle-même
 // Voiture verrouillée : silhouette sombre, sans couleur ni phares
 const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x241b2c, roughness: 1, metalness: 0, flatShading: true });
+// Silhouette : seulement la carrosserie et les roues. Les faisceaux de phares, lueurs et ombres (matériaux transparents
+// ou additifs, très grands) sont masqués : en sombre, ils couvraient tout l'écran (aperçu noir, retour d'Adrien 13/12).
+function toSilhouette(root) {
+  root.userData.silhouette = silhouetteMat;
+  root.traverse((o) => {
+    if (o.isLight || o.isPoints || o.isSprite) { o.visible = false; return; }
+    if (!o.isMesh) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    if (ms.some((m) => m && (m.transparent || m.blending === THREE.AdditiveBlending || m.depthWrite === false))) { o.visible = false; return; }
+    o.material = silhouetteMat;
+  });
+}
 let garageCar = 'solstice', garCust = null, garView = 'vit';
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
@@ -745,7 +757,7 @@ function requestThumb(id) {
   const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
   if (locked) m.root.userData.silhouette = silhouetteMat;
   Promise.resolve(m.ready).then(() => {
-    if (locked) m.root.traverse((o) => { if (o.isMesh) o.material = silhouetteMat; if (o.isLight) o.visible = false; });
+    if (locked) toSilhouette(m.root);
     thumbReady.push({ key, m });
   });
   return null;
@@ -797,7 +809,7 @@ function setPreviewCar() {
   let cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
   if (state === 'shop' && shopSel && shopSel.k !== 'car') cu = { ...cu, [shopSel.k]: shopSel.id };
   previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu });
-  if (locked) { previewModel.root.userData.silhouette = silhouetteMat; previewModel.root.traverse((o) => { if (o.isMesh) { o.material = silhouetteMat; } if (o.isLight) o.visible = false; }); }
+  if (locked) toSilhouette(previewModel.root);
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
   const nm = previewModel;
@@ -1285,7 +1297,19 @@ const veilMat = new THREE.ShaderMaterial({
         float a = vUv.x < 0.55 ? mix(0.75, 0.15, vUv.x / 0.55) : mix(0.15, 0.0, (vUv.x - 0.55) / 0.45);
         c = vec4(0.165, 0.078, 0.2, a);
       } else if (uMode < 2.5) c = vec4(0.118, 0.055, 0.157, 0.78); // vitrine du garage
-      else c = vec4(0.165, 0.078, 0.2, 0.1 + 0.15 * vUv.y); // menu principal : décor bien visible à droite du bandeau
+      else if (uMode < 3.5) c = vec4(0.165, 0.078, 0.2, 0.1 + 0.15 * vUv.y); // menu principal : décor bien visible à droite du bandeau
+      else { // fond néon des menus : nuit violette, horizon corail, soleil rose, lignes de sol
+        vec3 top = vec3(0.10, 0.04, 0.16), mid = vec3(0.42, 0.10, 0.42), hor = vec3(1.0, 0.42, 0.30);
+        float y = vUv.y;
+        vec3 col = y > 0.42 ? mix(hor, mix(mid, top, smoothstep(0.55, 1.0, y)), smoothstep(0.42, 0.62, y)) : mix(vec3(0.07, 0.03, 0.12), vec3(0.20, 0.06, 0.26), smoothstep(0.0, 0.42, y));
+        float sun = smoothstep(0.17, 0.16, length((vUv - vec2(0.66, 0.50)) * vec2(1.78, 1.0)));
+        float bands = step(0.5, fract((vUv.y - 0.42) * 26.0)) + step(vUv.y, 0.5);
+        col = mix(col, mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.25, 0.55), smoothstep(0.66, 0.42, vUv.y)), sun * clamp(bands, 0.0, 1.0) * step(0.42, vUv.y));
+        if (y < 0.42) { float d = 0.42 - y; float gz = fract(0.08 / (d + 0.004)); float gx = fract((vUv.x - 0.5) / (d + 0.02) * 0.06);
+          float line = max(smoothstep(0.94, 1.0, gz), smoothstep(0.96, 1.0, abs(gx * 2.0 - 1.0))); col += vec3(1.0, 0.2, 0.7) * line * 0.55 * smoothstep(0.0, 0.42, y); }
+        col += hor * 0.25 * exp(-abs(y - 0.42) * 30.0);
+        c = vec4(col, 1.0);
+      }
       gl_FragColor = c;
     }`,
 });
@@ -1306,7 +1330,7 @@ dmgEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:214748
 document.body.appendChild(dmgEl);
 // Fond figé : tout dessin « hors boucle » dans le canvas (vignettes du garage, changement de taille…) efface
 // l'image gardée → on le note pour redessiner le fond tout de suite (sinon fond vide/sombre).
-let mainDraw = false, canvasDirty = false;
+let mainDraw = false, canvasDirty = false, menuFlat = false;
 { const r0 = renderer.render.bind(renderer), s0 = renderer.setSize.bind(renderer), p0 = renderer.setPixelRatio.bind(renderer);
   renderer.render = (sc, cam) => { if (!mainDraw && !renderer.getRenderTarget()) canvasDirty = true; return r0(sc, cam); };
   renderer.setSize = (...a) => { canvasDirty = true; return s0(...a); };
@@ -1319,7 +1343,7 @@ let menuKey = '', menuFrames = 0; // #c3 : fond des menus figé (rendu puis reco
 const menuBg = $('menuBg'), menuCtx = menuBg.getContext('2d', { alpha: false });
 let menuCopyT = 0, menuCopyOn = false;
 function menuCopy(dt) {
-  const on = MENU_COPY > 0 && panelEls.some((e) => e.classList.contains('show'));
+  const on = MENU_COPY >= 1 && MENU_COPY <= 3 && panelEls.some((e) => e.classList.contains('show')); // tests #c1..#c3 seulement (activé par erreur par défaut le 13/12)
   if (on !== menuCopyOn) { menuCopyOn = on; menuBg.style.display = on ? 'block' : 'none'; canvas.style.visibility = on ? 'hidden' : 'visible'; menuCopyT = 0; }
   if (!on) return;
   if (MENU_COPY === 3) { if (menuFrames > 3) return; }
@@ -1423,7 +1447,10 @@ function frame() {
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
   const carLive = !garVit && (!!(previewShown && previewShown.root.parent) || !!(previewModel && previewModel.root.parent && previewModel.root.visible) || !!camPrevCar);
-  const wantStill = MENU_COPY === 4 && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
+  // Menus sans voiture affichée : fond = dégradé néon dessiné à chaque image (pas de 3D). Choix d'Adrien 13/12 14h17.
+  menuFlat = state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
+  const menuCar = !menuFlat && carLive && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && panelEls.some((e) => e.classList.contains('show'));
+  const wantStill = false && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
   if (!wantStill) setStill(false);
   else {
     stillOn = true;
@@ -1450,9 +1477,19 @@ function frame() {
     mainDraw = true;
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && (state === 'race' || state === 'paused')) renderSplit(dt);
+    else if (menuFlat) { renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam); }
+    else if (menuCar) { // aperçu de voiture dans un menu : fond néon + la voiture seule (pas de décor 3D)
+      renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+      veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam);
+      const off = [], bg = scene.background, fg = scene.fog;
+      if (world && world.root) for (const o of world.root.children) if (o.visible && !o.isLight) { o.visible = false; off.push(o); }
+      scene.background = null; scene.fog = null;
+      renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
+      for (const o of off) o.visible = true; scene.background = bg; scene.fog = fg;
+    }
     else if ((cullProps(camera), post)) post.render(scene, camera);
     else renderer.render(scene, camera);
-    drawVeils();
+    if (!menuFlat && !menuCar) drawVeils();
     mainDraw = false;
     if (stillOn) stillN++; // après quelques images, le canvas garde la dernière : on arrête de dessiner (plus de canvas caché)
   }
@@ -2077,7 +2114,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe().
   if (globe) return;
   (window.requestIdleCallback || ((f) => setTimeout(f, 0)))(() => { if (globe) return; globe = createGlobe(); globe.resize(innerWidth, innerHeight); try { renderer.compile(globe.scene, globe.camera); } catch (e) { /* rien */ } });
 })), 2500);
-if (location.hash === '#debug') window.__rf = { startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get cam() { return camera; }, get track() { return track; } };
+if (location.hash === '#debug') window.__rf = { THREE, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get cam() { return camera; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
