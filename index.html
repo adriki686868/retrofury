@@ -57,7 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:18px;pointer-events:none;opacity:0;transition:opacity .3s;padding:6px 16px;border-radius:999px;background:rgba(42,20,51,.6);white-space:nowrap}
 body.racing #toast{top:66px}
 #toast.show{opacity:1}
-.panel{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(255,90,60,.25),rgba(42,20,51,.82) 70%);z-index:5;padding:16px}
+.panel{position:fixed;inset:0;display:none;place-items:center;background:none;z-index:5;padding:16px}.panel::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,rgba(255,90,60,.25),rgba(42,20,51,.82) 70%);will-change:opacity}.panel>.card{will-change:opacity}
 .panel.show{display:grid}
 .card{width:min(560px,100%);max-height:100%;overflow:auto;background:rgba(42,20,51,.9);border:2px solid rgba(255,243,224,.25);border-radius:18px;padding:26px 28px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 @font-face{font-family:"Retro Sport";src:url(assets/fonts/sarpanch-900.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
@@ -157,7 +157,7 @@ body.racing #fsBtn{display:none}
 #results .pg-off{display:none!important}
 .resHint{text-align:center;opacity:.75;font-size:14px;margin:14px 0 18px;animation:hintBlink 1.6s ease-in-out infinite}.resHint.off{display:none}
 @keyframes hintBlink{50%{opacity:.35}}
-#tour.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#tour.dragging{cursor:grabbing}
+#tour::before{display:none}#tour.show{display:block;padding:0;cursor:grab;touch-action:none}#tour.dragging{cursor:grabbing}
 .tourHead{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.tourHead h2{margin:0;font-size:34px;text-shadow:0 4px 20px rgba(0,0,0,.5)}.tourHead .sub{margin:4px 0 0;color:#ffd27a}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
@@ -219,7 +219,7 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;right:12px;bottom:4px;font-size:12px;opacity:.75}#fps:empty{display:none}
 #spec{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
-.panel.side{place-items:center start;background:linear-gradient(90deg,rgba(42,20,51,.75),rgba(42,20,51,.15) 55%,transparent)}.panel.side .card{width:min(460px,100%)}
+.panel.side{place-items:center start}.panel.side::before{background:linear-gradient(90deg,rgba(42,20,51,.75),rgba(42,20,51,.15) 55%,transparent)}.panel.side .card{width:min(460px,100%)}
 #trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 /* Menus épurés : titres seuls, sans sous-titres */
@@ -298,7 +298,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);te
 .garTabs button.on{background:var(--cor);color:#fff;box-shadow:0 2px 10px rgba(255,90,60,.4)}
 .garTabs button:not(.on):hover{background:rgba(255,243,224,.1);color:#fff}
 #garage{place-items:start start;padding-left:max(16px,2.5vw)}
-#garage.vit{background:rgba(30,14,40,.78)}#garage.vit .card{width:min(1560px,calc(100vw - 2 * max(16px,2.5vw)));max-width:none}
+#garage.vit::before{background:rgba(30,14,40,.78)}#garage.vit .card{width:min(1560px,calc(100vw - 2 * max(16px,2.5vw)));max-width:none}
 #garage.vit #garStats,#garage.vit #garCustom,#garage.vit .pick,#garage.vit #garLock,#garage.vit .btns{display:none}
 #garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
 #garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
