@@ -1,11 +1,13 @@
 // Réglages du joueur, gardés dans ce navigateur.
 const KEY = 'retrofury.settings.v1';
-const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.8, sfx: 0.25, car: 'solstice', track: 'corniche', steerSens: 1, driftSens: 1, deadzone: 0.12, aiLevel: 'intermediaire', bloom: true, sun: 0.6 };
+const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.2, sfx: 0.25, car: 'solstice', track: 'corniche', steerSens: 1, driftSens: 1, deadzone: 0.12, aiLevel: 'intermediaire', bloom: true, sun: 0.6 };
 
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* stockage indisponible */ }
 // 13/12 : la musique devient l'élément principal, les sons passent très bas (appliqué une fois à tout le monde)
 if (!settings.volV2) { settings.music = DEFAULTS.music; settings.sfx = DEFAULTS.sfx; settings.volV2 = true; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignoré */ } }
+// 13/12 3h30 : musique très basse en attendant la version définitive (appliqué une fois)
+if (!settings.volV3) { settings.music = DEFAULTS.music; settings.volV3 = true; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignoré */ } }
 
 export function saveSettings() {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignoré */ }
