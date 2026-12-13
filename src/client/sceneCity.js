@@ -32,7 +32,60 @@ function facadeTextures(old = false) {
   return { map: mk(false), emissive: mk(true) };
 }
 
+// Publicités inventées (aucune vraie marque) : fond, couleur d'accent, texte principal, sous-titre
+const ADS = {
+  w_manhattan: [
+    { bg: ['#d7263d', '#8f0f22'], fg: '#fff', t: 'NOVA COLA', s: 'TASTE THE CITY' },
+    { bg: ['#0b0b2a', '#2d1b8f'], fg: '#7df9ff', t: 'SKYLINE TV', s: 'NEW SEASON • TONIGHT 9PM' },
+    { bg: ['#ffcf3a', '#ff8a00'], fg: '#1a1a1a', t: "BURGER JOE'S", s: 'OPEN 24/7' },
+    { bg: ['#101010', '#303030'], fg: '#ffffff', t: 'PIXEL 12', s: 'THE PHONE. REIMAGINED.' },
+    { bg: ['#5b0fa8', '#e0249a'], fg: '#ffe066', t: 'BROADWAY LIVE', s: '“THE NEON NIGHTS” — NOW PLAYING' },
+    { bg: ['#003b6f', '#0077c8'], fg: '#ffffff', t: 'NEWS ● LIVE   DOW +1.2%   NASDAQ +0.8%   OIL −0.4%   ', s: '', scroll: true },
+    { bg: ['#ff5f6d', '#ffc371'], fg: '#ffffff', t: 'RETROFURY', s: 'RACE YOUR FRIENDS' },
+    { bg: ['#00a86b', '#005c3b'], fg: '#ffffff', t: 'MEGA SALE', s: 'UP TO 50% OFF' },
+  ],
+  w_las_vegas_strip: [
+    { bg: ['#8a0303', '#ff2a2a'], fg: '#ffd700', t: 'JACKPOT PALACE', s: '$1,000,000 TONIGHT' },
+    { bg: ['#1b0033', '#6a00ff'], fg: '#ffffff', t: 'MAGIC SHOW', s: 'LIVE • 8PM & 10PM' },
+    { bg: ['#ffd700', '#ff8c00'], fg: '#3a0000', t: 'ALL YOU CAN EAT', s: 'BUFFET $19.99' },
+    { bg: ['#ff1493', '#7a00ff'], fg: '#ffffff', t: 'WEDDING CHAPEL', s: 'DRIVE-THRU OPEN' },
+    { bg: ['#000000', '#222222'], fg: '#00ff9c', t: '7 ★ 7 ★ 7   POKER   BLACKJACK   SLOTS   ', s: '', scroll: true },
+  ],
+  w_carrefour_de_tokyo: [
+    { bg: ['#ff2d55', '#ff9500'], fg: '#ffffff', t: 'ネオンソーダ', s: '新発売！' },
+    { bg: ['#0a0a40', '#3a2aff'], fg: '#7df9ff', t: 'アニメ祭', s: '今夜 21:00' },
+    { bg: ['#fefefe', '#e0e0e0'], fg: '#e60012', t: 'ラーメン一番', s: '24時間営業' },
+    { bg: ['#000000', '#1a1a1a'], fg: '#ffe600', t: 'ニュース速報   日経平均 +1.1%   東京 晴れ   ', s: '', scroll: true },
+    { bg: ['#00c2a8', '#006d77'], fg: '#ffffff', t: 'カラオケ', s: '3時間 ¥1000' },
+  ],
+  w_shanghai_de_nuit: [
+    { bg: ['#c8102e', '#7a0019'], fg: '#ffd700', t: '龙腾可乐', s: '畅爽一夏' },
+    { bg: ['#001f54', '#034078'], fg: '#ffffff', t: '天际电视', s: '今晚首播' },
+    { bg: ['#ffcc00', '#ff6600'], fg: '#7a0019', t: '火锅大王', s: '24小时营业' },
+    { bg: ['#000000', '#141414'], fg: '#00e5ff', t: '新闻快报   上证指数 +0.9%   上海 多云   ', s: '', scroll: true },
+  ],
+};
+function adTexture(ad) {
+  const cv = document.createElement('canvas'); cv.width = ad.scroll ? 1024 : 512; cv.height = ad.scroll ? 128 : 256;
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, ad.bg[0]); g.addColorStop(1, ad.bg[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const font = (px) => `900 ${px}px "Noto Sans", "Hiragino Sans", "Microsoft YaHei", "Arial Black", sans-serif`;
+  x.textBaseline = 'middle'; x.fillStyle = ad.fg;
+  if (ad.scroll) { x.font = font(70); x.textAlign = 'left'; x.fillText(ad.t, 10, H / 2 + 4); }
+  else {
+    // formes graphiques en fond pour éviter l'effet « texte sur aplat »
+    x.globalAlpha = 0.18; x.fillStyle = '#ffffff'; x.beginPath(); x.arc(W * 0.85, H * 0.2, H * 0.6, 0, 7); x.fill(); x.beginPath(); x.arc(W * 0.1, H * 1.0, H * 0.5, 0, 7); x.fill(); x.globalAlpha = 1;
+    x.fillStyle = ad.fg; x.textAlign = 'center';
+    let fs = 96; x.font = font(fs); while (x.measureText(ad.t).width > W - 40 && fs > 30) { fs -= 4; x.font = font(fs); }
+    x.fillText(ad.t, W / 2, ad.s ? H * 0.42 : H / 2);
+    if (ad.s) { let f2 = 34; x.font = font(f2); while (x.measureText(ad.s).width > W - 50 && f2 > 14) { f2 -= 2; x.font = font(f2); } x.globalAlpha = 0.9; x.fillText(ad.s, W / 2, H * 0.78); x.globalAlpha = 1; }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
 export function buildCity(scene, root, T, quality) {
+  const scrollers = [];
   const rand = rng(23);
   const CS = cityStyle(T.def), ST = CS.style;
   const OLD = ST === 'paris' || ST === 'old' || ST === 'tile' || ST === 'color' || ST === 'bazaar';
@@ -117,12 +170,14 @@ export function buildCity(scene, root, T, quality) {
     if (!clearOf(x, z, r * 0.75)) return;
     for (const b of blds) if ((b[0] - x) ** 2 + (b[1] - z) ** 2 < ((r + b[5]) * 0.8) ** 2) return;
     blds.push([x, z, w, d, h, r, rot]);
+    return true;
   };
+  const front = []; // immeubles du premier rang (façade sur la piste)
   for (let i = 0; i < T.N; i += 7) {
     for (const s of [-1, 1]) {
       const w = 10 + rand() * 10, d = 10 + rand() * 12, h = bh();
       const lat = s * (T.limit + 3 + d / 2 + rand() * 3);
-      tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i]);
+      if (tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i])) front.push({ b: blds[blds.length - 1], i, s, lat });
     }
   }
   const fillN = dense ? 900 : 400;
@@ -147,6 +202,31 @@ export function buildCity(scene, root, T, quality) {
         c.setHex(ROOF[ST](i)); if (night) c.multiplyScalar(0.5);
       });
     }
+  }
+
+  // Écrans géants façon Times Square : publicités lumineuses sur les façades du premier rang
+  if (ADS[T.def.id]) {
+    const list = ADS[T.def.id], groups = list.map(() => []);
+    let n = 0;
+    for (const f of front) {
+      const [x, z, w, d, h, , rot] = f.b;
+      if (h < 24 || rand() > 0.8) continue;
+      const rx = T.rx[f.i], rz = T.rz[f.i];
+      const lx = Math.cos(rot), lz = -Math.sin(rot), fx = Math.sin(rot), fz = Math.cos(rot);
+      const ext = Math.abs(rx * lx + rz * lz) * w / 2 + Math.abs(rx * fx + rz * fz) * d / 2;
+      const face = Math.abs(f.lat) - ext - 0.25, sw = Math.min(w * 0.85, 16), sh = sw * (0.5 + rand() * 0.25);
+      const y = 7 + rand() * Math.max(2, Math.min(h - sh - 4, 26));
+      groups[n++ % list.length].push([T.px[f.i] + rx * f.s * face, T.pz[f.i] + rz * f.s * face, Math.atan2(-rx * f.s, -rz * f.s), y, sw, sh]);
+    }
+    list.forEach((ad, k) => {
+      if (!groups[k].length) return;
+      const tex = adTexture(ad); tex.wrapS = THREE.RepeatWrapping;
+      const m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(night ? 1.25 : 1.05, night ? 1.25 : 1.05, night ? 1.25 : 1.05) });
+      if (ad.scroll) scrollers.push(tex);
+      instanced(new THREE.PlaneGeometry(1, 1), m, groups[k], (o, [x, z, a, y, sw, sh], i, c) => { o.position.set(x, y + sh / 2, z); o.rotation.set(0, a, 0); o.scale.set(sw, sh, 1); c.setHex(0xffffff); }, false);
+      // cadre sombre derrière l'écran
+      instanced(new THREE.BoxGeometry(1, 1, 0.4), new THREE.MeshLambertMaterial({ color: 0x15151c }), groups[k], (o, [x, z, a, y, sw, sh], i, c) => { o.position.set(x - Math.sin(a) * 0.25, y + sh / 2, z - Math.cos(a) * 0.25); o.rotation.set(0, a, 0); o.scale.set(sw + 0.8, sh + 0.8, 1); c.setHex(0xffffff); }, false);
+    });
   }
 
   // Enseignes néon sur les façades côté piste
@@ -198,5 +278,8 @@ export function buildCity(scene, root, T, quality) {
     tIm.userData.prop = { url: `assets/props/${tk}.glb`, height: { arbre: 8, cypres: 10, palmier: 9.5 }[tk], upright: true, also: [instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0, i, 0); o.scale.set(1, 1, 1); c.setHex(0x3f9b4a); })] };
   }
 
-  return { sun, seaUniforms: { uTime: { value: 0 } }, center: [cx, cz] };
+  const seaU = { uTime: { value: 0 } };
+  // bandeaux défilants (infos, cours de bourse) : animés via le temps de la mer
+  if (scrollers.length) { let last = 0; Object.defineProperty(seaU.uTime, 'value', { get: () => last, set: (t) => { last = t; for (const tx of scrollers) tx.offset.x = (t * 0.06) % 1; } }); }
+  return { sun, seaUniforms: seaU, center: [cx, cz] };
 }

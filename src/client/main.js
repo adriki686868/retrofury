@@ -537,7 +537,7 @@ function renderTour() {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
     // Pays verrouillés : simple cadenas (nom au survol) pour ne pas surcharger l'Europe.
     return st === 'locked' ? `<button class="clabel locked mini" data-act="country" data-c="${r.country}" title="${r.countryName} · ${r.need} ★ requises">🔒</button>`
-      : `<button class="clabel ${st}" data-act="country" data-c="${r.country}">${r.countryName} <small>★ ${got}/12</small></button>`;
+      : `<button class="clabel ${st}" data-act="country" data-c="${r.country}">${r.countryName} <small>★ ${got}/${r.events.length * 3}</small></button>`;
   }).join('');
   renderTourPop();
 }
@@ -549,7 +549,7 @@ function renderTourPop() {
   $('tpRegion').textContent = `Pays ${REGIONS.indexOf(r) + 1} sur ${REGIONS.length}`;
   $('tpName').textContent = r.name;
   const got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
-  $('tpSum').textContent = open ? `★ ${got} étoiles sur 12 · adversaires de plus en plus forts d’un pays à l’autre` : `🔒 Il te faut ${r.need} étoiles pour ouvrir ce pays (tu en as ${totalStars(T)}).`;
+  $('tpSum').textContent = open ? `★ ${got} étoiles sur ${r.events.length * 3} · adversaires de plus en plus forts d’un pays à l’autre` : `🔒 Il te faut ${r.need} étoiles pour ouvrir ce pays (tu en as ${totalStars(T)}).`;
   $('tpEvents').innerHTML = r.events.map((e) => {
     const where = e.track ? e.name || TRACKS[e.track].name : `${e.tracks.length} courses`;
     const temp = e.track && r.maps && r.maps.find((m) => m.track === e.track && m.name === e.name)?.temp;
