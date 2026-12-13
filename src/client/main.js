@@ -1236,8 +1236,8 @@ function menuPad(dt) {
   if (isCapturing()) return;
   const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
-  if (m.select) toggleFullscreen(); // bouton Select / View / Share
   if (!panel) return;
+  if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
   // Nouveau panneau avec une manette branchée : focus direct sur le premier bouton
   if (panel !== lastPadPanel) {
     lastPadPanel = panel;
@@ -1293,6 +1293,9 @@ function menuPad(dt) {
   if (panel.id === 'tour' && tourCountry && m.back) { closeCountry(); return; }
   const scope = panel.id === 'tour' ? $('tourPop') : panel;
   const items = [...scope.querySelectorAll('button, select, input:not([type=hidden]), .field')].filter((el) => el.offsetParent !== null && !el.disabled && el.tabIndex !== -1);
+  // Boutons fixes hors panneau (compte, amis, plein écran, invitations) : atteignables aussi au stick / à la croix
+  const extras = state === 'race' ? [] : [...document.querySelectorAll('#acct button, #prof button, #frBtn, #fsBtn, #toasts button')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !items.includes(el));
+  const inPanel = items.slice(); items.push(...extras);
   let cur = items.includes(document.activeElement) ? document.activeElement : null;
   const first = items.find((e) => e.classList.contains('primary')) || items[0]; // par défaut : l'action principale (ex. épreuve suivante)
   const dirs = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
@@ -1300,7 +1303,8 @@ function menuPad(dt) {
     if (!m[k] || !items.length) continue;
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
-    let nxt = spatialNext(items, cur, dx, dy);
+    // d'abord les boutons du panneau ; les boutons fixes des coins seulement au-delà
+    let nxt = (inPanel.includes(cur) && spatialNext(inPanel, cur, dx, dy)) || spatialNext(items, cur, dx, dy);
     // au bord d'une rangée d'options (peintures, jantes…), gauche/droite ne doit pas changer de voiture ou de circuit
     if (!nxt && dx && !cur.closest('#garCustom, .sws, .crow, .persoRow')) { const arrow = [...panel.querySelectorAll(dx > 0 ? '[data-act$=Next]' : '[data-act$=Prev]')].find((b) => b.offsetParent !== null); if (arrow) { arrow.click(); continue; } }
     if (!nxt && dy) nxt = items[(items.indexOf(cur) + dy + items.length) % items.length];
