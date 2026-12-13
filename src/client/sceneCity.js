@@ -166,7 +166,7 @@ export function buildCity(scene, root, T, quality) {
     root.add(im);
     return im;
   };
-  const clearOf = (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 2 + r;
+  const clearOf = (x, z, r) => Math.abs(queryTrack(T, x, z).lat) > T.limit + 3.5 + r;
 
   // Immeubles : une rangée de chaque côté du boulevard + remplissage des pâtés de maisons
   const blds = [];
@@ -176,7 +176,7 @@ export function buildCity(scene, root, T, quality) {
   const tryAdd = (x, z, w, d, h, rot) => {
     if (inFav && inFav(x, z)) return;
     const r = Math.hypot(w, d) / 2;
-    if (!clearOf(x, z, r * 0.75)) return;
+    if (!clearOf(x, z, r)) return;
     for (const b of blds) if ((b[0] - x) ** 2 + (b[1] - z) ** 2 < ((r + b[5]) * 0.8) ** 2) return;
     blds.push([x, z, w, d, h, r, rot]);
     return true;
@@ -185,7 +185,7 @@ export function buildCity(scene, root, T, quality) {
   for (let i = 0; i < T.N; i += 7) {
     for (const s of [-1, 1]) {
       const w = 10 + rand() * 10, d = 10 + rand() * 12, h = bh();
-      const lat = s * (T.limit + 3 + d / 2 + rand() * 3);
+      const lat = s * (T.limit + 4.5 + d / 2 + rand() * 3); // marge avec la barrière : jamais d'immeuble au bord de la route (Adrien 13/12)
       if (tryAdd(T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, w, d, h, T.heading[i])) front.push({ b: blds[blds.length - 1], i, s, lat });
     }
   }
@@ -242,10 +242,13 @@ export function buildCity(scene, root, T, quality) {
   // Enseignes néon sur les façades côté piste
   {
     const signs = [];
-    for (let i = 3; i < T.N; i += OLD ? 41 : ST === 'tower' ? 17 : 23) {
-      const s = i % 2 ? 1 : -1, lat = s * (T.limit + 2.6);
-      signs.push([T.px[i] + T.rx[i] * lat, T.pz[i] + T.rz[i] * lat, T.heading[i], 5 + (i % 5) * 2]);
-    }
+    // une enseigne seulement sur la façade d'un vrai immeuble du premier rang (sinon elle flottait en l'air, Adrien 13/12)
+    const every = Math.max(1, Math.round((OLD ? 41 : ST === 'tower' ? 17 : 23) / 7));
+    front.forEach((f, k) => {
+      if (k % every) return; const { b, i, s, lat } = f, face = lat - s * (b[3] / 2 + 0.25), y = Math.min(5 + (i % 5) * 2, b[4] - 2);
+      if (y < 3.5) return;
+      signs.push([T.px[i] + T.rx[i] * face, T.pz[i] + T.rz[i] * face, T.heading[i], y]);
+    });
     const NEON = ['#ff3c8a', '#3cf0ff', '#ffc93c', '#9d5cff', '#5cff9d'];
     if (CS.words) {
       // enseignes écrites dans la langue du pays (une texture et un appel de dessin par mot)
@@ -279,7 +282,7 @@ export function buildCity(scene, root, T, quality) {
     for (let i = 0; i < T.N; i += 11) if (Math.abs(T.curv[i]) > 0.02) {
       const s = T.curv[i] > 0 ? -1 : 1, lat = s * (T.limit + 1.6);
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
-      if (clearOf(x, z, -1.5)) palms.push([x, z]);
+      if (clearOf(x, z, -3)) palms.push([x, z]);
     }
     const trunk = new THREE.CylinderGeometry(0.18, 0.3, 8, 5); trunk.translate(0, 4, 0);
     const tIm = instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });
