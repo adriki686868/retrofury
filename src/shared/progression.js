@@ -33,13 +33,19 @@ export const UNLOCKS = {
 };
 for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOCKS.car[id] = { done: `${m}:${LEVEL_IDS[i]}` }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
-COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; });
+COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
 
 // Pays terminé : ses 4 épreuves ont au moins 1 étoile (quel que soit le niveau joué).
 export const countryDone = (profile, countryId) => {
   const r = REGIONS.find((x) => x.id === countryId);
   return !!r && r.events.every((e) => (bestTour(profile)[e.id] || 0) > 0);
+};
+
+// Pays terminé en All Star : toutes ses épreuves ont au moins 1 étoile en All Star (versions SX).
+export const countryDoneAllstar = (profile, countryId) => {
+  const r = REGIONS.find((x) => x.id === countryId), L = (profile.tourL || {}).allstar || {};
+  return !!r && r.events.every((e) => (L[e.id] || 0) > 0);
 };
 
 // Pays terminé en Expert ou All Star : toutes ses épreuves ont au moins 1 étoile à l'un de ces niveaux.
@@ -55,7 +61,8 @@ export function isUnlocked(profile, kind, id) {
   if (u.done) return !!profile.done?.[u.done];
   if (u.country) return countryDone(profile, u.country);
   if (u.countryS) return countryDoneExpert(profile, u.countryS);
-  if (u.final) return Object.keys(UNLOCKS.car).every((c) => c === 'apex' || UNLOCKS.car[c].countryS || isUnlocked(profile, 'car', c));
+  if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
+  if (u.final) return Object.keys(UNLOCKS.car).every((c) => c === 'apex' || UNLOCKS.car[c].countryS || UNLOCKS.car[c].countrySX || isUnlocked(profile, 'car', c));
   return levelOf(profile.xp) >= u.level;
 }
 // Texte affiché à côté d'une voiture verrouillée.
@@ -64,6 +71,7 @@ export function unlockHint(kind, id) {
   if (!u) return '';
   if (u.done) { const [m, l] = u.done.split(':'); return `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.`; }
   if (u.countryS) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert dans le Tour du monde.`;
+  if (u.countrySX) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star dans le Tour du monde.`;
   if (u.country) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} dans le Tour du monde.`;
   if (u.final) return 'Débloque toutes les autres voitures.';
   return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;

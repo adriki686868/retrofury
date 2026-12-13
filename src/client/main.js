@@ -25,7 +25,7 @@ import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
 import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
-const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? '<b class="sTag">S</b>' : '');
+const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import * as Acc from './account.js';
@@ -368,8 +368,8 @@ function openLevel(a) {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
     const prize = car ? (got ? `✓ ${carNameHTML(car)} gagnée` : `🔒 À gagner : ${carNameHTML(car)}`) : '';
-    if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}${(l === 'expert' || l === 'allstar') ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : ''}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
-    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && (l === 'expert' || l === 'allstar') ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : ''}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
+    if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}${l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
+    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
   }).join('');
   setState('lvl');
 }
@@ -688,7 +688,7 @@ let garageCar = 'solstice', garCust = null, garView = 'vit';
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
-function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.countryS ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
+function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
@@ -2275,7 +2275,7 @@ function renderLocal() {
   for (const b of document.querySelectorAll('#locN button')) b.classList.toggle('on', +b.dataset.n === L.n);
   $('locSlots').innerHTML = Array.from({ length: L.n }, (_, i) => {
     if (!cars.includes(L.cars[i])) L.cars[i] = cars[i % cars.length];
-    return `<div class="row"><label>Joueur ${i + 1} · <b class="${devs[i] == null ? 'lk' : ''}">${devs[i] == null ? 'branche une manette' : devLabel(devs[i])}</b></label><select data-loc="${i}">${cars.map((c) => `<option value="${c}"${c === L.cars[i] ? ' selected' : ''}>${CARS[c].name}${CARS[c].sVer ? ' S' : ''}</option>`).join('')}</select></div>`;
+    return `<div class="row"><label>Joueur ${i + 1} · <b class="${devs[i] == null ? 'lk' : ''}">${devs[i] == null ? 'branche une manette' : devLabel(devs[i])}</b></label><select data-loc="${i}">${cars.map((c) => `<option value="${c}"${c === L.cars[i] ? ' selected' : ''}>${CARS[c].name}${CARS[c].sVer ? (CARS[c].sVer === 'SX' ? ' SX' : ' S') : ''}</option>`).join('')}</select></div>`;
   }).join('');
   $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
   $('locAI').value = String(L.ai);

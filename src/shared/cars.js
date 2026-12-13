@@ -175,5 +175,9 @@ for (const id of COUNTRY_CARS) {
   const b = CARS[id], sid = id + '_s', maxSpeed = +(b.maxSpeed + 3).toFixed(1);
   CARS[sid] = { ...b, id: sid, base: id, sVer: true, maxSpeed, stats: { ...b.stats, vitesse: Math.max(1, Math.min(5, Math.round(1 + 4 * (maxSpeed - 56) / 12))) } };
   S_CARS[sid] = id;
+  // Version SX (Adrien 13/12) : gagnée en finissant le pays en All Star, encore +3 m/s (≈ +11 km/h)
+  const xid = id + '_sx', xs = +(maxSpeed + 3).toFixed(1);
+  CARS[xid] = { ...b, id: xid, base: id, sVer: 'SX', maxSpeed: xs, stats: { ...b.stats, vitesse: Math.max(1, Math.min(5, Math.round(1 + 4 * (xs - 56) / 12))) } };
+  S_CARS[xid] = id;
 }
-for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); }
+for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
