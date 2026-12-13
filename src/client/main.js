@@ -247,6 +247,7 @@ function setupRace() {
     audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
   models = R.cars.map((c) => { const mine = c === me, md = createCarModel(mine ? paintColor(myC.paint, myC) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: mine ? myC : null }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
+  import('./carModel.js').then((M) => { for (const md of models) M.setCarNight(md, world.roadNight === 1); });
   if (ghostModel) scene.remove(ghostModel.root);
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
@@ -469,6 +470,7 @@ document.addEventListener('click', (e) => {
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
   if (a === 'garView') { garView = b.dataset.v; renderGarageScreen(); }
+  if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
   if (a === 'garCard') { seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
@@ -500,6 +502,13 @@ document.addEventListener('click', (e) => {
   if (a === 'back') { $('opts').classList.remove('show'); $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
 function clearRaceModels() { clearFracasView(); for (const md of models) scene.remove(md.root); models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+let optTab = 'drive';
+function showOptTab(k) {
+  optTab = k;
+  for (const b of document.querySelectorAll('#opts .garTabs button')) b.classList.toggle('on', b.dataset.k === k);
+  for (const d of document.querySelectorAll('#opts .optSec')) d.classList.toggle('on', d.dataset.k === k);
+}
+showOptTab('drive');
 function syncOpts() {
   $('oAuto').textContent = settings.autoDrift ? 'Activé' : 'Désactivé';
   $('oAuto').classList.toggle('sel', settings.autoDrift);

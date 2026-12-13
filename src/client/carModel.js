@@ -238,6 +238,7 @@ let flames = [];
     m.root.scale.setScalar(1e-4);
     m.ready = attachModel(m, id).finally(() => { m.root.scale.setScalar(1); });
   }
+  if (!ghost) addNightLights(m, S, m.ready);
   return m;
 }
 
@@ -446,6 +447,42 @@ export async function applySticker(m, id = m.sticker) {
 }
 
 /** Met à jour l'animation visuelle (roues, roulis, feux, flammes). */
+// Feux de nuit : halos des phares et des feux arrière, faisceau des phares au sol (allumés sur les cartes de nuit)
+let beamTex = null;
+function beamMap() {
+  if (beamTex) return beamTex;
+  const W = 64, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), id = x.createImageData(W, H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const v = j / H, u = (i / W - 0.5) * 2, spread = 0.25 + v * 0.75; // étroit près de la voiture, large au loin
+    const a = Math.max(0, 1 - Math.abs(u) / spread) ** 1.5 * Math.min(1, (1 - v) * 1.6) * Math.min(1, v * 8);
+    const k = (j * W + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255;
+  }
+  x.putImageData(id, 0, 0); beamTex = new THREE.CanvasTexture(cv); return beamTex;
+}
+function addNightLights(m, S, ready) {
+  const g = new THREE.Group(); g.visible = false; m.root.add(g); m.night = g;
+  const spr = (hex, sc) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.setScalar(sc); g.add(s); return s; };
+  const heads = [spr(0x9a9080, 0.3), spr(0x9a9080, 0.3)], tails = [spr(0xa01420, 0.34), spr(0xa01420, 0.34)];
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: beamMap(), color: 0xfff0d0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  beam.renderOrder = 2; g.add(beam);
+  m.tailGlow = tails;
+  const place = (front, rear, halfW, y) => {
+    heads.forEach((s, i) => s.position.set((i ? -1 : 1) * halfW * 0.62, y, front));
+    tails.forEach((s, i) => s.position.set((i ? -1 : 1) * halfW * 0.52, y + 0.05, rear));
+    beam.scale.set(halfW * 2 * 3.2, 1, 22); beam.position.set(0, 0.06, front + 11);
+  };
+  place(S.lightZ ?? 2.2, S.tailZ ?? -2.3, (S.width ?? 1.9) / 2, 0.62);
+  if (ready) ready.then(() => { // modèle 3D : on mesure la voiture (posée sans rotation à sa création)
+    const rot = m.root.rotation.y; m.root.rotation.y = 0; g.visible = false; m.root.updateMatrixWorld(true);
+    const b = new THREE.Box3(); m.root.traverse((o) => { if (o.isMesh && !o.isSprite && o.parent !== g && o.visible) b.expandByObject(o); });
+    m.root.rotation.y = rot;
+    if (!b.isEmpty()) { const p = m.root.position; place(b.max.z - p.z - 0.15, b.min.z - p.z + 0.15, (b.max.x - b.min.x) / 2, (b.max.y - b.min.y) * 0.45); }
+  }).catch(() => {});
+}
+/** Allume les feux de nuit d'une voiture. */
+export function setCarNight(m, on) { if (m.night) m.night.visible = on; }
+
 export function animateCar(m, c, vf, dt, time) {
   for (const w of m.wheels) w.rotation.x += (vf / (m.wheelR || 0.39)) * dt;
   for (const f of m.fronts) f.rotation.y = c.steer * 0.42;
@@ -454,6 +491,7 @@ export function animateCar(m, c, vf, dt, time) {
   const roll = Math.max(-0.09, Math.min(0.09, -vl * 0.012 - c.steer * Math.min(1, vf / 40) * 0.05));
   m.body.rotation.z += (roll - m.body.rotation.z) * Math.min(1, dt * 8);
   if (m.tail.emissiveIntensity !== undefined) m.tail.emissiveIntensity = c.braking ? 3 : 1.2;
+  if (m.tailGlow && m.night?.visible) for (const s of m.tailGlow) s.scale.setScalar(c.braking ? 0.6 : 0.34);
   for (const f of m.flames) {
     f.visible = c.boosting;
     if (c.boosting) f.scale.set(1, 1, 0.75 + Math.sin(time * 60 + f.position.x * 9) * 0.25 + Math.random() * 0.2);

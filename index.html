@@ -315,6 +315,7 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 #speedLines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
 .camCust[hidden]{display:none}
+.optSec{display:none;min-height:300px}.optSec.on{display:block}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -612,21 +613,31 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 
 <div class="panel" id="opts"><div class="card">
   <h2>Réglages</h2>
+  <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button></div>
+  <div class="optSec" data-k="drive">
   <div class="row"><span>Drift automatique</span><button class="toggle" id="oAuto"></button></div>
+  <div class="row"><span>Sensibilité direction <b class="num" id="vSteer"></b></span><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"></div>
+  <div class="row"><span>Sensibilité drift <b class="num" id="vDrift"></b></span><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"></div>
+  <div class="row"><span>Zone morte du stick <b class="num" id="vDz"></b></span><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"></div>
+  <div class="btns" style="margin-top:10px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button></div>
+  </div>
+  <div class="optSec" data-k="cam">
   <div class="row"><span>Caméra</span><select id="oCam"><option value="0">Derrière</option><option value="1">Vue basse</option><option value="2">Capot</option><option value="3">Immersive (rapprochée, traînées)</option><option value="4">Personnalisée</option></select></div>
   <div class="row camCust"><span>Recul de la caméra <b class="num" id="vCamD"></b></span><input type="range" id="oCamD" min="3.5" max="16" step="0.1"></div>
   <div class="row camCust"><span>Hauteur de la caméra <b class="num" id="vCamH"></b></span><input type="range" id="oCamH" min="0.8" max="8" step="0.1"></div>
   <div class="row camCust"><span>Champ de vision <b class="num" id="vCamF"></b></span><input type="range" id="oCamF" min="45" max="90" step="1"></div>
+  </div>
+  <div class="optSec" data-k="gfx">
   <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
+  <div class="row"><span>Intensité du soleil et des lumières <b class="num" id="vSun"></b></span><input type="range" id="oSun" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Lueur néon</span><button class="toggle" id="oBloom"></button></div>
   <div class="row"><span>Afficher les images/s</span><button class="toggle" id="oFps"></button></div>
-  <div class="row"><span>Sensibilité direction <b class="num" id="vSteer"></b></span><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"></div>
-  <div class="row"><span>Sensibilité drift <b class="num" id="vDrift"></b></span><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"></div>
-  <div class="row"><span>Zone morte du stick <b class="num" id="vDz"></b></span><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"></div>
-  <div class="row"><span>Intensité du soleil et des lumières <b class="num" id="vSun"></b></span><input type="range" id="oSun" min="0" max="1" step="0.05"></div>
+  </div>
+  <div class="optSec" data-k="snd">
   <div class="row"><span>Musique</span><input type="range" id="oMus" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Effets</span><input type="range" id="oSfx" min="0" max="1" step="0.05"></div>
-  <div class="btns" style="margin-top:16px"><button data-act="binds">Modifier les commandes<small>Clavier et manette</small></button><button class="backBtn" data-act="back">Retour</button></div>
+  </div>
+  <div class="btns" style="margin-top:16px"><button class="backBtn" data-act="back">Retour</button></div>
 </div></div>
 
 <div class="panel" id="binds"><div class="card wide">
