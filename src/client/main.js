@@ -438,6 +438,13 @@ document.addEventListener('click', (e) => {
   if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champ.ai }); }
   if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
   if (a === 'toTrack') { if (careerRun) setState('career'); else if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ') setState('offline'); else setState('selTrack'); }
+  // aperçu ouvert depuis la vitrine : Retour ramène au même endroit de la vitrine, sur la même voiture (Adrien 13/12)
+  if (a === 'toMenu' && state === 'garage' && garView === 'det' && garFromGrid) {
+    const back = garFromGrid; garFromGrid = null; garView = 'vit'; renderGarageScreen();
+    $('garGrid').scrollTop = back.scroll;
+    const c = document.querySelector(`#garGrid .garCard[data-id="${garageCar}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); }
+    return;
+  }
   if (a === 'toMenu' && state === 'garage' && garReturn) { garReturn = null; setState('selCar'); return; }
   if (a === 'toMenu') setState('menu');
   if (a === 'garFromSel') { garReturn = 'selCar'; garageCar = settings.car; garCust = null; garView = 'vit'; setState('garage'); }
@@ -516,10 +523,10 @@ document.addEventListener('click', (e) => {
   if (a === 'garageFrom') { closePeek(true); garageCar = b.dataset.id || settings.car; garCust = null; clearRaceModels(); champ = null; tourEv = null; setState('garage'); }
   if (a === 'cust') stepCustom(b.dataset.k, +b.dataset.d);
   if (a === 'paintPick') pickPaint(b.dataset.id);
-  if (a === 'garView') { garView = b.dataset.v; renderGarageScreen(); }
+  if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
-  if (a === 'garCard') { seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
+  if (a === 'garCard') { garFromGrid = { scroll: $('garGrid').scrollTop }; seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { garReturn = null; setState('selCar'); } }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
@@ -751,7 +758,7 @@ function toSilhouette(root) {
     o.material = silhouetteMat;
   });
 }
-let garageCar = 'solstice', garCust = null, garView = 'vit';
+let garageCar = 'solstice', garCust = null, garView = 'vit', garFromGrid = null;
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
@@ -1421,7 +1428,8 @@ function frame() {
     renderRace(dt);
   } else {
     readInput(false);
-    if (state === 'selCar' || state === 'selTrack' || state === 'garage') {
+    // vitrine du garage : gauche/droite servent à la grille (avant, ça changeait aussi de voiture en fond et la sélection sautait)
+    if (state === 'selCar' || state === 'selTrack' || (state === 'garage' && garView !== 'vit')) {
       if (consumePress('left')) document.querySelector(`#${state} [data-act$=Prev]`).click();
       if (consumePress('right')) document.querySelector(`#${state} [data-act$=Next]`).click();
     }
@@ -1615,6 +1623,21 @@ function menuPad(dt) {
     // Choix de voiture / circuit et garage (Détails) : gauche/droite = voiture précédente/suivante, rien d'autre
     // (avant, le focus glissait aussi vers les onglets Vitrine/Détails, retour d'Adrien 13/12)
     if (dx && (state === 'selCar' || state === 'selTrack' || (state === 'garage' && garView !== 'vit')) && !cur.closest('#garCustom, .sws, .crow, .persoRow')) continue;
+    // Vitrine du garage : vraie grille. Gauche/droite = voiture précédente/suivante (passe à la rangée suivante),
+    // haut/bas = même colonne dans la rangée du dessus/dessous (les groupes par mode comptent comme des rangées)
+    if (state === 'garage' && garView === 'vit' && cur.classList.contains('garCard')) {
+      const cards = [...document.querySelectorAll('#garGrid .garCard')], i = cards.indexOf(cur);
+      let g = null;
+      if (dx) g = cards[i + dx] || null;
+      else {
+        const top = (el) => Math.round(el.getBoundingClientRect().top), x0 = cur.getBoundingClientRect().left, t0 = top(cur);
+        const rows = [...new Set(cards.map(top))].sort((a, b) => a - b), ri = rows.indexOf(t0) + dy, rowTop = rows[ri];
+        if (rowTop !== undefined) g = cards.filter((c) => top(c) === rowTop).reduce((b, c) => (!b || Math.abs(c.getBoundingClientRect().left - x0) < Math.abs(b.getBoundingClientRect().left - x0) ? c : b), null);
+        else if (dy < 0) g = spatialNext(inPanel.filter((e) => !e.classList.contains('garCard')), cur, 0, -1); // tout en haut : boutons de tri / onglets
+      }
+      if (g) { padFocus(g); g.scrollIntoView({ block: 'nearest' }); cur = g; }
+      continue;
+    }
     // d'abord les boutons du panneau ; les boutons fixes des coins seulement au-delà
     let nxt = (inPanel.includes(cur) && spatialNext(inPanel, cur, dx, dy)) || spatialNext(items, cur, dx, dy);
     // au bord d'une rangée d'options (peintures, jantes…), gauche/droite ne doit pas changer de voiture ou de circuit
