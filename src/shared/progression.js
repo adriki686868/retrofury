@@ -33,6 +33,10 @@ export const UNLOCKS = {
   track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 }, oktoberfest: { level: 3, price: 2000 }, pyramides: { level: 5, price: 3500 }, carnaval: { level: 7, price: 5000 }, fjord: { level: 9, price: 6500 } },
 };
 for (const [m, ids] of Object.entries(MODE_CARS)) ids.forEach((id, i) => { UNLOCKS.car[id] = { done: `${m}:${LEVEL_IDS[i]}` }; });
+// Course (Adrien 13/12) : 3 voitures par niveau (3 niveaux), gagnées à la 7e, 14e et 20e épreuve réussie.
+// alt = ancienne condition : une voiture déjà gagnée n'est jamais reprise.
+export const COURSE_CARS = { debutant: ['etincelle'], intermediaire: ['fleche'], expert: ['mistral', 'zenith'] };
+for (const [L, ids] of Object.entries(COURSE_CARS)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `race:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
@@ -59,7 +63,7 @@ export function isUnlocked(profile, kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u) return true;
   if ((profile.owned?.[kind] || []).includes(id)) return true;
-  if (u.done) return !!profile.done?.[u.done];
+  if (u.done) return !!profile.done?.[u.done] || (!!u.alt && !!profile.done?.[u.alt]);
   if (u.country) return countryDone(profile, u.country);
   if (u.countryS) return countryDoneExpert(profile, u.countryS);
   if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
@@ -70,6 +74,7 @@ export function isUnlocked(profile, kind, id) {
 export function unlockHint(kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u) return '';
+  if (u.done && u.done.split(':').length === 3) { const [, l, k] = u.done.split(':'); return `Réussis ${[7, 14, 20][k - 1]} épreuves du niveau ${LEVEL_NAMES[l]} en Course.`; }
   if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.countryS) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert dans le Tour du monde.`;
   if (u.countrySX) return `Termine le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star dans le Tour du monde.`;

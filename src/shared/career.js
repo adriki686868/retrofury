@@ -5,10 +5,19 @@
 //  - Championnat : 2 coupes de 3 cartes ; être champion valide les 3 cartes de la coupe.
 //  - Endurance : les 6 cartes enchaînées ; gagner valide le niveau.
 import { CAREER } from './careerTracks.js';
+import { COURSE_CAREER } from './courseCareer.js';
 import { LEVEL_IDS } from './progression.js';
 export { CAREER };
-export const CAREER_MODES = ['race', 'elim', 'tt', 'champ', 'endur', 'fracas'];
-export const careerMaps = (mode, L) => (CAREER[mode] && CAREER[mode][L]) || [];
+// Endurance : plus de cartes par niveau, tous les circuits du jeu dans un ordre fixe (choix du nombre, Adrien 13/12)
+export const CAREER_MODES = ['race', 'elim', 'tt', 'champ', 'fracas'];
+// Course (Adrien 13/12 17h09) : 3 niveaux × 20 épreuves, carte + mode tirés au hasard, du plus simple au plus complexe.
+// 3 voitures par niveau, gagnées à la 7e, 14e et 20e épreuve réussie.
+export const COURSE_STEPS = [7, 14, 20];
+const COURSE_MODE = {}; for (const [L, evs] of Object.entries(COURSE_CAREER)) for (const [id, m] of evs) COURSE_MODE[L + ':' + id] = m;
+export const careerLevels = (mode) => (mode === 'race' ? Object.keys(COURSE_CAREER) : LEVEL_IDS);
+export const careerMaps = (mode, L) => (mode === 'race' ? (COURSE_CAREER[L] || []).map((e) => e[0]) : (CAREER[mode] && CAREER[mode][L]) || []);
+/** Mode réellement joué sur une carte de carrière (Course : tiré au hasard par épreuve). */
+export const careerEvMode = (mode, L, id) => (mode === 'race' ? COURSE_MODE[L + ':' + id] || 'race' : mode);
 export const cevKey = (mode, L, id) => `cev:${mode}:${L}:${id}`;
 export const cupsOf = (mode, L) => { const m = careerMaps(mode, L); return [m.slice(0, 3), m.slice(3, 6)]; };
 export const mapDone = (profile, mode, L, id) => !!(profile.done || {})[cevKey(mode, L, id)];
@@ -16,8 +25,8 @@ export const careerCount = (profile, mode, L) => careerMaps(mode, L).filter((id)
 export const careerLevelDone = (profile, mode, L) => { const m = careerMaps(mode, L); return m.length > 0 && careerCount(profile, mode, L) >= m.length; };
 /** Un niveau est ouvert si le précédent est terminé (ou déjà gagné avant la carrière). */
 export function careerLevelOpen(profile, mode, L) {
-  const i = LEVEL_IDS.indexOf(L);
+  const LV = careerLevels(mode), i = LV.indexOf(L);
   if (i <= 0) return true;
-  const prev = LEVEL_IDS[i - 1];
-  return careerLevelDone(profile, mode, prev) || !!(profile.done || {})[`${mode}:${prev}`];
+  const prev = LV[i - 1];
+  return careerLevelDone(profile, mode, prev) || (mode !== 'race' && !!(profile.done || {})[`${mode}:${prev}`]);
 }

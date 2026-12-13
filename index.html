@@ -397,6 +397,8 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 .evs .st{color:#f5a300;font-size:17px;text-shadow:0 1px 0 rgba(110,60,0,.55),0 0 2px rgba(110,60,0,.45)}
 .garTabs{background:none;border:none;padding:0}
 /* boutons inclinés de fin d'épreuve : le texte sur 2 lignes reste à l'intérieur du liseré (Adrien 13/12 16h44) */
+.endMaps{list-style:none;padding:0;margin:12px 0 0;columns:3;font-size:13px;opacity:.85;max-height:32vh;overflow-y:auto;scrollbar-width:none}.endMaps li.done{opacity:.45;text-decoration:line-through}
+.cmap .evMode{font-style:normal;font-size:11px;font-weight:700;color:var(--sun);text-transform:uppercase;letter-spacing:.5px}
 #resBtns{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}#resBtns button{padding:10px 22px;font-size:13px;line-height:1.2}
 
 /* ===== Tous les boutons au style des bandeaux du menu (Adrien 13/12 15h34) ===== */
@@ -577,9 +579,10 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 </div></div>
 
 <div class="panel" id="endLen"><div class="card">
-  <h2>Endurance</h2>
-  <p class="sub">Combien de courses ? (2 tours chacune, points selon la place)</p>
+  <h2 id="endTitle">Endurance</h2>
+  <p class="sub" id="endInfo"></p>
   <div class="btns" id="endList"></div>
+  <ol class="endMaps" id="endMaps"></ol>
   <button class="backBtn" data-act="toOffline">Retour</button>
 </div></div>
 

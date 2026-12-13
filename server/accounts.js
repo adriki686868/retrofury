@@ -345,12 +345,20 @@ function sanitizeProfile(p) {
     if (src && typeof src === 'object') for (const [k, v] of Object.entries(src).slice(0, 400)) if (/^[a-z_]+\.\d$/.test(k)) o[k] = Math.max(0, Math.min(3, v | 0));
   }
   const done = {}; // succès mode:niveau (et épreuves du Tour par niveau)
-  if (p.done && typeof p.done === 'object') for (const k of Object.keys(p.done).slice(0, 600)) if (/^[a-z]+:[a-z]+(:[a-z]+\.\d)?$/.test(k)) done[k] = 1;
+  // aussi les cartes de carrière (cev:mode:niveau:carte) et les voitures de la Course (race:niveau:1..3) : avant elles étaient perdues à la synchro
+  if (p.done && typeof p.done === 'object') for (const k of Object.keys(p.done).slice(0, 2000)) if (k.length < 80 && /^[a-z]+(:[a-z0-9_.]+){1,3}$/.test(k)) done[k] = 1;
+  const endur = {}; // Endurance en cours, par niveau : circuit suivant + points
+  if (p.endur && typeof p.endur === 'object') for (const l of ['debutant', 'intermediaire', 'expert', 'allstar']) {
+    const r = p.endur[l]; if (!r || typeof r !== 'object') continue;
+    const pts = {}, names = {};
+    for (const [id, v] of Object.entries(r.pts || {}).slice(0, 16)) if (/^[a-z0-9]{1,8}$/.test(id)) { pts[id] = Math.max(0, Math.min(1e5, v | 0)); names[id] = String((r.names || {})[id] || '').slice(0, 24); }
+    endur[l] = { idx: Math.max(0, Math.min(1000, r.idx | 0)), pts, names };
+  }
   const ach = {};
   if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9]{1,12}$/.test(k)) ach[k] = 1;
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
-    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom),
+    owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom), endur,
   };
 }
 function cleanStats(st) {
@@ -377,6 +385,7 @@ function mergeProfile(a, b) {
     xp: Math.max(a.xp, b.xp), credits: b.credits, // les crédits suivent le dernier appareil (achats)
     owned: { car: [...new Set([...a.owned.car, ...b.owned.car])], track: [...new Set([...a.owned.track, ...b.owned.track])], part: [...new Set([...(a.owned.part || []), ...(b.owned.part || [])])] }, tour, tourL,
     custom: { ...(a.custom || {}), ...(b.custom || {}) }, // la personnalisation suit le dernier appareil
+    endur: b.endur || a.endur || {}, // Endurance en cours (sauvegarde après chaque circuit) : le dernier appareil
     stats: Object.fromEntries([...new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])].map((m) => [m, ((a.stats || {})[m]?.races || 0) >= ((b.stats || {})[m]?.races || 0) ? a.stats[m] : b.stats[m]])),
   };
 }
