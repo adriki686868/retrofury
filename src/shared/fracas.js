@@ -17,7 +17,7 @@ export function setupFracas(R) {
   R.traffic = Array.from({ length: nTraffic }, (_, i) => ({
     id: 't' + i, s: (T.length * (i + 0.5)) / nTraffic, lat: (i % 2 ? 1 : -1) * T.half * 0.45, x: 0, z: 0, h: 0, vx: 0, vz: 0, out: false, isTraffic: true,
   }));
-  const nBar = Math.max(6, Math.round(T.length / 160));
+  const nBar = 0; // pièges (barils) retirés à la demande d'Adrien (13/12)
   R.barrels = Array.from({ length: nBar }, (_, i) => {
     const p = pointAt(T, (T.length * (i + 0.3)) / nBar, (i % 2 ? 1 : -1) * (T.half - 1.4));
     return { i, x: p.x, z: p.z, alive: true, back: 0 };
@@ -37,24 +37,35 @@ function placeTraffic(R) {
 
 function wreck(R, c, by, cause) {
   if (c.wreck > 0 || c.safe > 0 || c.finished) return;
-  c.wreck = WRECK_TIME; c.vx = c.vz = 0; c.drifting = false; c.boosting = false;
+  // Épave réaliste (13/12) : la voiture ne se fige plus, elle part en tête-à-queue et glisse jusqu'à l'arrêt
+  c.wreck = WRECK_TIME; c.vx *= 0.6; c.vz *= 0.6; c.drifting = false; c.boosting = false;
+  const sgn = (c.spin || 0) !== 0 ? Math.sign(c.spin) : (c.id.charCodeAt(c.id.length - 1) % 2 ? 1 : -1);
+  c.wspin = sgn * (3 + Math.min(3, Math.hypot(c.vx, c.vz) / 10));
   const credit = by && by !== c.id ? R.cars.find((x) => x.id === by) : null;
   if (credit) { credit.takedowns = (credit.takedowns || 0) + 1; credit.boost = Math.min(1, credit.boost + 0.5); }
   R.events.push({ type: 'takedown', car: c.id, by: credit ? credit.id : null, cause, x: c.x, z: c.z });
 }
 const recentBy = (R, c) => (c.hitBy && R.t - c.hitAt < CREDIT_WINDOW ? c.hitBy : null);
 
+/** Glissade d'une épave : freinage fort et rotation qui s'amortit (même calcul côté client). */
+export function wreckSlide(c) {
+  const v = Math.hypot(c.vx, c.vz), nv = Math.max(0, v - 20 / 60);
+  if (v > 0) { c.vx *= nv / v; c.vz *= nv / v; }
+  c.x += c.vx / 60; c.z += c.vz / 60;
+  c.h += (c.wspin || 0) / 60; c.wspin = (c.wspin || 0) * 0.965;
+}
+
 /** Avant la physique : les épaves ne bougent pas ; fin d'épave = retour au centre de la piste. */
 export function fracasBefore(R, c) {
   c.safe = Math.max(0, (c.safe || 0) - 1 / 60);
   if (!(c.wreck > 0)) return false;
-  c.wreck -= 1 / 60; c.vx = c.vz = 0;
+  c.wreck -= 1 / 60; wreckSlide(c);
   if (c.wreck <= 0) {
     const T = R.T, q = queryTrack(T, c.x, c.z, c.idx);
     const j = q.idx;
     c.x = T.px[j]; c.z = T.pz[j]; c.h = T.heading[j];
     c.vx = Math.sin(c.h) * 12; c.vz = Math.cos(c.h) * 12;
-    c.wreck = 0; c.safe = 2; c.spin = 0; c.stun = 0; c.hitBy = null;
+    c.wreck = 0; c.safe = 2; c.spin = 0; c.wspin = 0; c.stun = 0; c.hitBy = null;
   }
   return true;
 }

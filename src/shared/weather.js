@@ -26,8 +26,8 @@ export function weatherFor(def) {
 export const WEATHER_FX = {
   clear:    { grip: 1,    wind: 0 },
   snow:     { grip: 1,    wind: 0 },
-  rain:     { grip: 0.86, wind: 0 },
-  storm:    { grip: 0.78, wind: 2.2 },
+  rain:     { grip: 0.93, wind: 0 }, // adouci le 13/12 (Adrien : trop dur)
+  storm:    { grip: 0.88, wind: 1.8 },
   blizzard: { grip: 1,    wind: 3.2 },
 };
 // Direction du vent propre au circuit (angle fixe), rafales selon la position sur la piste

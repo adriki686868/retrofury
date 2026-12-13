@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput, collidePair } from '../shared/physics.js';
+import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
@@ -1551,7 +1552,7 @@ function onlineStep(inp) {
   }
   while (acc >= DT) {
     prev.set(me.id, [me.x, me.z, me.h]);
-    if (me.wreck > 0) { me.vx = me.vz = 0; } // épave (mode Fracas) : immobile, comme sur le serveur
+    if (me.wreck > 0) wreckSlide(me); // épave (mode Fracas) : glisse et tourne, comme sur le serveur
     if (!spectating) net.predict(me, inp, track, R.t < 0 || me.finished || me.wreck > 0);
     // la voiture prédite ne traverse plus les autres (le serveur reste l'arbitre)
     if (!spectating && !me.out && R.mode !== 'tt') for (const c of R.cars) if (c !== me && !c.out) collidePair(me, c, true);
@@ -2255,8 +2256,14 @@ function renderFracas(dt) {
   // épaves : voiture retournée et assombrie
   R.cars.forEach((c, i) => {
     const md = models[i]; if (!md) return;
-    const w = c.wreck > 0 ? Math.min(1, (2.5 - c.wreck) * 3) : 0;
-    md.root.rotation.z = w * Math.PI * 0.9; md.root.position.y += w * 0.9;
+    // épave : la caisse tangue fort au choc puis se repose (plus de voiture retournée), fumée au début
+    const t = c.wreck > 0 ? 2.5 - c.wreck : -1;
+    if (t >= 0) {
+      const amp = Math.exp(-2.2 * t);
+      md.root.rotation.z = 0.32 * amp * Math.sin(11 * t); md.root.rotation.x = -0.12 * amp * Math.cos(9 * t);
+      md.root.position.y += 0.25 * amp * Math.abs(Math.sin(8 * t));
+      if (t < 1.2 && Math.random() < 0.5) smoke.emit(c.x + (Math.random() - 0.5) * 1.5, 0.6 + hAt(c.x, c.z), c.z + (Math.random() - 0.5) * 1.5, c.vx * 0.3, c.vz * 0.3, 1.6);
+    } else { md.root.rotation.x = 0; md.root.rotation.z = 0; }
     md.root.visible = !(c.safe > 0) || Math.floor(time * 10) % 2 === 0; // clignote pendant l'invulnérabilité
   });
 }

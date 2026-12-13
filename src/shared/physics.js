@@ -229,6 +229,8 @@ function corners(c) {
   const hw = c.cfg.hw || HW, hl = c.cfg.hl || HL;
   return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([f, r]) => [c.x + fx * hl * f + rx * hw * r, c.z + fz * hl * f + rz * hw * r]);
 }
+// Masse approchée (kg) : empreinte au sol (gabarit) ; cfg.mass prioritaire si défini.
+const massOf = (c) => c.cfg.mass || 1350 * ((c.cfg.hw || HW) * (c.cfg.hl || HL)) / (0.97 * 2.28);
 export function collidePair(a, b, onlyA = false) {
   const dx = b.x - a.x, dz = b.z - a.z;
   if (dx * dx + dz * dz > 36) return false; // trop loin (rayon englobant ~2,5 m chacun)
@@ -251,21 +253,50 @@ export function collidePair(a, b, onlyA = false) {
   for (const [x, z] of cb) { const p = x * nx + z * nz; if (p < best) { best = p; px = x; pz = z; } }
   const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
   if (rv < 0) {
-    const e = 0.35, j = -(1 + e) * rv / (onlyA ? 1 : 2);
+    // Masses (Adrien 13/12 : réalisme selon gabarit et poids) : proportionnelles à l'empreinte au sol
+    const ma = massOf(a), mb = massOf(b), ia = 1 / ma, ib = onlyA ? 0 : 1 / mb;
+    const fax = Math.sin(a.h), faz = Math.cos(a.h), fbx = Math.sin(b.h), fbz = Math.cos(b.h);
+    const la = fax * nx + faz * nz, lb = fbx * nx + fbz * nz; // alignement de n avec chaque voiture
+    const longi = Math.abs(la) > 0.7 && Math.abs(lb) > 0.7, side = Math.abs(la) < 0.5 && Math.abs(lb) < 0.5;
+    // tamponnage : choc mou (tôle qui absorbe) ; côte à côte : léger rebond
+    const e = longi ? 0.1 : side ? 0.45 : 0.3;
+    const j = -(1 + e) * rv / (ia + ib);
     // qui a percuté qui (mode Fracas) : la voiture qui fonçait le plus vers l'autre
     const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz);
     const [atk, vic] = va >= vb ? [a, b] : [b, a];
-    if (j > (vic.impactJ || 0)) { vic.impactJ = j; vic.impactBy = atk.id; }
-    a.vx -= nx * j; a.vz -= nz * j;
-    if (!onlyA) { b.vx += nx * j; b.vz += nz * j; }
-    // frottement tangentiel léger (les voitures se « frottent » au lieu de glisser l'une sur l'autre)
-    const tx = -nz, tz = nx, rt = (b.vx - a.vx) * tx + (b.vz - a.vz) * tz, f = Math.max(-j * 0.3, Math.min(j * 0.3, rt * 0.25));
-    a.vx += tx * f; a.vz += tz * f;
-    if (!onlyA) { b.vx -= tx * f; b.vz -= tz * f; }
-    // rotation : un choc décentré fait pivoter
-    const spinOf = (c, sign) => { const rx = px - c.x, rz = pz - c.z; return sign * (rx * nz - rz * nx) * j * 0.05; };
-    a.spin += Math.max(-1.2, Math.min(1.2, spinOf(a, 1)));
-    if (!onlyA) b.spin += Math.max(-1.2, Math.min(1.2, spinOf(b, -1)));
+    const jn = j / 1300; // impulsion ramenée à une voiture moyenne (seuils du Fracas)
+    if (jn > (vic.impactJ || 0)) { vic.impactJ = jn; vic.impactBy = atk.id; }
+    if (longi) {
+      // Tamponnage : celui de DERRIÈRE encaisse (il perd sa vitesse), celui de devant n'est que poussé
+      // (une partie de l'énergie part dans la tôle). Derrière = celui dont l'avant fait face à l'autre.
+      const aBehind = la > 0; // n va de a vers b : a regarde vers b
+      const kA = aBehind ? 1 : 0.55, kB = aBehind ? 0.55 : 1;
+      a.vx -= nx * j * ia * kA; a.vz -= nz * j * ia * kA;
+      if (!onlyA) { b.vx += nx * j * ib * kB; b.vz += nz * j * ib * kB; }
+      const back = aBehind ? a : (onlyA ? null : b);
+      if (back) { const loss = Math.min(0.22, 0.025 * -rv); back.vx *= 1 - loss; back.vz *= 1 - loss; }
+      // celui de derrière ne doit jamais rester plus rapide que celui de devant (sinon il le « traverse »)
+      const rv2 = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+      if (rv2 < 1.5) { const d = 1.5 - rv2; if (aBehind || onlyA) { a.vx -= nx * d; a.vz -= nz * d; } else { b.vx += nx * d; b.vz += nz * d; } }
+    } else {
+      a.vx -= nx * j * ia; a.vz -= nz * j * ia;
+      if (!onlyA) { b.vx += nx * j * ib; b.vz += nz * j * ib; }
+      if (side) {
+        // côte à côte : les deux s'écartent un peu, la plus légère davantage ; vitesse vers l'avant presque gardée
+        const kick = Math.min(2.2, 0.6 + 0.15 * -rv), tot = ma + (onlyA ? ma : mb);
+        a.vx -= nx * kick * (onlyA ? 1 : mb / tot) ; a.vz -= nz * kick * (onlyA ? 1 : mb / tot);
+        if (!onlyA) { b.vx += nx * kick * ma / tot; b.vz += nz * kick * ma / tot; }
+      }
+    }
+    // frottement tangentiel (les tôles se « frottent ») : plus fort côte à côte
+    const tx = -nz, tz = nx, rt = (b.vx - a.vx) * tx + (b.vz - a.vz) * tz, mu = side ? 0.18 : 0.3;
+    const f = Math.max(-j * mu, Math.min(j * mu, rt * 0.25 * (ma * (onlyA ? 1 : mb) / (ma + (onlyA ? 0 : mb)))));
+    a.vx += tx * f * ia; a.vz += tz * f * ia;
+    if (!onlyA) { b.vx -= tx * f * ib; b.vz -= tz * f * ib; }
+    // rotation : un choc décentré fait pivoter, une voiture légère pivote plus
+    const spinOf = (c, sign, inv) => { const rx = px - c.x, rz = pz - c.z; return sign * (rx * nz - rz * nx) * j * inv * 0.05 * (side ? 0.5 : longi ? 0.4 : 1); };
+    const sm = longi ? 0.5 : 1.2; // un tamponnage dans l'axe fait peu pivoter
+    if (-rv > 1.5) { a.spin += Math.max(-sm, Math.min(sm, spinOf(a, 1, ia * 1300))); if (!onlyA) b.spin += Math.max(-sm, Math.min(sm, spinOf(b, -1, ib * 1300))); }
     if (-rv > 3) { a.hit = Math.max(a.hit, 0.25); if (!onlyA) b.hit = Math.max(b.hit, 0.25); }
     if (-rv > 6) { a.drifting = false; if (!onlyA) b.drifting = false; }
   }
