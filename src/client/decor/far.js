@@ -31,6 +31,15 @@ export const FAR = {
       const me = flat(new THREE.Mesh(g, m)); me.scale.set(r, h, r); me.position.set(x, -2, z); me.rotation.y = j * 1.7; ctx.root.add(me);
     }
   },
+  /** Montagne de la Table : massif au sommet plat, falaises, nappe de nuage. { a, d, w, h } */
+  table(ctx, o) {
+    const [x, z] = ctx.at(ctx.a0 + (o.a || 0), ctx.R + (o.d || 600)), w = o.w || 900, h = o.h || 220;
+    const g = new THREE.BoxGeometry(1, 1, 1, 8, 1, 2).translate(0, 0.5, 0), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), xx = p.getX(i); const k = y > 0.5 ? 0.78 + 0.03 * Math.sin(xx * 20) : 1.25; p.setX(i, xx * (y > 0.5 ? 0.92 : 1.1)); p.setZ(i, p.getZ(i) * k); }
+    g.computeVertexNormals();
+    const m = flat(new THREE.Mesh(g, farMat(o.c || 0x8a7c84))); m.scale.set(w, h, w * 0.25); m.position.set(x, -2, z); m.rotation.y = -(ctx.a0 + (o.a || 0)) + Math.PI / 2; ctx.root.add(m);
+    const nappe = flat(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), farMat(0xf4f0f6, { emissive: 0x4a4050, transparent: true, opacity: 0.85 }))); nappe.scale.set(w * 0.9, 14, w * 0.22); nappe.position.set(x, h + 2, z); nappe.rotation.y = m.rotation.y; ctx.root.add(nappe);
+  },
   /** Collines de forêt (canopée lointaine) : { a, span, d, n, h, r, c } */
   canopee(ctx, o) {
     const n = o.n || 9;

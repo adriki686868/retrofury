@@ -3,6 +3,24 @@
 // from à to du tour (to < from = passe par la ligne d'arrivée), chacun construit par un kit (src/client/decor/kits).
 // Évaluation complète de tous les circuits : https://claude.ai/artifact/SCRbn77jAd8C8GXEizjA9z
 export const DECOR_PLANS = {
+  // ---------- Madagascar ----------
+  w_allee_des_baobabs: { zones: [{ kit: 'palmeraie', from: 0.05, to: 0.45, key: 'baobab', rows: 2, every: 24 }, { kit: 'village', from: 0.5, to: 0.6, house: 'malagasy' }, { kit: 'rangees', from: 0.64, to: 0.8, type: 'riz' }, { kit: 'palmeraie', from: 0.82, to: 0.98, key: 'baobab', rows: 1, every: 30 }] },
+  w_foret_des_lemuriens: { zones: [{ kit: 'foretDense', from: 0.05, to: 0.4 }, { kit: 'animaux', from: 0.42, to: 0.5, type: 'lemurien' }, { kit: 'foretDense', from: 0.52, to: 0.9 }, { kit: 'village', from: 0.91, to: 0.99, house: 'malagasy' }] },
+  w_tsingy_de_pierre: { zones: [{ kit: 'guirlandes', from: 0.4, to: 0.6, n: 5 }] },
+  w_plages_de_nosy_be: { zones: [{ kit: 'palmeraie', from: 0.05, to: 0.3, rows: 3 }, { kit: 'port', from: 0.35, to: 0.5, colors: [0xe8402a, 0x2f8a6a, 0xffd23f] }, { kit: 'village', from: 0.55, to: 0.65, house: 'malagasy' }, { kit: 'palmeraie', from: 0.7, to: 0.95, rows: 2 }] },
+  l_grand_raid_de_l_ile_rouge: { zones: [{ kit: 'palmeraie', from: 0.04, to: 0.18, key: 'baobab', rows: 2, every: 24 }, { kit: 'rangees', from: 0.2, to: 0.32, type: 'riz' }, { kit: 'village', from: 0.34, to: 0.42, house: 'malagasy' }, { kit: 'foretDense', from: 0.45, to: 0.65 }, { kit: 'animaux', from: 0.66, to: 0.72, type: 'lemurien' }, { kit: 'palmeraie', from: 0.75, to: 0.95, rows: 2 }] },
+  m_lacets_de_corail: { zones: [{ kit: 'palmeraie', from: 0.1, to: 0.5, rows: 2 }, { kit: 'port', from: 0.6, to: 0.75 }] },
+  c_lagune_turquoise: { zones: [{ kit: 'palmeraie', from: 0.05, to: 0.45, rows: 3 }, { kit: 'village', from: 0.55, to: 0.65, house: 'malagasy' }] },
+  c_boucle_du_lagon: { zones: [{ kit: 'port', from: 0.1, to: 0.3 }, { kit: 'palmeraie', from: 0.35, to: 0.9, rows: 2 }] },
+  // ---------- Afrique du Sud ----------
+  w_cap_des_tempetes: { zones: [{ kit: 'phare', from: 0.3, to: 0.4 }, { kit: 'murets', from: 0.45, to: 0.65, c: 0x8a8278 }, { kit: 'village', from: 0.7, to: 0.8, house: 'cape' }] },
+  w_piste_du_safari: { zones: [{ kit: 'palmeraie', from: 0.04, to: 0.96, key: 'acacia', rows: 2, every: 40 }, { kit: 'animaux', from: 0.1, to: 0.25, type: 'zebre' }, { kit: 'animaux', from: 0.3, to: 0.45, type: 'girafe' }, { kit: 'animaux', from: 0.5, to: 0.65, type: 'elephant' }, { kit: 'animaux', from: 0.7, to: 0.9, type: 'gnou' }] },
+  w_montagne_de_la_table: { far: [{ kind: 'table', a: 0.3, d: 520, w: 1000, h: 240 }], zones: [{ kit: 'port', from: 0.05, to: 0.25 }, { kit: 'village', from: 0.3, to: 0.45, house: 'cape' }, { kit: 'banderoles', from: 0.6, to: 0.85, text: 'MZANSI', colors: ['#007a4d', '#ffb612', '#de3831'], every: 120 }] },
+  w_route_des_vins: { zones: [{ kit: 'rangees', from: 0.05, to: 0.4, type: 'vigne' }, { kit: 'village', from: 0.44, to: 0.54, house: 'cape' }, { kit: 'rangees', from: 0.58, to: 0.95, type: 'vigne' }] },
+  l_boucle_du_karoo: { far: [{ kind: 'table', a: 1.2, d: 700, w: 900, h: 160, c: 0x8a6a58 }], zones: [{ kit: 'palmeraie', from: 0.05, to: 0.3, key: 'acacia', rows: 2, every: 40 }, { kit: 'animaux', from: 0.1, to: 0.25, type: 'zebre' }, { kit: 'moulins', from: 0.35, to: 0.5, type: 'eolienne' }, { kit: 'village', from: 0.55, to: 0.62, house: 'cape' }, { kit: 'animaux', from: 0.66, to: 0.8, type: 'girafe' }, { kit: 'rangees', from: 0.84, to: 0.97, type: 'vigne' }] },
+  c_ovale_de_la_savane: { zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }, { kit: 'palmeraie', from: 0.1, to: 0.8, key: 'acacia', rows: 1, every: 50 }, { kit: 'animaux', from: 0.3, to: 0.6, type: 'zebre' }] },
+  c_fosse_aux_lions: { zones: [{ kit: 'palmeraie', from: 0.05, to: 0.95, key: 'acacia', rows: 2, every: 45 }, { kit: 'animaux', from: 0.2, to: 0.4, type: 'gnou' }, { kit: 'animaux', from: 0.6, to: 0.8, type: 'elephant' }] },
+  c_cote_des_baleines: { zones: [{ kit: 'phare', from: 0.4, to: 0.5 }, { kit: 'port', from: 0.6, to: 0.8 }, { kit: 'village', from: 0.1, to: 0.25, house: 'cape' }] },
   // ---------- Norvège (Monts Boréaux) ----------
   givre: { far: [{ kind: 'chaine', a: 0, span: 3.2, d: 650, n: 9, h: 240, r: 170, snow: true, c: 0x6a6a8a }], zones: [{ kit: 'remontees', from: 0.3, to: 0.4 }, { kit: 'village', from: 0.6, to: 0.7, house: 'nordic' }] },
   cristal: { zones: [{ kit: 'village', from: 0.2, to: 0.3, house: 'nordic' }, { kit: 'animaux', from: 0.5, to: 0.65, type: 'renne' }] },
@@ -15,8 +33,8 @@ export const DECOR_PLANS = {
   c_cirque_de_granit: { far: [{ kind: 'chaine', a: 0, span: 6.2, d: 450, n: 14, h: 230, r: 150, snow: true, c: 0x7a7a8a }], zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 4 }] },
   c_nuit_blanche: { zones: [{ kit: 'village', from: 0.3, to: 0.4, house: 'nordic' }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'renne' }] },
   // ---------- Égypte ----------
-  pyramides: { far: [{ kind: 'canopee', a: 2, span: 3, d: 480, n: 12, h: 30, r: 230, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'dromadaire' }, { kit: 'souk', from: 0.6, to: 0.7 }, { kit: 'palmeraie', from: 0.75, to: 0.9 }] },
-  w_delta_du_nil: { zones: [{ kit: 'felouques', from: 0.05, to: 0.4 }, { kit: 'palmeraie', from: 0.44, to: 0.6 }, { kit: 'village', from: 0.64, to: 0.78, house: 'mud' }, { kit: 'felouques', from: 0.82, to: 0.98 }] },
+  pyramides: { far: [{ kind: 'canopee', a: 2, span: 3, d: 480, n: 12, h: 30, r: 230, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'dromadaire' }, { kit: 'souk', from: 0.6, to: 0.7 }, { kit: 'palmeraie', from: 0.75, to: 0.9, key: 'dattier' }] },
+  w_delta_du_nil: { zones: [{ kit: 'felouques', from: 0.05, to: 0.4 }, { kit: 'palmeraie', from: 0.44, to: 0.6, key: 'dattier' }, { kit: 'village', from: 0.64, to: 0.78, house: 'mud' }, { kit: 'felouques', from: 0.82, to: 0.98 }] },
   w_dunes_du_sinai: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 420, n: 16, h: 40, r: 240, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.35, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.5, to: 0.6, rows: 3 }, { kit: 'animaux', from: 0.7, to: 0.85, type: 'dromadaire' }] },
   w_bazar_du_caire: { zones: [{ kit: 'souk', from: 0, to: 0.999 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5, bulbs: [0xffb03a, 0xffd23f, 0xff7a2a] }] },
   l_traversee_du_desert: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 480, n: 18, h: 40, r: 250, c: 0xd8b070 }], zones: [
