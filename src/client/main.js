@@ -36,7 +36,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
-import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
+import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
@@ -866,7 +866,7 @@ function toSilhouette(root) {
 let garageCar = 'solstice', garCust = null, garView = 'vit', garFromGrid = null;
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
-const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
+const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['rush', 'Heure de pointe'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
 function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
@@ -2900,7 +2900,7 @@ function openRushLevel() {
   $('lvlMode').textContent = 'Heure de pointe';
   $('lvlList').innerHTML = RUSH_LEVELS_UI.map((l) => {
     const n = rushCount(prof.profile, l), rec = rushBest()[l];
-    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'debutant') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n}/20 épreuves${rec ? ` · record ${fmtN(rec)} pts` : ''}</small><small>${{ debutant: 'Circulation fluide, vitesse mini douce', intermediaire: 'Ça se resserre, vitesse mini plus haute', expert: 'Bouchons à 200 km/h, aucune erreur permise' }[l]}</small><small class="prize">${(prof.profile.done || {})[`full:rush:${l}`] ? '✓ Voiture du niveau gagnée' : '🔒 À gagner à 20/20 : voiture du niveau (bientôt)'}</small></button>`;
+    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'debutant') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n}/20 épreuves${rec ? ` · record ${fmtN(rec)} pts` : ''}</small><small>${{ debutant: 'Circulation fluide, vitesse mini douce', intermediaire: 'Ça se resserre, vitesse mini plus haute', expert: 'Bouchons à 200 km/h, aucune erreur permise' }[l]}</small><small class="prize">${(prof.profile.done || {})[`full:rush:${l}`] ? '✓ ' + carNameHTML(RUSH_CARS[l]) + ' gagnée' : '🔒 À gagner à 20/20 : ' + carNameHTML(RUSH_CARS[l])}</small></button>`;
   }).join('');
   if (!RUSH_LEVELS_UI.includes(settings.aiLevel)) { settings.aiLevel = 'debutant'; }
   setState('lvl');

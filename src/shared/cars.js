@@ -123,6 +123,10 @@ variant('fairheaven', 'tempete', 'Fairheaven LT', 'Berline lourde', 0x7b1e2b, 0.
 variant('negotiator', 'tempete', 'Negotiator 80', 'Berline costaude', 0x1f5f3f, 1.02);
 variant('duke', 'tempete', 'Duke 69', 'Muscle car', 0x222222, 1.09);
 variant('phoenix455', 'phenix', 'Phoenix 455', 'Muscle car', 0x111111, -0.1);
+// Heure de pointe (Adrien 14/12) : copies fidèles d'un monospace, d'un petit utilitaire et d'une muscle car, sans logo, noms originaux
+variant('tetard', 'lynx', 'Têtard 99', 'Monospace', 0xe8b400, 0.25, { hw: 0.95, hl: 2.0 });
+variant('navette', 'tempete', 'Navette 1.5', 'Petit utilitaire', 0x2a7de1, 0.6, { hw: 0.95, hl: 2.0 });
+variant('stampede', 'tempete', 'Stampède GT', 'Muscle car', 0xb3121b, 1.15, { hw: 0.98, hl: 2.4 });
 variant('kiri94', 'lynx', 'Kiri 94', 'Berline vive', 0x1d5c7a, 0.17);
 variant('sanremo', 'lynx', 'Sanremo 70', 'Coupé', 0xd62828, 0.27);
 variant('tiara', 'solstice', 'Tiara GT', 'Coupé sport', 0xc1121f, 0.68);

@@ -37,6 +37,9 @@ export const CAR_MODELS = {
   negotiator: meshy('negotiator', { rims: false, rotY: -Math.PI / 2 }),
   fairheaven: meshy('fairheaven', { rims: false, rotY: -Math.PI / 2 }),
   colby: meshy('colby', { rims: false, rotY: -Math.PI / 2 }),
+  // Heure de pointe : modèles Sketchfab préparés (avant vers +Z, roues wheel_front_l…, logos retirés) ; Stampède garde sa robe rouge à bandes
+  tetard: meshy('tetard', { rims: false, rotY: 0 }), navette: meshy('navette', { rims: false, rotY: 0 }),
+  stampede: meshy('stampede', { rims: false, rotY: 0, tint: false }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
