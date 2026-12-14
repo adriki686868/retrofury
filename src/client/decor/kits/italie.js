@@ -69,3 +69,40 @@ export function pontsCanal(ctx, z, o = {}) {
 export function bottesFoin(ctx, z, o = {}) {
   ground(instanced(ctx.root, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 10).rotateZ(Math.PI / 2).translate(0, 1.1, 0), L('foin', 0xe0b860), spots(ctx, z, o.every || 12, 10, 40, 2), (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + k * 3; c.setHex(i % 3 ? 0xe0b860 : 0xd0a850); }));
 }
+
+// ---------- Royaume-Uni (2e passe) ----------
+/** Bus à impériale rouges et taxis noirs garés le long du trottoir. */
+export function busLondres(ctx, z, o = {}) {
+  const T = ctx.T, bus = [], cabs = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 26) / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    const [x, zz, h] = ctx.side(i, sd, T.limit + 3.2); if (!ctx.clear(x, zz, 2)) continue; (ctx.rand() < 0.45 ? bus : cabs).push([x, zz, h]);
+  }
+  const put = (list, geo, m, fn = () => {}) => instanced(ctx.root, geo, m, list, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; fn(c, i); });
+  put(bus, new THREE.BoxGeometry(2.4, 4.2, 10).translate(0, 2.4, 0), L('busR', 0xc8102e));
+  put(bus, new THREE.BoxGeometry(2.46, 0.7, 9.2).translate(0, 3.5, 0), L('vitreB', 0x2a2a3a, { emissive: 0x6a5a30 }));
+  put(bus, new THREE.BoxGeometry(2.46, 0.6, 8.4).translate(0, 1.6, 0.4), L('vitreB', 0x2a2a3a, { emissive: 0x6a5a30 }));
+  put(cabs, new THREE.BoxGeometry(1.8, 1.1, 4.4).translate(0, 0.85, 0), L('cab', 0x16161c));
+  put(cabs, new THREE.BoxGeometry(1.6, 0.75, 2.4).translate(0, 1.75, -0.2), L('cab', 0x16161c));
+  put(cabs, new THREE.BoxGeometry(0.5, 0.2, 0.25).translate(0, 2.2, 0.6), L('taxiL', 0xffb040, { emissive: 0xc07010 }));
+  for (const zz0 of [3.6, -3.6]) put(bus, new THREE.CylinderGeometry(0.55, 0.55, 2.5, 10).rotateZ(Math.PI / 2).translate(0, 0.55, zz0), L('pneuS', 0x1a1a20));
+}
+
+/** Tours de château écossais en ruine (pierre grise) sur la lande. */
+export function chateauRuine(ctx, z, o = {}) {
+  const towers = [], walls = [];
+  for (const [x, zz, h] of spots(ctx, z, o.every || 260, 30, 20, 14)) {
+    const ca = Math.cos(h), sa = Math.sin(h);
+    for (const [u, v, s] of [[-7, -5, 1], [7, -5, 0.8], [-7, 6, 0.65], [7, 6, 1.15]]) towers.push([x + ca * u + sa * v, zz - sa * u + ca * v, s]);
+    walls.push([x + sa * -5, zz + ca * -5, h, 14], [x + ca * -7, zz - sa * -7, h + Math.PI / 2, 11], [x + ca * 7, zz - sa * 7, h + Math.PI / 2, 8]);
+  }
+  const pierre = L('pierreE', 0x8a8478);
+  ground(instanced(ctx.root, new THREE.CylinderGeometry(2.6, 3, 1, 8).translate(0, 0.5, 0), pierre, towers, (d, [x, zz, s]) => { d.position.set(x, 0, zz); d.scale.set(1, 9 + s * 9, 1); }));
+  instanced(ctx.root, new THREE.CylinderGeometry(3.1, 2.7, 1.4, 8, 1, true), L('creneau', 0x7a7468, { side: THREE.DoubleSide }), towers, (d, [x, zz, s]) => { d.position.set(x, 9 + s * 9 + 0.6, zz); }, { shadow: false });
+  ground(instanced(ctx.root, new THREE.BoxGeometry(1.6, 7, 1).translate(0, 3.5, 0), pierre, walls, (d, [x, zz, h, w]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; d.scale.z = w; }));
+}
+
+/** Lande de bruyère : touffes violettes éparses, rochers gris. */
+export function lande(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 5, 5, 45, 1.5);
+  ground(instanced(ctx.root, new THREE.SphereGeometry(1, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), L('bruyere', 0xffffff), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.1, zz); d.scale.set(1 + k * 1.6, 0.5 + k * 0.4, 1 + k * 1.2); c.setHex(i % 5 === 0 ? 0x8a8a80 : i % 2 ? 0x8a4a8a : 0x9a5a96); }, { shadow: false }));
+}
