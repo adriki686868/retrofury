@@ -1322,7 +1322,8 @@ function showOnlineResults(res, ch = null, group = null) {
   let stars = null; const tourUnl = [];
   const OT = onlineTour && onlineTour.ev;
   if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
-    const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
+    // Adrien 14/12 : la progression perso ne compte que SA place (la sauvegarde de groupe garde, elle, le meilleur du groupe)
+    const n = eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
     const r = prof.recordStars(OT.id, n, onlineTour.level);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
