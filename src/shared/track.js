@@ -205,7 +205,15 @@ const SOIL = {
   black: ['w_plages_noires'],
 };
 for (const [soil, ids] of Object.entries(SOIL)) for (const id of ids) if (TRACKS[id]) TRACKS[id].soil = soil;
-export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly);
+// Concours de drift (14/12) : toit-parking d'un gratte-ciel au coucher du soleil. Le « circuit » est un rectangle
+// arrondi dont la chaussée (demi-largeur 25,5 m) couvre tout l'intérieur : une grande dalle fermée par une rambarde.
+TRACKS.toit_drift = {
+  id: 'toit_drift', name: 'Toit de la Tour Horizon', region: 'Port-Lumière', drift: true, arena: true, flat: true,
+  width: 51, grassWidth: 0.5, edge: 'wall', laps: 1, scale: 1, theme: 'roof', weather: 'clear', start: 8,
+  da: { neon: 0xff4fd8, neon2: 0xffb347, lamp: 0xffc27a, wet: 0.55 },
+  points: roundedPoly([[-50, -25], [50, -25], [50, 25], [-50, 25]], 12), pickups: [],
+};
+export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly && !TRACKS[id].drift);
 /** Circuits jouables dans un mode : ceux du mode + les circuits classiques communs à tous les modes. */
 export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };
 
@@ -305,7 +313,7 @@ export function buildTrack(def, step = 2) {
   }
   const { py, slope } = elevation(def, N, ds);
   return {
-    def, N, ds, length: total, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope,
+    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };
@@ -319,7 +327,8 @@ export function queryTrack(T, x, z, hint = -1) {
     const dx = x - T.px[i], dz = z - T.pz[i], d = dx * dx + dz * dz;
     if (d < bestD) { bestD = d; best = i; }
   };
-  if (hint < 0) for (let i = 0; i < N; i++) scan(i);
+  // parking (arena) : tout l'intérieur est de la chaussée, deux bords opposés sont aussi proches -> recherche complète
+  if (hint < 0 || T.arena) for (let i = 0; i < N; i++) scan(i);
   else for (let k = -30; k <= 30; k++) scan((hint + k + N) % N);
   // affinage sur le segment [best, best+1] ou [best-1, best]
   let i = best;
