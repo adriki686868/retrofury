@@ -349,7 +349,7 @@ function setState(s) {
   if (s === 'mp') pollFriendRooms(true); // salons des amis à droite
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
-  if (s === 'offline') renderModeBars();
+  if (s === 'offline') { renderModeBars(); renderEreBtn(); }
   if (s === 'menu') { for (const a of prof.claimAchievements()) notify(`🏆 Succès : <b>${a.name}</b> · +${a.xp} XP · +${a.cr} crédits`, 'ok'); renderProfile(); }
   if (s === 'menu') renderAcct();
   updateFrBtn();
@@ -415,7 +415,7 @@ function hidePlace() { clearTimeout(placeTimer); const el = $('placeBanner'); el
 // ---------- Menus ----------
 let optsFrom = 'menu';
 // Modes hors ligne : on choisit d'abord le niveau (force des adversaires, sans le dire).
-const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur', 'fracas', 'rush'];
+const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur', 'fracas', 'rush', 'ere'];
 let lvlFor = 'race';
 const MODE_CAR_OF = { race: 'race', elim: 'elim', tt: 'tt', champ: 'champ', tour: 'tour', endur: 'endur' };
 const LEVEL_DESC = {
@@ -430,7 +430,7 @@ function lvlBat(f) {
 function openLevel(a) {
   lvlFor = a;
   if (a === 'rush') { openRushLevel(); return; }
-  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas' }[a];
+  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas', ere: 'Ère spatiale' }[a];
   $('lvlList').innerHTML = (CAREER_MODES.includes(a) ? careerLevels(a) : LEVEL_IDS).map((l) => {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
@@ -447,7 +447,7 @@ function openLevel(a) {
       return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n} circuits · ${endDur(n)}${sv ? ` · en cours : circuit ${sv.idx + 1}/${n}` : ''}</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
     }
     if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}${l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
-    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}${a === 'tour' ? lvlBat(tourLevelProgress(prof.profile, l)) : `<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small>`}<small class="prize">${prize}</small></button>`;
+    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}${a === 'tour' ? lvlBat(tourLevelProgress(prof.profile, l)) : a === 'ere' ? lvlBat(spaceStars(prof.profile.tourL?.[l]) / SPACE_MAX) : `<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small>`}<small class="prize">${prize}</small></button>`;
   }).join('');
   setState('lvl');
 }
@@ -483,6 +483,8 @@ function startMode(a) {
   if (a === 'race' || a === 'tt' || a === 'elim' || a === 'fracas') { pendingMode = a; champ = null; setState('selTrack'); }
   if (a === 'fullscreen') { toggleFullscreen(); return; }
   if (a === 'tour') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); }
+  // Ère spatiale (Adrien 15/12) : bouton au-dessus du Tour, le globe recule puis on arrive sur le système solaire
+  if (a === 'ere') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); setTimeout(() => { if (state === 'tour') goToSpace(); }, 450); }
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'endur') { tourEv = null; champ = null; renderEndLen(); setState('endLen'); }
 }
@@ -795,8 +797,8 @@ function renderTour() {
   if (!globe && createGlobe) { globe = createGlobe(); globe.resize(innerWidth, innerHeight); globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length); }
   if (globe) globe.setRoute(REGIONS.map((r) => r.country), REGIONS.filter((r) => regionOpen(T, r)).length);
   if (globe) globe.setCountryStates(Object.fromEntries(REGIONS.map((r) => [r.country, regionState(T, r)])));
-  $('tourSum').textContent = `${onlineGlobe ? '' : (LEVEL_NAMES[settings.aiLevel || 'intermediaire'] + ' · ')}★ ${totalStars(T)} étoiles sur ${TOUR_MAX}`;
-  { const ok = !onlineGlobe && spaceUnlocked(); $('bSpace').classList.toggle('hidden', !ok); if (ok) $('bSpaceSub').textContent = `Lune, Mars, Saturne, Jupiter, Soleil · ★ ${spaceStars(prof.profile.tour)}/${SPACE_MAX}`; }
+  $('tourSum').textContent = `${onlineGlobe ? '' : (LEVEL_NAMES[settings.aiLevel || 'intermediaire'] + ' · ')}★ ${totalStars(T)} étoiles sur ${TOUR_MAX}${!onlineGlobe && totalStars(T) >= TOUR_MAX ? ' · 100 % complété' : ''}`;
+  { const ok = false; $('bSpace').classList.toggle('hidden', !ok); if (ok) $('bSpaceSub').textContent = `Lune, Mars, Saturne, Jupiter, Soleil · ★ ${spaceStars(prof.profile.tour)}/${SPACE_MAX}`; }
   $('tourLabels').innerHTML = REGIONS.map((r) => {
     const st = regionState(T, r), got = r.events.reduce((n, e) => n + starsOf(T, e.id), 0);
     // Pays verrouillés : simple cadenas (nom au survol) pour ne pas surcharger l'Europe.
@@ -1614,7 +1616,7 @@ function sendLobbySettings() {
   const dr = $('lMode').value === 'drift';
   if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: dr ? lobby?.settings.races || 4 : +$('lRaces').value || 0, ...(dr ? { rounds: Math.max(1, Math.min(3, +$('lRaces').value || 2)) } : {}), tourEv: $('lTourE').value || undefined }); }
 // Sous-titre « Hors ligne » : nombre de modes calculé à partir des boutons réels (hors Tour du monde)
-$('offCount').textContent = `Tour du monde et ${$('offline').querySelectorAll('.btns button:not([data-act=tour])').length} modes`;
+$('offCount').textContent = `Tour du monde et ${$('offline').querySelectorAll('.btns button:not([data-act=tour]):not([data-act=ere])').length} modes`;
 $('lTrack').innerHTML = MP_TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
@@ -3064,9 +3066,19 @@ function renderAch() {
   }).join('');
 }
 // Jauge « batterie » à côté de chaque mode hors ligne
+// Bouton « Ère spatiale » : visible seulement quand les 4 Tours du monde sont à 100 % ; le Tour affiche alors « 100 % complété »
+function renderEreBtn() {
+  const ok = spaceUnlocked(), b = $('bEre');
+  b.classList.toggle('hidden', !ok);
+  $('tourBtnSub').textContent = spaceOpen(prof.profile) ? '100 % complété' : '20 pays à conquérir';
+  if (!ok) return;
+  const f = TOUR_LEVELS.reduce((s, l) => s + spaceStars(prof.profile.tourL?.[l]), 0) / (SPACE_MAX * TOUR_LEVELS.length), pc = Math.floor(f * 100);
+  let bat = b.querySelector('.bat'); if (!bat) { bat = document.createElement('span'); bat.className = 'bat'; b.appendChild(bat); }
+  bat.innerHTML = `<span class="cell"><i style="width:${Math.max(3, pc)}%;background:hsl(${Math.round(f * 120)},80%,52%)"></i></span><span>${pc} %</span>`;
+}
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
-    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas') continue;
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas' || m === 'ere') continue;
     const f = Math.max(0, Math.min(1, modeProgress(prof.profile, m))), pc = Math.floor(f * 100); // floor : 100 % seulement quand tout est fait
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');

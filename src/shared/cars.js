@@ -184,8 +184,13 @@ const SPACE = [
   ['halo', 'Halo', 'Voiture volante', 0xffe08a, 1.38, { hw: 1.15, hl: 2.3, hover: true }], ['cassini', 'Cassini', 'Voiture volante', 0xc59bff, 1.42, { hw: 1.15, hl: 2.55, hover: true }],
   ['orage', 'Orage Pourpre', 'Voiture volante', 0xff3fb4, 1.46, { hw: 1.25, hl: 2.4, hover: true }], ['io', 'Io', 'Voiture volante', 0xffd23a, 1.5, { hw: 1.25, hl: 2.6, hover: true }],
   ['nova', 'Nova Absolue', 'La voiture des étoiles', 0xffc860, 1.6, { hw: 1.0, hl: 2.55, hover: true }],
+  // Voitures gagnées sur chaque planète (modèles Sketchfab, noms maison)
+  ['vespera', 'Vespera', 'Coupé néon lunaire', 0x5fe0ff, 1.3, { hw: 1.0, hl: 2.3 }], ['monolithe', 'Monolithe', 'Bolide martien', 0xff6a2a, 1.4, { hw: 1.05, hl: 2.45 }],
+  ['aerolys', 'Aérolys', 'Voiture volante', 0xffe08a, 1.5, { hw: 1.05, hl: 2.4, hover: true }], ['prisme', 'Prisme', 'Voiture volante', 0xc26bff, 1.6, { hw: 1.05, hl: 2.4, hover: true }],
 ];
-SPACE.forEach(([id, name, style, color, tier, tw]) => variant(id, 'phenix', name, style, color, tier, { space: true, ...tw }));
+// Les 9 carrosseries en code (selene … nova) ne servent plus qu'aux IA de l'espace : absentes du garage (aiOnly)
+const SPACE_AI_ONLY = ['selene', 'orbiteur', 'rubis', 'fournaise', 'halo', 'cassini', 'orage', 'io', 'nova'];
+SPACE.forEach(([id, name, style, color, tier, tw]) => variant(id, 'phenix', name, style, color, tier, { space: true, ...tw, ...(SPACE_AI_ONLY.includes(id) ? { aiOnly: true } : {}) }));
 export const SPACE_CAR_IDS = SPACE.map(([id]) => id);
 /** Adversaires IA sur les pistes de l'espace : même réglage que d'habitude, mais carrosserie futuriste (roues ou vol). */
 export function spaceAiLook(def, i) {
@@ -252,7 +257,7 @@ for (const id of COUNTRY_CARS) {
   CARS[xid] = { ...b, id: xid, base: id, sVer: 'SX', maxSpeed: xs, stats: { ...b.stats, vitesse: Math.max(1, Math.min(5, Math.round(1 + 4 * (xs - 56) / 12))) } };
   S_CARS[xid] = id;
 }
-for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
+for (const id of Object.keys(CARS)) if (!CARS[id].sVer && !CARS[id].aiOnly) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
 
 // 5e caractéristique « Nitro » (Adrien 13/12) : puissance réelle du boost de la voiture,
 // = gain de vitesse max en boost + poussée du boost, ramenés sur 1..5 entre la plus faible et la plus forte.

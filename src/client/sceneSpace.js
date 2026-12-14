@@ -35,8 +35,72 @@ function lookOf(def) {
   return L;
 }
 
+// Saturne réaliste (Adrien 15/12) : planète aplatie à bandes fines, pôle bleuté, ombre des anneaux sur la planète,
+// anneaux au profil réel (C pâle, B dense, division de Cassini, A avec la division d'Encke, F fin) et ombre de la planète sur les anneaux.
+export const SATURN_RING_GLSL = `
+  float hsh(float x){ return fract(sin(x*127.1)*43758.5453); }
+  vec4 ringAt(float r){ // r en rayons de Saturne ; rgb = couleur, a = opacité
+    float n = hsh(floor(r*420.0))*0.5 + hsh(floor(r*1500.0))*0.35 + hsh(floor(r*90.0))*0.4;
+    vec3 c = vec3(0.0); float a = 0.0;
+    if (r > 1.24 && r < 1.525) { a = 0.10 + 0.10*n; c = vec3(0.55,0.5,0.44); }                       // anneau C
+    else if (r >= 1.525 && r < 1.95) { float k = smoothstep(1.525,1.62,r); a = mix(0.35,0.92,k)*(0.8+0.25*n); c = mix(vec3(0.78,0.7,0.56), vec3(0.93,0.86,0.72), k*(0.6+0.4*n)); } // anneau B
+    else if (r >= 1.95 && r < 2.025) { a = 0.04*n; c = vec3(0.4,0.38,0.36); }                       // division de Cassini
+    else if (r >= 2.025 && r < 2.27) { a = (0.55 + 0.25*n) * (1.0 - 0.9*(1.0 - smoothstep(0.0,0.006,abs(r-2.214)))); c = vec3(0.8,0.74,0.62)*(0.9+0.15*n); } // anneau A + division d'Encke
+    else if (abs(r - 2.326) < 0.006) { a = 0.35; c = vec3(0.85,0.82,0.76); }                         // anneau F
+    a *= smoothstep(1.24,1.26,r);
+    return vec4(c, clamp(a,0.0,1.0));
+  }`;
+function saturnBody(uTime) {
+  const g = new THREE.Group();
+  g.rotation.set(0.5, 0, 0.38); // inclinaison des anneaux vue depuis la piste
+  g.updateMatrix();
+  const sunL = SUN_DIR.clone().normalize().applyQuaternion(g.quaternion.clone().invert());
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({
+    fog: false, depthWrite: false, uniforms: { sunL: { value: sunL } },
+    vertexShader: 'varying vec3 vP; varying vec3 vV; void main(){ vP = position; vec4 w = modelMatrix*vec4(position,1.); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP; varying vec3 vV; uniform vec3 sunL; ${SATURN_RING_GLSL}
+      void main(){
+        vec3 n = normalize(vP); float lat = n.y, lon = atan(n.z, n.x);
+        float f = lat + 0.006*sin(lon*4.0 + lat*30.0);
+        float b = 0.5 + 0.22*sin(f*36.0) + 0.14*sin(f*77.0+1.3) + 0.08*sin(f*151.0+2.1) + 0.05*sin(f*290.0);
+        vec3 col = mix(vec3(0.66,0.5,0.31), vec3(0.94,0.86,0.66), clamp(b,0.0,1.0));
+        col = mix(col, vec3(0.97,0.9,0.72), smoothstep(0.18,0.0,abs(lat-0.04))*0.5);   // zone équatoriale claire
+        col = mix(col, vec3(0.52,0.58,0.64), smoothstep(0.72,0.95,lat));               // pôle nord bleuté
+        col = mix(col, vec3(0.6,0.52,0.4), smoothstep(0.75,0.97,-lat));
+        float d = dot(n, normalize(sunL));
+        float l = pow(max(d, 0.0), 0.75) * (0.55 + 0.45*pow(max(dot(n, normalize(vV)), 0.0), 0.35)); // terminateur + assombrissement du bord
+        // ombre des anneaux sur la planète
+        if (sunL.y * n.y < 0.0 && d > 0.0) { float t = -n.y / sunL.y; vec2 q = n.xz + sunL.xz * t; l *= 1.0 - 0.85 * ringAt(length(q)).a; }
+        col *= l * 1.05 + 0.015;
+        gl_FragColor = vec4(pow(col, vec3(2.2)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  planet.scale.set(1, 0.9, 1); planet.renderOrder = -3; g.add(planet);
+  const rg = new THREE.RingGeometry(1.24, 2.34, 256, 1); rg.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(rg, new THREE.ShaderMaterial({
+    fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { sunL: { value: sunL } },
+    vertexShader: 'varying vec3 vP; varying float vSide; uniform vec3 sunL; void main(){ vP = position; vec3 cl = (inverse(modelMatrix) * vec4(cameraPosition,1.)).xyz; vSide = sign(cl.y) * sign(sunL.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; varying float vSide; uniform vec3 sunL; ${SATURN_RING_GLSL}
+      void main(){
+        vec4 R = ringAt(length(vP.xz));
+        vec3 s = normalize(sunL); float bb = dot(vP, s), cc = dot(vP, vP) - 0.81;
+        float sh = (bb*bb - cc > 0.0 && -bb - sqrt(bb*bb - cc) > 0.0) ? 0.08 : 1.0; // ombre de la planète
+        float lit = vSide > 0.0 ? 1.0 : 0.45 * (1.0 - R.a * 0.6);                   // face éclairée ou face à contre-jour
+        vec3 col = R.rgb * (0.12 + 0.95 * lit) * sh;
+        gl_FragColor = vec4(pow(col, vec3(2.2)), R.a);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  ring.renderOrder = -1; g.add(ring);
+  // les anneaux derrière la planète sont cachés par elle : on dessine la planète en écrivant la profondeur
+  planet.material.depthWrite = true; planet.material.transparent = true; ring.material.depthTest = true;
+  return g;
+}
+
 // Astre géant dans le ciel : sphère dessinée en shader (bandes, taches, continents), avec ou sans anneaux
 function skyBody(kind, uTime) {
+  if (kind === 'saturne') return saturnBody(uTime);
   const g = new THREE.Group();
   const frag = {
     terre: `vec3 n = normalize(vP); float c = sin(n.x*7.0+sin(n.y*5.0))*sin(n.z*6.0+n.y*3.0) + 0.5*sin(n.y*13.0+n.x*4.0);

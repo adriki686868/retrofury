@@ -11,8 +11,9 @@ export const ASTRES_LIST = [
   ['jupiter', 'Jupiter', 'vol', ['Grande Tache', 'Bandes d\'Orage', 'Europe Gelée']],
   ['soleil', 'Soleil', 'vol', ['Couronne', 'Arches de Plasma', 'Cœur de l\'Étoile']],
 ];
-// Voitures gagnées : 5 étoiles sur 9 de l'astre, puis astre complet (9 sur 9) ; Soleil = voiture finale
-export const SPACE_CAR_OF = { lune: ['selene', 'orbiteur'], mars: ['rubis', 'fournaise'], saturne: ['halo', 'cassini'], jupiter: ['orage', 'io'], soleil: [null, 'nova'] };
+// Voitures gagnées (Adrien 15/12) : une par planète, à 6 étoiles sur 9. Modèles Sketchfab choisis par Adrien (1, 6, 10, 14 de la planche).
+// Les 9 voitures en code restent les carrosseries des IA dans l'espace.
+export const SPACE_CAR_OF = { lune: ['vespera'], mars: ['monolithe'], saturne: ['aerolys'], jupiter: ['prisme'], soleil: [] };
 
 export const ASTRES = ASTRES_LIST.map(([id, name, kind, names], i) => {
   const maps = names.map((n) => ({ name: n, track: SPACE_MAPS[n] }));
