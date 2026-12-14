@@ -1292,6 +1292,19 @@ const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host)
 // Salon en ligne (refonte 14/12, choix d'Adrien) : 0 = salon (mode en grand + options, pilotes, salons des amis),
 // 2 = grille des circuits (ouverte depuis la ligne Circuit), 3 = garage. Valider sa voiture = prêt ;
 // l'hôte a « C'est parti » (2e appui = départ sans attendre ceux qui sont encore au garage).
+// Nom du mode en grand (Adrien 14/12 : « HEURE DE P... » tronqué) : la police rétrécit jusqu'à ce que le nom tienne en entier.
+function fitModeName(el) {
+  if (!el) return;
+  const key = el.textContent + '|' + innerWidth; if (el.dataset.fit === key && el.clientWidth) return; // le salon se redessine souvent : pas de clignotement
+  el.dataset.fit = key; el.style.fontSize = '';
+  requestAnimationFrame(() => {
+    const row = el.parentElement; if (!row || !row.clientWidth) return;
+    const arrows = [...row.children].filter((c) => c !== el && c.offsetParent).reduce((w, c) => w + c.offsetWidth + 14, 0);
+    const room = row.clientWidth - arrows - 8, base = parseFloat(getComputedStyle(el).fontSize);
+    if (el.scrollWidth > room) el.style.fontSize = Math.max(16, Math.floor(base * room / el.scrollWidth)) + 'px';
+  });
+}
+addEventListener('resize', () => { fitModeName($('lModeName')); fitModeName($('locModeName')); });
 const LOBBY_MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', rush: 'Heure de pointe', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas', drift: 'Drift', tour: 'Tour du monde' };
 const LOBBY_DESC = {
   race: 'Le premier à franchir la ligne gagne.',
@@ -1301,7 +1314,7 @@ const LOBBY_DESC = {
   endur: 'Tous les circuits du niveau à la suite, des IA de plus en plus fortes, sauvegarde après chaque circuit.',
   fracas: 'Course avec chocs : envoie les autres dans le décor.',
   drift: 'Concours de drift : chacun son tour sur le toit, 15 s de drift notées par les autres joueurs.',
-  rush: 'Autoroute à 6 voies et circulation dense : frôle les voitures sans les toucher, un seul choc et c’est fini.',
+  rush: 'Autoroute à 6 voies, circulation à contresens : frôle les voitures. Un choc de face et c’est fini, un choc de côté te fait rebondir.',
   tour: 'Une épreuve du Tour du monde, à plusieurs.',
 };
 let lobbyForce = 0; // hôte : instant du 1er appui sur « C'est parti » quand quelqu'un n'est pas prêt
@@ -1324,6 +1337,7 @@ function renderLobby() {
   const LM = S.mode, TV = EVENTS[S.tourEv];
   $('lModeHead').textContent = host ? 'Mode de jeu' : 'Mode de jeu · choisi par l’hôte';
   $('lModeName').textContent = SV ? 'Tour en groupe' : LOBBY_MODES[LM] || LM;
+  fitModeName($('lModeName'));
   $('lModeName').disabled = !host || !!SV || !!CW;
   $('lModeDesc').textContent = SV ? 'Progression commune : le chef choisit l’épreuve sur le globe ou une endurance.' : LOBBY_DESC[LM] || '';
   $('lChamp').innerHTML = CW ? `<table><tr><td class="lbl" colspan="2">${CW.endur ? 'Endurance' : 'Championnat'} · ${CW.idx + 1} course${CW.idx ? 's' : ''} sur ${CW.total} · suivante : ${escapeHtml(TRACKS[CW.next]?.name || '')}</td><td class="lbl num">Points</td></tr>` + CW.table.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num">${r.pts}</td></tr>`).join('') + '</table>' : '';
@@ -3022,7 +3036,7 @@ function openRushLevel() {
 function renderRushCareer() {
   const L = RUSH_LEVELS_UI.includes(settings.aiLevel) ? settings.aiLevel : 'debutant', P = prof.profile, n = rushCount(P, L);
   $('crMode').textContent = `Heure de pointe · ${LEVEL_NAMES[L]}`;
-  $('crProg').innerHTML = `<b>${n}/20</b> · Réussis l’objectif de chaque épreuve. Un seul choc avec un véhicule et c’est fini ! La voiture du niveau se gagne à 20/20.`;
+  $('crProg').innerHTML = `<b>${n}/20</b> · Réussis l’objectif de chaque épreuve. Circulation à contresens : un choc de face et c’est fini, un choc de côté te fait rebondir ! La voiture du niveau se gagne à 20/20.`;
   $('crGrid').classList.add('rushGrid'); $('crGrid').classList.remove('fewGrid'); $('career').querySelector('h2').textContent = 'Choisis l’épreuve';
   $('crGrid').innerHTML = RUSH_CAREER[L].map((e) => { const ok = !!(P.done || {})[rushKey(L, e.n)]; return `<button class="cmap${ok ? ' done' : ''}" data-act="rushEv" data-n="${e.n}">${ok ? '<span class="ok">✓</span>' : ''}<span class="rnum">${e.n}</span><b>${rushGoalText(e)}</b><small class="rgoal">${AMB_NAME[e.amb]}</small></button>`; }).join('');
   $('crFoot').innerHTML = `<button data-act="rushFree">Partie libre (sans objectif)</button>`;
@@ -3196,6 +3210,7 @@ function renderLocal() {
   $('locMode').value = L.mode;
   const en = L.mode.startsWith('endur'), dr = L.mode === 'drift', sv = en && localEndurSaves()[L.mode.slice(6)];
   $('locModeName').textContent = en ? `Endurance ${LEVEL_NAMES[L.mode.slice(6)]}` : dr ? 'Drift' : 'Course';
+  fitModeName($('locModeName'));
   $('locModeDesc').textContent = en ? `${endurCount(L.mode.slice(6))} circuits à la suite, des IA de plus en plus fortes, sauvegarde après chaque circuit.` : dr ? 'Chacun son tour en plein écran : le plus beau drift gagne.' : 'Le premier à franchir la ligne gagne.';
   $('locSum').textContent = (en ? `Endurance ${LEVEL_NAMES[L.mode.slice(6)]}` : dr ? 'Concours de drift' : `Course · ${TRACKS[L.track].name}`) + (L.ai && !dr ? ` · ${L.ai} IA` : '') + ` · ${L.n} joueurs`;
   $('locTrack').closest('.row').style.display = en || dr ? 'none' : '';
