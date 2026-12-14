@@ -34,7 +34,7 @@ function makeDef(i, tryN) {
   };
   if (astre === 'lune') { def.grip = 0.86; def.jumps = 3; }
   if (astre === 'soleil') def.speedMul = 1.35;
-  else if (floating) def.speedMul = 1.15;
+  else if (floating || astre === 'jupiter') def.speedMul = 1.15; // Europe aussi : même rythme que le reste de Jupiter
   if (floating) def.hover = true;
   if (name === 'Tempête Rouge') def.dust = true;
   if (name === 'Brumes de Titan') def.haze = true;
