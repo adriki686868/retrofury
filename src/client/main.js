@@ -646,7 +646,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { rankCol.clear(); rankKey = ''; document.body.classList.remove('showRank'); showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -676,6 +676,7 @@ function syncOpts() {
   $('oTGas').textContent = settings.autoGas ? 'Activée' : 'Désactivée'; $('oTGas').classList.toggle('sel', !!settings.autoGas);
   for (const r of document.querySelectorAll('.tiltOnly')) r.hidden = settings.touchSteer !== 'tilt';
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
+  $('oRank').textContent = settings.liveRank ? 'Affiché' : 'Masqué'; $('oRank').classList.toggle('sel', !!settings.liveRank);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
@@ -697,6 +698,7 @@ $('oTInv').addEventListener('click', () => { settings.tiltInvert = !settings.til
 $('oTGas').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); touchUI.applyLayout(); syncOpts(); });
 $('oTilt').addEventListener('input', (e) => { settings.tiltSens = +e.target.value; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
+$('oRank').addEventListener('click', () => { settings.liveRank = !settings.liveRank; saveSettings(); syncOpts(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
@@ -2413,6 +2415,33 @@ function renderRace(dt) {
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
   $('boostG').classList.toggle('on', me.boosting);
   if (R.mode === 'rush') rushHud(view); else drawMini();
+  liveRank(view);
+}
+
+// Classement en direct, minimaliste (Réglages > Graphismes > Classement en direct). Rebâti seulement quand l'ordre change.
+let rankKey = '';
+const rankCol = new Map();
+function liveRank(view) {
+  const on = !!settings.liveRank && !local && mode !== 'tt' && R.mode !== 'tt' && R.mode !== 'rush' && !R.drift && R.cars.length > 1;
+  document.body.classList.toggle('showRank', on);
+  if (!on) { rankKey = ''; return; }
+  const hi = spectating && view ? view : me;
+  const list = [...R.cars].sort((a, b) => (a.place || 99) - (b.place || 99));
+  let rows = list;
+  if (list.length > 10) { // grand salon : les 3 premiers, puis les voisins du joueur suivi
+    const k = list.indexOf(hi), lo = Math.max(3, Math.min(k - 2, list.length - 5));
+    rows = [...list.slice(0, 3), null, ...list.slice(lo, lo + 5)];
+    if (lo === 3) rows.splice(3, 1);
+  }
+  const key = rows.map((c) => c ? `${c.id}${c.out ? 'o' : ''}${c.finished ? 'f' : ''}${c === hi ? '*' : ''}` : '-').join(',');
+  if (key === rankKey) return;
+  rankKey = key;
+  $('liveRank').innerHTML = rows.map((c) => {
+    if (!c) return '<div class="gap">···</div>';
+    let cl = rankCol.get(c.id);
+    if (!cl) { cl = '#' + new THREE.Color(models[R.cars.indexOf(c)]?.color ?? c.cfg?.color ?? 0xffffff).getHexString(); rankCol.set(c.id, cl); }
+    return `<div class="r${c === hi ? ' me' : ''}${c.out ? ' out' : ''}${c.finished && !c.out ? ' fin' : ''}"><b class="num">${c.place || '–'}</b><i style="--c:${cl}"></i><span>${escapeHtml(c.name || '')}</span></div>`;
+  }).join('');
 }
 
 // Gains : ajoutés au profil et affichés sous le classement
