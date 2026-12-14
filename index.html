@@ -2,7 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#1a0f2e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <title>Retrofury</title>
 <meta name="claude:search" content="Retrofury est un jeu de course arcade en 3D jouable dans le navigateur. On pilote une sportive sur un circuit en bord de mer au coucher du soleil, contre des adversaires IA ou contre le fantôme de son meilleur tour, avec drift et boost. Style low-poly coloré, proche des jeux de course rétro modernes.">
 <link rel="preload" href="assets/fonts/sarpanch-900.woff2" as="font" type="font/woff2" crossorigin>
@@ -434,6 +436,44 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 .ctrlMini kbd{flex:none;min-width:44px;text-align:center}
 .ctrlMini span{opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctrlMini .ctrlHint{grid-column:1/-1;margin:4px 0 0;font-size:12px;opacity:.65}
+
+/* ---------- Téléphone (html.touch, voir src/client/touch.js) : rien de tout ça n'existe sur PC ---------- */
+.mobOnly{display:none!important}html.touch .mobOnly:not([hidden]){display:flex!important}
+#touchUI{display:none}
+html.touch,html.touch body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html.touch #game{touch-action:none}
+html.touch #touchUI.show{display:block;position:fixed;inset:0;z-index:6;pointer-events:none}
+html.touch body.minimal #touchUI .tb{opacity:.25}
+.tz{position:absolute;bottom:0;pointer-events:auto;touch-action:none}
+.tzL{left:0;width:330px;height:240px}
+.tzR{right:0;width:430px;height:300px}
+.tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;font:800 19px "Chakra Petch",sans-serif;letter-spacing:.04em;color:#fff3e0;background:rgba(42,20,51,.38);border:3px solid rgba(255,243,224,.55);box-shadow:0 0 18px rgba(255,60,200,.25);transition:transform .06s,background .06s;pointer-events:none}
+.tb.on{background:rgba(255,90,60,.6);border-color:#ffd27a;transform:scale(.93)}
+#tL,#tR{width:128px;height:128px;bottom:max(24px,env(safe-area-inset-bottom));font-size:44px}
+#tL{left:max(26px,env(safe-area-inset-left))}#tR{left:calc(max(26px,env(safe-area-inset-left)) + 150px)}
+#tGas{width:136px;height:136px;right:max(26px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));background:rgba(40,160,90,.35)}
+#tBrake{width:104px;height:104px;right:calc(max(26px,env(safe-area-inset-right)) + 154px);bottom:max(20px,env(safe-area-inset-bottom));background:rgba(200,40,40,.3)}
+#tDrift{width:104px;height:104px;right:calc(max(26px,env(safe-area-inset-right)) + 128px);bottom:calc(max(20px,env(safe-area-inset-bottom)) + 120px)}
+#tBoost{width:96px;height:96px;right:max(30px,env(safe-area-inset-right));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 156px);color:#ffd27a;border-color:#ffd27a}
+/* gaz automatique : pas de bouton GAZ, frein et drift prennent sa place sous le pouce */
+#touchUI.autoGas #tGas{display:none}
+#touchUI.autoGas #tBrake{right:calc(max(26px,env(safe-area-inset-right)) + 136px)}
+#touchUI.autoGas #tDrift{width:136px;height:136px;right:max(26px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
+/* inclinaison : les flèches disparaissent */
+#touchUI.tilt .tzL{display:none}
+.ttop{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(170px,calc(env(safe-area-inset-left) + 150px));display:flex;gap:12px;pointer-events:auto}
+#touchUI .tt{width:56px;height:56px;min-height:0;padding:0;margin:0;border-radius:50%;text-align:center;font:700 22px/1 sans-serif;background:rgba(42,20,51,.5)!important;color:#fff3e0!important;border:2px solid rgba(255,243,224,.45)!important;box-shadow:none!important;transform:none!important;clip-path:none!important;touch-action:none}#touchUI .tt::before,#touchUI .tt::after{display:none!important}
+#touchUI.online #tReset{display:none}
+/* HUD de course : le bas de l'écran est aux pouces */
+html.touch body.racing #hudBR{bottom:auto;top:130px;right:22px}
+html.touch body.racing #hudBL{bottom:auto;top:150px;left:18px}html.touch body.racing #mini{width:130px;height:130px}
+html.touch body.racing #hudTR .lbl:nth-of-type(n+3),html.touch body.racing #hudTR #best,html.touch body.racing #delta{display:none}
+html.touch body.racing #fps{display:none}
+/* portrait : on demande de tourner le téléphone */
+#rotateMsg{display:none}
+@media (orientation:portrait){html.touch #rotateMsg{display:flex;position:fixed;inset:0;z-index:2147483646;align-items:center;justify-content:center;text-align:center;background:#1a0f2e;color:#fff3e0;font:700 26px "Chakra Petch",sans-serif}
+#rotateMsg b{display:block;font-size:90px;animation:rotPh 1.8s ease-in-out infinite}}
+@keyframes rotPh{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -752,6 +792,10 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
   <div class="tabs garTabs"><button data-act="optTab" data-k="drive">Conduite</button><button data-act="optTab" data-k="cam">Caméra</button><button data-act="optTab" data-k="gfx">Graphismes</button><button data-act="optTab" data-k="snd">Son</button><button data-act="optTab" data-k="ctl">Commandes</button><button data-act="optTab" data-k="cred">Crédits</button></div>
   <div class="optSec" data-k="drive">
   <div class="row"><span>Drift automatique</span><button class="toggle" id="oAuto"></button></div>
+  <div class="row mobOnly"><span>Direction (téléphone)</span><select id="oTSteer"><option value="buttons">Boutons ◀ ▶</option><option value="tilt">Inclinaison du téléphone</option></select></div>
+  <div class="row mobOnly tiltOnly"><span>Sensibilité de l’inclinaison</span><span class="rng"><input type="range" id="oTilt" min="0.5" max="2" step="0.05"><b class="num" id="vTilt"></b></span></div>
+  <div class="row mobOnly tiltOnly"><span>Inverser l’inclinaison</span><button class="toggle" id="oTInv"></button></div>
+  <div class="row mobOnly"><span>Accélération automatique</span><button class="toggle" id="oTGas"></button></div>
   <div class="row"><span>Sensibilité direction</span><span class="rng"><input type="range" id="oSteer" min="0.5" max="1.5" step="0.05"><b class="num" id="vSteer"></b></span></div>
   <div class="row"><span>Sensibilité drift</span><span class="rng"><input type="range" id="oDrift" min="0.5" max="1.5" step="0.05"><b class="num" id="vDrift"></b></span></div>
   <div class="row"><span>Zone morte du stick</span><span class="rng"><input type="range" id="oDz" min="0.02" max="0.3" step="0.01"><b class="num" id="vDz"></b></span></div>

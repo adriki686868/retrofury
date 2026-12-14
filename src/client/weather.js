@@ -17,7 +17,7 @@ export function buildWeather(scene, root, def, quality = 'high') {
   if (!K) return { kind, uniforms };
   // Visibilité réduite : on rapproche le brouillard
   if (scene.fog) { scene.fog.near *= K.fog; scene.fog.far *= K.fog; scene.fog.color.lerp(new THREE.Color(kind === 'blizzard' ? 0xe8eef8 : 0x8a93a8), kind === 'rain' ? 0.25 : 0.45); }
-  const n = Math.round(K.n * (quality === 'low' ? 0.35 : quality === 'medium' ? 0.65 : 1));
+  const n = Math.round(K.n * (quality === 'low' ? 0.35 : quality === 'medium' ? 0.65 : quality === 'mob' ? 0.5 : 1));
   const pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { pos[i * 3] = Math.random() * 120 - 60; pos[i * 3 + 1] = Math.random() * 40; pos[i * 3 + 2] = Math.random() * 120 - 60; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

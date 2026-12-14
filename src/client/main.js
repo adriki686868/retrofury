@@ -23,6 +23,8 @@ import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenu
 import * as inputMod from './input.js';
 import { readInputDev, listPads, devPressed, endDevFrame } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
+import { MOBILE } from './device.js';
+import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
@@ -80,6 +82,8 @@ const QUALITY = {
   low: { ratio: 0.85, shadow: 0, budget: 1.6 },
   med: { ratio: 1.0, shadow: 1024, budget: 2.6 },
   high: { ratio: 1.5, shadow: 2048, budget: 4.2 },
+  // téléphone en qualité auto : ombres moyennes, peu de pixels au départ (la résolution remonte si c'est fluide)
+  mob: { ratio: 1.0, shadow: 1024, budget: 1.5 },
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
 let menuSharp = false; // aperçu de voiture affiché hors course (voir showPreview)
@@ -100,7 +104,7 @@ function setFov(v) {
   camera.updateProjectionMatrix();
 }
 let pixelRatio = 1;
-const qualityName = () => (settings.quality === 'auto' ? 'high' : settings.quality);
+const qualityName = () => (settings.quality === 'auto' ? (MOBILE ? 'mob' : 'high') : settings.quality);
 let world = buildWorld(scene, track, qualityName());
 // Soleil réglable (Paramètres) : halo du ciel et intensité de la lumière du soleil
 function applySun() {
@@ -147,7 +151,7 @@ function resize() {
 // Lueur néon (post-traitement) : module chargé seulement quand l'option est active
 let post = null;
 function setupPost() {
-  if (!settings.bloom || qualityName() === 'low') { if (post) { post.dispose(); post = null; } return; }
+  if (!settings.bloom || qualityName() === 'low' || qualityName() === 'mob') { if (post) { post.dispose(); post = null; } return; }
   if (post) return;
   import('./post.js').then((m) => { if (!settings.bloom || post) return; post = m.createPost(renderer, scene, camera); resize(); });
 }
@@ -306,6 +310,7 @@ function setState(s) {
   if (s === 'menu' || s === 'play' || s === 'offline' || s === 'tour' || s === 'lobby') careerRun = null; // on quitte la carrière
   state = s;
   document.body.classList.toggle('racing', s === 'race' || s === 'paused');
+  touchUI.showControls(s === 'race' && !local, { online: mode === 'online' }); // téléphone : boutons de conduite
   document.body.classList.toggle('resState', s === 'results');
   if (s !== 'results' && peekId) closePeek(true);
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
@@ -622,6 +627,10 @@ showOptTab('drive');
 function syncOpts() {
   $('oAuto').textContent = settings.autoDrift ? 'Activé' : 'Désactivé';
   $('oAuto').classList.toggle('sel', settings.autoDrift);
+  $('oTSteer').value = settings.touchSteer || 'buttons'; $('oTilt').value = settings.tiltSens ?? 1; $('vTilt').textContent = Math.round((settings.tiltSens ?? 1) * 100) + ' %';
+  $('oTInv').textContent = settings.tiltInvert ? 'Activé' : 'Désactivé'; $('oTInv').classList.toggle('sel', !!settings.tiltInvert);
+  $('oTGas').textContent = settings.autoGas ? 'Activée' : 'Désactivée'; $('oTGas').classList.toggle('sel', !!settings.autoGas);
+  for (const r of document.querySelectorAll('.tiltOnly')) r.hidden = settings.touchSteer !== 'tilt';
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
@@ -634,6 +643,15 @@ function syncOpts() {
   $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
 }
 $('oAuto').addEventListener('click', () => { settings.autoDrift = !settings.autoDrift; saveSettings(); syncOpts(); });
+// Téléphone : direction aux boutons ou à l'inclinaison, gaz automatique (lignes visibles seulement en tactile)
+$('oTSteer').addEventListener('change', async (e) => {
+  settings.touchSteer = e.target.value;
+  if (settings.touchSteer === 'tilt' && !(await touchUI.enableTilt())) { settings.touchSteer = 'buttons'; toast('Inclinaison refusée par le téléphone'); }
+  saveSettings(); touchUI.applyLayout(); syncOpts();
+});
+$('oTInv').addEventListener('click', () => { settings.tiltInvert = !settings.tiltInvert; saveSettings(); syncOpts(); });
+$('oTGas').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); touchUI.applyLayout(); syncOpts(); });
+$('oTilt').addEventListener('input', (e) => { settings.tiltSens = +e.target.value; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
@@ -873,7 +891,7 @@ function setPreviewCar() {
   previewId = key;
   let cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
   if (state === 'shop' && shopSel && shopSel.k !== 'car') cu = { ...cu, [shopSel.k]: shopSel.id };
-  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu, hd: true });
+  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu, hd: !MOBILE }); // téléphone : pas de 2048 (mémoire)
   if (locked) toSilhouette(previewModel.root);
   previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
   scene.add(previewModel.root);
