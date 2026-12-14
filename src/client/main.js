@@ -2370,7 +2370,9 @@ function showResPage(n) {
     let t = 0.2;
     $('resGain').style.animationDelay = t + 's';
     revealTimers.push(setTimeout(() => countUp(false), t * 1000)); t += 1.1;
-    $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; const cv = u.querySelector('canvas'); if (cv) startMiniCar(cv, cv.dataset.car, t); revealTimers.push(setTimeout(() => audio.sfx('best'), t * 1000)); t += cv ? 1.2 : 0.6; });
+    // chaque gain qui apparaît est amené à l'écran (sinon les derniers restaient cachés sous les boutons collés en bas)
+    $('results').querySelector('.card').style.setProperty('--resBtnsH', ($('resBtns').offsetHeight + 12) + 'px');
+    $('resUnlock').querySelectorAll('.unl').forEach((u) => { u.style.animationDelay = t + 's'; const cv = u.querySelector('canvas'); if (cv) startMiniCar(cv, cv.dataset.car, t); revealTimers.push(setTimeout(() => { audio.sfx('best'); u.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, t * 1000)); t += cv ? 1.2 : 0.6; });
     $('resBtns').style.animationDelay = t + 's';
     revealTimers.push(setTimeout(() => { const b = $('resBtns').querySelector('button'); if (b) padFocus(b); }, t * 1000));
   }
@@ -2610,7 +2612,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe().
   if (globe) return;
   (window.requestIdleCallback || ((f) => setTimeout(f, 0)))(() => { if (globe) return; globe = createGlobe(); globe.resize(innerWidth, innerHeight); try { renderer.compile(globe.scene, globe.camera); } catch (e) { /* rien */ } });
 })), 2500);
-if (location.hash === '#debug') window.__rf = { THREE, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
+if (location.hash === '#debug') window.__rf = { THREE, revealResults, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -2820,7 +2822,7 @@ function drawLeaderboard() {
 }
 
 // ---- Succès et jauges de progression ----
-function achUnlocks() { return prof.claimAchievements().map((a) => ({ kind: `Succès · +${a.xp} XP, +${a.cr} crédits`, name: a.name })); }
+function achUnlocks() { return prof.claimAchievements().map((a) => ({ kind: `Succès · ${[a.xp ? `+${a.xp} XP` : '', a.cr ? `+${a.cr} crédits` : ''].filter(Boolean).join(', ')}`, name: a.name })); }
 function renderAch() {
   const p = prof.profile, done = ACHIEVEMENTS.filter((a) => p.ach?.[a.id]);
   $('achHead').textContent = `${done.length} sur ${ACHIEVEMENTS.length} · ${done.reduce((s, a) => s + a.xp, 0).toLocaleString('fr-FR')} XP et ${done.reduce((s, a) => s + a.cr, 0).toLocaleString('fr-FR')} crédits gagnés`;

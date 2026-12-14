@@ -225,7 +225,8 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 #resBtns{position:sticky;bottom:0;margin:12px -28px 0;padding:12px 28px 18px;background:linear-gradient(180deg,rgba(42,20,51,0),rgba(42,20,51,.96) 22%);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #resBtns button{margin:0;padding:10px 12px;font-size:14px}#resBtns button.primary{grid-column:1/-1}
 .unl{position:relative;overflow:hidden;padding:8px 12px;border-radius:12px;background:linear-gradient(135deg,#ffd27a33,#ff8a3d33);border:1px solid #ffd27a88;opacity:0;animation:unlPop .6s cubic-bezier(.2,.9,.3,1.3) forwards}
-.unl canvas{display:block;width:100%;height:150px;margin:4px 0 2px}
+.unl canvas{display:block;width:100%;height:120px;margin:4px 0 2px}
+#results .card{scroll-padding-bottom:var(--resBtnsH,190px)} /* les gains révélés défilent au-dessus des boutons collés en bas */
 .unl b{display:block;color:#ffd27a;font-size:11px;text-transform:uppercase;letter-spacing:1px}.unl span{font-size:17px;font-weight:700}
 .unl::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-100%);animation:shine 1.2s ease-out forwards;animation-delay:inherit}
 @keyframes unlPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
