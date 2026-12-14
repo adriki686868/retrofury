@@ -616,6 +616,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
+  if (a === 'garOwn') { garOwn = b.dataset.v; try { localStorage.setItem('retrofury.garOwn', garOwn); } catch {} $('garGrid').scrollTop = 0; renderGarGrid(); padFocus(document.querySelector(`#garGrid [data-act="garOwn"][data-v="${garOwn}"]`) || b); }
   if (a === 'garCard') { garFromGrid = { scroll: $('garGrid').scrollTop }; seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); } }
@@ -871,6 +872,8 @@ function toSilhouette(root) {
 let garageCar = 'solstice', garCust = null, garView = 'vit', garFromGrid = null;
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
+// Filtre de la vitrine (Adrien 14/12) : toutes / possédées / à débloquer, gardé d'une visite à l'autre
+let garOwn = (() => { try { const v = localStorage.getItem('retrofury.garOwn'); return v === 'own' || v === 'not' ? v : 'all'; } catch { return 'all'; } })();
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['rush', 'Heure de pointe'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale']];
 function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
@@ -921,10 +924,15 @@ function renderGarGrid() {
     const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
     return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
-  const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button></div>`;
+  const owned = CAR_IDS.filter((id) => prof.unlocked('car', id)).length;
+  const ob = (v, t) => `<button data-act="garOwn" data-v="${v}" class="${garOwn === v ? 'on' : ''}">${t}</button>`;
+  const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button><span class="garSep"></span>${ob('all', `Tout <small>${CAR_IDS.length}</small>`)}${ob('own', `Possédées <small>${owned}</small>`)}${ob('not', `À débloquer <small>${CAR_IDS.length - owned}</small>`)}</div>`;
+  const keep = (id) => garOwn === 'all' || (garOwn === 'own') === prof.unlocked('car', id);
+  const shown = CAR_IDS.filter(keep);
   let body;
-  if (garSort === 'all') body = `<div class="garGridIn">${CAR_IDS.map(card).join('')}</div>`;
-  else body = CAR_GROUPS.map(([g, label]) => { const ids = CAR_IDS.filter((id) => carGroup(id) === g); if (!ids.length) return ''; const n = ids.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${ids.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
+  if (!shown.length) body = `<p class="garEmpty">${garOwn === 'own' ? 'Aucune voiture possédée.' : 'Toutes les voitures sont débloquées, bravo !'}</p>`;
+  else if (garSort === 'all') body = `<div class="garGridIn">${shown.map(card).join('')}</div>`;
+  else body = CAR_GROUPS.map(([g, label]) => { const all = CAR_IDS.filter((id) => carGroup(id) === g), ids = all.filter(keep); if (!ids.length) return ''; const n = all.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${all.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
   $('garGrid').innerHTML = sortBtns + body;
 }
 function setPreviewCar() {
