@@ -33,6 +33,7 @@ export const STICKER_LOOK = {
   etoiles: [{ at: 'long', tex: 'etoiles', dir: true, glow: 1 }],
   num88: [{ at: 'side', tex: 'num88', w: 0.32, glow: 1.1 }],
   logo: [{ at: 'side', tex: 'logo', w: 0.5, glow: 0.7 }],
+  idole: [{ at: 'side', tex: 'idole', w: 0.56, glow: 0.8 }],
   livree: [{ at: 'long', tex: 'livree', dir: true, glow: 0.6, h: 0.3 }, { at: 'top', tex: 'filets', glow: 1.1 }],
 };
 
@@ -247,6 +248,46 @@ const DRAW = {
     for (let k = 0; k < 3; k++) g.fillRect(40 + k * 30, H / 2 + 52 + k * 12, W - 80 - k * 90, 5);
     noGlow(g);
   },
+  // Idole : silhouette de rockeur au pied de micro, sous un projecteur, et le mot IDOLE en néon
+  // (silhouette générique : aucun visage, aucun nom, aucun logo)
+  idole(g, W, H) {
+    // projecteur : halo turquoise derrière le chanteur
+    const sp = g.createRadialGradient(118, 118, 10, 118, 118, 120); sp.addColorStop(0, 'rgba(63,244,255,.55)'); sp.addColorStop(0.6, 'rgba(139,61,255,.25)'); sp.addColorStop(1, 'rgba(139,61,255,0)');
+    g.fillStyle = sp; g.beginPath(); g.arc(118, 118, 120, 0, Math.PI * 2); g.fill();
+    // silhouette dessinée à part, puis posée deux fois : rose flou (liseré néon) et nuit par-dessus
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const s = c.getContext('2d');
+    s.fillStyle = '#000'; s.strokeStyle = '#000'; s.lineCap = 'round'; s.lineJoin = 'round';
+    const line = (w, pts) => { s.lineWidth = w; s.beginPath(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.stroke(); };
+    // jambes écartées, penché en arrière
+    line(17, [[110, 150], [96, 196], [74, 238]]); line(17, [[120, 150], [148, 186], [156, 238]]);
+    s.beginPath(); s.ellipse(70, 240, 15, 6, 0, 0, Math.PI * 2); s.fill(); s.beginPath(); s.ellipse(162, 240, 15, 6, 0, 0, Math.PI * 2); s.fill();
+    // buste (veste ouverte) et tête renversée, coiffure en banane
+    s.beginPath(); s.moveTo(100, 156); s.lineTo(132, 156); s.lineTo(122, 92); s.lineTo(92, 86); s.closePath(); s.fill();
+    line(15, [[112, 90], [104, 74]]);
+    s.beginPath(); s.ellipse(100, 60, 15, 18, -0.45, 0, Math.PI * 2); s.fill();
+    s.beginPath(); s.ellipse(102, 44, 17, 10, -0.2, 0, Math.PI * 2); s.fill(); // banane arrondie
+    s.beginPath(); s.moveTo(92, 138); s.lineTo(80, 162); s.lineTo(100, 156); s.closePath(); s.fill(); s.beginPath(); s.moveTo(130, 138); s.lineTo(144, 160); s.lineTo(130, 156); s.closePath(); s.fill(); // pans de veste
+    // bras : un sur le pied de micro, l'autre levé vers le ciel
+    line(12, [[118, 96], [140, 96], [152, 74]]);
+    line(12, [[96, 92], [74, 64], [64, 26]]); s.beginPath(); s.arc(63, 22, 7, 0, Math.PI * 2); s.fill();
+    // pied de micro incliné vers la bouche + micro
+    line(5, [[176, 240], [150, 72]]); line(5, [[150, 72], [124, 56]]);
+    s.beginPath(); s.ellipse(120, 54, 8, 5, -0.5, 0, Math.PI * 2); s.fill();
+    line(4, [[160, 240], [192, 240]]);
+    const tint = (col) => { const t = document.createElement('canvas'); t.width = W; t.height = H; const x = t.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, W, H); return t; };
+    glow(g, NEON.rose, 14); const pink = tint(NEON.rose); g.drawImage(pink, 0, 0); g.drawImage(pink, 0, 0); noGlow(g);
+    const dark = tint(NEON.nuit); g.drawImage(dark, -1.5, 0); g.drawImage(dark, 1.5, 0);
+    g.drawImage(tint(NEON.nuit), 0, -1.5);
+    // petites étoiles autour du bras levé
+    g.fillStyle = NEON.jaune; glow(g, NEON.jaune, 8); star(g, 40, 30, 8, 3, 4, 0); g.fill(); star(g, 84, 16, 5, 2, 4, 0); g.fill(); noGlow(g);
+    // IDOLE en tube néon
+    g.font = 'italic 900 78px "Retro Sport", "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.translate(358, 122); g.transform(1, 0, -0.15, 1, 0, 0);
+    glow(g, NEON.rose, 22); g.strokeStyle = NEON.rose; g.lineWidth = 9; g.strokeText('IDOLE', 0, 0);
+    noGlow(g); g.strokeStyle = '#ffe6fb'; g.lineWidth = 3; g.strokeText('IDOLE', 0, 0);
+    g.restore();
+    glow(g, NEON.cyan, 10); g.fillStyle = NEON.cyan; g.fillRect(232, 172, 252, 5); g.fillRect(262, 186, 192, 4); noGlow(g);
+  },
   // Livrée complète : grande vague dégradée turquoise → rose sur tout le flanc
   livree(g, W, H) {
     const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, NEON.cyan); gr.addColorStop(0.55, NEON.violet); gr.addColorStop(1, NEON.rose);
@@ -295,7 +336,7 @@ function keepFacing(dg, rot) {
 }
 // Les polices du jeu doivent être chargées avant de dessiner un texte (sinon police par défaut, figée dans la texture)
 let fontsReady = null;
-const needsFont = (id) => id === 'logo' || id === 'num88';
+const needsFont = (id) => id === 'logo' || id === 'num88' || id === 'idole';
 const FONT = '900 80px "Retro Sport"';
 
 /**

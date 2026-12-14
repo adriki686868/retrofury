@@ -47,6 +47,7 @@ export const STICKERS = [
   { id: 'horizon', name: 'Horizon synthwave', wins: SHOP_ONLY, level: 10, price: 2500 },
   { id: 'capot', name: 'Soleil sur le capot', wins: SHOP_ONLY, level: 15, price: 3000 },
   { id: 'num88', name: 'Numéro 88 néon', wins: SHOP_ONLY, level: 25, price: 4000 },
+  { id: 'idole', name: 'Idole du rock', wins: 20, price: 2500 },
   { id: 'logo', name: 'Logo Retrofury', wins: SHOP_ONLY, ach: 'champ', achName: 'Champion', price: 0, noShop: true },
   { id: 'etoiles', name: 'Pluie d’étoiles', wins: SHOP_ONLY, ach: 's60', achName: 'Pluie d’étoiles', price: 0, noShop: true },
   { id: 'livree', name: 'Livrée Fury complète', wins: SHOP_ONLY, ach: 'car15', achName: 'Collectionneur', price: 0, noShop: true },
