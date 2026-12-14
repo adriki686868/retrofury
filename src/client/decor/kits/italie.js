@@ -505,3 +505,33 @@ export function rochersBoules(ctx, z, o = {}) {
   const g = mergeGeometries([[0, 1.5, 0, 1.6], [2.4, 1.1, 0.6, 1.2], [1.1, 3.3, 0.3, 1.0], [-2, 0.9, 1, 0.95], [-0.8, 0.7, -2, 0.8]].map(([u, y, v, r]) => new THREE.IcosahedronGeometry(r, 1).scale(1.1, 0.95, 1).translate(u, y, v).toNonIndexed()));
   ground(instanced(ctx.root, g, L('bouleR', 0xffffff), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.2, zz); d.rotation.y = k * 6.3; d.scale.setScalar(0.8 + k * 0.4); c.setHex([0xb8603a, 0xc8703e, 0xa8502e][i % 3]); }, { cell: 240 }));
 }
+
+// ---------- Nouvelle-Zélande (2e passe) ----------
+/** Maisons enterrées dans la colline : butte d'herbe, façade de pierre plate, porte de bois rectangulaire colorée, fenêtres carrées, cheminée. */
+export function maisonsColline(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 55, 12, 14, 8), C = [0xffd23f, 0x2f8a6a, 0xe8402a, 0x2f6fd6];
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k, sd], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); d.scale.setScalar(0.9 + k * 0.3); fn(c, i); }, { cell: 240 });
+  ground(put(new THREE.SphereGeometry(6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.6, 1).translate(0, -0.3, -2), L('colline', 0x5aa04a)));
+  ground(put(mergeGeometries([new THREE.BoxGeometry(6.4, 2.8, 0.6).translate(0, 1.4, 3.2), new THREE.BoxGeometry(6.8, 0.3, 0.9).translate(0, 2.9, 3.3), new THREE.BoxGeometry(0.6, 1.6, 0.6).translate(-2.2, 3.6, 0.5)].map((g) => g.toNonIndexed())), L('pierreN', 0x9a948a)));
+  put(new THREE.BoxGeometry(1, 1.9, 0.15).translate(0, 0.95, 3.55), L('porteN', 0xffffff), (c, i) => c.setHex(C[i % C.length]));
+  put(mergeGeometries([-1.9, 1.9].map((u) => new THREE.BoxGeometry(0.8, 0.8, 0.12).translate(u, 1.5, 3.55).toNonIndexed())), mat('fenetreN', () => new THREE.MeshBasicMaterial({ color: 0xffd890 })));
+}
+
+/** Marae : maison de réunion rouge sombre, pignon aux planches sculptées en V, poteaux et faîte décorés. */
+export function marae(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 140, 13, 10, 9);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k, sd]) => { d.position.set(x, 0, zz); d.rotation.y = h + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(6, 3, 10).translate(0, 1.5, -1), new THREE.BoxGeometry(0.4, 3.2, 0.4).translate(-2.9, 1.6, 4.2), new THREE.BoxGeometry(0.4, 3.2, 0.4).translate(2.9, 1.6, 4.2), new THREE.BoxGeometry(1.2, 2.2, 0.2).translate(-1.2, 1.1, 4.05)].map((g) => g.toNonIndexed())), L('maraeR', 0x8a2a20)));
+  const roof = (s) => new THREE.BoxGeometry(4.3, 0.25, 11.4).translate(2.05 * s, 0, 0).rotateZ(s * -0.62).translate(0, 4.4, -0.3);
+  put(mergeGeometries([roof(1), roof(-1)].map((g) => g.toNonIndexed())), L('maraeT', 0x3a2420));
+  const board = (s) => new THREE.BoxGeometry(4.6, 0.5, 0.25).translate(2.3 * s, 0, 0).rotateZ(s * -0.62).translate(0, 4.75, 5.05);
+  put(mergeGeometries([board(1), board(-1), new THREE.BoxGeometry(0.5, 1.6, 0.3).translate(0, 5.7, 5.05), new THREE.BoxGeometry(0.5, 0.5, 10.6).translate(0, 5.5, -0.3)].map((g) => g.toNonIndexed())), L('maraeB', 0xc8402a));
+}
+
+/** Bergeries (hangars de tonte) : bardage rouge en tôle, toit gris, rampe à moutons. */
+export function bergeries(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 120, 14, 12, 9);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(12, 3.6, 7).translate(0, 2.2, 0), new THREE.BoxGeometry(12.2, 0.4, 7.2).translate(0, 0.2, 0), new THREE.BoxGeometry(1.4, 0.2, 4).rotateX(0.35).translate(5, 0.9, 5)].map((g) => g.toNonIndexed())), L('bergerieR', 0xb8302a)));
+  put(new THREE.CylinderGeometry(4.4, 4.4, 12.6, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.4, 1).translate(0, 4 + 4.4 * 0.2, 0), L('toitTole', 0x9a9aa2));
+}
