@@ -265,10 +265,11 @@ export function buildHighway(scene, T, quality) {
   for (const o of parts) copyB.add(o.clone());
   copyB.position.z = P; strip.add(copyA, copyB);
 
-  // circulation d'en face (décor) : quelques véhicules qui croisent, phares allumés
+  // autre chaussée (décor) : depuis le 14/12 (Adrien), toute la circulation de MA chaussée vient en face ;
+  // celle d'à côté roule donc dans mon sens (on voit leurs feux arrière)
   const opp = { n: 46 }, oppK = KINDS.map((_, k) => { const b = new THREE.InstancedMesh(vehicleGeo(k), new THREE.MeshLambertMaterial({ vertexColors: true }), opp.n), l = new THREE.InstancedMesh(lightsGeo(k), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), opp.n); b.frustumCulled = l.frustumCulled = false; b.count = l.count = 0; root.add(b, l); return { b, l }; });
   const oppCars = Array.from({ length: opp.n }, (_, i) => ({ kind: kindOf(i + 1000), lane: (i * 7) % LANES, off: rand() * 1600, v: 24 + rand() * 12, col: TRAFFIC_COLORS[colorOf(i + 1000)] }));
-  for (const o of oppCars) if (o.kind >= 2) o.lane = o.lane % 3; // camions à droite (de leur point de vue : x grand)
+  for (const o of oppCars) if (o.kind >= 2) o.lane = 3 + o.lane % 3; // camions sur leur droite (vers -x)
 
   const w = {
     root, sun, center: [0, 200], seaUniforms: { uTime: { value: 0 } }, features: null, heightAt: () => 0,
@@ -282,8 +283,8 @@ export function buildHighway(scene, T, quality) {
       if (A.lamp > 0.5) { const z0 = Math.floor(camZ / LAMP_EVERY) * LAMP_EVERY; for (let z = z0 - LAMP_EVERY; z < camZ + 170; z += LAMP_EVERY) for (const dx of [-2.6, 2.6]) L.push({ x: RAIL + 0.9 + dx, z, w: 2, k: A.lamp * 0.8, c: LAMP_C }); }
       const n = [0, 0, 0, 0], mm = new THREE.Matrix4();
       for (const o of oppCars) {
-        const z = camZ - 300 + ((((o.off - time * (o.v + 0)) % 1600) + 1600) % 1600), K = oppK[o.kind], i = n[o.kind]++;
-        mm.makeRotationY(Math.PI).setPosition(OPP1 - 1.3 - o.lane * LANE_W, 0.02, z); K.b.setMatrixAt(i, mm); K.l.setMatrixAt(i, mm); K.b.setColorAt(i, o.col);
+        const z = camZ - 300 + ((((o.off + time * o.v) % 1600) + 1600) % 1600), K = oppK[o.kind], i = n[o.kind]++;
+        mm.makeRotationY(0).setPosition(OPP1 - 1.3 - o.lane * LANE_W, 0.02, z); K.b.setMatrixAt(i, mm); K.l.setMatrixAt(i, mm); K.b.setColorAt(i, o.col);
       }
       oppK.forEach((K, k) => { K.b.count = K.l.count = n[k]; K.b.instanceMatrix.needsUpdate = K.l.instanceMatrix.needsUpdate = true; if (K.b.instanceColor) K.b.instanceColor.needsUpdate = true; });
     },

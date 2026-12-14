@@ -1,5 +1,7 @@
 // Mode « Heure de pointe » (Adrien 14/12) : autoroute droite à 6 voies, circulation dense, il faut l'éviter.
-// - 1 choc avec un véhicule = fin de la partie (les glissières ne font que ralentir).
+// - Adrien 14/12 soir : toute la circulation de notre chaussée roule à CONTRESENS (elle vient en face).
+//   Choc frontal (par l'avant / l'arrière) = fin de la partie ; choc par le côté (accrochage) = rebond, la partie continue
+//   (le combo retombe à ×1). Les glissières ne font que ralentir.
 // - Score = distance (1 pt / m) + frôlements (points × combo). Le combo monte à chaque frôlement enchaîné
 //   (moins de 4 s entre deux) et retombe à ×1 sinon.
 // - Difficulté par paliers : vitesse minimale imposée qui monte à chaque km parcouru (par joueur),
@@ -8,10 +10,15 @@
 // les voitures avancent sans fin (z croît), la circulation vit sur [0, période) et s'affiche à la copie la plus proche.
 // Pur JS, partagé client / serveur.
 
+import { collidePair } from './physics.js';
+
 export const RUSH_PERIOD = 3200;
 export const LANES = 6, LANE_W = 3.6;
 export const laneLat = (i) => (LANES - 1) / 2 * LANE_W - i * LANE_W; // voie 0 = la plus à droite (lent), 5 = la plus à gauche (rapide)
-const LANE_SPEED = [22, 25, 28, 31, 34, 37]; // m/s (79 à 133 km/h)
+// Circulation à contresens : elle roule vers -z. Pour elle, la droite est notre gauche : voie 5 = sa voie lente.
+const LANE_SPEED = [27, 25, 23, 21, 19, 17]; // m/s (61 à 97 km/h ; la vitesse de rapprochement s'ajoute à la nôtre)
+export const TRAFFIC_DIR = -1;
+const HEAVY_OK = (lane) => lane >= 3; // camions et bus : sur leur droite (nos voies de gauche)
 // Gabarits : demi-largeur, demi-longueur
 export const KINDS = [
   { id: 'car', hw: 0.92, hl: 2.2 },
@@ -26,9 +33,10 @@ export const colorOf = (i) => (hash(i * 7 + 3) >>> 4) % 12;
 
 // Niveaux : vitesse mini (km/h) au départ, gain par km, plafond ; circulation au départ, maximum, véhicules ajoutés par seconde
 export const RUSH_LEVELS = {
-  debutant: { v0: 60, vStep: 10, vMax: 170, n0: 75, nMax: 170, nRate: 0.6 },
-  intermediaire: { v0: 80, vStep: 12, vMax: 195, n0: 100, nMax: 215, nRate: 0.8 },
-  expert: { v0: 100, vStep: 15, vMax: 220, n0: 130, nMax: 265, nRate: 1 },
+  // densités réduites pour le contresens : on croise les véhicules bien plus vite qu'on ne les dépassait
+  debutant: { v0: 60, vStep: 10, vMax: 170, n0: 50, nMax: 115, nRate: 0.4 },
+  intermediaire: { v0: 80, vStep: 12, vMax: 195, n0: 65, nMax: 145, nRate: 0.55 },
+  expert: { v0: 100, vStep: 15, vMax: 220, n0: 85, nMax: 180, nRate: 0.7 },
 };
 export const RUSH_LIDS = Object.keys(RUSH_LEVELS);
 const LV = (c) => RUSH_LEVELS[RUSH_LIDS[c.rl || 0]] || RUSH_LEVELS.debutant;
@@ -44,6 +52,9 @@ export function rushVmin(c) {
 
 export const NEAR_GAP = 1.15, CLOSE_GAP = 0.45, COMBO_TIME = 4, COMBO_MAX = 10;
 export const NEAR_PTS = 100;
+// Choc par le côté si le recouvrement latéral au contact reste faible (un pas de simulation ne peut pas en créer plus) ;
+// au-delà, le véhicule a été percuté par l'avant (choc frontal).
+export const SIDE_PEN = 0.3, BUMP_LOCK = 0.35;
 
 const wrap = (d) => { d %= RUSH_PERIOD; if (d > RUSH_PERIOD / 2) d -= RUSH_PERIOD; else if (d < -RUSH_PERIOD / 2) d += RUSH_PERIOD; return d; };
 const modP = (z) => ((z % RUSH_PERIOD) + RUSH_PERIOD) % RUSH_PERIOD;
@@ -53,7 +64,7 @@ function rnd(R) { R.rseed = (Math.imul(R.rseed, 1664525) + 1013904223) >>> 0; re
 
 function newTraffic(R, i, s, lane) {
   const kind = kindOf(i), K = KINDS[kind];
-  if (kind >= 2 && lane > 2) lane = Math.floor(rnd(R) * 3); // camions et bus : voies de droite
+  if (kind >= 2 && !HEAVY_OK(lane)) lane = 3 + Math.floor(rnd(R) * 3); // camions et bus : leurs voies de droite
   const vd = LANE_SPEED[lane] * (0.94 + 0.12 * rnd(R)) * (kind >= 2 ? 0.9 : 1);
   return { i, kind, hw: K.hw, hl: K.hl, s, lane, tl: lane, lat: laneLat(lane), v: vd, vd, blink: 0, chg: 0, wreck: 0, x: 0, z: 0, h: 0, isTraffic: true };
 }
@@ -63,7 +74,8 @@ function freeSpot(R, s, lane, start) {
   for (const c of R.cars) {
     if (c.crashed) continue;
     const d = wrap(s - modP(c.z));
-    if (start ? d > -60 && d < 140 : d > -90 && d < 260) return false;
+    // contresens : rien ne naît devant nous dans la zone visible (il apparaîtrait d'un coup) ni juste derrière
+    if (start ? d > -60 && d < 400 : d > -150 && d < 1000) return false;
   }
   for (const o of R.traffic) if ((o.lane === lane || o.tl === lane) && Math.abs(wrap(o.s - s)) < o.hl + 18) return false;
   return true;
@@ -87,7 +99,9 @@ export function setupRush(R, level = 'debutant') {
   placeTraffic(R);
 }
 
-function placeTraffic(R) { for (const o of R.traffic) { o.x = -o.lat; o.z = o.s; if (!(o.wreck > 0)) o.h = Math.atan2(-(o.chg || 0), Math.max(5, o.v)); } }
+/** Cap d'un véhicule de la circulation : face à -z (contresens), incliné pendant un changement de voie. */
+export const trafficHeading = (chg, v) => Math.atan2(-(chg || 0), -Math.max(5, v));
+function placeTraffic(R) { for (const o of R.traffic) { o.x = -o.lat; o.z = o.s; if (!(o.wreck > 0)) o.h = trafficHeading(o.chg, o.v); } }
 
 // Recouvrement de deux rectangles orientés (centre, cap, demi-largeur, demi-longueur), test des axes séparateurs
 function obb(ax, az, ah, aw, al, bx, bz, bh, bw, bl) {
@@ -124,9 +138,34 @@ function crash(R, c, o) {
   }
   const sgn = c.x > o.x ? 1 : -1;
   c.wspin = sgn * (2.5 + Math.min(3, Math.hypot(c.vx, c.vz) / 14));
-  c.vx *= 0.45; c.vz = c.vz * 0.45 + o.v * 0.3;
+  c.vx *= 0.45; c.vz = c.vz * 0.45 + TRAFFIC_DIR * o.v * 0.3;
   o.wreck = 7; o.wspin = -sgn * 1.6; o.v *= 0.5;
   R.events.push({ type: 'crash', car: c.id, x: c.x, z: c.z, score: c.score });
+}
+
+/** Choc frontal ? Recouvrement latéral (axe x du monde) entre la voiture et le véhicule au moment du contact :
+ *  faible = on l'a accroché par le côté ; grand = on l'a percuté par l'avant (ou il nous a percutés). */
+export function rushFrontal(c, o, tx) {
+  const hw = c.cfg.hw || 0.95, hl = c.cfg.hl || 2.2;
+  const ex = hw * Math.abs(Math.cos(c.h)) + hl * Math.abs(Math.sin(c.h)), ox = o.hw * Math.abs(Math.cos(o.h)) + o.hl * Math.abs(Math.sin(o.h));
+  return ex + ox - Math.abs(c.x - tx) > SIDE_PEN;
+}
+
+/** Accrochage par le côté : rebond (le véhicule de la circulation ne bouge pas, il est « infiniment lourd »). */
+function bump(R, c, o, tz) {
+  const ob = { x: o.x, z: tz, h: o.h, vx: -(o.chg || 0), vz: TRAFFIC_DIR * o.v, cfg: { hw: o.hw, hl: o.hl } };
+  const vx0 = c.vx;
+  collidePair(c, ob, true);
+  // écart garanti et petite poussée vers l'extérieur, même si la physique n'a presque rien renvoyé
+  const sgn = c.x >= o.x ? 1 : -1;
+  if (Math.sign(c.vx - vx0 || 0) !== sgn || Math.abs(c.vx - vx0) < 3) c.vx = vx0 * 0.2 + sgn * 4;
+  const sp = Math.hypot(c.vx, c.vz), keep = 0.9;
+  c.vz *= keep;
+  c.bumpT = BUMP_LOCK; c.bumpO = o.i;
+  delete c.rnear[o.i];
+  if (c.combo > 1) R.events.push({ type: 'comboEnd', car: c.id, combo: c.combo });
+  c.combo = 1; c.comboT = 0;
+  R.events.push({ type: 'bump', car: c.id, x: c.x, z: c.z, px: (c.x + o.x) / 2, pz: (c.z + tz) / 2, k: Math.min(9, 3 + sp / 12), sgn });
 }
 
 /** Après la physique : circulation, vitesse mini, frôlements, accidents, score. */
@@ -144,6 +183,7 @@ export function rushAfter(R, started) {
     const d = c.z - c.z0; if (d > c.dist) c.dist = d;
     const p = rushPalier(c);
     if (p > (c.palier || 0)) { c.palier = p; R.events.push({ type: 'palier', car: c.id, n: p, vmin: Math.round(rushVmin(c) * 3.6) }); }
+    if (c.bumpT > 0) c.bumpT -= dt;
     if (c.comboT > 0 && (c.comboT -= dt) <= 0) { c.comboT = 0; if (c.combo > 1) R.events.push({ type: 'comboEnd', car: c.id, combo: c.combo }); c.combo = 1; }
     const cz = modP(c.z), hw = c.cfg.hw || 0.95, hl = c.cfg.hl || 2.2;
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
@@ -151,14 +191,19 @@ export function rushAfter(R, started) {
       const dz = wrap(o.s - cz);
       if (dz > 30 || dz < -30) { if (c.rnear[o.i] !== undefined) delete c.rnear[o.i]; continue; }
       const tz = c.z + dz, tx = o.x;
-      if (obb(c.x, c.z, c.h, hw, hl, tx, tz, o.h, o.hw, o.hl)) { crash(R, c, o); break; }
+      if (obb(c.x, c.z, c.h, hw, hl, tx, tz, o.h, o.hw, o.hl)) {
+        // déjà en train de rebondir sur ce véhicule : on le laisse filer le long de la carrosserie
+        if (c.bumpT > 0 && c.bumpO === o.i) { const sgn = c.x >= tx ? 1 : -1; c.x += sgn * 0.08; continue; }
+        if (rushFrontal(c, o, tx)) { crash(R, c, o); break; }
+        bump(R, c, o, tz); continue;
+      }
       if (o.wreck > 0) continue;
       const along = Math.abs(dz) < o.hl + hl + 0.5, gap = Math.abs(tx - c.x) - o.hw - hw;
       if (along && gap < NEAR_GAP) c.rnear[o.i] = Math.min(c.rnear[o.i] ?? 9, gap);
       // frôlement validé quand on a dépassé le véhicule, assez vite
       if (c.rnear[o.i] !== undefined && dz < -(o.hl + hl)) {
         const g = c.rnear[o.i]; delete c.rnear[o.i];
-        if (vf - o.v > 5) {
+        if (vf - TRAFFIC_DIR * o.v > 5) { // contresens : la vitesse de croisement s'ajoute
           const close = g < CLOSE_GAP, pts = NEAR_PTS * (close ? 2 : 1) * c.combo;
           c.nearPts += pts; c.near++;
           R.events.push({ type: 'near', car: c.id, pts, combo: c.combo, close });
@@ -182,16 +227,17 @@ function stepTraffic(R, dt) {
   const leader = new Map();
   lanes.forEach((ln, li) => {
     for (let k = 0; k < ln.length; k++) {
-      const o = ln[k], nx = ln[(k + 1) % ln.length];
+      // contresens : le véhicule de devant est celui de plus petite abscisse
+      const o = ln[k], nx = ln[(k - 1 + ln.length) % ln.length];
       if (nx === o) continue;
-      let gap = nx.s - o.s; if (gap <= 0) gap += RUSH_PERIOD; gap -= nx.hl + o.hl;
+      let gap = o.s - nx.s; if (gap <= 0) gap += RUSH_PERIOD; gap -= nx.hl + o.hl;
       const cur = leader.get(o); if (!cur || gap < cur.gap) leader.set(o, { o: nx, gap, li });
     }
   });
   for (const o of T) {
     if (o.wreck > 0) { // véhicule accidenté : s'arrête en tournant, puis repart ailleurs
       o.v = Math.max(0, o.v - 14 * dt); o.h += (o.wspin || 0) * dt; o.wspin = (o.wspin || 0) * 0.96;
-      o.s = modP(o.s + o.v * dt);
+      o.s = modP(o.s + TRAFFIC_DIR * o.v * dt);
       if ((o.wreck -= dt) <= 0) spawn(R, o);
       continue;
     }
@@ -203,7 +249,7 @@ function stepTraffic(R, dt) {
     }
     target = Math.max(0, target);
     o.v += Math.max(-7 * dt, Math.min(2.2 * dt, target - o.v));
-    o.s = modP(o.s + o.v * dt);
+    o.s = modP(o.s + TRAFFIC_DIR * o.v * dt);
     // changement de voie : clignotant 0,9 s, puis glissement latéral
     if (o.tl !== o.lane || o.blink) {
       if (o.blink > 0) { o.blink -= dt; if (o.blink <= 0) o.blink = 0; }
@@ -215,10 +261,10 @@ function stepTraffic(R, dt) {
     } else if (L && L.gap < 35 && L.o.v < o.vd - 2 && rnd(R) < 0.012) {
       const dirs = rnd(R) < 0.5 ? [1, -1] : [-1, 1];
       for (const d of dirs) {
-        const nl = o.lane + d; if (nl < 0 || nl >= LANES || (o.kind >= 2 && nl > 2)) continue;
-        if (T.some((p) => p !== o && (p.lane === nl || p.tl === nl) && wrap(p.s - o.s) > -(p.hl + o.hl + 14) && wrap(p.s - o.s) < p.hl + o.hl + 18)) continue;
-        // pas de queue de poisson injouable : pas de changement juste devant un joueur
-        if (R.cars.some((c) => !c.crashed && Math.abs(-c.x - laneLat(nl)) < 2.6 && wrap(o.s - modP(c.z)) > -4 && wrap(o.s - modP(c.z)) < 16)) continue;
+        const nl = o.lane + d; if (nl < 0 || nl >= LANES || (o.kind >= 2 && !HEAVY_OK(nl))) continue;
+        if (T.some((p) => p !== o && (p.lane === nl || p.tl === nl) && wrap(o.s - p.s) > -(p.hl + o.hl + 14) && wrap(o.s - p.s) < p.hl + o.hl + 18)) continue;
+        // pas de déboîtement injouable : jamais sur la voie d'un joueur qu'il va croiser dans les 2-3 s
+        if (R.cars.some((c) => !c.crashed && Math.abs(-c.x - laneLat(nl)) < 2.6 && wrap(o.s - modP(c.z)) > -6 && wrap(o.s - modP(c.z)) < 160)) continue;
         o.tl = nl; o.blink = 0.9; o.bdir = d; break;
       }
     }
@@ -279,10 +325,10 @@ export function rushProject(R, now, lead = 0) {
   for (const o of R.traffic) {
     if (o.nAt == null) continue;
     const e = Math.max(0, Math.min(0.5, now - o.nAt)) + lead;
-    o.s = modP(o.ns + o.v * e);
+    o.s = modP(o.ns + TRAFFIC_DIR * o.v * e);
     let lat = o.nlat, chg = 0;
     if (o.tl !== o.lane && !o.blink && !o.wreck) { const d = laneLat(o.tl) - lat, st = Math.sign(d) * Math.min(Math.abs(d), 2.4 * e); lat += st; chg = Math.sign(d) * 2.4; }
     o.lat = lat; o.x = -lat; o.z = o.s;
-    if (!o.wreck) o.h = Math.atan2(-chg, Math.max(5, o.v));
+    if (!o.wreck) o.h = trafficHeading(chg, o.v);
   }
 }

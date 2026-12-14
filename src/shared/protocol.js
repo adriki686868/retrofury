@@ -2,7 +2,7 @@
 // Règle de sécurité : le client n'envoie QUE des intentions (commandes, prêt, lancement).
 // Toute position, tout temps, tout classement vient du serveur.
 
-export const PROTOCOL_VERSION = 10; // 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs)
+export const PROTOCOL_VERSION = 11; // 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs) ; 11 : circulation à contresens + rebonds
 export const MAX_PLAYERS = 10;          // réglage par salon, extensible
 export const SNAPSHOT_EVERY = 2;        // un état envoyé tous les 2 pas (30 Hz)
 // Commandes : une par pas de simulation, numérotées, envoyées par paquets de 2 (30 messages/s).
