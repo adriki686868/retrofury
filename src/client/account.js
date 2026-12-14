@@ -73,6 +73,11 @@ export async function recover(loginId, code, password) {
   return l.ok ? { ok: true, recovery: r.recovery } : l;
 }
 export async function changePassword(old, password) { return api('POST', '/api/password', { old, password }); }
+export async function rename(name) {
+  const r = await api('POST', '/api/rename', { name });
+  if (r.user) account.user = { ...account.user, ...r.user };
+  return r;
+}
 export async function newRecovery() { return api('POST', '/api/recovery'); }
 export async function logout() {
   await api('POST', '/api/logout');

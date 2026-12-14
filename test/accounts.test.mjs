@@ -64,3 +64,34 @@ test('code de secours : nouveau mot de passe', async () => {
   assert.equal((await call(A, 'POST', '/api/login', { login: 'Zoe', password: 'nouveau123' })).status, 200);
   assert.notEqual((await call(A, 'POST', '/api/recover', { login: 'Zoe', code, password: 'encore123' })).status, 200);
 });
+
+test('changer de pseudo : unicité, validation, délai, mise à jour partout', async () => {
+  const A = mk();
+  const a = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' })).body.token;
+  const b = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123' })).body.token;
+  await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a);
+  await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b);
+  const track = Object.keys((await import('../src/shared/track.js')).TRACKS)[0];
+  await call(A, 'POST', '/api/laptime', { track, time: 200 }, a);
+  const sv = (await call(A, 'POST', '/api/saves', { name: 'Tour potes' }, a)).body.save;
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'ab' }, a)).status, 400);
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'pas<ok>' }, a)).status, 400);
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'BOB' }, a)).status, 409);
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'Adri' }, a)).status, 400);
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'Turbo' })).status, 401);
+  const r = await call(A, 'POST', '/api/rename', { name: 'Turbo' }, a);
+  assert.equal(r.status, 200); assert.equal(r.body.user.name, 'Turbo');
+  // l'ancien pseudo est libéré, le nouveau sert à se connecter
+  assert.equal((await call(A, 'POST', '/api/login', { login: 'adri', password: 'secret123' })).status, 401);
+  assert.equal((await call(A, 'POST', '/api/login', { login: 'turbo', password: 'secret123' })).status, 200);
+  assert.deepEqual((await call(A, 'GET', '/api/friends', {}, b)).body.friends.map((f) => f.name), ['Turbo']);
+  assert.equal((await call(A, 'GET', '/api/leaderboard', { track }, b)).body.daily[0].name, 'Turbo');
+  assert.equal(A.publicSave(await A.intGetSave(sv.id)).members[0].name, 'Turbo');
+  // un seul vrai changement par 24 h, mais la casse peut toujours changer
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'Fusee' }, a)).status, 429);
+  assert.equal((await call(A, 'POST', '/api/rename', { name: 'TURBO' }, a)).status, 200);
+  assert.equal((await call(A, 'POST', '/api/login', { login: 'turbo', password: 'secret123' })).status, 200);
+  // l'ancien pseudo peut être repris par un autre
+  const c = await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' });
+  assert.equal(c.status, 200);
+});
