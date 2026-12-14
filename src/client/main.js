@@ -1800,9 +1800,9 @@ function drawVeils() {
 // tourne à vide et la file d'images peut se remplir jusqu'à figer l'écran (gels de Hundsruk à 220 img/s).
 const FPS_CAP = 144;
 let lastFrameAt = 0;
-function frame(now) {
+function frame() {
   requestAnimationFrame(frame);
-  now = now || performance.now();
+  const now = performance.now();
   if (now - lastFrameAt < 1000 / FPS_CAP - 1) return;
   lastFrameAt = now;
   let dt = clock.getDelta();
