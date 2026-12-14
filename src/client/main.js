@@ -16,6 +16,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null;
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
 import { createCarModel, animateCar, joltCar, disposeCarModel, carLod } from './carModel.js';
+import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
@@ -67,8 +68,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+wrapShadowPass(renderer); // ombres portées calculées sur les versions allégées (src/client/lod.js)
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 4000);
+// décor chargé après coup : shaders compilés en tâche de fond avant son apparition (src/client/assets.js warm)
+import('./assets.js').then((A) => A.setPrewarm((g) => (renderer.compileAsync ? renderer.compileAsync(g, camera, scene) : Promise.resolve()))).catch(() => {});
 
 // budget : nombre max de pixels rendus (millions). Sur très grand écran (ex. 5120×1440 = 7,4 Mpx),
 // on rend moins de pixels que l'écran et le navigateur agrandit l'image : fluidité d'abord.

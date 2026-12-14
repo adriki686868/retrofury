@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { simplifyIndex, lodGeometry, LOD_OF } from './lod.js';
+import { simplifyIndex, lodGeometry, LOD_OF, shadowOnly } from './lod.js';
 
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
@@ -112,11 +112,23 @@ async function propGeometry(url) {
   }));
   return geoCache.get(url);
 }
+// Compilation des shaders AVANT d'afficher un modèle de décor (main.js branche renderer.compileAsync) :
+// sinon la première image qui le montre se fige le temps de compiler (à-coups au départ des courses).
+let prewarm = null;
+export function setPrewarm(fn) { prewarm = fn; }
+async function warm(objs) {
+  if (!prewarm || !objs.length) return;
+  const stage = new THREE.Group(); const back = objs.map((o) => [o, o.parent]);
+  for (const o of objs) stage.add(o);
+  await Promise.race([prewarm(stage).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  for (const [o, p] of back) { stage.remove(o); if (p) p.add(o); }
+}
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _k = new THREE.Matrix4();
 export async function upgradeProps(root) {
   const todo = [];
   root.traverse((o) => { if (o.userData.prop) todo.push(o); });
   await Promise.all(todo.map((o) => propGeometry(o.userData.prop.url).then((r) => r || (o.userData.prop.fallback && propGeometry(o.userData.prop.fallback))))); // tous les modèles en parallèle (repli si le modèle du pays manque)
+  const adds = [], olds = [];
   for (const im of todo) {
     const P = im.userData.prop, got = (await propGeometry(P.url)) || (P.fallback && (await propGeometry(P.fallback)));
     if (!got || !im.parent || !root.parent) continue; // modèle absent (ou circuit déjà quitté) : on garde le décor procédural
@@ -146,7 +158,7 @@ export async function upgradeProps(root) {
         return nm;
       };
       const nm = mk(g); nm.userData.propChunk = true;
-      if (!lo || !plain) { im.parent.add(nm); continue; }
+      if (!lo || !plain) { adds.push([im.parent, nm]); continue; }
       // bloc lointain : version allégée (THREE.LOD choisit selon la distance caméra → centre du bloc)
       const far = mk(lo); far.userData.lodLow = true; far.castShadow = false; // à plus de 200 m, hors de la zone d'ombre
       const ctr = nm.boundingSphere.center, L = new THREE.LOD();
@@ -154,11 +166,18 @@ export async function upgradeProps(root) {
       nm.computeBoundingSphere(); far.computeBoundingSphere();
       L.addLevel(nm, 0, 0.08); L.addLevel(far, LOD_FAR, 0.08);
       if (lo2) { const vf = mk(lo2); vf.userData.lodLow = true; vf.castShadow = false; vf.position.sub(ctr); vf.updateMatrix(); vf.computeBoundingSphere(); L.addLevel(vf, LOD_VFAR, 0.08); }
+      // ombre portée : toujours calculée sur la version allégée (invisible dans l'image)
+      if (nm.castShadow) { const sh = new THREE.InstancedMesh(lo, shadowOnly(got.mat), idx.length); sh.instanceMatrix = far.instanceMatrix; sh.castShadow = true; sh.receiveShadow = false; sh.userData.shadowProxy = true; sh.userData.lodLow = true; sh.position.copy(far.position); sh.updateMatrix(); sh.computeBoundingSphere(); L.add(sh); nm.castShadow = false; }
       L.userData.propLod = true;
-      im.parent.add(L); L.updateMatrixWorld(true);
+      adds.push([im.parent, L]);
     }
-    for (const x of [im, ...(P.also || [])]) { x.parent?.remove(x); x.geometry.dispose(); }
+    olds.push(im, ...(P.also || []));
   }
+  // shaders compilés pendant que l'ancien décor reste affiché, puis échange d'un coup
+  await warm(adds.map(([, o]) => o));
+  if (!root.parent) return;
+  for (const [par, o] of adds) { par.add(o); o.updateMatrixWorld(true); }
+  for (const x of olds) { x.parent?.remove(x); x.geometry.dispose(); }
 }
 /** Remplace un objet unique (ex. le phare) par un modèle, à la hauteur voulue. */
 export async function upgradeSingle(obj, url, height) {
@@ -167,6 +186,7 @@ export async function upgradeSingle(obj, url, height) {
   const g = got.g.clone(); g.scale(height, height, height);
   const m = new THREE.Mesh(g, got.mat); m.castShadow = true; m.receiveShadow = true;
   m.position.copy(obj.position); m.rotation.y = obj.rotation.y;
+  await warm([m]); if (!obj.parent) return;
   obj.parent.add(m); obj.parent.remove(obj);
 }
 /** Monument : chargé, mesuré (rayon au sol), puis posé à l'endroit que findSpot(rayon) trouve libre. */
@@ -179,6 +199,7 @@ export async function placeLandmark(root, url, height, findSpot) {
   if (!p) return false;
   const m = new THREE.Mesh(g, got.mat); m.castShadow = true; m.receiveShadow = true;
   m.position.set(p[0], p[1], p[2]); m.rotation.y = p[3]; m.userData.landmark = url;
+  await warm([m]); if (!root.parent) return false; // shaders prêts avant de faire de la place
   // on fait de la place : immeubles, arbres et autres décors répétés sous le monument sont retirés
   const v = new THREE.Vector3(), M = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
   root.traverse((o) => {
@@ -200,7 +221,8 @@ export async function placeProps(root, url, height, pts) {
   const g = got.g.clone(); g.scale(height, height, height);
   const im = new THREE.InstancedMesh(g, got.mat, pts.length);
   pts.forEach(([x, y, z, h], i) => { _q.setFromEuler(_e.set(0, h, 0)); im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1))); });
-  im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im);
+  im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
+  await warm([im]); if (root.parent) root.add(im);
 }
 
 // Affiches des panneaux publicitaires : marques inventées pour le jeu, dessinées une fois dans un atlas

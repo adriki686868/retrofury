@@ -319,7 +319,7 @@ export async function placeSticker(m, id, key) {
     const inWheel = (n) => { for (let q = n; q && q !== o; q = q.parent) if (m.wheels.includes(q) || q.userData.rfWheel) return true; return false; };
     const meshes = [];
     o.traverse((n) => {
-      if (!n.isMesh || !n.visible || inWheel(n)) return;
+      if (!n.isMesh || !n.visible || n.userData.shadowProxy || inWheel(n)) return;
       const mt = n.material, nm = (n.name + ' ' + (mt?.name || '')).toLowerCase();
       if (mt?.transparent && (mt.opacity ?? 1) < 0.95) return;
       if (/glass|window|vitre|verre|wheel|tire|tyre|rim|light|lamp|interior|seat/.test(nm)) return;
