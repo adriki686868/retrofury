@@ -1,4 +1,4 @@
-import { REGIONS, COUNTRY_LIST, bestTour } from './tour.js';
+import { REGIONS, COUNTRY_LIST, bestTour, EVENTS, TOUR_LEVELS } from './tour.js';
 import { COUNTRY_CARS } from './cars.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
@@ -52,7 +52,8 @@ COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_L
 UNLOCKS.car.apex = { final: true };
 
 // Tour du monde (Adrien 13/12) : la voiture d'un pays se gagne avec au moins 12 étoiles sur 15 dans ce pays
-// (le Championnat est donc optionnel) ; 15/15 = pays à 100 % ; tous les pays à 15/15 = La flèche.
+// (le Championnat est donc optionnel) ; 15/15 = pays à 100 %.
+// La flèche (Adrien 14/12 : la gagner en finissant le Tour Débutant était un bug) = le Tour à 100 % dans les 4 niveaux.
 export const COUNTRY_STARS_NEEDED = 12;
 const countryStars = (r, get) => r.events.reduce((s, e) => s + Math.min(3, get(e.id) || 0), 0);
 export const countryStarsOf = (profile, countryId) => { const r = REGIONS.find((x) => x.id === countryId), B = bestTour(profile); return r ? countryStars(r, (id) => B[id]) : 0; };
@@ -68,7 +69,9 @@ export const countryDoneExpert = (profile, countryId) => {
   const r = REGIONS.find((x) => x.id === countryId), L = profile.tourL || {};
   return !!r && countryStars(r, (id) => Math.max((L.expert || {})[id] || 0, (L.allstar || {})[id] || 0)) >= COUNTRY_STARS_NEEDED;
 };
-export const tourFull = (profile) => REGIONS.every((r) => countryFull(profile, r.id));
+/** Niveau du Tour fini à 100 % : 3 étoiles sur chaque épreuve, à CE niveau. */
+export const tourLevelFull = (profile, L) => Object.keys(EVENTS).every((id) => (((profile.tourL || {})[L] || {})[id] || 0) >= 3);
+export const tourFull = (profile) => TOUR_LEVELS.every((L) => tourLevelFull(profile, L));
 
 export function isUnlocked(profile, kind, id) {
   const u = UNLOCKS[kind][id];
@@ -87,11 +90,13 @@ export function unlockHint(kind, id) {
   if (!u) return '';
   if (u.done && u.done.split(':').length === 3) { const [m, l, k] = u.done.split(':'); return `Réussis ${[7, 14, 20][k - 1]} épreuves du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.done && u.done.startsWith('rush:')) return `Réussis les 20 épreuves du niveau ${LEVEL_NAMES[u.done.split(':')[1]]} en Heure de pointe.`;
+  if (u.done && u.done.startsWith('champ:')) return `Gagne les 2 coupes du niveau ${LEVEL_NAMES[u.done.split(':')[1]]} en Championnat.`;
+  if (u.done && u.done.startsWith('endur:')) return `Gagne l’Endurance du niveau ${LEVEL_NAMES[u.done.split(':')[1]]}.`;
   if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.countryS) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert : 12 étoiles sur 15.`;
   if (u.countrySX) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star : 12 étoiles sur 15.`;
   if (u.country) return `Prends 12 étoiles sur 15 dans le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} (Tour du monde).`;
-  if (u.final) return 'Finis le Tour du monde à 100 % : 15 étoiles sur 15 dans chaque pays.';
+  if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
   return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
 }
 
