@@ -74,7 +74,10 @@ export function stepCar(c, inp, T, dt = DT) {
   // Après un choc : la voiture tourne sur elle-même un instant et répond moins bien (vrai accident)
   c.stun = Math.max(0, c.stun - dt);
   const ctl = 1 - Math.min(0.7, c.stun * 1.4);
-  c.h += eff * turn * sf * ctl * dt + c.spin * dt;
+  // En l'air (saut lunaire) : plus de braquage ni de moteur jusqu'à la réception
+  const air = c.air > 0;
+  if (air) c.air = Math.max(0, c.air - dt);
+  c.h += eff * turn * sf * ctl * (air ? 0.35 : 1) * dt + c.spin * dt;
   c.spin *= Math.exp(-3.5 * dt);
   if (Math.abs(c.spin) < 0.01) c.spin = 0;
 
@@ -97,7 +100,11 @@ export function stepCar(c, inp, T, dt = DT) {
   c.snow = sf2 === 2 || (c.offroad && T.def.edge === 'snow'); // neige : adhérence réduite
   // Relief : la pente freine en montée et pousse en descente (gravité arcade, le long du tracé)
   // montée : léger ralentissement seulement (voulu par Adrien) ; descente : petit gain
-  if (T.slope) { const sl = T.slope[q.idx], ga = -(sl > 0 ? 1.5 : 2.5) * sl * dt; c.vx += T.tx[q.idx] * ga; c.vz += T.tz[q.idx] * ga; }
+  if (T.jumpAt && !air && T.jumpAt[q.idx] && !c.offroad && vf > 20 && !(c.airCd > 0)) {
+    c.airMax = c.air = Math.min(1.5, Math.max(0.7, vf * 0.03)); c.airCd = c.air + 1;
+  }
+  if (c.airCd > 0) c.airCd -= dt;
+  if (T.slope && !air) { const sl = T.slope[q.idx], ga = -(sl > 0 ? 1.5 : 2.5) * sl * dt; c.vx += T.tx[q.idx] * ga; c.vz += T.tz[q.idx] * ga; }
 
   // Boost (jauge rechargée par les drifts et les bonus)
   c.boosting = inp.boost && c.boost > 0 && vf > 2;
@@ -154,7 +161,7 @@ export function stepCar(c, inp, T, dt = DT) {
   if (vf > 12 && !c.offroad && slideK > 0 && surfK > 0) c.boost = Math.min(1, c.boost + k.driftCharge * 1.2 * slideK * surfK * dt);
 
   // Moteur / freins
-  if (inp.throttle > 0 && vf >= -0.5) {
+  if (inp.throttle > 0 && vf >= -0.5 && !air) {
     const grip2 = 1;
     const surf = c.ice ? 0.45 : c.offroad ? 1 - 0.3 * gk : c.snow ? 0.85 : 1; // les roues patinent sur la glace et l'herbe
     if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;

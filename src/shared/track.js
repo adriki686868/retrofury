@@ -355,11 +355,35 @@ export function buildTrack(def, step = 2) {
     for (let k = -n; k <= n; k++) surf[(best + k + N) % N] = 1;
   }
   const { py, slope } = elevation(def, N, ds);
+  const jumpAt = def.jumps ? addJumps(def, N, ds, curv, py, slope) : null;
   return {
-    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope,
+    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope, jumpAt,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };
+}
+
+// Lune (gravité basse) : tremplins posés seulement sur des lignes droites, avec une longue droite
+// après la réception (pas de virage après un saut, demande d'Adrien 14/12). Bosse de 18 m, lèvre en jumpAt.
+function addJumps(def, N, ds, curv, py, slope) {
+  const jumpAt = new Uint8Array(N);
+  const before = Math.round(90 / ds), after = Math.round(150 / ds), gap = Math.round(260 / ds), ramp = Math.round(18 / ds), drop = Math.round(8 / ds);
+  const straight = (i) => { for (let k = -before; k <= after; k++) if (Math.abs(curv[(i + k + N) % N]) > (k < 0 ? 0.008 : 0.005)) return false; return true; };
+  const lips = [];
+  for (let i = Math.round(160 / ds); i < N - Math.round(120 / ds) && lips.length < def.jumps; i++) {
+    if (lips.length && i - lips[lips.length - 1] < gap) continue;
+    if (straight(i)) lips.push(i);
+  }
+  for (const L of lips) {
+    for (let k = -ramp; k <= drop; k++) {
+      const j = (L + k + N) % N, t = k <= 0 ? 1 - (-k / ramp) : 1 - k / drop;
+      py[j] += 1.6 * Math.sin(Math.PI / 2 * Math.max(0, t)) ** 2;
+    }
+    jumpAt[L] = jumpAt[(L + 1) % N] = jumpAt[(L + 2) % N] = 1;
+  }
+  for (let i = 0; i < N; i++) slope[i] = (py[(i + 1) % N] - py[(i - 1 + N) % N]) / (2 * ds);
+  def._jumps = lips.length;
+  return jumpAt;
 }
 
 /** Projette (x, z) sur la piste. hint = dernier index connu (-1 = recherche globale). */

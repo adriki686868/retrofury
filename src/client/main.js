@@ -2383,6 +2383,8 @@ function renderRace(dt) {
     let rxp = p[0] + (c.x - p[0]) * alpha, rzp = p[1] + (c.z - p[1]) * alpha, ryaw = p[2] + dh * alpha;
     if (mode === 'online' && c === me && net) { const k = net.smooth(dt); rxp += k.x; rzp += k.z; ryaw += k.h; }
     md.root.rotation.y = ryaw; seat(md.root, rxp, rzp, ryaw);
+    md.airY = 0;
+    if (c.air > 0 && c.airMax) { const u = 1 - c.air / c.airMax; md.airY = 4 * (2.4 * c.airMax) * u * (1 - u); md.root.position.y += md.airY; md.root.rotation.x = -0.12 * (1 - 2 * u); }
     if (md.tag) { const dx = md.root.position.x - camera.position.x, dz = md.root.position.z - camera.position.z; md.tag.visible = dx * dx + dz * dz < 220 * 220; }
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     impactFx(c, md, dt);
@@ -2449,7 +2451,7 @@ function renderRace(dt) {
   camAcc += ((info.speed - camLastSpeed) / Math.max(dt, 1e-3) - camAcc) * Math.min(1, dt * 5); camLastSpeed = info.speed;
   const back = dist + speedK * (immersive ? 2.4 : 1.4) + (immersive ? Math.max(-0.5, Math.min(1.4, camAcc * 0.09)) + (me.boosting ? 0.8 : 0) : 0);
   const cx = pos.x - fx * back, cz = pos.z - fz * back;
-  const gy = pos.y, camY = Math.max(gy + hgt, hAt(cx, cz) + 1.6); // relief : la caméra suit la hauteur de la voiture sans passer sous le sol
+  const gy = pos.y - 0.6 * (models[R.cars.indexOf(me)]?.airY || 0), camY = Math.max(gy + hgt, hAt(cx, cz) + 1.6); // relief : la caméra suit la hauteur de la voiture sans passer sous le sol
   // Vue capot : caméra derrière le pare-brise, fixée à la voiture ; on voit le capot en bas de l'image.
   // (vu de l'intérieur, l'habitacle n'est pas dessiné : ses faces sont tournées vers l'extérieur)
   const lookBack = state === 'race' && view === me && isHeld('look'); // rétroviseur : vue arrière tant que la touche est tenue

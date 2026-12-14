@@ -53,7 +53,7 @@ COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
 // Étape spatiale : 1re voiture de l'astre à 9 étoiles sur 15, 2e à 15 sur 15 (meilleur résultat tous niveaux)
-export const SPACE_STARS_NEEDED = [9, 15];
+export const SPACE_STARS_NEEDED = [5, 9];
 for (const [a, ids] of Object.entries(SPACE_CAR_OF)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { astre: a, k }; });
 const astreBest = (profile, a) => { const A = ASTRES.find((x) => x.id === a), B = bestTour(profile); return A ? astreStars(B, A) : 0; };
 
@@ -103,7 +103,7 @@ export function unlockHint(kind, id) {
   if (u.countryS) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert : 12 étoiles sur 15.`;
   if (u.countrySX) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star : 12 étoiles sur 15.`;
   if (u.country) return `Prends 12 étoiles sur 15 dans le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} (Tour du monde).`;
-  if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 15 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
+  if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 9 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
   return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
 }

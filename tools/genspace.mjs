@@ -10,11 +10,11 @@ import { SPACE_SHAPES } from './spaceShapes.mjs';
 // [astre, nom, style] ; styles : moon (régolithe, adhérence basse), mars (roche rouge), float (piste suspendue, murs néon),
 // ice (glace par endroits), sun (piste suspendue, vitesse ×1,35)
 const SPECS = [
-  ['lune', 'Mer de la Tranquillité', 'moon'], ['lune', 'Cratère Copernic', 'moon'], ['lune', 'Base Séléné', 'moonbase'], ['lune', 'Face Cachée', 'moon'],
-  ['mars', 'Plaines d\'Utopia', 'mars'], ['mars', 'Canyon Valles', 'mars'], ['mars', 'Olympus Mons', 'mars'], ['mars', 'Tempête Rouge', 'mars'],
-  ['saturne', 'Anneau de Glace', 'float'], ['saturne', 'Division de Cassini', 'float'], ['saturne', 'Brumes de Titan', 'mars'], ['saturne', 'Hexagone Polaire', 'float'],
-  ['jupiter', 'Grande Tache', 'float'], ['jupiter', 'Bandes d\'Orage', 'float'], ['jupiter', 'Io Volcanique', 'mars'], ['jupiter', 'Europe Gelée', 'ice'],
-  ['soleil', 'Couronne', 'sun'], ['soleil', 'Arches de Plasma', 'sun'], ['soleil', 'Taches Solaires', 'sun'], ['soleil', 'Cœur de l\'Étoile', 'sun'],
+  ['lune', 'Mer de la Tranquillité', 'moon'], ['lune', 'Cratère Copernic', 'moon'], ['lune', 'Face Cachée', 'moon'],
+  ['mars', 'Plaines d\'Utopia', 'mars'], ['mars', 'Canyon Valles', 'mars'], ['mars', 'Tempête Rouge', 'mars'],
+  ['saturne', 'Anneau de Glace', 'float'], ['saturne', 'Division de Cassini', 'float'], ['saturne', 'Hexagone Polaire', 'float'],
+  ['jupiter', 'Grande Tache', 'float'], ['jupiter', 'Bandes d\'Orage', 'float'], ['jupiter', 'Europe Gelée', 'ice'],
+  ['soleil', 'Couronne', 'sun'], ['soleil', 'Arches de Plasma', 'sun'], ['soleil', 'Cœur de l\'Étoile', 'sun'],
 ];
 const slug = (s) => 's_' + s.replace(/œ/g, 'oe').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -32,7 +32,7 @@ function makeDef(i, tryN) {
     edge: floating || style === 'moonbase' ? 'wall' : 'grass', laps: 3, weather: 'clear',
     pickups: [[0.1, -4], [0.1, 4], [0.33, 0], [0.55, -4], [0.55, 4], [0.8, 0]],
   };
-  if (astre === 'lune') def.grip = 0.86;
+  if (astre === 'lune') { def.grip = 0.86; def.jumps = 3; }
   if (astre === 'soleil') def.speedMul = 1.35;
   else if (floating) def.speedMul = 1.15;
   if (floating) def.hover = true;

@@ -1,17 +1,17 @@
 // Étape spatiale (Adrien 14/12) : débloquée quand le Tour du monde est fini à 100 % dans un niveau.
-// 5 astres dans l'ordre (Lune, Mars, Saturne, Jupiter, Soleil), 4 cartes chacun, mêmes épreuves qu'un pays du Tour.
+// 5 astres dans l'ordre (Lune, Mars, Saturne, Jupiter, Soleil), 3 cartes chacun (Adrien 14/12 : course, contre-la-montre, élimination ; la plus dure en dernier).
 // Les étoiles sont rangées avec celles du Tour (profile.tourL[niveau]) sous des ids « lune.0 », « mars.2 »…
 import { SPACE_MAPS, SPACE_REF } from './spaceTracks.js';
 import { ttTargets, TT_LAPS, starsOf, tourLevelFullOf, TOUR_LEVELS } from './tour.js';
 
 export const ASTRES_LIST = [
-  ['lune', 'Lune', 'roues', ['Mer de la Tranquillité', 'Cratère Copernic', 'Base Séléné', 'Face Cachée']],
-  ['mars', 'Mars', 'roues', ['Plaines d\'Utopia', 'Canyon Valles', 'Olympus Mons', 'Tempête Rouge']],
-  ['saturne', 'Saturne', 'vol', ['Anneau de Glace', 'Division de Cassini', 'Brumes de Titan', 'Hexagone Polaire']],
-  ['jupiter', 'Jupiter', 'vol', ['Grande Tache', 'Bandes d\'Orage', 'Io Volcanique', 'Europe Gelée']],
-  ['soleil', 'Soleil', 'vol', ['Couronne', 'Arches de Plasma', 'Taches Solaires', 'Cœur de l\'Étoile']],
+  ['lune', 'Lune', 'roues', ['Mer de la Tranquillité', 'Cratère Copernic', 'Face Cachée']],
+  ['mars', 'Mars', 'roues', ['Plaines d\'Utopia', 'Canyon Valles', 'Tempête Rouge']],
+  ['saturne', 'Saturne', 'vol', ['Anneau de Glace', 'Division de Cassini', 'Hexagone Polaire']],
+  ['jupiter', 'Jupiter', 'vol', ['Grande Tache', 'Bandes d\'Orage', 'Europe Gelée']],
+  ['soleil', 'Soleil', 'vol', ['Couronne', 'Arches de Plasma', 'Cœur de l\'Étoile']],
 ];
-// Voitures gagnées : étoiles de course de l'astre (6) puis astre complet (12 étoiles sur 12) ; Soleil = voiture finale
+// Voitures gagnées : 5 étoiles sur 9 de l'astre, puis astre complet (9 sur 9) ; Soleil = voiture finale
 export const SPACE_CAR_OF = { lune: ['selene', 'orbiteur'], mars: ['rubis', 'fournaise'], saturne: ['halo', 'cassini'], jupiter: ['orage', 'io'], soleil: [null, 'nova'] };
 
 export const ASTRES = ASTRES_LIST.map(([id, name, kind, names], i) => {
@@ -20,12 +20,10 @@ export const ASTRES = ASTRES_LIST.map(([id, name, kind, names], i) => {
   const events = [
     { mode: 'race', track: maps[0].track, name: maps[0].name, laps: 3 },
     { mode: 'tt', track: maps[1].track, name: maps[1].name, laps: TT_LAPS, targets: ttTargets(maps[1].track) },
-    { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: 6 },
-    { mode: 'champ', tracks: maps.map((m) => m.track), names: maps.map((m) => m.name), laps: 2 },
-    { mode: 'race', track: maps[3].track, name: maps[3].name, laps: 3 },
+    { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: 6 }, // la carte la plus dure de l'astre
   ];
   events.forEach((e, k) => { e.id = `${id}.${k}`; e.region = id; e.aiOff = aiOff; e.space = true; });
-  return { id, name, kind, maps, events, need: i * 9 }; // étoiles de l'espace nécessaires pour ouvrir l'astre
+  return { id, name, kind, maps, events, need: i * 5 }; // étoiles de l'espace nécessaires pour ouvrir l'astre
 });
 export const SPACE_EVENTS = Object.fromEntries(ASTRES.flatMap((a) => a.events.map((e) => [e.id, e])));
 export const SPACE_MAX = ASTRES.reduce((s, a) => s + a.events.length * 3, 0);
