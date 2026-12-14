@@ -1,5 +1,6 @@
 // Chargement des modèles 3D (GLB/glTF) : une seule requête par fichier (cache), copies légères ensuite.
 // Chargé à la demande (import dynamique) pour ne rien coûter tant qu'aucun modèle externe n'est utilisé.
+import { MOBILE } from './device.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -76,7 +77,8 @@ export function preload(urls) { for (const u of urls) loadGLB(u); }
 // height : hauteur du modèle à l'échelle 1 de l'instance ; yBase : décalage vertical (unités locales) ;
 // upright : garde seulement la position, le cap et une échelle uniforme (rochers tournés dans tous les sens, etc.).
 // Niveau de détail lointain (src/client/lod.js) : au-delà de LOD_FAR mètres, arbres et objets en version allégée.
-export const LOD_FAR = 140, LOD_VFAR = 400;
+// téléphone : versions allégées plus tôt (processeur graphique et mémoire plus modestes)
+export const LOD_FAR = MOBILE ? 90 : 140, LOD_VFAR = MOBILE ? 260 : 400;
 const geoCache = new Map();
 async function propGeometry(url) {
   if (!geoCache.has(url)) geoCache.set(url, loadGLB(url).then(async (src) => {

@@ -2,6 +2,7 @@
 // Les associations sont gardées dans settings.bindings.
 import { emptyInput } from '../shared/physics.js';
 import { settings, saveSettings } from './settings.js';
+import { touch, consumeTouch } from './touch.js';
 
 export const ACTIONS = [
   ['up', 'Accélérer'], ['down', 'Freiner, marche arrière'], ['left', 'Tourner à gauche'], ['right', 'Tourner à droite'],
@@ -102,7 +103,7 @@ export function consumePress(action) {
   if (capture) return false;
   let hit = false;
   for (const k of bindings.kb[action]) if (k != null && pressed.has(k)) { pressed.delete(k); hit = true; }
-  return hit || padHit(action);
+  return hit || padHit(action) || consumeTouch(action);
 }
 
 export function readInput(autoDrift) {
@@ -132,15 +133,20 @@ export function readInput(autoDrift) {
     inp.drift = inp.drift || padVal('drift') > 0.5;
     inp.boost = inp.boost || padVal('boost') > 0.5;
   }
+  if (touch.on) { // téléphone : boutons à l'écran ou inclinaison (src/client/touch.js)
+    inp.throttle = Math.max(inp.throttle, touch.throttle); inp.brake = Math.max(inp.brake, touch.brake);
+    if (touch.steer !== 0) inp.steer = touch.steer * (settings.touchSteer === 'tilt' ? 1 : Math.min(1, 0.55 + 0.45 * sens));
+    inp.drift = inp.drift || touch.drift; inp.boost = inp.boost || touch.boost;
+  }
   if (inp.drift) inp.steer = Math.max(-1, Math.min(1, inp.steer * dsens));
   inp.autoDrift = autoDrift;
   return inp;
 }
 
 // Action maintenue (rétroviseur) : clavier ou manette
-export const isHeld = (a) => !capture && (kbHeld(a) || (pad ? padVal(a) > 0.5 : false));
+export const isHeld = (a) => !capture && (kbHeld(a) || (pad ? padVal(a) > 0.5 : false) || (a === 'look' && touch.on && touch.look));
 
-export function clearPresses() { pressed.clear(); }
+export function clearPresses() { pressed.clear(); touch.presses.clear(); }
 
 // Navigation des menus à la manette : croix ou stick, A valider, B retour (fixes, non reconfigurables).
 let menuPrev = {}, menuHold = 0, menuRep = 0;
