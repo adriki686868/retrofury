@@ -115,6 +115,13 @@ export function rushBefore(R, c) {
 function crash(R, c, o) {
   c.crashed = true; c.finished = true; c.finishTime = R.t; c.out = false;
   c.drifting = false; c.boosting = false; c.wreck = 99;
+  // on dégage la voiture du véhicule percuté (sinon elle apparaît encastrée dedans)
+  const hw = c.cfg.hw || 0.95, hl = c.cfg.hl || 2.2;
+  for (let k = 0; k < 30; k++) {
+    const dz = wrap(o.s - modP(c.z)), tz = c.z + dz;
+    if (!obb(c.x, c.z, c.h, hw, hl, o.x, tz, o.h, o.hw, o.hl)) break;
+    if (Math.abs(dz) > o.hl * 0.6) c.z -= Math.sign(dz) * 0.15; else c.x += Math.sign(c.x - o.x || 1) * 0.15;
+  }
   const sgn = c.x > o.x ? 1 : -1;
   c.wspin = sgn * (2.5 + Math.min(3, Math.hypot(c.vx, c.vz) / 14));
   c.vx *= 0.45; c.vz = c.vz * 0.45 + o.v * 0.3;

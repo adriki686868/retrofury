@@ -450,7 +450,7 @@ const MODE_NAME = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre'
 const CAREER_GOAL = { race: 'Réussis chaque épreuve (gagne la course ou l’élimination, décroche l’argent en contre-la-montre)', elim: 'Sois le dernier survivant sur chaque carte', tt: 'Décroche l’argent sur chaque carte', champ: 'Sois champion des 2 coupes', endur: 'Gagne l’endurance sur les 6 cartes enchaînées', fracas: 'Gagne la course sur chaque carte' };
 function renderCareer() {
   if (lvlFor === 'rush') { renderRushCareer(); return; }
-  $('crGrid').classList.remove('rushGrid');
+  $('crGrid').classList.remove('rushGrid'); $('career').querySelector('h2').textContent = 'Choisis la carte';
   const m = lvlFor, L = settings.aiLevel || 'debutant', maps = careerMaps(m, L), P = prof.profile, n = careerCount(P, m, L);
   $('crMode').textContent = `${MODE_NAME[m]} · ${LEVEL_NAMES[L]}`;
   const LVs = careerLevels(m), nextL = LVs[LVs.indexOf(L) + 1];
@@ -2740,7 +2740,7 @@ function renderRushCareer() {
   const L = RUSH_LEVELS_UI.includes(settings.aiLevel) ? settings.aiLevel : 'debutant', P = prof.profile, n = rushCount(P, L);
   $('crMode').textContent = `Heure de pointe · ${LEVEL_NAMES[L]}`;
   $('crProg').innerHTML = `<b>${n}/20</b> · Réussis l’objectif de chaque épreuve. Un seul choc avec un véhicule et c’est fini ! La voiture du niveau se gagne à 20/20.`;
-  $('crGrid').classList.add('rushGrid');
+  $('crGrid').classList.add('rushGrid'); $('career').querySelector('h2').textContent = 'Choisis l’épreuve';
   $('crGrid').innerHTML = RUSH_CAREER[L].map((e) => { const ok = !!(P.done || {})[rushKey(L, e.n)]; return `<button class="cmap${ok ? ' done' : ''}" data-act="rushEv" data-n="${e.n}">${ok ? '<span class="ok">✓</span>' : ''}<span class="rnum">${e.n}</span><b>${rushGoalText(e)}</b><small class="rgoal">${AMB_NAME[e.amb]}</small></button>`; }).join('');
   $('crFoot').innerHTML = `<button data-act="rushFree">Partie libre (sans objectif)</button>`;
   const first = $('crGrid').querySelector('button[data-act]'); if (first) padFocus(first);
