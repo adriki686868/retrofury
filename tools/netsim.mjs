@@ -38,10 +38,14 @@ const queue = [];
 const at = (t, fn) => { queue.push({ t, fn }); };
 const lastUp = new Map(), lastDown = new Map();
 const oneWay = (cl) => cl.lag / 2 + (rnd() < 0.1 ? rnd() * cl.jit * 2.5 : rnd() * cl.jit); // gigue avec quelques pics
+// --stall=ms : le dernier joueur a une connexion qui « hoquette » (Wi-Fi, perte TCP) : toutes les 2 à 6 s,
+// plus rien ne passe pendant ~stall ms, puis tout arrive d'un coup
+const STALL = +(args.stall ?? 0);
+const stallOf = (cl) => { if (!cl.stall) return 0; if (vt >= cl.nextStall) { cl.stallUntil = vt + STALL * (0.5 + rnd()); cl.nextStall = vt + 2000 + rnd() * 4000; } return vt < cl.stallUntil ? cl.stallUntil - vt : 0; };
 
 const clients = [];
 const transport = {
-  send: (id, s) => { const cl = clients.find((c) => c.id === id); if (!cl) return; const t = Math.max(lastDown.get(id) || 0, vt + oneWay(cl)); lastDown.set(id, t); cl.bytesDown += s.length; at(t, () => cl.net.handle(JSON.parse(s))); },
+  send: (id, s) => { const cl = clients.find((c) => c.id === id); if (!cl) return; const t = Math.max(lastDown.get(id) || 0, vt + oneWay(cl) + stallOf(cl)); lastDown.set(id, t); cl.bytesDown += s.length; at(t, () => cl.net.handle(JSON.parse(s))); },
   close: (id, r) => { console.error('fermé', id, r); },
 };
 const room = new Room('SIMUL', transport);
@@ -61,7 +65,8 @@ for (let i = 0; i < NP; i++) {
   const cl = { id, lag: i === NP - 1 && args.badlast ? LAG * 3 : LAG, jit: JIT, bytesDown: 0, bytesUp: 0, nextFrame: 0, fps: [144, 60, 165, 120, 144, 75][i % 6], acc: 0,
     brain: createBrain(0.9 + (i % 3) * 0.04, ((i % 3) - 1) * 2.5), aggressive: i % 2 === 1, R: null, me: null, prev: new Map(), stat: newStat(), shownPrev: new Map() };
   cl.net = new NetClient({ onMessage: (m) => onMsg(cl, m), onClose: () => {} });
-  cl.net.ws = { readyState: 1, send: (s) => { const t = Math.max(lastUp.get(id) || 0, vt + oneWay(cl)); lastUp.set(id, t); cl.bytesUp += s.length; at(t, () => room.onMessage(id, s)); } };
+  cl.stall = STALL > 0 && i === NP - 1; cl.nextStall = 3000; cl.stallUntil = 0;
+  cl.net.ws = { readyState: 1, send: (s) => { const t = Math.max(lastUp.get(id) || 0, vt + oneWay(cl) + stallOf(cl)); lastUp.set(id, t); cl.bytesUp += s.length; at(t, () => room.onMessage(id, s)); } };
   clients.push(cl);
   room.join(id, 'Pilote' + i, PROTOCOL_VERSION);
 }
