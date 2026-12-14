@@ -34,7 +34,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
-import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
+import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
@@ -50,6 +50,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 if (!TRACKS[settings.track]) settings.track = 'corniche';
 // Adrien 14/12 : dans tous les modes, chacun n'a que les voitures qu'il a débloquées (aussi après un changement de compte)
+let locPhase = 0, locCars = []; // salon local : étape (0 mode, 1 garage) et voitures 3D du garage scindé
 const okCar = (id) => (CARS[id] && prof.unlocked('car', id) ? id : 'solstice');
 settings.car = okCar(settings.car);
 if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
@@ -236,16 +237,16 @@ function startRace(m, opts = {}) {
   loadTrack(opts.track || settings.track, opts.weather);
   ghostBest = loadJSON(ghostKey(), null);
   if (!opts.daily) settings.car = okCar(settings.car);
-  if (local) local.cars = local.cars.map(okCar);
+  if (local) local.cars = local.cars.map((c, i) => (i ? (CARS[c] ? c : 'solstice') : okCar(c))); // joueurs 2 à 4 : leurs voitures (vérifiées au salon)
   const pc = opts.daily ? opts.car : okCar(opts.car || settings.car), pcu = customOf(prof.profile, pc);
-  const player = { id: 'p1', name: local ? 'Joueur 1' : 'Toi', cfg: carCfg(pc, paintColor(pcu.paint, pcu)), ai: false };
+  const player = { id: 'p1', name: local ? local.names?.[0] || 'Joueur 1' : 'Toi', cfg: carCfg(pc, paintColor(pcu.paint, pcu)), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
     AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ai: true, skill: base + i * 0.006 }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
-  if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
+  if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: local.names?.[i + 1] || 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
   R = createRace(track, m, entrants);
   if (m === 'drift') { setupDrift(R, opts.rounds || 3); R.drift.judges = R.cars.length > 1; } // solo : note auto seule ; écran partagé : les autres notent
   else if (opts.laps && m !== 'elim') R.laps = opts.laps;
@@ -335,9 +336,11 @@ function setState(s) {
   if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
   if (s === 'daily') { $('daily').classList.add('show'); renderDaily(); }
   if (s === 'local') { $('local').classList.add('show'); locUnready(); renderLocal(); }
+  if (s !== 'local' && locCars.length) syncLocalCars(); // voitures 3D du garage scindé libérées
   setLobbyKeys(s === 'local');
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
+  if (s === 'mp') pollFriendRooms(true); // salons des amis à droite
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
   if (s === 'offline') renderModeBars();
@@ -500,7 +503,7 @@ document.addEventListener('click', (e) => {
     const c = document.querySelector(`#garGrid .garCard[data-id="${garageCar}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); }
     return;
   }
-  if (a === 'toMenu' && state === 'garage' && garReturn) { garReturn = null; setState('selCar'); return; }
+  if (a === 'toMenu' && state === 'garage' && garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); return; }
   if (a === 'toMenu') setState('menu');
   if (a === 'garFromSel') { garReturn = 'selCar'; garageCar = settings.car; garCust = null; garView = 'vit'; setState('garage'); }
   // ---- compte, amis, statistiques, classements ----
@@ -542,6 +545,7 @@ document.addEventListener('click', (e) => {
     if (prof.buy(kind, id)) { audio.sfx('best'); renderGarage(); renderProfile(); }
   }
   if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); sendMyCar(); }
+  if ((a === 'carPrev' || a === 'carNext') && state === 'lobby') lobbyCarChanged();
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
@@ -550,10 +554,16 @@ document.addEventListener('click', (e) => {
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('play');
-  if (a === 'lNext') lobbyGo(1);
-  if (a === 'lPrev') lobbyGo(-1);
-  if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); }
-  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); }
+  if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); renderLobbyGarage(); }
+  if (a === 'lBack') { lobbyStep = 0; showLobbyStep(); }
+  if (a === 'lGo') lobbyGoPress();
+  if (a === 'lModeStep' && isHost()) stepValue($('lMode'), +b.dataset.d);
+  if (a === 'lTrkOpen' && isHost()) { lobbyStep = 2; showLobbyStep(); setTimeout(() => padFocus($('lTrackList').querySelector('.sel') || $('lTrackList').querySelector('button')), 30); }
+  if (a === 'lTrkClose') { lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
+  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
+  if (a === 'lPickCar' && prof.unlocked('car', b.dataset.id)) { settings.car = b.dataset.id; saveSettings(); renderGarage(); lobbyCarChanged(); }
+  if (a === 'lGarage' && net) { garageCar = settings.car; garCust = null; garReturn = 'lobby'; garView = 'det'; setState('garage'); }
+  if (a === 'frJoin' && b.dataset.code) joinFriendRoom(b.dataset.code);
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -569,13 +579,14 @@ document.addEventListener('click', (e) => {
   if (a === 'daily') { tourEv = null; champ = null; setState('daily'); }
   if (a === 'dailyGo') { const ch = dailyChallenge(); tourEv = null; champ = null; startRace('tt', { track: ch.track, car: ch.car, weather: ch.weather, laps: ch.laps, daily: ch.date }); }
   if (a === 'toPlay') setState('play');
-  if (a === 'local') { if (state === 'play') { localSlots = []; locCur = -1; } locPrev.clear(); setState('local'); }
+  if (a === 'local') { if (state === 'play') { localSlots = []; locCur = -1; } locPhase = 0; locPrev.clear(); setState('local'); }
   if (a === 'shop') setState('shop');
   if (a === 'shopTab') { shopKind = b.dataset.k; shopSel = null; renderShop(); }
   if (a === 'shopPick') shopPick(b.dataset.k, b.dataset.id);
   if (a === 'shopBuy') { if (shopSel) shopBuy(shopSel.k, shopSel.id); }
-  if (a === 'locN') { localSetup.n = +b.dataset.n; localSlots.length = Math.min(localSlots.length, localSetup.n); locUnready(); renderLocal(); }
-  if (a === 'locGo') localGo();
+  if (a === 'locStep') locStepRow(b.dataset.r, +b.dataset.d);
+  if (a === 'locLoginClose') closeLocLogin();
+  if (a === 'locGo' && localSlots.length >= localSetup.n) locSetPhase(1);
   if (a === 'locCar') { const s = localSlots[+b.dataset.i]; if (s) localEvent(s.dev, +b.dataset.d > 0 ? 'right' : 'left'); }
   if (a === 'locReady') { const s = localSlots[+b.dataset.i]; if (s) localEvent(s.dev, 'ok'); }
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
@@ -592,14 +603,13 @@ document.addEventListener('click', (e) => {
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
   if (a === 'garCard') { garFromGrid = { scroll: $('garGrid').scrollTop }; seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
-  if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { garReturn = null; setState('selCar'); } }
+  if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); } }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
   if (a === 'trkRandom') { const ids = tracksFor(pendingMode).filter((id) => prof.unlocked('track', id)); settings.track = ids[Math.floor(Math.random() * ids.length)]; saveSettings(); loadTrack(settings.track); setState('selCar'); }
   if (a === 'mpCreate' || a === 'mpJoin') goOnline(a === 'mpJoin' ? $('mpCode').value.trim().toUpperCase() : '');
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
   if (a === 'mpLeave') leaveOnline();
-  if (a === 'lReady' && net && lobby) { const meP = lobby.players.find((p) => p.id === myId); net.send({ t: 'ready', v: !meP?.ready }); }
   if (a === 'champLobby' && net) { net.send({ t: 'champLobby' }); setState('lobby'); }
   if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
@@ -851,12 +861,13 @@ function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
-function requestThumb(id) {
-  const key = thumbKey(id);
+// plain : couleurs d'origine, jamais en silhouette (voitures des autres joueurs, salons)
+function requestThumb(id, plain = false) {
+  const key = plain ? id + ':d' : thumbKey(id);
   if (thumbs.has(key)) return thumbs.get(key);
   thumbs.set(key, null);
-  const locked = key.endsWith(':l'), cu = customOf(prof.profile, id);
-  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu }); m.noLod = true;
+  const locked = key.endsWith(':l'), cu = plain ? {} : customOf(prof.profile, id);
+  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked || plain ? null : cu }); m.noLod = true;
   if (locked) m.root.userData.silhouette = silhouetteMat;
   Promise.resolve(m.ready).then(() => {
     if (locked) toSilhouette(m.root);
@@ -1175,7 +1186,7 @@ function onNet(m) {
   if (m.t === 'lobby') {
     lobby = m; renderLobby();
     // on reste sur l'écran d'invitation d'amis ou les réglages ouverts depuis le salon (avant : retour forcé au salon à chaque mise à jour)
-    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby')) {
+    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby') && !(state === 'garage' && garReturn === 'lobby')) {
       if (mode === 'online') clearRaceModels();
       mode = 'online'; setState('lobby');
     }
@@ -1190,82 +1201,179 @@ function onNet(m) {
 }
 const evLabel = (e) => `${MODE_NAMES[e.mode] || e.mode} · ${e.mode === 'champ' ? '4 circuits' : e.name}`;
 const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host);
+// Salon en ligne (refonte 14/12, choix d'Adrien) : 0 = salon (mode en grand + options, pilotes, salons des amis),
+// 2 = grille des circuits (ouverte depuis la ligne Circuit), 3 = garage. Valider sa voiture = prêt ;
+// l'hôte a « C'est parti » (2e appui = départ sans attendre ceux qui sont encore au garage).
+const LOBBY_MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas', drift: 'Drift', tour: 'Tour du monde' };
+const LOBBY_DESC = {
+  race: 'Le premier à franchir la ligne gagne.',
+  elim: 'À la fin de chaque tour, le dernier est éliminé et passe en spectateur.',
+  tt: 'Chacun son chrono sur 3 tours, sans contact : le meilleur temps gagne.',
+  champ: 'Plusieurs courses à la suite, des points à chaque arrivée.',
+  endur: 'Tous les circuits du niveau à la suite, des IA de plus en plus fortes, sauvegarde après chaque circuit.',
+  fracas: 'Course avec chocs : envoie les autres dans le décor.',
+  drift: 'Concours de drift : chacun son tour sur le toit, 15 s de drift notées par les autres joueurs.',
+  tour: 'Une épreuve du Tour du monde, à plusieurs.',
+};
+let lobbyForce = 0; // hôte : instant du 1er appui sur « C'est parti » quand quelqu'un n'est pas prêt
+const lobbyRacers = () => (lobby ? lobby.players.filter((p) => !p.spec) : []);
 function renderLobby() {
   if (!lobby || !net) return;
   const meP = lobby.players.find((p) => p.id === myId);
-  const host = !!(meP && meP.host);
+  const host = !!(meP && meP.host), S = lobby.settings, CW = lobby.champ, SV = lobby.save;
   $('lCode').textContent = net.code || '';
   $('lLink').textContent = inviteLink();
-  $('lInfo').textContent = `${lobby.players.length} / ${lobby.max} pilotes. ` + (host ? 'Tu es l’hôte : lance quand tout le monde est là.' : 'L’hôte lancera la course.');
+  const guests = lobbyRacers().filter((p) => !p.host), nReady = guests.filter((p) => p.ready).length;
+  $('lPilots').textContent = `Pilotes · ${lobby.players.length} / ${lobby.max}`;
   $('lPlayers').innerHTML = lobby.players.map((p) => {
-    const li = document.createElement('li');
-    const dot = document.createElement('i'); dot.style.background = '#' + p.color.toString(16).padStart(6, '0');
-    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === myId ? ' (toi)' : '');
-    const tag = document.createElement('span'); tag.className = 'tag' + (p.ready ? ' ok' : ''); tag.textContent = [p.host ? 'Hôte' : p.spec ? 'Spectateur' : '', p.ready ? 'Prêt ✓' : 'Pas prêt'].filter(Boolean).join(' · ');
-    li.append(dot, nm, tag);
-    return li.outerHTML;
+    const url = requestThumb(p.car, true), col = '#' + p.color.toString(16).padStart(6, '0');
+    const tag = p.host ? ['host', 'Hôte'] : p.spec ? ['', 'Spectateur'] : p.ready ? ['ok', 'Voiture validée ✓'] : ['', 'Au garage…'];
+    return `<li><i style="background:${col}"></i><img data-thumb="${p.car}:d" ${url ? `src="${url}" class="ok"` : ''} alt=""><span class="pn"><b>${escapeHtml(p.name)}${p.id === myId ? ' (toi)' : ''}</b><small>${escapeHtml(carNameHTML(p.car).replace(/<[^>]+>/g, ''))}</small></span><span class="tag ${tag[0]}">${tag[1]}</span></li>`;
   }).join('');
-  // Prêt / pas prêt, et championnat en pause entre deux courses (classement + course suivante)
-  const nReady = lobby.players.filter((p) => p.ready).length;
-  for (const id of ['lReady', 'lReady2']) { $(id).classList.toggle('on', !!meP?.ready); $(id).firstChild.textContent = meP?.ready ? 'Prêt ✓ ' : 'Je suis prêt '; }
-  $('lInfo').textContent += ` ${nReady} sur ${lobby.players.length} prêts.`;
-  const CW = lobby.champ;
+  $('lInfo').textContent = host ? (guests.length ? `${nReady} sur ${guests.length} ont validé leur voiture.` : 'Envoie le code ou le lien à tes potes, ou lance seul avec des IA.') : 'L’hôte choisit le mode. Valide ta voiture au garage : tu seras prêt.';
+  // Mode en grand + options (l'hôte les change ; les autres voient le résumé)
+  const LM = S.mode, TV = EVENTS[S.tourEv];
+  $('lModeHead').textContent = host ? 'Mode de jeu' : 'Mode de jeu · choisi par l’hôte';
+  $('lModeName').textContent = SV ? 'Tour en groupe' : LOBBY_MODES[LM] || LM;
+  $('lModeName').disabled = !host || !!SV || !!CW;
+  $('lModeDesc').textContent = SV ? 'Progression commune : le chef choisit l’épreuve sur le globe ou une endurance.' : LOBBY_DESC[LM] || '';
   $('lChamp').innerHTML = CW ? `<table><tr><td class="lbl" colspan="2">${CW.endur ? 'Endurance' : 'Championnat'} · ${CW.idx + 1} course${CW.idx ? 's' : ''} sur ${CW.total} · suivante : ${escapeHtml(TRACKS[CW.next]?.name || '')}</td><td class="lbl num">Points</td></tr>` + CW.table.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num">${r.pts}</td></tr>`).join('') + '</table>' : '';
-  $('lStartChamp').hidden = !CW || !host; $('lToMode').hidden = !!CW;
-  $('lStart').textContent = CW ? 'Course suivante' : 'Lancer la course';
-  $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
-  for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
-  $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
-  const LM = lobby.settings.mode, TV = EVENTS[lobby.settings.tourEv];
+  $('lStartChamp').hidden = !CW || !host;
+  $('lAIon').checked = S.ai > 0; $('lAI').value = Math.max(1, S.ai); $('lAIsel').value = String(S.ai); $('lAIlvl').value = S.aiLevel || 'intermediaire'; $('lLaps').value = S.laps;
+  for (const el of document.querySelectorAll('.aiOpt')) el.style.display = S.ai > 0 ? '' : 'none';
+  $('lTrack').value = S.track; $('lMode').value = LM;
+  $('lTrkBtn').textContent = TRACKS[S.track]?.name || '';
   // Tour du monde : l'hôte choisit parmi SES pays ouverts
   const open = REGIONS.filter((r) => regionOpen(prof.profile.tour, r) || (TV && r.id === TV.region));
   $('lTourC').innerHTML = open.map((r) => `<option value="${r.id}">${escapeHtml(r.countryName)}</option>`).join('');
   if (TV) { $('lTourC').value = TV.region; const rg = REGIONS.find((r) => r.id === TV.region); $('lTourE').innerHTML = rg.events.map((e) => `<option value="${e.id}">${escapeHtml(evLabel(e))}</option>`).join(''); $('lTourE').value = TV.id; }
   for (const el of document.querySelectorAll('.tourOpt')) el.style.display = LM === 'tour' ? '' : 'none';
-  $('lLapsRow').style.display = LM === 'tour' || LM === 'drift' ? 'none' : '';
-  $('lLaps').disabled = LM === 'elim' || LM === 'tt' || LM === 'endur';
+  $('lTrackRow').style.display = LM === 'tour' || LM === 'champ' || LM === 'endur' || LM === 'drift' ? 'none' : '';
+  $('lLapsRow').style.display = LM === 'tour' || LM === 'elim' || LM === 'tt' || LM === 'endur' || LM === 'drift' ? 'none' : '';
   $('lRacesRow').style.display = (LM === 'champ' || LM === 'endur' || LM === 'drift') ? '' : 'none';
   $('lRaces').innerHTML = (LM === 'endur' ? endurLobbyOpts(lobby) : LM === 'drift' ? [[1, '1 passage'], [2, '2 (meilleur gardé)'], [3, '3 (meilleur gardé)']] : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-  $('lRaces').value = LM === 'endur' ? (lobby.settings.endurL || 'debutant') + (lobbyEndRes ? ':r' : '') : LM === 'drift' ? lobby.settings.rounds || 2 : lobby.settings.races;
-  if (LM === 'drift') for (const el of [...document.querySelectorAll('.aiOpt'), $('lAIon').closest('.row')]) el.style.display = 'none'; // pas d'IA au concours
-  else $('lAIon').closest('.row').style.display = '';
+  $('lRaces').value = LM === 'endur' ? (S.endurL || 'debutant') + (lobbyEndRes ? ':r' : '') : LM === 'drift' ? S.rounds || 2 : S.races;
+  $('lAIsel').closest('.row').style.display = LM === 'drift' ? 'none' : ''; // pas d'IA au concours
+  if (LM === 'drift') for (const el of document.querySelectorAll('.aiOpt')) el.style.display = 'none';
   if (LM === 'endur' && $('lRaces').selectedIndex < 0) $('lRaces').selectedIndex = 0;
   $('lRacesLbl').textContent = LM === 'endur' ? 'Niveau' : LM === 'drift' ? 'Passages par joueur' : 'Nombre de courses';
   if (LM === 'endur') $('lAIlvlRow').style.display = 'none'; // en endurance, les IA montent toutes seules
   $('lSum').textContent = LM === 'drift' ? `Concours de drift · ${TRACKS[DRIFT_TRACK].name} · ${lobby.settings.rounds || 2} passage${(lobby.settings.rounds || 2) > 1 ? 's' : ''} de 15 s par joueur, notés par les autres` : LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance ${LEVEL_NAMES[lobby.settings.endurL] || ''}, ${endurCount(lobby.settings.endurL || 'debutant')} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? (LM === 'endur' ? ` · ${lobby.settings.ai} IA de plus en plus fortes` : ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
   // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
-  const SV = lobby.save;
   $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${TOUR_MAX}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
     + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button>'
       + endurLobbyOpts(lobby).map(([v, t]) => `<button data-act="lEndSv" data-v="${v}">Endurance ${escapeHtml(t)}<small>Sauvegardée dans le groupe après chaque circuit</small></button>`).join('') + '</div>'
-      : '<p class="sub">Le chef choisit l’épreuve sur le globe ou une endurance.</p>') : '';
-  for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
-  for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
-  if (SV) { $('lStart').style.display = 'none'; for (const b of $('lobby').querySelectorAll('[data-act=lNext]')) b.style.display = 'none'; for (const b of $('lobby').querySelectorAll('.lstep[data-s="0"] [data-act=lToCar]')) b.style.display = ''; }
-  // Circuits : grille de boutons (étape 3)
-  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(lobby.settings.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === lobby.settings.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+      : '') : '';
+  for (const el of document.querySelectorAll('#lobby .hostOnly')) el.style.display = host && !SV && !CW ? '' : 'none';
+  $('lStartChamp').style.display = host && CW ? '' : 'none';
+  $('lHost').style.display = host && !SV && !CW ? '' : 'none'; // réglages figés pendant un championnat
+  $('lSum').style.display = (host && !CW) || SV ? 'none' : '';
+  // Circuits : grille de boutons (ouverte depuis la ligne Circuit)
+  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(S.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === S.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+  renderLobbyGarage();
   showLobbyStep();
 }
-// Salon en étapes : 0 salon et invitations, 1 mode et réglages (chef), 2 circuit (chef), 3 voiture avec aperçu
+// Garage du salon : voitures débloquées du joueur (rangée de vignettes) + bouton unique
+function renderLobbyGarage() {
+  if (!lobby) return;
+  const meP = lobby.players.find((p) => p.id === myId), host = !!meP?.host, CW = lobby.champ, SV = lobby.save;
+  const mine = CAR_IDS.filter((id) => prof.unlocked('car', id)), i = mine.indexOf(settings.car);
+  $('lCarHead').textContent = `Ta voiture · ${i + 1} / ${mine.length}`;
+  $('lOwn').innerHTML = mine.length > 1 ? mine.map((id) => { const url = requestThumb(id); return `<button data-act="lPickCar" data-id="${id}" class="${id === settings.car ? 'sel' : ''}" tabindex="-1" title="${escapeHtml(CARS[id].name)}"><img data-thumb="${thumbKey(id)}" ${url ? `src="${url}" class="ok"` : ''} alt=""></button>`; }).join('') : '';
+  const guests = lobbyRacers().filter((p) => !p.host), late = guests.filter((p) => !p.ready);
+  const forcing = lobbyForce && performance.now() - lobbyForce < 5000;
+  if (host) {
+    const go = CW ? 'Course suivante' : SV ? 'Choisir l’épreuve' : 'C’est parti !';
+    $('lGo').textContent = forcing && late.length ? 'Partir sans attendre ▸' : go + (guests.length ? ` · ${guests.length - late.length} / ${guests.length} prêts` : '');
+    $('lGoMsg').textContent = forcing && late.length ? `Encore au garage : ${late.map((p) => p.name).join(', ')}. Appuie encore pour partir quand même.` : SV ? 'Le globe s’ouvre pour choisir l’épreuve.' : '';
+  } else {
+    $('lGo').textContent = meP?.ready ? 'Voiture validée ✓ · changer' : 'Valider ma voiture';
+    $('lGoMsg').textContent = meP?.ready ? 'Tu es prêt : l’hôte lance la course.' : 'Valide ta voiture pour être prêt.';
+  }
+  $('lGo').classList.toggle('on', !host && !!meP?.ready);
+  $('lWho').innerHTML = lobbyRacers().filter((p) => p.id !== myId).map((p) => `<span class="${p.host || p.ready ? 'ok' : ''}">${escapeHtml(p.name)} ${p.host ? '(hôte)' : p.ready ? '✓' : '…'}</span>`).join('');
+}
+// Bouton unique du garage : invité = valider / dévalider sa voiture ; hôte = départ (2e appui si quelqu'un traîne)
+function lobbyGoPress() {
+  if (!net || !lobby) return;
+  const meP = lobby.players.find((p) => p.id === myId);
+  if (!meP) return;
+  if (!meP.host) { sendMyCar(); net.send({ t: 'ready', v: !meP.ready }); return; }
+  if (lobby.save && !lobby.champ) { openOnlineGlobe(); return; }
+  const late = lobbyRacers().filter((p) => !p.host && !p.ready);
+  if (late.length && !(lobbyForce && performance.now() - lobbyForce < 5000)) { lobbyForce = performance.now(); renderLobbyGarage(); return; }
+  lobbyForce = 0; sendMyCar(); sendLobbySettings(); net.send({ t: 'start' });
+}
+// Voiture changée dans le salon : envoyée aux autres ; un invité déjà prêt redevient « au garage » (il revalide)
+function lobbyCarChanged() {
+  if (!net || !lobby) return;
+  sendMyCar();
+  const meP = lobby.players.find((p) => p.id === myId);
+  if (meP && !meP.host && meP.ready) net.send({ t: 'ready', v: false });
+  renderLobbyGarage();
+}
+// Rejoindre (ou regarder, s'il est en course) le salon d'un ami : on quitte d'abord le salon actuel
+function joinFriendRoom(code) {
+  if (net && net.code === code) return;
+  if (net) { net.close(); net = null; lobby = null; if (mode === 'online') { clearRaceModels(); mode = 'race'; } }
+  lobbyStep = 0; if (state !== 'mp') setState('mp'); if (!$('mpName').value.trim() && Acc.account.user) $('mpName').value = Acc.account.user.name; $('mpCode').value = code; goOnline(code);
+}
 let lobbyStep = 0;
-const LSTEP_NAMES = ['Salon', 'Mode', 'Circuit', 'Voiture'];
 function showLobbyStep() {
   if (!lobby) return;
-  if (!isHost() && (lobbyStep === 1 || lobbyStep === 2)) lobbyStep = 0;
+  if (!isHost() && lobbyStep === 2) lobbyStep = 0;
   for (const el of document.querySelectorAll('#lobby .lstep')) el.classList.toggle('on', +el.dataset.s === lobbyStep);
-  $('lStep').textContent = isHost() && !lobby.save ? `Étape ${lobbyStep + 1} sur 4 · ${LSTEP_NAMES[lobbyStep]}` : LSTEP_NAMES[lobbyStep];
+  for (const el of document.querySelectorAll('#lStep span')) el.classList.toggle('on', +el.dataset.s === (lobbyStep === 2 ? 0 : lobbyStep));
   const side = lobbyStep === 3 && state === 'lobby';
   $('lobby').classList.toggle('side', side);
   if (side !== previewOn) showPreview(side);
+  if (lobbyStep === 0 && state === 'lobby') pollFriendRooms();
+  if (lobbyStep !== lobbyShownStep && state === 'lobby') { lobbyShownStep = lobbyStep; if ([...(navigator.getGamepads?.() || [])].some(Boolean)) setTimeout(() => { const f = lobbyFocusEl(); if (f && f.offsetParent) padFocus(f); }, 40); }
 }
-function lobbyGo(d) {
-  const tour = lobby && lobby.settings.mode === 'tour';
-  let n = lobbyStep + d;
-  if (lobby && lobby.save) n = d > 0 ? 3 : 0;
-  else if (!isHost()) n = d > 0 ? 3 : 0;
-  else if (n === 2 && (tour || lobby.settings.mode === 'drift')) n += d; // Tour du monde : l'épreuve fixe le circuit ; concours de drift : toujours le toit
-  lobbyStep = Math.max(0, Math.min(3, n)); showLobbyStep();
+// Manette : focus par défaut de chaque étape du salon (mode pour l'hôte, Garage pour les autres, bouton unique au garage)
+function lobbyFocusEl() {
+  if (lobbyStep === 3) return $('lGo');
+  if (lobbyStep === 2) return $('lTrackList').querySelector('.sel') || $('lTrackList').querySelector('button');
+  return !$('lModeName').disabled && $('lModeName').offsetParent ? $('lModeName') : $('lToCar');
 }
+let lobbyShownStep = -1;
+function lobbyGo(d) { lobbyStep = d > 0 ? 3 : 0; showLobbyStep(); }
+// Salons des amis (à droite du salon et de l'écran Multijoueur) : rafraîchis toutes les 10 s tant qu'ils sont affichés
+let friendRoomsAt = 0, friendRoomsBusy = false, friendRoomsData = null;
+function friendRoomsHTML() {
+  if (!Acc.isLoggedIn()) return `<p class="lbl lHead">Salons de tes amis</p><p class="none">Connecte-toi à ton compte pour voir les salons de tes amis.</p>`;
+  if (!friendRoomsData) return `<p class="lbl lHead">Salons de tes amis</p><p class="none">Chargement…</p>`;
+  const rooms = new Map(), free = [];
+  for (const f of friendRoomsData) {
+    if (f.room && f.room.code && f.room.code !== net?.code) { const r = rooms.get(f.room.code) || { ...f.room, friends: [] }; r.friends.push(f.name); rooms.set(f.room.code, r); }
+    else if (f.online && !(f.room && f.room.code === net?.code)) free.push(f.name);
+  }
+  const what = (r) => r.mode === 'tour' && EVENTS[r.tourEv] ? `Tour du monde · ${REGIONS.find((x) => x.id === EVENTS[r.tourEv].region)?.countryName || ''}`
+    : r.mode === 'endur' ? `Endurance ${LEVEL_NAMES[r.endurL] || ''}` : r.mode === 'champ' ? 'Championnat' : `${LOBBY_MODES[r.mode] || 'Course'} · ${TRACKS[r.track]?.name || ''}`;
+  const list = [...rooms.values()].sort((a, b) => (a.state === 'racing') - (b.state === 'racing'));
+  return `<p class="lbl lHead">Salons de tes amis</p>` + (list.length ? list.map((r) => {
+    const openR = r.state !== 'racing' && r.n < r.max;
+    const st = r.state === 'racing' ? `En course${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''} · regarder` : r.n >= r.max ? 'Complet' : 'Dans le salon · rejoindre';
+    return `<button class="fr${openR ? ' open' : ''}" data-act="frJoin" data-code="${r.code}"${r.n >= r.max ? ' disabled' : ''}><span class="n">${r.n} / ${r.max}</span><b>Salon de ${escapeHtml(r.host || r.friends[0])}</b><div>${escapeHtml(what(r))}${r.save ? ' · groupe' : ''}</div><div>${r.friends.map(escapeHtml).join(', ')}</div><em>${st}</em></button>`;
+  }).join('') : '<p class="none">Aucun ami dans un salon pour l’instant.</p>')
+    + (free.length ? `<p class="none">En ligne sans salon : ${free.slice(0, 8).map(escapeHtml).join(', ')}${state === 'lobby' ? ' · « Inviter un ami » en haut' : ''}</p>` : '');
+}
+function drawFriendRooms() {
+  const el = state === 'lobby' ? $('lFriends') : state === 'mp' ? $('mpFriends') : null;
+  if (!el) return;
+  const foc = document.activeElement?.closest?.('.friendRooms') ? document.activeElement.dataset.code : null;
+  el.innerHTML = friendRoomsHTML();
+  if (foc) { const b = el.querySelector(`[data-code="${foc}"]`); if (b) padFocus(b); }
+}
+async function pollFriendRooms(force = false) {
+  drawFriendRooms();
+  if (!Acc.isLoggedIn() || friendRoomsBusy || (!force && performance.now() - friendRoomsAt < 9000)) return;
+  friendRoomsBusy = true; friendRoomsAt = performance.now();
+  const r = await Acc.friends(); friendRoomsBusy = false;
+  if (r && Array.isArray(r.friends)) friendRoomsData = r.friends;
+  drawFriendRooms();
+}
+setInterval(() => { if ((state === 'lobby' && lobbyStep === 0) || state === 'mp') pollFriendRooms(); }, 10000);
 // Endurance en ligne : niveaux ouverts dans le profil de l'hôte (ou la sauvegarde de groupe), reprise possible
 let lobbyEndRes = false;
 function endurRun(lb, L) { return (lb && lb.save && lb.save.endur && lb.save.endur[L]) || (lb && lb.save ? null : (prof.profile.endurOn || {})[L]) || null; }
@@ -1288,10 +1396,13 @@ function sendLobbySettings() {
   }
   const dr = $('lMode').value === 'drift';
   if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: dr ? lobby?.settings.races || 4 : +$('lRaces').value || 0, ...(dr ? { rounds: Math.max(1, Math.min(3, +$('lRaces').value || 2)) } : {}), tourEv: $('lTourE').value || undefined }); }
+// Sous-titre « Hors ligne » : nombre de modes calculé à partir des boutons réels (hors Tour du monde)
+$('offCount').textContent = `Tour du monde et ${$('offline').querySelectorAll('.btns button:not([data-act=tour])').length} modes`;
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
 for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces', 'lTourE']) $(id).addEventListener('change', sendLobbySettings);
+$('lAIsel').addEventListener('change', () => { const v = +$('lAIsel').value; $('lAIon').checked = v > 0; $('lAI').value = String(Math.max(1, v)); sendLobbySettings(); });
 $('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.id === $('lTourC').value); $('lTourE').innerHTML = `<option value="${rg.events[0].id}"></option>`; $('lTourE').value = rg.events[0].id; sendLobbySettings(); });
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
@@ -1597,7 +1708,7 @@ function frame() {
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
-  if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
+  if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $(lobbyStep === 3 ? 'lGo' : 'lToCar').click(); // Triangle : garage, puis valider / c'est parti
   // Écran de fin : X sur une voiture débloquée = prévisualisation ; dans l'aperçu, Y = garage, B = retour
   if (state === 'results') {
     if (peekId) { if (padJustPressed(3)) $('peekGarage').click(); else if (padJustPressed(1)) closePeek(); }
@@ -1712,7 +1823,7 @@ function frame() {
     mainDraw = true;
     if (state === 'tour' && globe) { globe.update(dt); placeTourLabels(); renderer.render(globe.scene, globe.camera); }
     else if (local && !(R && R.drift) && (state === 'race' || state === 'paused')) renderSplit(dt);
-    else if (menuFlat) { renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam); }
+    else if (menuFlat) { renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam); if (state === 'local' && locPhase === 1) renderLocalCars(); }
     else if (menuCar) { // aperçu de voiture dans un menu : fond néon + la voiture seule (pas de décor 3D)
       renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
       veilMat.uniforms.uMode.value = 4; renderer.render(veilScene, veilCam);
@@ -1777,7 +1888,7 @@ function menuPad(dt) {
   // Nouveau panneau avec une manette branchée : focus direct sur le premier bouton
   if (panel !== lastPadPanel) {
     lastPadPanel = panel;
-    if ([...(navigator.getGamepads?.() || [])].some(Boolean) && panel.id !== 'tour') setTimeout(() => { const f = [...panel.querySelectorAll('button, select, input')].find((el) => el.offsetParent !== null && !el.disabled); if (f && !panel.contains(document.activeElement)) padFocus(f); }, 30);
+    if ([...(navigator.getGamepads?.() || [])].some(Boolean) && panel.id !== 'tour') setTimeout(() => { const f = (panel.id === 'lobby' && lobbyFocusEl()) || [...panel.querySelectorAll('button, select, input')].find((el) => el.offsetParent !== null && !el.disabled); if (f && !panel.contains(document.activeElement)) padFocus(f); }, 30);
   }
   // Onglets (L1/L2, R1/R2)
   if (m.prevTab || m.nextTab) {
@@ -1840,6 +1951,11 @@ function menuPad(dt) {
     if (!m[k] || !items.length) continue;
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
+    if (dy && cur.closest('#lobby .lLeft')) { // colonne du mode : haut/bas = ligne précédente/suivante, dans l'ordre
+      const col = inPanel.filter((e) => e.closest('#lobby .lLeft')), g = col[col.indexOf(cur) + dy];
+      if (g) { padFocus(g); cur = g; continue; }
+    }
+    if (dx && cur.closest('.modeBig')) { cur.closest('.modeBig').querySelector(`.mArrow[data-d="${dx}"]`)?.click(); continue; } // mode en grand du salon : gauche/droite change de mode
     // Depuis un bouton fixe des coins (Amis, plein écran, compte…) : on revient toujours dans le panneau
     // (avant, au choix de voiture, la manette restait coincée entre Amis et Plein écran — Adrien 13/12 22h38)
     if (!inPanel.includes(cur)) {
@@ -2576,7 +2692,7 @@ function joinInvite(code) {
 function acceptInviteFromKey() { if (inviteToastEl && state !== 'race' && state !== 'paused') { const c = inviteToastEl.dataset.code; inviteToastEl.close(); joinInvite(c); return true; } return false; }
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyY' && !e.target.closest?.('input')) acceptInviteFromKey(); });
 // Salon : R (clavier) pour se dire prêt / pas prêt
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && $('lobby').classList.contains('show') && !e.target.closest?.('input,select')) { e.preventDefault(); $('lReady').click(); } });
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && $('lobby').classList.contains('show') && !e.target.closest?.('input,select')) { e.preventDefault(); $(lobbyStep === 3 ? 'lGo' : 'lToCar').click(); } if (e.code === 'KeyP' && !e.repeat && state === 'lobby' && lobbyStep === 3 && !e.target.closest?.('input,select')) { e.preventDefault(); document.querySelector('[data-act=lGarage]').click(); } });
 async function answerRequest(name, yes) {
   const r = await (yes ? Acc.acceptFriend(name) : Acc.declineFriend(name));
   notif.requests = notif.requests.filter((x) => x !== name); updateFrBtn();
@@ -2791,98 +2907,198 @@ const devLabel = (d) => (typeof d === 'number' ? 'Manette ' + (d + 1) : kbSlots(
 const devHelp = (d) => (typeof d === 'number' ? 'Stick ou croix · gâchettes gaz / frein · Croix drift · Carré boost' : KB_HELP[kbSlots().length < 2 ? 'kb' : d]);
 // Appareils réels de la course : un seul joueur au clavier = clavier complet + souris
 const slotDevs = () => localSlots.map((s) => (typeof s.dev === 'string' && kbSlots().length < 2 ? 'kb' : s.dev));
+// Deux étapes (refonte 14/12, choix d'Adrien) : 0 = mode + joueurs (le joueur 1 règle, chacun rejoint et peut se connecter
+// à SON compte), 1 = garage en écran scindé (voiture 3D qui tourne par joueur, textures 1024) ; Croix = valider sa voiture
+// (= prêt), départ automatique 3 s après que tout le monde a validé.
+const LOC_GUEST = { xp: 0, owned: { car: [], track: [] }, tour: {}, done: {}, stats: {} }; // invité : voitures d'un profil neuf
+const slotName = (s, i) => (i === 0 ? (Acc.account.user?.name || settings.name || 'Joueur 1') : s.acc ? s.acc.name : `Invité ${i + 1}`);
+const slotKind = (s, i) => (i === 0 ? (Acc.isLoggedIn() ? 'Compte du PC' : 'Profil du PC') : s.acc ? 'Compte connecté' : 'Invité');
+const slotProfile = (s, i) => (i === 0 ? prof.profile : s && s.acc ? s.acc.profile || LOC_GUEST : LOC_GUEST);
+// Voitures de CE joueur : joueur 1 = profil du PC ; autres = leur compte, sinon voitures de départ
+const slotCars = (s, i) => CAR_IDS.filter((id) => (i === 0 ? prof.unlocked('car', id) : isUnlocked(slotProfile(s, i), 'car', id)));
+const localOwns = (i, id) => slotCars(localSlots[i], i).includes(id);
+const locColor = (i) => '#' + (LOCAL_COLORS[i] ?? 0xff4fb8).toString(16).padStart(6, '0');
 function localRows() { // lignes réglables par le joueur 1 (haut/bas pour choisir, gauche/droite pour changer)
   const en = localSetup.mode.startsWith('endur'), dr = localSetup.mode === 'drift', sv = en && localEndurSaves()[localSetup.mode.slice(6)];
-  return ['n', 'mode', ...(en || dr ? [] : ['track']), ...(dr ? [] : ['ai']), ...(sv ? ['save'] : [])];
+  return ['mode', ...(en || dr ? [] : ['track']), ...(dr ? [] : ['ai']), 'n', ...(sv ? ['save'] : [])];
 }
+const LOC_KEYS = { ok: ['Croix', 'Espace', 'Entrée'], back: ['Rond', 'A', 'Retour arrière'], login: ['Triangle', 'E', 'P'] };
+const keysTxt = (k) => LOC_KEYS[k].map((x) => `<kbd>${x}</kbd>`).join('');
 function renderLocal() {
-  const L = localSetup, cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
+  const L = localSetup, el = $('local');
   const tracks = tracksFor('race').filter((id) => prof.unlocked('track', id));
   if (!tracks.includes(L.track)) L.track = tracks.includes(settings.track) ? settings.track : tracks[0];
-  for (const s of localSlots) if (!cars.includes(s.car)) s.car = cars[0];
-  for (const b of document.querySelectorAll('#locN button')) b.classList.toggle('on', +b.dataset.n === L.n);
-  const nm = (c) => `${CARS[c].name}${CARS[c].sVer ? (CARS[c].sVer === 'SX' ? ' SX' : ' S') : ''}`;
-  $('locSlots').innerHTML = Array.from({ length: L.n }, (_, i) => {
-    const s = localSlots[i];
-    if (!s) return `<div class="lslot empty"><b>Joueur ${i + 1}</b><span class="lwait">En attente…</span><small>Manette : appuie sur Croix (A) · Clavier gauche : Espace · Clavier droit : Entrée</small></div>`;
-    return `<div class="lslot${s.ready ? ' ready' : ''}" style="--pc:#${(LOCAL_COLORS[i] ?? 0xff4fb8).toString(16).padStart(6, '0')}"><b>Joueur ${i + 1} · ${devLabel(s.dev)}</b>
-      <div class="lcar"><button data-act="locCar" data-i="${i}" data-d="-1" tabindex="-1">‹</button><span>${nm(s.car)}</span><button data-act="locCar" data-i="${i}" data-d="1" tabindex="-1">›</button></div>
-      <button class="lready" data-act="locReady" data-i="${i}" tabindex="-1">${s.ready ? 'Prêt ✓' : 'Pas prêt'}</button>
-      <small>${devHelp(s.dev)}</small></div>`;
-  }).join('');
+  localSlots.forEach((s, i) => { const c = slotCars(s, i); if (!c.includes(s.car)) s.car = c[0] || 'solstice'; });
+  if (locPhase === 1 && localSlots.length < L.n) locPhase = 0;
+  el.classList.toggle('ph0', locPhase === 0); el.classList.toggle('ph1', locPhase === 1);
+  for (const sp of document.querySelectorAll('#locSteps span')) sp.classList.toggle('on', sp.dataset.p === String(locPhase));
   $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
   const lvls = LEVEL_IDS.filter((l) => endurOpen(prof.profile.done, l));
   if (L.mode.startsWith('endur') && !lvls.includes(L.mode.slice(6))) L.mode = 'race';
-  $('locMode').innerHTML = `<option value="race">Course simple</option><option value="drift">Concours de drift (à tour de rôle)</option>` + lvls.map((l) => `<option value="endur:${l}"${L.mode === 'endur:' + l ? ' selected' : ''}>Endurance ${LEVEL_NAMES[l]} · ${endurCount(l)} circuits</option>`).join('');
+  $('locMode').innerHTML = `<option value="race">Course simple</option><option value="drift">Concours de drift</option>` + lvls.map((l) => `<option value="endur:${l}">Endurance ${LEVEL_NAMES[l]}</option>`).join('');
   $('locMode').value = L.mode;
   const en = L.mode.startsWith('endur'), dr = L.mode === 'drift', sv = en && localEndurSaves()[L.mode.slice(6)];
+  $('locModeName').textContent = en ? `Endurance ${LEVEL_NAMES[L.mode.slice(6)]}` : dr ? 'Drift' : 'Course';
+  $('locModeDesc').textContent = en ? `${endurCount(L.mode.slice(6))} circuits à la suite, des IA de plus en plus fortes, sauvegarde après chaque circuit.` : dr ? 'Chacun son tour en plein écran : le plus beau drift gagne.' : 'Le premier à franchir la ligne gagne.';
+  $('locSum').textContent = (en ? `Endurance ${LEVEL_NAMES[L.mode.slice(6)]}` : dr ? 'Concours de drift' : `Course · ${TRACKS[L.track].name}`) + (L.ai && !dr ? ` · ${L.ai} IA` : '') + ` · ${L.n} joueurs`;
   $('locTrack').closest('.row').style.display = en || dr ? 'none' : '';
   $('locAI').closest('.row').style.display = dr ? 'none' : ''; // pas d'IA au concours de drift
   $('locSave').closest('.row').style.display = sv ? '' : 'none';
   if (sv) { const r = $('locSave').value === 'new' ? 'new' : 'resume'; $('locSave').innerHTML = `<option value="resume">Reprendre · circuit ${sv.idx + 1} sur ${endurCount(L.mode.slice(6))} (${sv.n} joueurs)</option><option value="new">Recommencer depuis le début</option>`; $('locSave').value = r; }
-  $('locAI').value = String(L.ai);
+  $('locAI').value = String(L.ai); $('locNsel').value = String(L.n);
   const rows = localRows(); if (locCur >= rows.length) locCur = rows.length - 1;
-  const rowEl = { n: $('locN'), mode: $('locMode').closest('.row'), track: $('locTrack').closest('.row'), ai: $('locAI').closest('.row'), save: $('locSave').closest('.row') };
-  for (const [k, el] of Object.entries(rowEl)) el.classList.toggle('locCur', rows[locCur] === k);
-  $('locGo').textContent = dr ? 'Lancer le concours' : en ? (sv && $('locSave').value === 'resume' ? 'Reprendre l’endurance' : 'Lancer l’endurance') : 'Lancer la course';
-  $('locGo').disabled = !localAllReady();
+  for (const r of document.querySelectorAll('#local .locRow')) r.classList.toggle('locCur', locPhase === 0 && rows[Math.max(0, locCur)] === r.dataset.r);
+  const full = localSlots.length >= L.n;
+  $('locGo').disabled = !full;
+  $('locGo').textContent = full ? 'Choisir les voitures ▸' : `Choisir les voitures ▸ (encore ${L.n - localSlots.length} joueur${L.n - localSlots.length > 1 ? 's' : ''})`;
+  // Joueurs (étape 1)
+  $('locSlots').innerHTML = Array.from({ length: L.n }, (_, i) => {
+    const s = localSlots[i];
+    if (!s) return `<div class="lslot2 empty"><i style="background:${locColor(i)};opacity:.5"></i><b>J${i + 1} · En attente…</b><span class="a">Manette : <kbd>Croix</kbd> · clavier : <kbd>Espace</kbd> ou <kbd>Entrée</kbd></span></div>`;
+    const login = i === 0 ? '' : s.acc ? ` · ${keysTxt('login').split('</kbd>')[0]}</kbd> se déconnecter` : ` · <kbd>${typeof s.dev === 'number' ? 'Triangle' : s.dev === 'kbR' ? 'P' : 'E'}</kbd> se connecter`;
+    return `<div class="lslot2"><i style="background:${locColor(i)}"></i><b style="color:${locColor(i)}">J${i + 1} · ${escapeHtml(slotName(s, i))}</b><span class="d">${devLabel(s.dev)}</span><span class="a">${slotKind(s, i)}${login}<br><small style="opacity:.75">${slotCars(s, i).length} voiture${slotCars(s, i).length > 1 ? 's' : ''}</small></span></div>`;
+  }).join('');
+  // Garage scindé (étape 2)
+  if (locPhase === 1) renderLocalGarage();
+  $('locHints').innerHTML = locPhase === 0
+    ? `<span>${keysTxt('ok')} rejoindre · J1 : choisir les voitures</span><span>${keysTxt('back')} quitter</span><span><kbd>Triangle</kbd><kbd>E</kbd><kbd>P</kbd> se connecter à son compte</span><span>J1 : <kbd>↕</kbd> ligne · <kbd>↔</kbd> changer</span>`
+    : `<span><kbd>↔</kbd> voiture</span><span>${keysTxt('ok')} valider ma voiture (prêt)</span><span>${keysTxt('back')} annuler · J1 : retour au mode</span><span>Départ automatique 3 s après que tout le monde a validé</span>`;
   locMsgTxt = ''; localMsg();
+}
+function renderLocalGarage() {
+  const L = localSetup;
+  $('locGar').style.gridTemplateColumns = `repeat(${L.n}, minmax(0, 1fr))`;
+  $('locGar').innerHTML = localSlots.slice(0, L.n).map((s, i) => {
+    const cars = slotCars(s, i), k = cars.indexOf(s.car), car = CARS[s.car];
+    const stat = Object.entries(car.stats).map(([n, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accél.', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[n] || n}</span><span class="bar"><i style="width:${v * 20}%"></i></span>`).join('');
+    const own = cars.length > 1 ? `<div class="own">${cars.slice(Math.max(0, Math.min(k - 4, cars.length - 9)), Math.max(0, Math.min(k - 4, cars.length - 9)) + 9).map((id) => { const u = requestThumb(id, true); return `<img data-thumb="${id}:d" ${u ? `src="${u}"` : ''} class="${id === s.car ? 'sel' : ''}" alt="">`; }).join('')}</div>` : '';
+    return `<div class="lgc" style="--pc:${locColor(i)}"><div class="h"><b>J${i + 1} · ${escapeHtml(slotName(s, i))}</b><span>${slotKind(s, i)}</span></div>
+      <div class="cv" data-i="${i}"><button class="la" data-act="locCar" data-i="${i}" data-d="-1" tabindex="-1" aria-label="Voiture précédente">◀</button><button class="la" data-act="locCar" data-i="${i}" data-d="1" tabindex="-1" aria-label="Voiture suivante">▶</button></div>
+      <div class="nm">${carNameHTML(s.car)}</div><div class="ct">${k + 1} / ${cars.length} · ${escapeHtml(car.style.split(' · ')[0])}</div>
+      <div class="carstat">${perfLine(s.car, false)}${stat}</div>${own}
+      <div class="st">${s.ready ? '<span class="bnd ok"><span>PRÊT ✓</span></span>' : `<button class="bnd" data-act="locReady" data-i="${i}" tabindex="-1"><span>${typeof s.dev === 'number' ? 'Croix' : s.dev === 'kbR' ? 'Entrée' : 'Espace'} : valider ma voiture</span></button>`}</div></div>`;
+  }).join('');
 }
 const localAllReady = () => localSlots.length === localSetup.n && localSlots.every((s) => s.ready);
 function localMsg() {
   const miss = localSetup.n - localSlots.length, notReady = localSlots.filter((s) => !s.ready).length;
-  const t = miss > 0 ? `En attente de ${miss} joueur${miss > 1 ? 's' : ''}. Manette : Croix (A) pour rejoindre, Rond (B) pour quitter. Clavier : Espace (gauche) ou Entrée (droite), A ou Retour arrière pour quitter.`
-    : notReady > 0 ? `Choisissez vos voitures (gauche / droite), puis Croix, Espace ou Entrée : prêt. Le joueur 1 règle le mode et le circuit avec haut / bas.`
-    : `Tout le monde est prêt · départ dans ${Math.ceil(locCount)}…`;
-  if (t !== locMsgTxt) { locMsgTxt = t; $('locMsg').textContent = t; }
+  const t = locPhase === 0 ? (miss > 0 ? `En attente de ${miss} joueur${miss > 1 ? 's' : ''}.` : 'Tout le monde est là : le joueur 1 valide pour passer au garage.')
+    : notReady > 0 ? `${localSetup.n - notReady} sur ${localSetup.n} prêts.` : `Tout le monde est prêt · départ dans ${Math.ceil(locCount)}…`;
+  if (t !== locMsgTxt) { locMsgTxt = t; $('locMsg').textContent = t; if (locPhase === 1) $('locSum').textContent = t; }
 }
 function locUnready() { for (const s of localSlots) s.ready = false; locCount = 0; }
+function locSetPhase(p) { locPhase = p; locUnready(); renderLocal(); syncLocalCars(); }
 function localEvent(dev, act) {
+  if (!$('locLogin').hidden) return; // connexion en cours : le clavier sert au formulaire
   const i = localSlots.findIndex((s) => s.dev === dev), s = localSlots[i];
-  const cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
   if (!s) {
-    if (act === 'ok' || act === 'start') {
+    if (locPhase === 0 && (act === 'ok' || act === 'start')) {
       if (localSlots.length >= localSetup.n) { toast(`Salon complet (${localSetup.n} joueurs)`); return; }
-      const car = localSetup.cars[localSlots.length] || settings.car;
-      localSlots.push({ dev, car: cars.includes(car) ? car : cars[localSlots.length % cars.length], ready: false });
+      const n = localSlots.length, ns = { dev, car: localSetup.cars[n] || settings.car, ready: false, acc: null };
+      localSlots.push(ns); const c = slotCars(ns, n); if (!c.includes(ns.car)) ns.car = c[n % c.length] || 'solstice';
       locCount = 0; renderLocal();
     } else if (act === 'back' && !localSlots.length) $('local').querySelector('.backBtn').click();
     return;
   }
-  if (act === 'back') { if (s.ready) s.ready = false; else { localSlots.splice(i, 1); if (i === 0) locCur = -1; } locCount = 0; renderLocal(); return; }
-  if (act === 'start' && i === 0 && localAllReady()) { localGo(); return; }
-  if (act === 'ok' || act === 'start') { s.ready = !s.ready; locCount = localAllReady() ? 3 : 0; renderLocal(); return; }
-  const rows = localRows();
-  if (i === 0 && (act === 'up' || act === 'down')) { locCur = Math.max(-1, Math.min(rows.length - 1, locCur + (act === 'down' ? 1 : -1))); renderLocal(); return; }
-  if (act !== 'left' && act !== 'right') return;
-  const d = act === 'right' ? 1 : -1;
-  if (i === 0 && locCur >= 0) { // réglage du salon : tout le monde redevient « pas prêt »
-    const r = rows[locCur];
-    if (r === 'n') localSetup.n = localSetup.n === 2 ? 4 : 2, localSlots.length = Math.min(localSlots.length, localSetup.n);
-    else stepValue({ mode: $('locMode'), track: $('locTrack'), ai: $('locAI'), save: $('locSave') }[r], d);
-    locUnready(); renderLocal(); return;
+  if (locPhase === 0) {
+    if (act === 'back') { localSlots.splice(i, 1); if (i === 0) locCur = -1; renderLocal(); return; }
+    if (act === 'login') { if (i > 0) { if (s.acc) { s.acc = null; renderLocal(); } else openLocLogin(i); } else toast('Le joueur 1 joue avec le compte du PC'); return; }
+    if (i !== 0) return;
+    if (act === 'ok' || act === 'start') { if (localSlots.length >= localSetup.n) locSetPhase(1); else toast(`Il manque ${localSetup.n - localSlots.length} joueur(s)`); return; }
+    const rows = localRows();
+    if (act === 'up' || act === 'down') { locCur = Math.max(0, Math.min(rows.length - 1, Math.max(0, locCur) + (act === 'down' ? 1 : -1))); renderLocal(); return; }
+    if (act === 'left' || act === 'right') { locStepRow(rows[Math.max(0, locCur)], act === 'right' ? 1 : -1); return; }
+    return;
   }
-  if (s.ready) return;
-  s.car = cars[(cars.indexOf(s.car) + d + cars.length) % cars.length]; localSetup.cars[i] = s.car; renderLocal();
+  // Garage
+  if (act === 'back') { if (s.ready) { s.ready = false; locCount = 0; renderLocal(); } else if (i === 0) locSetPhase(0); return; }
+  if (act === 'ok' || act === 'start') { s.ready = !s.ready; locCount = localAllReady() ? 3 : 0; renderLocal(); return; }
+  if ((act === 'left' || act === 'right') && !s.ready) {
+    const cars = slotCars(s, i), d = act === 'right' ? 1 : -1;
+    s.car = cars[(cars.indexOf(s.car) + d + cars.length) % cars.length]; localSetup.cars[i] = s.car; renderLocal(); syncLocalCars();
+  }
+}
+function locStepRow(r, d) {
+  if (r === 'n') { $('locNsel').value = localSetup.n === 2 ? '4' : '2'; $('locNsel').dispatchEvent(new Event('change', { bubbles: true })); return; }
+  stepValue({ mode: $('locMode'), track: $('locTrack'), ai: $('locAI'), save: $('locSave') }[r], d);
+}
+// Connexion d'un joueur 2 à 4 à SON compte (jeton gardé en mémoire seulement, jamais enregistré sur ce PC)
+let locLoginSlot = -1;
+function openLocLogin(i) {
+  locLoginSlot = i; setLobbyKeys(false);
+  const f = $('locLogin'); f.hidden = false; f.style.setProperty('--pc', locColor(i));
+  $('locLoginT').textContent = `Connexion du joueur ${i + 1}`; $('locLoginErr').textContent = ''; $('locLoginId').value = ''; $('locLoginPw').value = '';
+  setTimeout(() => $('locLoginId').focus(), 30);
+}
+function closeLocLogin() { $('locLogin').hidden = true; locLoginSlot = -1; if (state === 'local') setLobbyKeys(true); renderLocal(); }
+$('locLogin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const i = locLoginSlot, s = localSlots[i]; if (!s) { closeLocLogin(); return; }
+  $('locLoginErr').textContent = 'Connexion…';
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: $('locLoginId').value.trim(), password: $('locLoginPw').value }) }).then((x) => x.json().catch(() => ({}))).catch(() => ({ err: 'Serveur injoignable.' }));
+  if (!r.token || !r.user) { $('locLoginErr').textContent = r.err || 'Connexion refusée.'; return; }
+  if (Acc.account.user && r.user.id === Acc.account.user.id) { $('locLoginErr').textContent = 'Ce compte est déjà celui du joueur 1.'; return; }
+  if (localSlots.some((x, k) => k !== i && x.acc && x.acc.id === r.user.id)) { $('locLoginErr').textContent = 'Ce compte est déjà connecté sur un autre joueur.'; return; }
+  s.acc = { id: r.user.id, name: r.user.name, profile: r.user.profile || LOC_GUEST };
+  fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + r.token } }).catch(() => {}); // on n'a besoin que du profil : la session est fermée tout de suite
+  toast(`${r.user.name} est connecté : ${slotCars(s, i).length} voiture(s)`);
+  closeLocLogin();
+});
+$('locLogin').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLocLogin(); } });
+// Voitures 3D du garage scindé : une par joueur, dans une petite scène à part (textures 1024, jamais la HD)
+let locScene = null, locCam = null;
+function syncLocalCars() {
+  const want = locPhase === 1 && state === 'local' ? localSlots.slice(0, localSetup.n).map((s) => s.car) : [];
+  locCars.forEach((m, i) => { if (m && m.id !== want[i]) { if (locScene) locScene.remove(m.md.root); releaseThumbCar(m.md); locCars[i] = null; } });
+  locCars.length = want.length;
+  if (!want.length) return;
+  if (!locScene) {
+    locScene = new THREE.Scene();
+    locScene.add(new THREE.HemisphereLight(0xfff1e6, 0x3a2450, 1.6));
+    const d = new THREE.DirectionalLight(0xffffff, 2.6); d.position.set(4, 6, 5); locScene.add(d);
+    locCam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  }
+  want.forEach((id, i) => {
+    if (locCars[i]) return;
+    const s = localSlots[i], cu = i === 0 ? customOf(prof.profile, id) : s && s.acc ? customOf(s.acc.profile || {}, id) : null;
+    const md = createCarModel((cu && paintColor(cu.paint, cu)) ?? CARS[id].color, { id, custom: cu }); md.noLod = true;
+    locScene.add(md.root); locCars[i] = { id, md };
+  });
+}
+function renderLocalCars() {
+  if (!locScene || !locCars.length) return;
+  locScene.environment = scene.environment;
+  renderer.autoClear = false; renderer.setScissorTest(true);
+  for (const el of document.querySelectorAll('#locGar .cv')) {
+    const m = locCars[+el.dataset.i]; if (!m) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 10 || r.height < 10) continue;
+    for (const o of locCars) if (o) o.md.root.visible = o === m;
+    m.md.root.rotation.y = time * 0.6 + +el.dataset.i * 0.8;
+    locCam.aspect = r.width / r.height; locCam.position.set(0, 2, Math.max(7, 12 / locCam.aspect)); locCam.lookAt(0, 0.55, 0); locCam.updateProjectionMatrix();
+    const y = innerHeight - r.bottom;
+    renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height);
+    renderer.clearDepth(); renderer.render(locScene, locCam);
+  }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true;
 }
 // Appelé à chaque image quand le salon local est affiché : manettes une par une + touches du clavier
 function localLobbyTick(dt) {
-  setLobbyKeys(true);
+  if ($('locLogin').hidden) setLobbyKeys(true);
   for (const e of drainLobbyKeys()) localEvent(e.dev, e.act);
   const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
   for (const gp of pads) {
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = (k) => (gp.buttons[k]?.value || 0) > 0.5;
-    const cur = { ok: b(0), back: b(1), start: b(9), up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, left: b(14) || ax < -0.5, right: b(15) || ax > 0.5 };
+    const cur = { ok: b(0), back: b(1), login: b(3), start: b(9), up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, left: b(14) || ax < -0.5, right: b(15) || ax > 0.5 };
     const pv = locPrev.get(gp.index); locPrev.set(gp.index, cur);
     if (!pv) continue; // première image : un bouton déjà enfoncé (celui qui a ouvert le salon) ne compte pas
     for (const k in cur) if (cur[k] && !pv[k]) localEvent(gp.index, k);
   }
   const before = localSlots.length;
   localSlots = localSlots.filter((s) => typeof s.dev === 'string' || pads.some((p) => p.index === s.dev)); // manette débranchée
-  if (localSlots.length !== before) { locUnready(); renderLocal(); }
+  if (localSlots.length !== before) { locUnready(); renderLocal(); syncLocalCars(); }
   if (locCount > 0 && localAllReady()) { locCount -= dt; if (locCount <= 0) { localGo(); return; } localMsg(); }
 }
-function localGo() { if (!localAllReady()) return; locCount = 0; const en = localSetup.mode.startsWith('endur'), sv = en && localEndurSaves()[localSetup.mode.slice(6)]; startLocal(!!sv && $('locSave').value === 'resume'); }
+function localGo() { if (!localAllReady()) return; locCount = 0; const en = localSetup.mode.startsWith('endur'), sv = en && localEndurSaves()[localSetup.mode.slice(6)]; locPhase = 0; syncLocalCars(); startLocal(!!sv && $('locSave').value === 'resume'); }
 addEventListener('gamepaddisconnected', () => { if (state === 'local') renderLocal(); });
 addEventListener('keydown', (e) => { if (state === 'local' && e.key === 'Escape' && !e.repeat) { e.preventDefault(); $('local').querySelector('.backBtn').click(); } });
 addEventListener('contextmenu', (e) => { if (local && state === 'race') e.preventDefault(); });
@@ -2891,6 +3107,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'locTrack') localSetup.track = t.value;
   else if (t.id === 'locMode') localSetup.mode = t.value;
   else if (t.id === 'locAI') localSetup.ai = +t.value;
+  else if (t.id === 'locNsel') { localSetup.n = +t.value; localSlots.length = Math.min(localSlots.length, localSetup.n); }
   else if (t.id !== 'locSave') return;
   if (state === 'local') { locUnready(); renderLocal(); }
 });
@@ -2902,12 +3119,12 @@ function startLocal(resume = false) {
   settings.car = cars[0]; saveSettings();
   localCams = Array.from({ length: L.n }, () => ({ cam: new THREE.PerspectiveCamera(62, 1, 0.5, 4000), yaw: null }));
   champ = null; tourEv = null;
-  const lo = { n: L.n, devs, cars, ai: L.ai };
+  const lo = { n: L.n, devs, cars, ai: L.ai, names: localSlots.map((s, i) => slotName(s, i)) };
   if (L.mode === 'drift') return startRace('drift', { track: DRIFT_TRACK, local: { ...lo, ai: 0 }, rounds: 2 }); // concours : chacun son tour, en plein écran
-  if (L.mode !== 'race') { // endurance : mêmes circuits et même montée des IA qu'en solo
+  if (L.mode.startsWith('endur')) { // endurance : mêmes circuits et même montée des IA qu'en solo
     const lv = L.mode.slice(6), sv = resume ? localEndurSaves()[lv] : null;
     if (!resume) saveLocalEndur(lv, null);
-    if (sv && sv.cars) sv.cars.forEach((c, i) => { if (i < lo.cars.length && CARS[c] && prof.unlocked('car', c)) lo.cars[i] = c; });
+    // reprise : chacun garde la voiture qu'il vient de choisir au garage (refonte 14/12)
     settings.aiLevel = lv; return startChamp({ tracks: endurTracks(lv), laps: 2, ai: 0, endur: true, L: lv, local: lo }, null, sv);
   }
   startRace('race', { track: L.track, local: lo });
