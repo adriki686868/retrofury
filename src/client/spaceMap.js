@@ -2,16 +2,18 @@
 // Rendu seul (comme globe.js) ; la logique des astres est dans shared/space.js. Arrivée : la caméra part tout près de la
 // Terre (suite du dézoom du globe) et recule jusqu'à la vue d'ensemble.
 import * as THREE from 'three';
+import { EARTH_GLSL, SATURN_RING_GLSL } from './planetGlsl.js';
 
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // Peau des astres dessinée en shader (pas de texture à charger)
 const SKIN = {
-  terre: `float c = sin(n.x*7.0+sin(n.y*5.0))*sin(n.z*6.0+n.y*3.0) + 0.5*sin(n.y*13.0+n.x*4.0);
-    col = mix(vec3(0.05,0.22,0.6), vec3(0.2,0.55,0.25), step(0.45, c)); col = mix(col, vec3(0.95), smoothstep(0.78, 0.95, abs(n.y)));`,
+  terre: `{ vec3 vV = cameraPosition - vW; float uT = 0.0; ${EARTH_GLSL}
+    ec = col; } col = ec;`,
   lune: `float c = sin(n.x*9.0)*sin(n.y*8.0)*sin(n.z*10.0); col = mix(vec3(0.62,0.63,0.68), vec3(0.4,0.41,0.47), smoothstep(0.1,0.6,c));`,
   mars: `float c = sin(n.x*6.0+n.z*3.0)*sin(n.y*7.0); col = mix(vec3(0.78,0.36,0.2), vec3(0.5,0.2,0.12), smoothstep(0.0,0.7,c)); col = mix(col, vec3(0.95,0.9,0.88), smoothstep(0.86, 0.95, abs(n.y)));`,
-  saturne: `float b = sin(n.y*24.0 + sin(n.x*3.0)*0.4); col = mix(vec3(0.88,0.76,0.52), vec3(0.72,0.56,0.34), b*0.5+0.5);`,
+  saturne: `float f = n.y + 0.006*sin(atan(n.z, n.x)*4.0 + n.y*30.0); float b = 0.5 + 0.22*sin(f*36.0) + 0.14*sin(f*77.0+1.3) + 0.08*sin(f*151.0+2.1);
+    col = mix(vec3(0.66,0.5,0.31), vec3(0.94,0.86,0.66), clamp(b,0.0,1.0)); col = mix(col, vec3(0.52,0.58,0.64), smoothstep(0.72,0.95,n.y));`,
   jupiter: `float b = sin((n.y + sin(n.x*4.0)*0.06)*30.0); col = mix(vec3(0.93,0.85,0.72), vec3(0.72,0.42,0.28), b*0.5+0.5);
     float spot = length(vec2((atan(n.z, n.x) - 0.8) * 2.2, (n.y + 0.3) * 6.0)); col = mix(vec3(0.82,0.28,0.18), col, smoothstep(0.55, 0.9, spot));`,
 };
@@ -20,7 +22,7 @@ function planetMat(kind) {
     uniforms: { sunPos: { value: new THREE.Vector3() }, hi: { value: 0 } },
     vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vW; void main(){ vP = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vW = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW,1.); }',
     fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec3 vW; uniform vec3 sunPos; uniform float hi;
-      void main(){ vec3 n = vP; vec3 col; ${SKIN[kind]}
+      void main(){ vec3 n = vP; vec3 col; vec3 ec = vec3(0.0); ${SKIN[kind]}
         float l = clamp(dot(normalize(vN), normalize(sunPos - vW)) * 0.95 + 0.18, 0.08, 1.0);
         col = col * l + vec3(1.0, 0.85, 0.5) * hi * 0.25;
         gl_FragColor = vec4(pow(col, vec3(2.2)), 1.0);
@@ -31,7 +33,7 @@ function planetMat(kind) {
 
 // id -> [position, rayon, peau]
 const BODIES = {
-  terre: [[-9, 0, 2], 0.9, 'terre'], lune: [[-7.2, 0.9, 3.2], 0.32, 'lune'], mars: [[-3.2, 0, -0.8], 0.6, 'mars'],
+  terre: [[-9, 0, 2], 0.9, 'terre'], lune: [[-6.3, 1.3, 3.9], 0.32, 'lune'], mars: [[-3.2, 0, -0.8], 0.6, 'mars'],
   saturne: [[2.6, 0, 1.8], 1.25, 'saturne'], jupiter: [[7.2, 0, -1.4], 1.6, 'jupiter'], soleil: [[13.5, 0, 1], 2.4, null],
 };
 export const SPACE_ROUTE = ['terre', 'lune', 'mars', 'saturne', 'jupiter', 'soleil'];
@@ -61,7 +63,7 @@ export function createSpaceMap() {
     if (skin) {
       mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), planetMat(skin)); mesh.material.uniforms.sunPos.value.copy(sunPos);
     } else { // Soleil : boule incandescente + halo
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.85, 0.3) }));
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.68, 0.26) }));
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 10, 64, 64, 64);
       gr.addColorStop(0, 'rgba(255,220,140,1)'); gr.addColorStop(0.35, 'rgba(255,140,40,0.55)'); gr.addColorStop(1, 'rgba(255,80,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -69,10 +71,13 @@ export function createSpaceMap() {
     }
     g.add(mesh);
     if (id === 'saturne') {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.35, r * 2.3, 96, 1), new THREE.ShaderMaterial({
-        transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.24, r * 2.34, 160, 1), new THREE.ShaderMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { R: { value: r } },
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-        fragmentShader: `varying vec2 vP; void main(){ float r = length(vP); float b = sin(r*40.0)*0.5+0.5; gl_FragColor = vec4(mix(vec3(0.6,0.5,0.34), vec3(0.95,0.86,0.66), b), 0.5 + 0.35*b); }`,
+        fragmentShader: `varying vec2 vP; uniform float R; ${SATURN_RING_GLSL}
+          void main(){ vec4 c = ringAt(length(vP) / R); gl_FragColor = vec4(pow(c.rgb, vec3(2.2)), c.a);
+          #include <colorspace_fragment>
+          }`,
       }));
       ring.rotation.x = -Math.PI / 2 + 0.42; g.add(ring);
     }
@@ -125,7 +130,7 @@ export function createSpaceMap() {
   function resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.fov = w / h < 1 ? 60 : 42; camera.updateProjectionMatrix(); }
   const tmp = new THREE.Vector3();
   function screenOf(id, w, h) {
-    const b = bodies[id]; tmp.copy(b.g.position); tmp.y += b.r * 1.35;
+    const b = bodies[id]; tmp.copy(b.g.position); tmp.y += id === 'terre' ? -b.r * 1.7 : b.r * 1.35; // Terre : étiquette en dessous (sinon elle chevauche la Lune)
     tmp.project(camera);
     return { x: (tmp.x * 0.5 + 0.5) * w, y: (-tmp.y * 0.5 + 0.5) * h, visible: tmp.z < 1 };
   }
