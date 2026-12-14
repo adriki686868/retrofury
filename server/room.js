@@ -10,6 +10,9 @@ import { DRIFT_TRACK, setupDrift, castVote, driftView, bestOf } from '../src/sha
 import { ENDUR_LEVELS, endurTracks, endurAiLevel, endurAiBase, endurAiSkill } from '../src/shared/endurance.js';
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
+// Trou dans les commandes d'un joueur (PC figé) : au-delà de COAST_AFTER pas sans rien recevoir,
+// jusqu'à COAST_MAX pas joués avec sa dernière commande
+const COAST_AFTER = 8, COAST_MAX = 30;
 import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
 import { cleanLook } from '../src/shared/custom.js';
 
@@ -46,7 +49,7 @@ export class Room {
     const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
     const p = {
       id, name: cleanName(name), color, car: 'solstice', ready: false, host: this.players.size === 0,
-      input: emptyInput(), seq: 0, q: [], ack: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
+      input: emptyInput(), seq: 0, q: [], ack: 0, owed: 0, gap: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
     };
     this.players.set(id, p);
     this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
@@ -201,7 +204,7 @@ export class Room {
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: skill0 + off + i * 0.012 });
-    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.owed = 0; h.gap = 0; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     this.race = createRace(T, drift ? 'drift' : elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants);
     if (drift) setupDrift(this.race, S.rounds);
@@ -231,7 +234,15 @@ export class Room {
   consume(p) {
     const q = p.q;
     const out = [];
-    if (q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); }
+    if (q.length) {
+      const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); p.gap = 0;
+      // pas déjà joués en roue libre pendant un trou : leurs vraies commandes arrivent en retard, on les saute
+      while (p.owed > 0 && q.length) { const d = q.shift(); p.ack = d.k; p.input = d.i; p.owed--; }
+    } else if (p.ack && ++p.gap > COAST_AFTER && p.owed < COAST_MAX) {
+      // plus rien depuis 8 pas (PC du joueur figé, bien au-delà de la gigue normale) : la voiture continue
+      // avec sa dernière commande au lieu de s'arrêter net chez les autres (0,5 s au plus)
+      p.owed++; out.push(p.input);
+    }
     // file restée trop pleine pendant 2 s (gigue passée, horloge du PC un peu rapide) : un pas de rattrapage
     p.minQ = Math.min(p.minQ, q.length);
     if (++p.win >= 120) { if (p.minQ >= 3 && q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); } p.minQ = Infinity; p.win = 0; }
