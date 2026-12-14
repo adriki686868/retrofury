@@ -47,7 +47,9 @@ import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POI
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 if (!TRACKS[settings.track]) settings.track = 'corniche';
-if (!CARS[settings.car] || !prof.unlocked('car', settings.car)) settings.car = 'solstice';
+// Adrien 14/12 : dans tous les modes, chacun n'a que les voitures qu'il a débloquées (aussi après un changement de compte)
+const okCar = (id) => (CARS[id] && prof.unlocked('car', id) ? id : 'solstice');
+settings.car = okCar(settings.car);
 if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
 let track = buildTrack(TRACKS[settings.track]);
 let lastOpts = {};
@@ -231,7 +233,9 @@ function startRace(m, opts = {}) {
   mode = m; lastOpts = opts; local = opts.local || null;
   loadTrack(opts.track || settings.track, opts.weather);
   ghostBest = loadJSON(ghostKey(), null);
-  const pc = opts.car || settings.car, pcu = customOf(prof.profile, pc);
+  if (!opts.daily) settings.car = okCar(settings.car);
+  if (local) local.cars = local.cars.map(okCar);
+  const pc = opts.daily ? opts.car : okCar(opts.car || settings.car), pcu = customOf(prof.profile, pc);
   const player = { id: 'p1', name: local ? 'Joueur 1' : 'Toi', cfg: carCfg(pc, paintColor(pcu.paint, pcu)), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
@@ -299,6 +303,7 @@ function setupRace() {
 // En ligne : on envoie sa voiture ET son apparence (peinture, finition, jantes, sticker) pour que les autres la voient
 function sendMyCar() {
   if (!net) return;
+  settings.car = okCar(settings.car);
   const cu = customOf(prof.profile, settings.car), look = {};
   for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex']) look[k] = cu[k];
   net.send({ t: 'car', v: settings.car, look });
@@ -1322,7 +1327,8 @@ function showOnlineResults(res, ch = null, group = null) {
   let stars = null; const tourUnl = [];
   const OT = onlineTour && onlineTour.ev;
   if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
-    const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
+    // Adrien 14/12 : la progression perso ne compte que SA place (la sauvegarde de groupe garde, elle, le meilleur du groupe)
+    const n = eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
     const r = prof.recordStars(OT.id, n, onlineTour.level);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
@@ -2854,7 +2860,7 @@ function startLocal(resume = false) {
   if (L.mode !== 'race') { // endurance : mêmes circuits et même montée des IA qu'en solo
     const lv = L.mode.slice(6), sv = resume ? localEndurSaves()[lv] : null;
     if (!resume) saveLocalEndur(lv, null);
-    if (sv && sv.cars) sv.cars.forEach((c, i) => { if (i < lo.cars.length && CARS[c]) lo.cars[i] = c; });
+    if (sv && sv.cars) sv.cars.forEach((c, i) => { if (i < lo.cars.length && CARS[c] && prof.unlocked('car', c)) lo.cars[i] = c; });
     settings.aiLevel = lv; return startChamp({ tracks: endurTracks(lv), laps: 2, ai: 0, endur: true, L: lv, local: lo }, null, sv);
   }
   startRace('race', { track: L.track, local: lo });
