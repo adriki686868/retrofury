@@ -301,3 +301,31 @@ export function molinos(ctx, z, o = {}) {
   const all = [...legs, mergeGeometries(blades).translate(0, 9.6, 0.4), new THREE.CylinderGeometry(2.2, 2.2, 1.1, 12).translate(3.5, 0.55, 0)].map((g) => g.toNonIndexed());
   ground(instanced(ctx.root, mergeGeometries(all), metal, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false, cell: 240 }));
 }
+
+// ---------- Mexique (2e passe) ----------
+/** Champs d'agave bleu : rosettes de feuilles pointues gris-bleu en rangées. */
+export function agaves(ctx, z, o = {}) {
+  const T = ctx.T, pts = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(4 / T.ds)))) for (const sd of sides(z, ctx, i)) for (let r = 0; r < (o.rows || 4); r++) {
+    const [x, zz] = ctx.side(i, sd, T.limit + 9 + r * 3.2); if (ctx.clear(x, zz, 1.5)) pts.push([x, zz, ctx.rand()]);
+  }
+  const leaves = [];
+  for (let k = 0; k < 9; k++) leaves.push(new THREE.ConeGeometry(0.16, 1.5, 3).translate(0, 0.75, 0).rotateX(0.75 + (k % 2) * 0.35).rotateY((k / 9) * Math.PI * 2));
+  leaves.push(new THREE.ConeGeometry(0.15, 1.3, 3).translate(0, 0.65, 0));
+  instanced(ctx.root, mergeGeometries(leaves.map((g) => g.toNonIndexed())), L('agave', 0x6a9a9a), pts, (d, [x, zz, k]) => { d.position.set(x, 0, zz); d.rotation.y = k * 6; d.scale.setScalar(0.85 + k * 0.4); }, { shadow: false, cell: 240 });
+}
+
+/** Massifs de cempasúchil (œillets d'Inde orange vif) et petites croix de bois fleuries. */
+export function cempasuchil(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 6, 4, 10, 1.2);
+  ground(instanced(ctx.root, new THREE.SphereGeometry(0.7, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), L('cempa', 0xffffff), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.05, zz); d.scale.set(1 + k, 0.7 + k * 0.4, 1 + k * 0.8); c.setHex(i % 3 ? 0xff8a1a : 0xffb020); }, { shadow: false, cell: 240 }));
+}
+
+/** Barques colorées à toit en arche (style canaux fleuris) amarrées côté eau. */
+export function trajineras(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 14, 6, 10, 3), C = [0xe8402a, 0xffd23f, 0x2f8a6a, 0x2f6fd6, 0xff7ac8];
+  const hull = mergeGeometries([new THREE.BoxGeometry(2, 0.7, 7).translate(0, 0.35, 0), ...[[-0.9, -2.8], [0.9, -2.8], [-0.9, 2.8], [0.9, 2.8]].map(([u, v]) => new THREE.BoxGeometry(0.12, 1.6, 0.12).translate(u, 1.5, v))].map((g) => g.toNonIndexed()));
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(hull, L('trajH', 0x2f6fd6)));
+  put(new THREE.CylinderGeometry(1.25, 1.25, 6, 8, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.5, 1).translate(0, 2.3, 0), L('trajT', 0xffffff, { side: THREE.DoubleSide }), (c, i) => c.setHex(C[i % C.length]));
+}
