@@ -329,6 +329,10 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garage .card{display:flex;flex-direction:column;height:min(780px,calc(100vh - 100px));margin-top:84px;margin-bottom:12px}
 #garage .pick div{min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #garage #garCustom{flex:1 1 auto;min-height:0;overflow-y:auto}
+#garage.tun #garStats{display:none}
+#garCustom .tunBuy{margin:-4px 0 2px;min-height:30px;height:auto;width:auto;padding:7px 14px;font-size:13px;line-height:1.2;justify-self:end;transform:none;clip-path:none;border-radius:10px;background:var(--cor,#ff5a3c);color:#fff;font-style:normal;text-transform:none;letter-spacing:0}
+#garCustom .tunBuy:disabled{opacity:.45}
+#garCustom .paintRow .tunBuy{margin:4px 0 0;justify-self:start}
 #garage #garLock{min-height:1.3em;margin:4px 0}
 #garage .btns{margin-top:auto}
 .garTabs{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:999px;background:rgba(255,243,224,.08);border:1px solid rgba(255,243,224,.14);margin:2px 0 14px}
@@ -897,7 +901,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
 
 <div class="panel side" id="garage"><div class="card">
   <h2>Garage</h2>
-  <div class="tabs garTabs"><button data-act="garView" data-v="vit">Vitrine</button><button data-act="garView" data-v="det">Détails</button></div>
+  <div class="tabs garTabs"><button data-act="garView" data-v="vit">Vitrine</button><button data-act="garView" data-v="det">Détails</button><button data-act="garView" data-v="tun">Tuning</button></div>
   <p class="sub" id="garCount"></p>
   <div class="pick"><button data-act="garPrev" aria-label="Voiture précédente">◀</button><div id="garName"></div><button data-act="garNext" aria-label="Voiture suivante">▶</button></div>
   <div id="garGrid"></div>

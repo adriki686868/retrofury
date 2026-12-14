@@ -400,52 +400,82 @@ export async function placeSticker(m, id, key) {
   if (!DecalGeometry) DecalGeometry = (await import('three/addons/geometries/DecalGeometry.js')).DecalGeometry;
   if (look.some((p) => needsFont(p.tex)) && document.fonts) { fontsReady ||= Promise.race([document.fonts.load(FONT), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); await fontsReady; }
   if (m.sticker !== id) return; // changé entre-temps
-  const o = m.model, parent = o.parent;
-  if (!parent) return;
-  const ck = `${key}|${id}`;
-  let geos = geoCache.get(ck);
-  if (!geos) {
-    parent.remove(o); o.updateMatrixWorld(true); // projection dans le repère de la carrosserie
-    const inWheel = (n) => { for (let q = n; q && q !== o; q = q.parent) if (m.wheels.includes(q) || q.userData.rfWheel) return true; return false; };
-    const meshes = [];
-    o.traverse((n) => {
-      if (!n.isMesh || !n.visible || n.userData.shadowProxy || inWheel(n)) return;
-      const mt = n.material, nm = (n.name + ' ' + (mt?.name || '')).toLowerCase();
-      if (mt?.transparent && (mt.opacity ?? 1) < 0.95) return;
-      if (/glass|window|vitre|verre|wheel|tire|tyre|rim|light|lamp|interior|seat/.test(nm)) return;
-      meshes.push(n);
-    });
-    const painted = meshes.filter((n) => n.material?.userData?.tint);
-    const targets = painted.length ? painted : meshes;
-    const box = new THREE.Box3(); for (const n of targets) box.expandByObject(n);
-    const hw = (box.max.x - box.min.x) / 2, L = box.max.z - box.min.z, H = box.max.y - box.min.y, cz = (box.max.z + box.min.z) / 2;
-    geos = [];
-    for (const p of look) {
-      const shots = [];
-      if (p.at === 'top') shots.push([new THREE.Vector3(0, box.max.y, cz), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(hw * 0.9, L * 1.02, H * 0.9), false]);
-      else if (p.at === 'hood') shots.push([new THREE.Vector3(0, box.max.y, box.max.z - L * 0.22), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(hw * 1.6, L * 0.36, H * 0.8), false]);
-      else for (const s of [1, -1]) {
-        // bandes longues : à hauteur de ceinture, au-dessus des passages de roue (pas sur les pneus)
-        const long = p.at === 'long';
-        let w = long ? L * 0.94 : L * (p.w || 0.34), h = H * (p.h || 0.2); // free : dessin étirable (flammes, damier)
-        if (!long && !p.free) { // dessin de flanc : proportions du dessin gardées (un 88 ne doit pas s'étirer), hauteur plafonnée
-          const [tw, th] = TEX_SIZE[p.tex] || [512, 256], a = th / tw;
-          h = Math.min(w * a, H * (p.h || 0.42)); w = h / a;
-        }
-        const z = long ? cz : cz + L * 0.02, y = box.min.y + H * (long ? 0.56 : 0.42);
-        shots.push([new THREE.Vector3(s * hw * 0.8, y, z), new THREE.Euler(0, s * Math.PI / 2, 0), new THREE.Vector3(w, h, hw * 0.8), p.dir && s < 0]);
-      }
-      for (const [pos, rot, size, flip] of shots) for (const n of targets) {
-        const dg = keepFacing(new DecalGeometry(paintOnly(n), pos, rot, size), rot);
-        if (!dg) continue;
-        if (flip) { const uv = dg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); }
-        geos.push([dg, p]);
-      }
-    }
-    parent.add(o);
-    geoCache.set(ck, geos);
-  }
+  const parent = m.model.parent; if (!parent) return;
+  const geos = projectLook(m, look, `${key}|${id}`);
   for (const [dg, p] of geos) { const d = new THREE.Mesh(dg, stickerMat(p)); d.renderOrder = 2; m.decals.push(d); parent.add(d); }
+}
+/** Sticker importé par le joueur (texture déjà chargée) : zone 'side' | 'hood' | 'roof', taille 1 à 3. Calque à part du sticker du jeu. */
+export async function placePerso(m, tex, zone, size, key, ver) {
+  for (const d of m.decalsP || []) { d.parent?.remove(d); }
+  m.decalsP = [];
+  if (!m.model || !tex) return;
+  if (!DecalGeometry) DecalGeometry = (await import('three/addons/geometries/DecalGeometry.js')).DecalGeometry;
+  if (m.persoVer !== ver) return; // changé entre-temps
+  const parent = m.model.parent; if (!parent) return;
+  const img = tex.image, aspect = img && img.width ? img.height / img.width : 1;
+  const k = [0.7, 1, 1.35][size - 1] || 1;
+  // toit : milieu de la partie la plus haute de la caisse (mesurée), pas le milieu de la voiture (hayons, SUV)
+  let roofZ;
+  if (zone === 'roof') { const S = (await import('./tuning.js')).scanBody(m); if (S) { let a = null, b = null; for (let z = S.z0; z < S.z1; z += 0.02) if (S.at(S.top, z) > S.y1 - 0.06) { if (a == null) a = z; b = z; } if (a != null) roofZ = (a + b) / 2; } }
+  const look = [{ at: zone === 'hood' ? 'hood' : zone === 'roof' ? 'roof' : 'side', aspect, k, roofZ }];
+  const geos = projectLook(m, look, `${key}|perso:${zone}:${size}:${aspect.toFixed(3)}`);
+  let mat = PERSO_MATS.get(tex);
+  if (!mat) { mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, roughness: 0.3, metalness: 0.05, alphaTest: 0.02 }); mat.userData.shared = true; PERSO_MATS.set(tex, mat); }
+  for (const [dg] of geos) { const d = new THREE.Mesh(dg, mat); d.renderOrder = 3; m.decalsP.push(d); parent.add(d); }
+}
+const PERSO_MATS = new WeakMap();
+// Projection des décalcomanies sur la carrosserie peinte (cache par modèle et par dessin)
+function projectLook(m, look, ck) {
+  let geos = geoCache.get(ck);
+  if (geos) return geos;
+  const o = m.model, parent = o.parent;
+  parent.remove(o); o.updateMatrixWorld(true); // projection dans le repère de la carrosserie
+  const inWheel = (n) => { for (let q = n; q && q !== o; q = q.parent) if (m.wheels.includes(q) || q.userData.rfWheel) return true; return false; };
+  const meshes = [];
+  o.traverse((n) => {
+    if (!n.isMesh || !n.visible || n.userData.shadowProxy || inWheel(n)) return;
+    const mt = n.material, nm = (n.name + ' ' + (mt?.name || '')).toLowerCase();
+    if (mt?.transparent && (mt.opacity ?? 1) < 0.95) return;
+    if (/glass|window|vitre|verre|wheel|tire|tyre|rim|light|lamp|interior|seat/.test(nm)) return;
+    meshes.push(n);
+  });
+  const painted = meshes.filter((n) => n.material?.userData?.tint);
+  const targets = painted.length ? painted : meshes;
+  const box = new THREE.Box3(); for (const n of targets) box.expandByObject(n);
+  const hw = (box.max.x - box.min.x) / 2, L = box.max.z - box.min.z, H = box.max.y - box.min.y, cz = (box.max.z + box.min.z) / 2;
+  geos = [];
+  for (const p of look) {
+    const shots = [];
+    if (p.aspect != null && p.at !== 'side') { // image du joueur sur le capot ou le toit (vue de dessus, proportions gardées)
+      let w = hw * 1.1 * p.k, h = w * p.aspect; const maxH = L * (p.at === 'hood' ? 0.3 : 0.24) * p.k; if (h > maxH) { h = maxH; w = h / p.aspect; }
+      const z = p.at === 'hood' ? box.max.z - L * 0.2 : p.roofZ ?? cz - L * 0.04;
+      // vue de dessus : texte à l'endroit pour qui regarde la voiture de face
+      shots.push([new THREE.Vector3(0, box.max.y, z), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(w, h, H * 0.8), false]);
+    } else if (p.at === 'top') shots.push([new THREE.Vector3(0, box.max.y, cz), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(hw * 0.9, L * 1.02, H * 0.9), false]);
+    else if (p.at === 'hood') shots.push([new THREE.Vector3(0, box.max.y, box.max.z - L * 0.22), new THREE.Euler(-Math.PI / 2, 0, 0), new THREE.Vector3(hw * 1.6, L * 0.36, H * 0.8), false]);
+    else for (const s of [1, -1]) {
+      // bandes longues : à hauteur de ceinture, au-dessus des passages de roue (pas sur les pneus)
+      const long = p.at === 'long';
+      let w = long ? L * 0.94 : L * (p.w || 0.34), h = H * (p.h || 0.2); // free : dessin étirable (flammes, damier)
+      if (p.aspect != null) { w = L * 0.3 * p.k; h = Math.min(w * p.aspect, H * 0.36 * p.k); w = h / p.aspect; }
+      else if (!long && !p.free) { // dessin de flanc : proportions du dessin gardées (un 88 ne doit pas s'étirer), hauteur plafonnée
+        const [tw, th] = TEX_SIZE[p.tex] || [512, 256], a = th / tw;
+        h = Math.min(w * a, H * (p.h || 0.42)); w = h / a;
+      }
+      const z = long ? cz : cz + L * 0.02, y = box.min.y + H * (long ? 0.56 : 0.42);
+      // image du joueur : jamais retournée (texte lisible des deux côtés)
+      shots.push([new THREE.Vector3(s * hw * 0.8, y, z), new THREE.Euler(0, s * Math.PI / 2, 0), new THREE.Vector3(w, h, hw * 0.8), p.dir && s < 0]);
+    }
+    for (const [pos, rot, size, flip] of shots) for (const n of targets) {
+      const dg = keepFacing(new DecalGeometry(paintOnly(n), pos, rot, size), rot);
+      if (!dg) continue;
+      if (flip) { const uv = dg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); }
+      geos.push([dg, p]);
+    }
+  }
+  parent.add(o);
+  geoCache.set(ck, geos);
+  return geos;
 }
 
 /** Oublie les stickers calculés pour un modèle libéré (version nette d'aperçu). */

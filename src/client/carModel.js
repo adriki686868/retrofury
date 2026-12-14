@@ -1,7 +1,8 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
-import { paint2Color } from '../shared/custom.js';
+import { paint2Color, tuneOf } from '../shared/custom.js';
+import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finishUniforms, setFinishUniforms, FINISH_VERT_HEAD, FINISH_VERT, FINISH_FRAG_HEAD, FINISH_FRAG } from './finishes.js';
@@ -234,7 +235,7 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
+  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
   if (!ghost && modelSpec(id)) {
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
@@ -294,7 +295,8 @@ async function attachModel(m, id) {
   }
   if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5'); }
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
-  if (!m.root.userData.silhouette) applySticker(m);
+  if (!m.root.userData.silhouette) { applySticker(m); applyPerso(m); }
+  if (m.tune && !m.root.userData.silhouette) { try { applyTuning(m, m.tune); } catch (e) { console.warn('Tuning', e?.message || e); } }
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
   if (!m.hd && !m.noLod) prepCarLod(m).catch((e) => console.warn("LOD voiture", e?.message || e)); // voitures de course : version lointaine allégée
 }
@@ -466,13 +468,25 @@ export function setFinish(m, id, color2) {
 }
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
 export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
+/** Change le tuning d'une voiture déjà affichée (garage). t = tuneOf(personnalisation), null = d'origine. */
+export function setTune(m, t) { m.tune = t; if (!m.model || m.root.userData.silhouette) return; if (t) applyTuning(m, t); else clearTuning(m); }
 /** Change la peinture d'une voiture déjà affichée. */
 export function setPaint(m, color) {
   m.color = color;
+  setTuningPaint(m, color);
   if (m.model) m.model.traverse((n) => { if (n.isMesh && n.material.userData.tint) n.material.userData.tint.value.set(color); });
   else if (m.paint) m.paint.color.set(color);
 }
 
+/** Sticker importé par le joueur (le sien, ou celui d'un ami en ligne). p = { id, zone, size, owner } ou null. */
+export async function applyPerso(m, p = m.perso) {
+  m.perso = p; const ver = (m.persoVer = (m.persoVer || 0) + 1);
+  const S = await import('./stickers.js');
+  if (!p || !m.model || m.root.userData.silhouette) { S.placePerso(m, null, null, 0, m.geoKey, ver); return; }
+  const tex = await (await import('./myStickers.js')).stickerTex(p.id, p.owner);
+  if (m.persoVer !== ver || m.disposed) return;
+  await S.placePerso(m, tex, p.zone, p.size, m.geoKey, ver);
+}
 // Stickers : dessins et pose sur la carrosserie dans stickers.js
 /** Applique (ou retire) le sticker de la voiture sur le modèle 3D. */
 export async function applySticker(m, id = m.sticker) {
@@ -585,7 +599,7 @@ export function animateCar(m, c, vf, dt, time) {
     const q0 = w.userData.q0;
     if (!q0) { w.rotation.x += (vf / (m.wheelR || 0.39)) * dt; continue; }
     w.userData.spin = (w.userData.spin + (vf / (w.userData.r || m.wheelR || 0.39)) * dt) % (Math.PI * 2);
-    w.quaternion.copy(q0).multiply(_spinQ.setFromAxisAngle(_AXLE, w.userData.spin));
+    (w.userData.cq ? w.quaternion.copy(w.userData.cq).multiply(q0) : w.quaternion.copy(q0)).multiply(_spinQ.setFromAxisAngle(_AXLE, w.userData.spin));
   }
   for (const f of m.fronts) f.rotation.y = c.steer * 0.42;
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
