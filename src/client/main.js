@@ -244,6 +244,7 @@ function startRace(m, opts = {}) {
   if (opts.laps && m !== 'elim') R.laps = opts.laps;
   if (m === 'tt') R.laps = opts.laps || TT_LAPS;
   if (entrants.length > 1) R.aiLevel = AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire;
+  R.lvl = settings.aiLevel || 'intermediaire'; R.nAI = entrants.filter((e) => e.ai).length; // niveau et IA réels de la course (récompenses)
   myId = 'p1'; spectating = false;
   setupRace();
 }
@@ -692,6 +693,7 @@ function startEvent(ev) {
   if (ev.mode === 'champ') return startChamp({ tracks: ev.tracks, laps: ev.laps, ai }, ev);
   startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars });
 }
+const ENDUR_MIN_AI = 3; // Endurance : la victoire ne débloque rien sans au moins 3 IA (sinon gagnée d'office entre amis)
 function startChamp(def, ev = null, resume = null) {
   champ = { def, ev, tracks: def.tracks, laps: def.laps, ai: def.ai, idx: 0, pts: {}, names: {}, endur: !!def.endur, L: def.L };
   if (resume) Object.assign(champ, { idx: Math.min(resume.idx, def.tracks.length - 1), pts: { ...resume.pts }, names: { ...resume.names } }); // reprise d'une endurance sauvegardée
@@ -2332,15 +2334,15 @@ function showResults() {
   else if (!champ && (mode === 'race' || mode === 'elim' || mode === 'fracas')) prof.recordResult(mode === 'fracas' ? 'race' : mode, me.place, R.cars.length);
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
-    const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, settings.aiLevel || 'intermediaire');
-    const r = prof.recordStars(tourEv.id, n, settings.aiLevel || 'intermediaire');
+    const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, R.lvl);
+    const r = prof.recordStars(tourEv.id, n, R.lvl);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
     const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [tourEv.id]: r.prev }) >= rg.need).length;
     for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) unlocks.push({ kind: 'Région ouverte', name: rg.name });
   }
   // Succès du mode au niveau choisi -> voitures (une par mode et par niveau)
-  const L = settings.aiLevel || 'intermediaire', keys = [];
+  const L = R.lvl || settings.aiLevel || 'intermediaire', keys = [];
   let careerLvlDone = false;
   if (careerRun && !tourEv) {
     // Carrière : la carte (ou la coupe / l'endurance) est réussie ; les 6 cartes du niveau donnent la voiture du mode
@@ -2356,7 +2358,7 @@ function showResults() {
     }
   }
   else if (tourEv) { if (stars && stars.n > 0) keys.push(`tev:${L}:${tourEv.id}`); }
-  else if (champ) { if (last && starsPlace === 1) { keys.push(`${champ.endur ? 'endur' : 'champ'}:${champ.endur ? champ.L || L : L}`); if (champ.endur) keys.push(`full:endur:${champ.L || L}`); } }
+  else if (champ) { if (last && starsPlace === 1 && (!champ.endur || R.nAI >= ENDUR_MIN_AI)) { keys.push(`${champ.endur ? 'endur' : 'champ'}:${champ.endur ? champ.L || L : L}`); if (champ.endur) keys.push(`full:endur:${champ.L || L}`); } }
   else if (mode === 'elim' && me.place === 1 && R.cars.length > 1) keys.push(`elim:${L}`);
   else if (mode === 'tt' && best && best <= ttT[2]) keys.push(`tt:${L}`);
   let won = prof.markDone(keys);
