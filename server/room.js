@@ -1,4 +1,4 @@
-import { rewardsForRace } from '../src/shared/progression.js';
+import { rewardsForRace, champBonus, CREDIT_RATE } from '../src/shared/progression.js';
 // Un salon de jeu. Indépendant du transport : le même code sert au serveur Node de dev
 // et à l'hébergement final (Cloudflare Durable Object ou Node). Un salon = un objet isolé,
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
@@ -346,7 +346,7 @@ export class Room {
   endRace() {
     const R = this.race;
     this.state = 'results';
-    const rw = R.mode === 'rush' ? Object.fromEntries(R.cars.map((c) => { const g = rushGain(c); if (R.cars.length > 1 && c.place === 1) { g.lines.push({ label: 'Meilleur score du salon', xp: 200, cr: 150 }); g.xp += 200; g.cr += 150; } return [c.id, g]; })) : rewardsForRace(R);
+    const rw = R.mode === 'rush' ? Object.fromEntries(R.cars.map((c) => { const g = rushGain(c); if (R.cars.length > 1 && c.place === 1) { const cr = Math.round(150 * CREDIT_RATE); g.lines.push({ label: 'Meilleur score du salon', xp: 200, cr }); g.xp += 200; g.cr += cr; } return [c.id, g]; })) : rewardsForRace(R);
     const res = [...R.cars].sort((a, b) => a.place - b.place).map((c) => ({
       id: c.id, name: c.name, place: c.place, finished: c.finished, time: c.finished ? r3(c.finishTime) : null,
       best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out && !R.drift,
@@ -361,8 +361,8 @@ export class Room {
       const standings = Object.keys(C.pts).sort((a, b) => C.pts[b] - C.pts[a]).map((id) => ({ id, name: C.names[id], pts: C.pts[id] }));
       const last = C.idx === C.tracks.length - 1;
       if (last) standings.forEach((s, i) => { // bonus de fin de championnat (podium)
-        const r = res.find((x) => x.id === s.id), bonus = [[400, 300], [250, 180], [150, 100]][i];
-        if (r && r.gain && bonus) { r.gain.lines.push({ label: `${C.endur ? 'Endurance' : 'Championnat'} : ${i + 1}${i ? 'e' : 'er'}`, xp: bonus[0], cr: bonus[1] }); r.gain.xp += bonus[0]; r.gain.cr += bonus[1]; }
+        const r = res.find((x) => x.id === s.id), bonus = champBonus(i + 1);
+        if (r && r.gain && bonus) { r.gain.lines.push({ label: `${C.endur ? 'Endurance' : 'Championnat'} : ${i + 1}${i ? 'e' : 'er'}`, xp: bonus.xp, cr: bonus.cr }); r.gain.xp += bonus.xp; r.gain.cr += bonus.cr; }
       });
       champ = { idx: C.idx, total: C.tracks.length, standings, last, endur: C.endur, L: C.L || null, next: last ? null : C.tracks[C.idx + 1] };
       if (C.endur) { // vainqueur humain = niveau gagné pour tous les humains du salon

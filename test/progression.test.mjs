@@ -45,3 +45,13 @@ test('Tour Débutant à 100 % : ni La flèche ni Constellation (bug 14/12) ; vic
   assert.equal(isUnlocked(p, 'car', 'apex'), true);
   assert.ok(newAchievements(p).some((a) => a.id === 's240'));
 });
+
+test('équilibrage : tous les crédits suivent CREDIT_RATE (Heure de pointe, bonus de championnat)', async () => {
+  const { CREDIT_RATE, champBonus } = await import('../src/shared/progression.js');
+  const { RUSH_CREDIT_RATE, rushGain } = await import('../src/shared/rush.js');
+  assert.equal(RUSH_CREDIT_RATE, CREDIT_RATE);
+  assert.deepEqual(champBonus(1), { xp: 400, cr: Math.round(300 * CREDIT_RATE) });
+  assert.equal(champBonus(4), null);
+  const g = rushGain({ dist: 9000, near: 10, nearPts: 6000, bestCombo: 4 }, true);
+  assert.equal(g.cr, Math.round(100 * CREDIT_RATE) + Math.round(100 * CREDIT_RATE) + Math.round(100 * CREDIT_RATE));
+});

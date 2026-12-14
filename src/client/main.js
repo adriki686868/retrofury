@@ -36,7 +36,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
-import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS, tourLevelFull } from '../shared/progression.js';
+import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, champBonus, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS, tourLevelFull } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
@@ -2685,8 +2685,8 @@ function showResults() {
     champHtml = `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
     if (last && gain) {
-      const bonus = [[400, 300], [250, 180], [150, 100]][starsPlace - 1];
-      if (bonus) gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}${starsPlace === 1 ? 'er' : 'e'}`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] };
+      const bonus = champBonus(starsPlace);
+      if (bonus) gain = { lines: [...gain.lines, { label: `${champ.endur ? 'Endurance' : 'Championnat'} : ${starsPlace}${starsPlace === 1 ? 'er' : 'e'}`, xp: bonus.xp, cr: bonus.cr }], xp: gain.xp + bonus.xp, cr: gain.cr + bonus.cr };
     }
   }
   $('champTable').innerHTML = champHtml;

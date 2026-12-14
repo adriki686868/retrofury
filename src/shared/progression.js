@@ -122,6 +122,11 @@ export function raceRewards(mode, e) {
   return { lines, xp: lines.reduce((s, l) => s + l.xp, 0), cr: lines.reduce((s, l) => s + l.cr, 0) };
 }
 
+// Bonus de fin de Championnat / Endurance (podium), partagé hors ligne et en ligne.
+// Équilibrage 15/12 : les crédits suivent CREDIT_RATE comme tous les autres gains (le bonus avait été oublié lors du ÷3).
+const CHAMP_BONUS = [[400, 300], [250, 180], [150, 100]];
+export function champBonus(place) { const b = CHAMP_BONUS[place - 1]; return b ? { xp: b[0], cr: Math.round(b[1] * CREDIT_RATE) } : null; }
+
 // Gains d'un tour en contre-la-montre (donnés à chaque tour terminé).
 export function lapRewards(isPersonalBest) {
   const lines = [{ label: 'Tour bouclé', xp: 30, cr: Math.round(20 * CREDIT_RATE) }];
