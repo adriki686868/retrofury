@@ -125,7 +125,7 @@ export class AccountsDO {
     let body = {};
     if (req.method === 'POST' || req.method === 'PUT') {
       const raw = await req.text();
-      if (raw.length > 65536) return new Response('Trop gros', { status: 413 });
+      if (raw.length > 262144) return new Response('Trop gros', { status: 413 });
       try { body = JSON.parse(raw || '{}'); } catch { return new Response('JSON invalide', { status: 400 }); }
     } else body = Object.fromEntries(url.searchParams);
     const auth = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');

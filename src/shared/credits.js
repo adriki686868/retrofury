@@ -79,6 +79,7 @@ export const CAR_CREDITS = [
   // Heure de pointe (14/12) : logos et inscriptions retirés, allégés pour le jeu
   { car: 'tetard', name: 'Fiat Multipla 1998 3D Model', author: 'betier', uid: '53cb07fa6a264cca811952c7ff3f3b38' },
   { car: 'navette', name: 'Simple european Compact van', author: 'MaG80', uid: '794dd0d59d7d4eae9a15a87802546619' },
+  { car: 'vivace', name: '1997 Peugeot 205', author: 'tonielpro520', uid: 'b0dbc2e209d545f9a2becdf9a7ab43ef' }, // Vivace 85 (logos et marque retirés)
   { car: 'stampede', name: 'Ford Mustang Shelby 2012', author: 'David_Holiday', uid: 'b60b3a520c024fd69416d56a71900626' },
 ].map((c) => ({ ...c, lic: 'CC-BY 4.0', link: SF + c.uid })));
 export const OTHER_CREDITS = [

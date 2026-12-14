@@ -120,7 +120,7 @@ export const PAINT2 = PAINTS.filter((p) => p.color != null);
 
 // Son « d'origine » de chaque voiture : type de moteur selon le style, et un régime propre à chaque modèle.
 const NATURAL = {
-  lynx: 'turbo4', etincelle: 'turbo4', seconde: 'turbo4', kaze: 'turbo4', laurier: 'turbo4', riviera: 'turbo4', mousson: 'turbo4', baobab: 'turbo4',
+  lynx: 'turbo4', etincelle: 'turbo4', vivace: 'turbo4', seconde: 'turbo4', kaze: 'turbo4', laurier: 'turbo4', riviera: 'turbo4', mousson: 'turbo4', baobab: 'turbo4',
   solstice: 'flat6', orbite: 'flat6', metronome: 'flat6', relais: 'flat6', fleche: 'flat6', chrono: 'flat6', mistral: 'v6', escale: 'v6', samba: 'v6', cactus: 'v6', springbok: 'v6',
   tempete: 'v8', saphir: 'v8', rempart: 'v8', titan: 'v8', podium: 'v8', marathon: 'v8', sentinelle: 'v8', meridien: 'v8', liberty: 'v8', pampa: 'v8', dingo: 'v8', erable: 'v8', comete: 'v8', brume: 'v8',
   kodiak: 'diesel', belier: 'diesel', globetrotter: 'diesel', polaris: 'diesel', scarabee: 'diesel',
@@ -168,10 +168,10 @@ export function customOf(profile, carId) {
 export function cleanCustom(obj) {
   const out = {};
   if (!obj || typeof obj !== 'object') return out;
-  for (const [car, c] of Object.entries(obj).slice(0, 80)) {
+  for (const [car, c] of Object.entries(obj).slice(0, 300)) { // toutes les voitures (116 au 14/12), chacune garde son tuning
     if (!/^[a-z0-9_]{1,24}$/.test(car) || !c || typeof c !== 'object') continue;
     const e = {};
-    for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (list.some((x) => x.id === c[k])) e[k] = c[k];
+    for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (c[k] !== DEFAULT_CUSTOM[k] && list.some((x) => x.id === c[k])) e[k] = c[k]; // valeurs par défaut non stockées (profil plus léger)
     if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) e.hex = c.hex;
     if (PAINT2.some((x) => x.id === c.paint2)) e.paint2 = c.paint2;
     Object.assign(e, cleanPerso(c));

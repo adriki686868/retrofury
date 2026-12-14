@@ -40,6 +40,8 @@ export const CAR_MODELS = {
   // Heure de pointe : modèles Sketchfab préparés (avant vers +Z, roues wheel_front_l…, logos retirés) ; Stampède garde sa robe rouge à bandes
   tetard: meshy('tetard', { rims: false, rotY: 0 }), navette: meshy('navette', { rims: false, rotY: 0 }),
   stampede: meshy('stampede', { rims: false, rotY: 0, tint: false }),
+  // compacte Sketchfab (avant vers +Z) : matériaux séparés, seule la carrosserie (Body_Paint) prend la peinture
+  vivace: meshy('vivace', { rims: false, rotY: 0, paintMat: 'Body_Paint' }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
