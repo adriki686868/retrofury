@@ -238,7 +238,9 @@ let flames = [];
   }
   const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
   if (!ghost && CARS[id]?.space && SPACE_CARS[id]) attachSpaceCar(m, id, color);
+  else if (!ghost && CARS[id]?.space && !CAR_MODELS[id] && SPACE_STANDIN[id]) attachSpaceCar(m, SPACE_STANDIN[id], color); // modèle pas encore livré
   else if (!ghost && modelSpec(id)) {
+    if (CARS[id]?.hover) m.hover = true; // voitures volantes de l'espace (modèle GLB) : flottent au-dessus de la piste
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
     m.ready = attachModel(m, id).finally(() => { m.root.scale.setScalar(1); });
@@ -246,6 +248,9 @@ let flames = [];
   if (!ghost) addNightLights(m, S, m.ready);
   return m;
 }
+
+// Voitures gagnées dans l'espace (modèles Sketchfab choisis par Adrien le 15/12) : carrosserie en code en attendant le GLB
+const SPACE_STANDIN = { vespera: 'selene', monolithe: 'rubis', aerolys: 'halo', prisme: 'orage' };
 
 // Voiture de l'étape spatiale (modèle fait en code) : remplace la carrosserie et les roues procédurales.
 // La couleur choisie au garage colore les liserés néon (la caisse reste sombre).
