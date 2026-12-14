@@ -10,8 +10,9 @@ import * as bresil from './kits/bresil.js';
 import * as europe from './kits/europe.js';
 import * as asie from './kits/asie.js';
 import * as monde from './kits/monde.js';
+import * as italie from './kits/italie.js';
 
-const KITS = { ...commun, ...bresil, ...europe, ...asie, ...monde };
+const KITS = { ...commun, ...bresil, ...europe, ...asie, ...monde, ...italie };
 
 export function buildDecor(root, T, quality) {
   const plan = decorPlanFor(T.def.id);

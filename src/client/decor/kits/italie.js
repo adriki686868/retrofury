@@ -1,0 +1,71 @@
+// Kits d'Italie (2e passe) : ruines romaines, scooters garés, lido à parasols rayés, ponts en arc sur le canal,
+// bottes de foin rondes, pins parasols. Formes simples en aplats, instanciées (peu d'appels de dessin).
+import * as THREE from 'three';
+import { instanced, indicesIn, mat, clearCorridor } from '../kit.js';
+
+const L = (k, c, o = {}) => mat(k, () => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o }));
+const ground = (ims) => { ims.forEach((im) => { im.userData.ground = true; }); return ims; };
+const sides = (z, ctx, i) => (z.side === 'mer' ? [ctx.outward(i)] : z.side === 'terre' ? [-ctx.outward(i)] : typeof z.side === 'number' ? [z.side] : [-1, 1]);
+function spots(ctx, z, every, lat, spread, r) {
+  const T = ctx.T, out = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(every / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    const [x, zz, h] = ctx.side(i, sd, T.limit + lat + ctx.rand() * spread); if (ctx.clear(x, zz, r)) out.push([x, zz, h, ctx.rand(), sd]);
+  }
+  return out;
+}
+
+/** Ruines romaines : colonnes (certaines brisées), architraves, arcs en brique, blocs tombés. */
+export function ruines(ctx, z, o = {}) {
+  clearCorridor(ctx.root, ctx.T, z.from, z.to, ctx.T.limit + 45, ctx.T.limit + 6); // place libre (quartiers de ville)
+  const cols = [], beams = [], arches = [], blocks = [];
+  for (const [x, zz, h, k] of spots(ctx, z, o.every || 70, 12, 14, 9)) {
+    const ca = Math.cos(h), sa = Math.sin(h), n = 4 + Math.floor(k * 3);
+    for (let j = 0; j < n; j++) { const t = (j - (n - 1) / 2) * 3.2; const broken = (j * 7 + Math.floor(k * 10)) % 3 === 0; cols.push([x + sa * t, zz + ca * t, broken ? 2 + k * 2.5 : 7]); }
+    if (k > 0.35) beams.push([x, zz, h, (n - 1) * 3.2 + 1.6]);
+    if (k < 0.5) arches.push([x - ca * 9, zz + sa * 9, h]);
+    for (let j = 0; j < 3; j++) blocks.push([x + ca * (3 + j * 1.7), zz - sa * (3 + j * 1.7), k * 6 + j]);
+  }
+  const marbre = L('marbreR', 0xeee4d2), brique = L('briqueR', 0xc27450);
+  ground(instanced(ctx.root, new THREE.CylinderGeometry(0.55, 0.62, 1, 10).translate(0, 0.5, 0), marbre, cols, (d, [x, zz, hh]) => { d.position.set(x, 0, zz); d.scale.y = hh; }));
+  instanced(ctx.root, new THREE.BoxGeometry(1, 0.9, 1.6).translate(0, 7.45, 0), marbre, beams, (d, [x, zz, h, w]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.z = w / 1.6; });
+  const arch = (() => { const s = new THREE.Shape(); s.moveTo(-4, 0); s.lineTo(-4, 9); s.lineTo(4, 9); s.lineTo(4, 0); s.lineTo(2.2, 0); s.lineTo(2.2, 4.5); s.absarc(0, 4.5, 2.2, 0, Math.PI, false); s.lineTo(-2.2, 0); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 2.4, bevelEnabled: false }).translate(0, 0, -1.2); })();
+  ground(instanced(ctx.root, arch, brique, arches, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }));
+  ground(instanced(ctx.root, new THREE.BoxGeometry(1.4, 0.8, 1.1).translate(0, 0.4, 0), marbre, blocks, (d, [x, zz, k]) => { d.position.set(x, 0, zz); d.rotation.y = k; }, { shadow: false }));
+}
+
+/** Scooters garés en épi le long du trottoir (couleurs vives). */
+export function scooters(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], C = [0x8ad0c0, 0xe8402a, 0xffd23f, 0xf2eee6, 0x2f6fd6, 0x7fc8a9];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 7) / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    if (ctx.rand() < 0.35) continue; const [x, zz, h] = ctx.side(i, sd, T.limit + 2.2); if (ctx.clear(x, zz, 1)) pts.push([x, zz, h + sd * 0.9]);
+  }
+  const at = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(c, i); }, { shadow: false });
+  at(new THREE.BoxGeometry(0.55, 0.55, 1.3).translate(0, 0.62, 0), L('scootC', 0xffffff), (c, i) => c.setHex(C[i % C.length]));
+  at(new THREE.BoxGeometry(0.5, 0.9, 0.25).translate(0, 0.85, 0.62), L('scootC', 0xffffff), (c, i) => c.setHex(C[i % C.length]));
+  at(new THREE.TorusGeometry(0.26, 0.08, 4, 10).rotateY(Math.PI / 2).translate(0, 0.28, 0.55), L('pneuS', 0x1a1a20));
+  at(new THREE.TorusGeometry(0.26, 0.08, 4, 10).rotateY(Math.PI / 2).translate(0, 0.28, -0.5), L('pneuS', 0x1a1a20));
+  at(new THREE.BoxGeometry(0.7, 0.08, 0.08).translate(0, 1.32, 0.7), L('guidon', 0x2a2a30));
+}
+
+/** Lido : rangées de parasols rayés et transats sur le sable, côté mer. */
+export function lido(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 6, 7, 16, 1.6), C = o.colors || [0xe8402a, 0x2f6fd6, 0x2a9d8f, 0xffd23f];
+  instanced(ctx.root, new THREE.CylinderGeometry(0.05, 0.05, 2.4, 4).translate(0, 1.2, 0), L('mat', 0xf2eee6), pts, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false });
+  instanced(ctx.root, new THREE.ConeGeometry(1.5, 0.55, 8).translate(0, 2.45, 0), L('parasol', 0xffffff), pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; c.setHex(C[Math.floor(i / 3) % C.length]); });
+  instanced(ctx.root, new THREE.BoxGeometry(0.6, 0.25, 1.7).translate(0.9, 0.3, 0), L('transat', 0xf2eee6), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
+}
+
+/** Ponts en arc qui enjambent le canal (Venise) : passerelle de pierre blanche à rambardes. o = { side, w } */
+export function pontsCanal(ctx, z, o = {}) {
+  const T = ctx.T, sd = o.side || 1, w = o.w || 11.5, pts = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 90) / T.ds)))) { const [x, zz, h] = ctx.side(i, sd, T.limit + 1.2 + w / 2); pts.push([x, zz, h]); }
+  const len = w + 3, arcG = (() => { const s = new THREE.Shape(); s.moveTo(-len / 2, 0); s.quadraticCurveTo(0, 4.2, len / 2, 0); s.lineTo(len / 2, 0.9); s.quadraticCurveTo(0, 5, -len / 2, 0.9); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 3.2, bevelEnabled: false }).translate(0, 0, -1.6); })();
+  instanced(ctx.root, arcG, L('pierreB', 0xf0e8dc), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; });
+  const rail = (() => { const s = new THREE.Shape(); s.moveTo(-len / 2, 0.9); s.quadraticCurveTo(0, 5, len / 2, 0.9); s.lineTo(len / 2, 1.9); s.quadraticCurveTo(0, 6, -len / 2, 1.9); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.25, bevelEnabled: false }); })();
+  for (const off of [-1.6, 1.35]) instanced(ctx.root, rail.clone().translate(0, 0, off), L('pierreB', 0xf0e8dc), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
+}
+
+/** Bottes de foin rondes dans les champs moissonnés. */
+export function bottesFoin(ctx, z, o = {}) {
+  ground(instanced(ctx.root, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 10).rotateZ(Math.PI / 2).translate(0, 1.1, 0), L('foin', 0xe0b860), spots(ctx, z, o.every || 12, 10, 40, 2), (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + k * 3; c.setHex(i % 3 ? 0xe0b860 : 0xd0a850); }));
+}
