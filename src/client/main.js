@@ -21,7 +21,7 @@ import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
-import { readInputDev, listPads, devPressed, endDevFrame } from './input.js';
+import { readInputDev, listPads, devPressed, endDevFrame, endCodeFrame, setLobbyKeys, drainLobbyKeys, KB_HELP } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import { MOBILE } from './device.js';
 import * as touchUI from './touch.js';
@@ -322,7 +322,8 @@ function setState(s) {
   if (s === 'career') { $('career').classList.add('show'); renderCareer(); }
   if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
   if (s === 'daily') { $('daily').classList.add('show'); renderDaily(); }
-  if (s === 'local') { $('local').classList.add('show'); renderLocal(); }
+  if (s === 'local') { $('local').classList.add('show'); locUnready(); renderLocal(); }
+  setLobbyKeys(s === 'local');
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
   if (s === 'stats') renderStats();
@@ -551,14 +552,15 @@ document.addEventListener('click', (e) => {
   if (a === 'daily') { tourEv = null; champ = null; setState('daily'); }
   if (a === 'dailyGo') { const ch = dailyChallenge(); tourEv = null; champ = null; startRace('tt', { track: ch.track, car: ch.car, weather: ch.weather, laps: ch.laps, daily: ch.date }); }
   if (a === 'toPlay') setState('play');
-  if (a === 'local') setState('local');
+  if (a === 'local') { if (state === 'play') { localSlots = []; locCur = -1; } locPrev.clear(); setState('local'); }
   if (a === 'shop') setState('shop');
   if (a === 'shopTab') { shopKind = b.dataset.k; shopSel = null; renderShop(); }
   if (a === 'shopPick') shopPick(b.dataset.k, b.dataset.id);
   if (a === 'shopBuy') { if (shopSel) shopBuy(shopSel.k, shopSel.id); }
-  if (a === 'locN') { localSetup.n = +b.dataset.n; renderLocal(); }
-  if (a === 'locGo') startLocal();
-  if (a === 'locResume') startLocal(true);
+  if (a === 'locN') { localSetup.n = +b.dataset.n; localSlots.length = Math.min(localSlots.length, localSetup.n); locUnready(); renderLocal(); }
+  if (a === 'locGo') localGo();
+  if (a === 'locCar') { const s = localSlots[+b.dataset.i]; if (s) localEvent(s.dev, +b.dataset.d > 0 ? 'right' : 'left'); }
+  if (a === 'locReady') { const s = localSlots[+b.dataset.i]; if (s) localEvent(s.dev, 'ok'); }
   if (a === 'quickRoom') { setState('mp'); $('mpErr').textContent = ''; goOnline(''); }
   if (a === 'garage') { garageCar = settings.car; garCust = null; setState('garage'); }
   if (a === 'carPeek') { openPeek(b.dataset.id); return; }
@@ -1570,10 +1572,10 @@ function frame() {
       const inp = state === 'paused' || spectating ? emptyInput() : local ? readInputDev(local.devs[0], settings.autoDrift) : readInput(settings.autoDrift);
       if (local) {
         localInps = local.devs.map((d) => (state === 'paused' ? emptyInput() : readInputDev(d, settings.autoDrift)));
-        local.ids.forEach((id, i) => { const c = R.cars.find((x) => x.id === id); if (c && i > 0 && R.t > 0 && devPressed(local.devs[i], 'reset')) resetCar(c); });
+        local.ids.forEach((id, i) => { const c = R.cars.find((x) => x.id === id); if (c && R.t > 0 && devPressed(local.devs[i], 'reset')) resetCar(c); });
         if (!finishShownAt && local.ids.every((id) => { const c = R.cars.find((x) => x.id === id); return !c || c.finished || c.out; })) finishShownAt = R.t;
       }
-      if (mode !== 'online' && consumePress('reset') && R.t > 0) resetCar(me);
+      if (mode !== 'online' && consumePress('reset') && R.t > 0 && !local) resetCar(me);
       if (resumeT > 0 && state === 'race') { resumeT -= dt; if (resumeT <= 0) { resumeT = 0; resumeGo = 0.7; } }
       else if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
       if (mode === 'online') onlineStep(inp, dt);
@@ -1678,7 +1680,7 @@ function frame() {
   }
   menuCopy(dt);
   for (const m of hiddenCars) m.root.visible = true;
-  endDevFrame();
+  endDevFrame(); endCodeFrame();
   fpsMeter(dt);
 }
 
@@ -1719,6 +1721,7 @@ function menuPad(dt) {
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
+  if (panel.id === 'local') { localLobbyTick(dt); return; } // salon local : chaque manette est lue à part
   // Nouveau panneau avec une manette branchée : focus direct sur le premier bouton
   if (panel !== lastPadPanel) {
     lastPadPanel = panel;
@@ -2698,16 +2701,33 @@ const LOCAL_ENDUR_KEY = 'retrofury.endurLocal.v1';
 const localEndurSaves = () => { try { return JSON.parse(localStorage.getItem(LOCAL_ENDUR_KEY)) || {}; } catch { return {}; } };
 function saveLocalEndur(L, run) { const all = localEndurSaves(); if (run) all[L] = run; else delete all[L]; try { localStorage.setItem(LOCAL_ENDUR_KEY, JSON.stringify(all)); } catch {} }
 const endurOpen = (done, L) => LEVEL_IDS.includes(L); // Adrien 13/12 : tous les niveaux ouverts
-function localDevs(n) { const pads = listPads(); return (pads.length >= n ? pads : ['kb', ...pads]).slice(0, n); }
-const devLabel = (d) => (d === 'kb' ? 'Clavier et souris' : 'Manette ' + (d + 1));
+// Salon local : chaque joueur rejoint avec SON appareil (manette, moitié gauche ou droite du clavier),
+// choisit sa voiture et se déclare prêt ; départ automatique quand tout le monde est prêt.
+let localSlots = [], locCur = -1, locCount = 0, locMsgTxt = '';
+const locPrev = new Map(); // boutons / stick de chaque manette à l'image précédente
+const kbSlots = () => localSlots.filter((s) => typeof s.dev === 'string');
+const devLabel = (d) => (typeof d === 'number' ? 'Manette ' + (d + 1) : kbSlots().length < 2 ? 'Clavier' : d === 'kbL' ? 'Clavier gauche' : 'Clavier droit');
+const devHelp = (d) => (typeof d === 'number' ? 'Stick ou croix · gâchettes gaz / frein · Croix drift · Carré boost' : KB_HELP[kbSlots().length < 2 ? 'kb' : d]);
+// Appareils réels de la course : un seul joueur au clavier = clavier complet + souris
+const slotDevs = () => localSlots.map((s) => (typeof s.dev === 'string' && kbSlots().length < 2 ? 'kb' : s.dev));
+function localRows() { // lignes réglables par le joueur 1 (haut/bas pour choisir, gauche/droite pour changer)
+  const en = localSetup.mode !== 'race', sv = en && localEndurSaves()[localSetup.mode.slice(6)];
+  return ['n', 'mode', ...(en ? [] : ['track']), 'ai', ...(sv ? ['save'] : [])];
+}
 function renderLocal() {
-  const L = localSetup, devs = localDevs(L.n), cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
+  const L = localSetup, cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
   const tracks = tracksFor('race').filter((id) => prof.unlocked('track', id));
   if (!tracks.includes(L.track)) L.track = tracks.includes(settings.track) ? settings.track : tracks[0];
+  for (const s of localSlots) if (!cars.includes(s.car)) s.car = cars[0];
   for (const b of document.querySelectorAll('#locN button')) b.classList.toggle('on', +b.dataset.n === L.n);
+  const nm = (c) => `${CARS[c].name}${CARS[c].sVer ? (CARS[c].sVer === 'SX' ? ' SX' : ' S') : ''}`;
   $('locSlots').innerHTML = Array.from({ length: L.n }, (_, i) => {
-    if (!cars.includes(L.cars[i])) L.cars[i] = cars[i % cars.length];
-    return `<div class="row"><label>Joueur ${i + 1} · <b class="${devs[i] == null ? 'lk' : ''}">${devs[i] == null ? 'branche une manette' : devLabel(devs[i])}</b></label><select data-loc="${i}">${cars.map((c) => `<option value="${c}"${c === L.cars[i] ? ' selected' : ''}>${CARS[c].name}${CARS[c].sVer ? (CARS[c].sVer === 'SX' ? ' SX' : ' S') : ''}</option>`).join('')}</select></div>`;
+    const s = localSlots[i];
+    if (!s) return `<div class="lslot empty"><b>Joueur ${i + 1}</b><span class="lwait">En attente…</span><small>Manette : appuie sur Croix (A) · Clavier gauche : Espace · Clavier droit : Entrée</small></div>`;
+    return `<div class="lslot${s.ready ? ' ready' : ''}" style="--pc:#${(LOCAL_COLORS[i] ?? 0xff4fb8).toString(16).padStart(6, '0')}"><b>Joueur ${i + 1} · ${devLabel(s.dev)}</b>
+      <div class="lcar"><button data-act="locCar" data-i="${i}" data-d="-1" tabindex="-1">‹</button><span>${nm(s.car)}</span><button data-act="locCar" data-i="${i}" data-d="1" tabindex="-1">›</button></div>
+      <button class="lready" data-act="locReady" data-i="${i}" tabindex="-1">${s.ready ? 'Prêt ✓' : 'Pas prêt'}</button>
+      <small>${devHelp(s.dev)}</small></div>`;
   }).join('');
   $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
   const lvls = LEVEL_IDS.filter((l) => endurOpen(prof.profile.done, l));
@@ -2716,30 +2736,91 @@ function renderLocal() {
   $('locMode').value = L.mode;
   const en = L.mode !== 'race', sv = en && localEndurSaves()[L.mode.slice(6)];
   $('locTrack').closest('.row').style.display = en ? 'none' : '';
-  $('locResume').hidden = !sv; if (sv) $('locResume').innerHTML = `Reprendre l’endurance<small>Circuit ${sv.idx + 1} sur ${endurCount(L.mode.slice(6))} · ${sv.n} joueurs</small>`;
-  $('locGo').textContent = en ? (sv ? 'Recommencer depuis le début' : 'Lancer l’endurance') : 'Lancer la course';
+  $('locSave').closest('.row').style.display = sv ? '' : 'none';
+  if (sv) { const r = $('locSave').value === 'new' ? 'new' : 'resume'; $('locSave').innerHTML = `<option value="resume">Reprendre · circuit ${sv.idx + 1} sur ${endurCount(L.mode.slice(6))} (${sv.n} joueurs)</option><option value="new">Recommencer depuis le début</option>`; $('locSave').value = r; }
   $('locAI').value = String(L.ai);
-  const missing = L.n - devs.length;
-  $('locMsg').textContent = missing > 0 ? `Il manque ${missing} manette${missing > 1 ? 's' : ''} : branche-la et appuie sur un bouton.` : 'Clic gauche = accélérer, clic droit = freiner pour le joueur au clavier.';
-  $('locGo').disabled = missing > 0;
+  const rows = localRows(); if (locCur >= rows.length) locCur = rows.length - 1;
+  const rowEl = { n: $('locN'), mode: $('locMode').closest('.row'), track: $('locTrack').closest('.row'), ai: $('locAI').closest('.row'), save: $('locSave').closest('.row') };
+  for (const [k, el] of Object.entries(rowEl)) el.classList.toggle('locCur', rows[locCur] === k);
+  $('locGo').textContent = en ? (sv && $('locSave').value === 'resume' ? 'Reprendre l’endurance' : 'Lancer l’endurance') : 'Lancer la course';
+  $('locGo').disabled = !localAllReady();
+  locMsgTxt = ''; localMsg();
 }
-addEventListener('gamepadconnected', () => { if (state === 'local') renderLocal(); });
+const localAllReady = () => localSlots.length === localSetup.n && localSlots.every((s) => s.ready);
+function localMsg() {
+  const miss = localSetup.n - localSlots.length, notReady = localSlots.filter((s) => !s.ready).length;
+  const t = miss > 0 ? `En attente de ${miss} joueur${miss > 1 ? 's' : ''}. Manette : Croix (A) pour rejoindre, Rond (B) pour quitter. Clavier : Espace (gauche) ou Entrée (droite), A ou Retour arrière pour quitter.`
+    : notReady > 0 ? `Choisissez vos voitures (gauche / droite), puis Croix, Espace ou Entrée : prêt. Le joueur 1 règle le mode et le circuit avec haut / bas.`
+    : `Tout le monde est prêt · départ dans ${Math.ceil(locCount)}…`;
+  if (t !== locMsgTxt) { locMsgTxt = t; $('locMsg').textContent = t; }
+}
+function locUnready() { for (const s of localSlots) s.ready = false; locCount = 0; }
+function localEvent(dev, act) {
+  const i = localSlots.findIndex((s) => s.dev === dev), s = localSlots[i];
+  const cars = CAR_IDS.filter((id) => prof.unlocked('car', id));
+  if (!s) {
+    if (act === 'ok' || act === 'start') {
+      if (localSlots.length >= localSetup.n) { toast(`Salon complet (${localSetup.n} joueurs)`); return; }
+      const car = localSetup.cars[localSlots.length] || settings.car;
+      localSlots.push({ dev, car: cars.includes(car) ? car : cars[localSlots.length % cars.length], ready: false });
+      locCount = 0; renderLocal();
+    } else if (act === 'back' && !localSlots.length) $('local').querySelector('.backBtn').click();
+    return;
+  }
+  if (act === 'back') { if (s.ready) s.ready = false; else { localSlots.splice(i, 1); if (i === 0) locCur = -1; } locCount = 0; renderLocal(); return; }
+  if (act === 'start' && i === 0 && localAllReady()) { localGo(); return; }
+  if (act === 'ok' || act === 'start') { s.ready = !s.ready; locCount = localAllReady() ? 3 : 0; renderLocal(); return; }
+  const rows = localRows();
+  if (i === 0 && (act === 'up' || act === 'down')) { locCur = Math.max(-1, Math.min(rows.length - 1, locCur + (act === 'down' ? 1 : -1))); renderLocal(); return; }
+  if (act !== 'left' && act !== 'right') return;
+  const d = act === 'right' ? 1 : -1;
+  if (i === 0 && locCur >= 0) { // réglage du salon : tout le monde redevient « pas prêt »
+    const r = rows[locCur];
+    if (r === 'n') localSetup.n = localSetup.n === 2 ? 4 : 2, localSlots.length = Math.min(localSlots.length, localSetup.n);
+    else stepValue({ mode: $('locMode'), track: $('locTrack'), ai: $('locAI'), save: $('locSave') }[r], d);
+    locUnready(); renderLocal(); return;
+  }
+  if (s.ready) return;
+  s.car = cars[(cars.indexOf(s.car) + d + cars.length) % cars.length]; localSetup.cars[i] = s.car; renderLocal();
+}
+// Appelé à chaque image quand le salon local est affiché : manettes une par une + touches du clavier
+function localLobbyTick(dt) {
+  setLobbyKeys(true);
+  for (const e of drainLobbyKeys()) localEvent(e.dev, e.act);
+  const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
+  for (const gp of pads) {
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = (k) => (gp.buttons[k]?.value || 0) > 0.5;
+    const cur = { ok: b(0), back: b(1), start: b(9), up: b(12) || ay < -0.5, down: b(13) || ay > 0.5, left: b(14) || ax < -0.5, right: b(15) || ax > 0.5 };
+    const pv = locPrev.get(gp.index); locPrev.set(gp.index, cur);
+    if (!pv) continue; // première image : un bouton déjà enfoncé (celui qui a ouvert le salon) ne compte pas
+    for (const k in cur) if (cur[k] && !pv[k]) localEvent(gp.index, k);
+  }
+  const before = localSlots.length;
+  localSlots = localSlots.filter((s) => typeof s.dev === 'string' || pads.some((p) => p.index === s.dev)); // manette débranchée
+  if (localSlots.length !== before) { locUnready(); renderLocal(); }
+  if (locCount > 0 && localAllReady()) { locCount -= dt; if (locCount <= 0) { localGo(); return; } localMsg(); }
+}
+function localGo() { if (!localAllReady()) return; locCount = 0; const en = localSetup.mode !== 'race', sv = en && localEndurSaves()[localSetup.mode.slice(6)]; startLocal(!!sv && $('locSave').value === 'resume'); }
 addEventListener('gamepaddisconnected', () => { if (state === 'local') renderLocal(); });
+addEventListener('keydown', (e) => { if (state === 'local' && e.key === 'Escape' && !e.repeat) { e.preventDefault(); $('local').querySelector('.backBtn').click(); } });
 addEventListener('contextmenu', (e) => { if (local && state === 'race') e.preventDefault(); });
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.dataset?.loc != null) localSetup.cars[+t.dataset.loc] = t.value;
-  else if (t.id === 'locTrack') localSetup.track = t.value;
-  else if (t.id === 'locMode') { localSetup.mode = t.value; renderLocal(); }
+  if (t.id === 'locTrack') localSetup.track = t.value;
+  else if (t.id === 'locMode') localSetup.mode = t.value;
   else if (t.id === 'locAI') localSetup.ai = +t.value;
+  else if (t.id !== 'locSave') return;
+  if (state === 'local') { locUnready(); renderLocal(); }
 });
 function startLocal(resume = false) {
-  const L = localSetup, devs = localDevs(L.n);
-  if (devs.length < L.n) return;
-  settings.car = L.cars[0]; saveSettings();
+  const L = localSetup;
+  if (!localAllReady()) return;
+  const devs = slotDevs(), cars = localSlots.map((s) => s.car);
+  setLobbyKeys(false); locUnready();
+  settings.car = cars[0]; saveSettings();
   localCams = Array.from({ length: L.n }, () => ({ cam: new THREE.PerspectiveCamera(62, 1, 0.5, 4000), yaw: null }));
   champ = null; tourEv = null;
-  const lo = { n: L.n, devs, cars: L.cars.slice(0, L.n), ai: L.ai };
+  const lo = { n: L.n, devs, cars, ai: L.ai };
   if (L.mode !== 'race') { // endurance : mêmes circuits et même montée des IA qu'en solo
     const lv = L.mode.slice(6), sv = resume ? localEndurSaves()[lv] : null;
     if (!resume) saveLocalEndur(lv, null);
