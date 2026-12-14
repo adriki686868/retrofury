@@ -314,6 +314,55 @@ function stickerMat(p) {
   matCache.set(k, mat);
   return mat;
 }
+// Carrosserie peinte seulement : sur les modèles d'un seul tenant (Meshy), vitres, feux et pièces noires sont dans
+// la même texture que la peinture. On garde les triangles dont la texture est « peinture » (même règle que le
+// shader de teinte : clair et peu coloré), sinon un sticker du capot passait sur le pare-brise.
+const paintGeo = new WeakMap();
+function texSampler(tex) {
+  const img = tex?.image; if (!img || !(img.width > 0)) return null;
+  const c = document.createElement('canvas'), W = c.width = Math.min(512, img.width), H = c.height = Math.min(512, img.height);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  try { g.drawImage(img, 0, 0, W, H); } catch { return null; }
+  const d = g.getImageData(0, 0, W, H).data;
+  return (u, v) => { // glTF : pas de retournement vertical
+    const x = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), y = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H))), i = (y * W + x) * 4;
+    return [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255];
+  };
+}
+function isPaint([r, g, b], dark) {
+  r **= 2.2; g **= 2.2; b **= 2.2; // texture sRGB → valeurs linéaires vues par le shader
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = 0.299 * r + 0.587 * g + 0.114 * b, sat = (mx - mn) / Math.max(mx, 1e-3);
+  return lum > (dark ? 0.12 : 0.36) && sat < 0.22;
+}
+function paintOnly(n) {
+  const mt = n.material, geo = n.geometry;
+  if (!mt?.userData?.tint || !mt.map || !geo.attributes.uv) return n;
+  let pg = paintGeo.get(geo);
+  if (pg === undefined) {
+    pg = null;
+    const sample = texSampler(mt.map);
+    if (sample) {
+      const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, idx = geo.index, dark = !!mt.userData.darkPaint;
+      const nTri = (idx ? idx.count : P.count) / 3, vi = (k) => (idx ? idx.getX(k) : k);
+      const outP = [], outN = [];
+      for (let t = 0; t < nTri; t++) {
+        const a = vi(t * 3), b = vi(t * 3 + 1), c = vi(t * 3 + 2);
+        const ua = UV.getX(a), va = UV.getY(a), ub = UV.getX(b), vb = UV.getY(b), uc = UV.getX(c), vc = UV.getY(c);
+        if (!isPaint(sample((ua + ub + uc) / 3, (va + vb + vc) / 3), dark) || !isPaint(sample(ua, va), dark) || !isPaint(sample(ub, vb), dark) || !isPaint(sample(uc, vc), dark)) continue;
+        for (const k of [a, b, c]) { outP.push(P.getX(k), P.getY(k), P.getZ(k)); if (N) outN.push(N.getX(k), N.getY(k), N.getZ(k)); }
+      }
+      if (outP.length) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(outP, 3));
+        if (outN.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(outN, 3)); else g.computeVertexNormals();
+        pg = new THREE.Mesh(g);
+      }
+    }
+    paintGeo.set(geo, pg);
+  }
+  if (!pg) return n;
+  pg.matrixWorld.copy(n.matrixWorld); // même place que la carrosserie
+  return pg;
+}
 // Garde seulement les faces tournées vers le projecteur (sinon un flanc déborde sur le capot ou l'avant)
 const _d = new THREE.Vector3();
 function keepFacing(dg, rot) {
@@ -387,7 +436,7 @@ export async function placeSticker(m, id, key) {
         shots.push([new THREE.Vector3(s * hw * 0.8, y, z), new THREE.Euler(0, s * Math.PI / 2, 0), new THREE.Vector3(w, h, hw * 0.8), p.dir && s < 0]);
       }
       for (const [pos, rot, size, flip] of shots) for (const n of targets) {
-        const dg = keepFacing(new DecalGeometry(n, pos, rot, size), rot);
+        const dg = keepFacing(new DecalGeometry(paintOnly(n), pos, rot, size), rot);
         if (!dg) continue;
         if (flip) { const uv = dg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); }
         geos.push([dg, p]);

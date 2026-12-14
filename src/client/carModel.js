@@ -435,7 +435,7 @@ function paintMaterial(src, color, dark = false) {
   // carrosserie sombre et métallisée dans la texture (monoplace) : on teinte aussi les gris foncés, moins de reflet chromé
   if (dark) { mat.metalnessMap = null; mat.metalness = 0.35; }
   const lo = dark ? '0.07, 0.2' : '0.28, 0.5', boost = dark ? '2.2' : '0.75';
-  const tint = { value: new THREE.Color(color) }; mat.userData.tint = tint;
+  const tint = { value: new THREE.Color(color) }; mat.userData.tint = tint; mat.userData.darkPaint = dark; // (stickers : même règle pour savoir où est la peinture)
   const fin = finishUniforms(); mat.userData.fin = fin;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTint = tint; Object.assign(sh.uniforms, fin);
