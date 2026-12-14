@@ -244,3 +244,35 @@ export function taxiBrousse(ctx, z, o = {}) {
   put(mergeGeometries([new THREE.BoxGeometry(1.2, 0.5, 1.4).translate(-0.2, 2.65, 0.8), new THREE.BoxGeometry(0.9, 0.7, 1).translate(0.35, 2.75, -0.8), new THREE.CylinderGeometry(0.3, 0.3, 1.4, 6).rotateZ(Math.PI / 2).translate(0, 2.7, -1.9)].map((x) => x.toNonIndexed())), L('bagage', 0xffffff), (c, i) => c.setHex([0x8a5a34, 0xc8643c, 0x2f8a6a][i % 3]));
   put(mergeGeometries([1.6, -1.6].map((v) => new THREE.BoxGeometry(2.1, 0.7, 0.7).translate(0, 0.35, v))), L('pneuS', 0x1a1a20));
 }
+
+// ---------- Afrique du Sud (2e passe) ----------
+/** Rondavels : cases rondes aux murs peints de bandes géométriques (style ndébélé), toit de chaume conique. */
+export function rondavels(ctx, z, o = {}) {
+  const pts = [];
+  for (const [x, zz, h, k] of spots(ctx, z, o.every || 50, 12, 14, 9)) for (let j = 0; j < 3; j++) { const a = h + j * 2.1 + k; pts.push([x + Math.cos(a) * 5.5, zz + Math.sin(a) * 5.5, k + j]); }
+  const C = [0xf2eee6, 0xffd23f, 0x7fc8a9, 0xe8862a];
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = k; fn(c, i); }, { cell: 240 });
+  ground(put(new THREE.CylinderGeometry(2.4, 2.4, 2.6, 12).translate(0, 1.3, 0), L('rondM', 0xffffff), (c, i) => c.setHex(C[i % C.length])));
+  put(mergeGeometries([new THREE.CylinderGeometry(2.43, 2.43, 0.35, 12, 1, true).translate(0, 0.6, 0), new THREE.CylinderGeometry(2.43, 2.43, 0.35, 12, 1, true).translate(0, 1.8, 0)]), L('bandeN', 0xffffff, { side: THREE.DoubleSide }), (c, i) => c.setHex([0x2f6fd6, 0xc8102e, 0x1a1a20, 0x2f8a6a][i % 4]));
+  put(new THREE.ConeGeometry(3.1, 2.6, 12).translate(0, 3.9, 0), L('chaume', 0xb8925e));
+}
+
+/** Jeeps de safari vertes, ouvertes, arceaux de toit. */
+export function jeepSafari(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 200, 9, 10, 3);
+  const tint = (g, hex) => { g = g.toNonIndexed(); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  const parts = [tint(new THREE.BoxGeometry(2, 1, 4.6).translate(0, 1, 0), 0x4a6a3a), tint(new THREE.BoxGeometry(1.9, 0.6, 1.4).translate(0, 1.8, 1.2), 0x4a6a3a)];
+  for (const [u, v] of [[-0.9, -1.8], [0.9, -1.8], [-0.9, 0.4], [0.9, 0.4]]) parts.push(tint(new THREE.BoxGeometry(0.1, 1.4, 0.1).translate(u, 2.2, v), 0x2a2a30));
+  parts.push(tint(new THREE.BoxGeometry(1.9, 0.1, 2.4).translate(0, 2.9, -0.7), 0x2a2a30));
+  for (const v of [1.5, -1.5]) parts.push(tint(new THREE.BoxGeometry(2.2, 0.8, 0.8).translate(0, 0.4, v), 0x1a1a20));
+  instanced(ctx.root, mergeGeometries(parts), L('jeepV', 0xffffff, { vertexColors: true }), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2 + (k - 0.5) * 0.8; }, { shadow: false, cell: 240 });
+}
+
+/** Cabines de plage en bois aux couleurs vives, alignées côté mer. */
+export function cabinesPlage(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], C = [0xe8402a, 0xffd23f, 0x2f6fd6, 0x2f8a6a, 0xff7ac8, 0xe8862a];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(3.4 / T.ds)))) { const [x, zz, h] = ctx.side(i, ctx.outward(i), T.limit + 9); if (ctx.clear(x, zz, 3)) pts.push([x, zz, h]); }
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(c, i); }, { cell: 240 });
+  ground(put(new THREE.BoxGeometry(2.6, 2.6, 2.4).translate(0, 1.3, 0), L('cabine', 0xffffff), (c, i) => c.setHex(C[i % C.length])));
+  put(new THREE.CylinderGeometry(1.9, 1.9, 2.5, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.5, 1).translate(0, 3.05, 0), L('toitCab', 0xf2eee6));
+}
