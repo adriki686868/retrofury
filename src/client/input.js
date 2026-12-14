@@ -42,8 +42,8 @@ const codes = new Set(), codePressed = new Set(); // touches physiques (e.code) 
 // Salon local : touches pour rejoindre / choisir / être prêt, par moitié de clavier
 let lobbyOn = false; const lobbyQ = [];
 const LOBBY_KEYS = {
-  Space: ['kbL', 'ok'], KeyA: ['kbL', 'left'], KeyD: ['kbL', 'right'], KeyW: ['kbL', 'up'], KeyS: ['kbL', 'down'], KeyQ: ['kbL', 'back'],
-  Enter: ['kbR', 'ok'], NumpadEnter: ['kbR', 'ok'], ArrowLeft: ['kbR', 'left'], ArrowRight: ['kbR', 'right'], ArrowUp: ['kbR', 'up'], ArrowDown: ['kbR', 'down'], Backspace: ['kbR', 'back'],
+  Space: ['kbL', 'ok'], KeyA: ['kbL', 'left'], KeyD: ['kbL', 'right'], KeyW: ['kbL', 'up'], KeyS: ['kbL', 'down'], KeyQ: ['kbL', 'back'], KeyE: ['kbL', 'login'],
+  Enter: ['kbR', 'ok'], NumpadEnter: ['kbR', 'ok'], ArrowLeft: ['kbR', 'left'], ArrowRight: ['kbR', 'right'], ArrowUp: ['kbR', 'up'], ArrowDown: ['kbR', 'down'], Backspace: ['kbR', 'back'], KeyP: ['kbR', 'login'],
 };
 export function setLobbyKeys(on) { if (on !== lobbyOn) lobbyQ.length = 0; lobbyOn = on; }
 export const drainLobbyKeys = () => lobbyQ.splice(0);
