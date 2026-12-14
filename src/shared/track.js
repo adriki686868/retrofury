@@ -1,6 +1,7 @@
 import { WORLD_TRACKS } from './worldTracks.js';
 import { CAREER_TRACKS } from './careerTracks.js';
 import { EXTRA_TRACKS } from './extraTracks.js';
+import { SPACE_TRACKS } from './spaceTracks.js';
 import { RUSH_PERIOD, LANES, LANE_W } from './rush.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
@@ -188,6 +189,17 @@ Object.assign(TRACKS, WORLD_TRACKS);
 Object.assign(TRACKS, EXTRA_TRACKS);
 // Circuits de carrière hors ligne (6 par mode et par niveau, tools/gencareer.mjs)
 Object.assign(TRACKS, CAREER_TRACKS);
+// Étape spatiale après le Tour du monde (tools/genspace.mjs) : Lune, Mars, Saturne, Jupiter, Soleil
+Object.assign(TRACKS, SPACE_TRACKS);
+// Couleurs néon de chaque astre (palette de la piste) ; night = phares allumés, ciel noir
+const SPACE_DA = {
+  lune: { neon: 0xbfe8ff, neon2: 0x5aa8ff, lamp: 0xdff4ff, wet: 0.3, night: true },
+  mars: { neon: 0xff7a1f, neon2: 0xffc04a, lamp: 0xffd0a0, wet: 0.15 },
+  saturne: { neon: 0xffe08a, neon2: 0xc8a8ff, lamp: 0xfff0c8, wet: 0.25, night: true },
+  jupiter: { neon: 0xff3fb4, neon2: 0xff7a6a, lamp: 0xffc8e8, wet: 0.25, night: true },
+  soleil: { neon: 0xfff0c0, neon2: 0xffa030, lamp: 0xfff4d0, wet: 0.2 },
+};
+for (const d of Object.values(SPACE_TRACKS)) d.da = SPACE_DA[d.astre];
 // Circuits propres aux modes : chacun reçoit un pays de décor (maisons, végétation, ville, météo cohérentes)
 const MODE_BIOME = {
   m_baie_des_mouettes: 'ambre', m_corso_neon: 'lumiere', m_circuit_du_grand_phare: 'royaumeuni', m_route_des_sommets: 'boreal', m_petit_port: 'italie',

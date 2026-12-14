@@ -172,6 +172,9 @@ body.racing #fsBtn{display:none}
 .tourHead{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.tourHead h2{margin:0;font-size:34px;text-shadow:0 4px 20px rgba(0,0,0,.5)}.tourHead .sub{margin:4px 0 0;color:#ffd27a}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
+#space.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#space.dragging{cursor:grabbing}#spaceLabels{position:absolute;inset:0;pointer-events:none}#spaceLabels .clabel{padding:4px 11px;font-size:13px}#spaceLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}
+.spaceBtn{position:absolute;top:22px;right:24px;width:auto;margin:0;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55)}.spaceBtn small{display:block}.spaceBtn.hidden{display:none}
+#tour.leaving .tourHead,#tour.leaving #tourLabels,#tour.leaving .tourPop,#tour.leaving .tourHint,#tour.leaving .backBtn,#tour.leaving .spaceBtn{opacity:0;transition:opacity .4s}
 body.local .hud{display:none}body.local #banner{display:block}
 #locSlots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
 .lslot{display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-left:4px solid var(--pc,#665);background:rgba(20,12,36,.55);transform:skewX(-6deg);min-height:118px}
@@ -412,7 +415,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #offline .btns>button{font-size:23px;padding:12px 26px 10px}
 /* Fenêtres plus grandes sur les grands écrans (demande d'Adrien 13/12) */
 @media (min-width:1400px) and (min-height:860px){
-  .panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#lobby):not(#career)>.card{zoom:1.18}
+  .panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#space):not(#lobby):not(#career)>.card{zoom:1.18}
 
 }
 
@@ -933,7 +936,22 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
     <button class="backBtn" data-act="globeBack">Retour au globe</button>
   </div>
   <button class="backBtn" data-act="toOffline">Retour</button>
+  <button class="spaceBtn primary hidden" id="bSpace" data-act="toSpace">Vers l’espace<small id="bSpaceSub"></small></button>
   <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, Croix pour ouvrir, Rond pour revenir</p>
+</div>
+
+<div class="panel" id="space">
+  <div class="tourHead"><h2>Étape spatiale</h2><p class="sub" id="spaceSum"></p></div>
+  <div id="spaceLabels"></div>
+  <div class="card tourPop hidden" id="spacePop">
+    <p class="lbl" id="spRegion"></p>
+    <h2 id="spName"></h2>
+    <p class="sub" id="spSum"></p>
+    <div class="evs" id="spEvents"></div>
+    <button class="backBtn" data-act="spaceBack">Retour au système solaire</button>
+  </div>
+  <button class="backBtn" data-act="toGlobe">Retour à la Terre</button>
+  <p class="tourHint">Souris : glisser pour tourner, clic sur un astre · Manette : ◀ ▶ pour changer d’astre, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel side" id="selCar"><div class="card">

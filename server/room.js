@@ -4,7 +4,7 @@ import { rewardsForRace } from '../src/shared/progression.js';
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack } from '../src/shared/track.js';
 import { CHAMP_POINTS, champTracks, EVENTS, REGIONS, eventStars, regionOpen } from '../src/shared/tour.js';
-import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { DRIFT_TRACK, setupDrift, castVote, driftView, bestOf } from '../src/shared/drift.js';
 import { ENDUR_LEVELS, endurTracks, endurAiLevel, endurAiBase, endurAiSkill } from '../src/shared/endurance.js';
@@ -204,7 +204,7 @@ export class Room {
     const off = 0; // même force d'IA dans tous les modes
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
-    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: skill0 + off + i * 0.012 });
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: { ...carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ...spaceAiLook(T.def, i) }, ai: true, skill: skill0 + off + i * 0.012 });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.owed = 0; h.gap = 0; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     const rushL = RUSH_LIDS.includes(S.aiLevel) ? S.aiLevel : 'expert'; // Heure de pointe : niveau = niveau choisi (All Star = Expert)

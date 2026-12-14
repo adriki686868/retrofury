@@ -118,6 +118,7 @@ export function stepCar(c, inp, T, dt = DT) {
   if (T.def && !T.wx) { const w = WEATHER_FX[weatherFor(T.def)] || WEATHER_FX.clear, d = windDir(T.def); T.wx = { ...w, wx: Math.sin(d), wz: Math.cos(d) }; }
   const WX = T.wx;
   if (WX && !c.ice && !c.snow) grip *= WX.grip;
+  if (T.def && T.def.grip) grip *= T.def.grip; // Lune : gravité basse, la voiture glisse plus
   const keep = Math.exp(-grip * dt);
   // Le glissement se traite comme un angle entre le nez de la voiture et sa trajectoire :
   // l'adhérence ramène la trajectoire vers le nez (la voiture « carve »), le frottement des pneus

@@ -36,7 +36,7 @@ export const STATE_COLORS = { locked: 0x6b5a7a, open: 0xff7a45, done: 0xffd23f, 
 export function createGlobe() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x140a1e);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
   camera.position.set(0, 0.35, 3.4);
   camera.lookAt(0, 0, 0);
 
@@ -175,6 +175,8 @@ export function createGlobe() {
     distT = close ? 3.1 : 3.7; shiftT = close ? 0.2 : 0;
   }
   function unfocus() { shiftT = 0; distT = 3.7; }
+  // Départ vers l'espace : la Terre recule et rapetisse au milieu des étoiles
+  function leave() { target = null; shiftT = 0; distT = 26; }
   function drag(dx, dy) { target = null; vYaw = dx * 0.006; vPitch = dy * 0.006; yaw += vYaw; pitch = THREE.MathUtils.clamp(pitch + vPitch, -1.2, 1.2); idle = 0; }
   function zoom(d) { distT = THREE.MathUtils.clamp(distT + d, 2.4, 5); }
   function update(dt) {
@@ -223,5 +225,5 @@ export function createGlobe() {
     for (const [code, cc] of Object.entries(COUNTRIES)) { const d = ll2v(...cc.center).angleTo(local.normalize()) * 57.3; if (d < bd) { bd = d; best = code; } }
     return best;
   }
-  return { scene, camera, update, resize, focus, unfocus, drag, zoom, pick, screenOf, setCountryStates, setRoute };
+  return { scene, camera, update, resize, focus, unfocus, leave, drag, zoom, pick, screenOf, setCountryStates, setRoute };
 }

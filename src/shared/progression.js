@@ -1,5 +1,6 @@
 import { REGIONS, COUNTRY_LIST, bestTour, EVENTS, TOUR_LEVELS } from './tour.js';
 import { COUNTRY_CARS } from './cars.js';
+import { ASTRES, SPACE_CAR_OF, astreStars } from './space.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
 
@@ -51,6 +52,10 @@ for (const [L, id] of Object.entries(RUSH_CARS)) UNLOCKS.car[id] = { done: `rush
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
+// Étape spatiale : 1re voiture de l'astre à 9 étoiles sur 15, 2e à 15 sur 15 (meilleur résultat tous niveaux)
+export const SPACE_STARS_NEEDED = [9, 15];
+for (const [a, ids] of Object.entries(SPACE_CAR_OF)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { astre: a, k }; });
+const astreBest = (profile, a) => { const A = ASTRES.find((x) => x.id === a), B = bestTour(profile); return A ? astreStars(B, A) : 0; };
 
 // Tour du monde (Adrien 13/12) : la voiture d'un pays se gagne avec au moins 12 étoiles sur 15 dans ce pays
 // (le Championnat est donc optionnel) ; 15/15 = pays à 100 %.
@@ -83,6 +88,7 @@ export function isUnlocked(profile, kind, id) {
   if (u.countryS) return countryDoneExpert(profile, u.countryS);
   if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
   if (u.final) return tourFull(profile);
+  if (u.astre) return astreBest(profile, u.astre) >= SPACE_STARS_NEEDED[u.k];
   return levelOf(profile.xp) >= u.level;
 }
 // Texte affiché à côté d'une voiture verrouillée.
@@ -97,6 +103,7 @@ export function unlockHint(kind, id) {
   if (u.countryS) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert : 12 étoiles sur 15.`;
   if (u.countrySX) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star : 12 étoiles sur 15.`;
   if (u.country) return `Prends 12 étoiles sur 15 dans le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} (Tour du monde).`;
+  if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 15 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
   return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
 }
