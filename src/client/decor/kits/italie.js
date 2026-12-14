@@ -149,3 +149,38 @@ export function murBerlin(ctx, z, o = {}) {
   instanced(ctx.root, new THREE.BoxGeometry(3.2, 2.2, 0.5).translate(0, 1.5, 0), L('graff', 0xffffff, { emissive: 0x303030 }), pts.filter((_, i) => i % 4 !== 3), (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; c.setHex(C[(i * 7) % C.length]); }, { shadow: false, cell: 240 });
   instanced(ctx.root, new THREE.CylinderGeometry(0.4, 0.4, 3.6, 8).rotateZ(Math.PI / 2).translate(0, 3.6, 0), L('murT', 0xe4e0d8), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.y = 0.98; }, { shadow: false, cell: 240 });
 }
+
+// ---------- Norvège (2e passe) ----------
+/** Séchoirs à morue : grands chevalets de bois en A, rangées de poissons suspendus. */
+export function sechoirs(ctx, z, o = {}) {
+  const racks = [];
+  for (const [x, zz, h] of spots(ctx, z, o.every || 34, 9, 14, 7)) racks.push([x, zz, h]);
+  const put = (geo, m) => instanced(ctx.root, geo, m, racks, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false, cell: 240 });
+  const legs = [];
+  for (const u of [-4, 0, 4]) for (const s of [-1, 1]) legs.push(new THREE.BoxGeometry(0.18, 4.6, 0.18).rotateX(s * 0.32).translate(u, 2.2, s * 0.7));
+  legs.push(new THREE.BoxGeometry(8.6, 0.16, 0.16).translate(0, 4.2, 0), new THREE.BoxGeometry(8.6, 0.14, 0.14).translate(0, 2.8, 0.45), new THREE.BoxGeometry(8.6, 0.14, 0.14).translate(0, 2.8, -0.45));
+  ground(put(mergeGeometries(legs), L('bois', 0x8a6a48)));
+  const fish = [];
+  for (let u = -3.8; u <= 3.8; u += 0.55) for (const s of [-1, 1]) fish.push(new THREE.BoxGeometry(0.22, 1.2, 0.08).translate(u, s > 0 ? 3.55 : 2.15, s * 0.3));
+  put(mergeGeometries(fish), L('morue', 0xc8b890));
+}
+
+/** Greniers sur pilotis (stabbur) rouge et ocre au toit d'herbe. */
+export function stabbur(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 60, 10, 16, 6), C = [0xa8322a, 0xc88a2a, 0x8a2a24, 0xe0d4b8];
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + 0.3; fn(c, i); }, { cell: 240 });
+  ground(put(mergeGeometries([[-1.8, -1.4], [1.8, -1.4], [-1.8, 1.4], [1.8, 1.4]].map(([u, v]) => new THREE.BoxGeometry(0.4, 1, 0.4).translate(u, 0.5, v)).concat([new THREE.BoxGeometry(4.6, 2.6, 3.6).translate(0, 2.3, 0)])), L('stabbur', 0xffffff), (c, i) => c.setHex(C[i % C.length])));
+  put(new THREE.CylinderGeometry(3, 3, 5.4, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.4, 1.02).translate(0, 4.2, 0), L('herbeT', 0x5a8a3a));
+}
+
+/** Trolls de pierre : gros rocher arrondi avec un long nez et des oreilles, posé en bord de forêt. */
+export function trolls(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 120, 10, 14, 4);
+  const g = mergeGeometries([
+    new THREE.SphereGeometry(1.6, 7, 5).scale(1, 1.25, 0.9).translate(0, 1.8, 0),
+    new THREE.SphereGeometry(1, 6, 4).translate(0, 3.9, 0.1),
+    new THREE.ConeGeometry(0.32, 1.6, 5).rotateX(Math.PI / 2).translate(0, 3.8, 1.5),
+    new THREE.ConeGeometry(0.3, 0.8, 4).rotateZ(1.2).translate(-1, 4.2, 0), new THREE.ConeGeometry(0.3, 0.8, 4).rotateZ(-1.2).translate(1, 4.2, 0),
+  ].map((x) => x.toNonIndexed()));
+  ground(instanced(ctx.root, g, L('troll', 0x7a7a6a), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.2, zz); d.rotation.y = h + Math.PI + (k - 0.5); d.scale.setScalar(0.8 + k * 0.6); c.setHex(i % 2 ? 0x7a7a6a : 0x6a7468); }, { cell: 240 }));
+}
