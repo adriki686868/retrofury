@@ -355,7 +355,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garage.vit #garStats,#garage.vit #garCustom,#garage.vit .pick,#garage.vit #garLock,#garage.vit .btns{display:none}
 #garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
 #garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
-.garSort{display:flex;gap:6px;margin-bottom:6px}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
+.garSort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.garSort button small{display:inline;font-size:inherit;opacity:.7;font-weight:400;margin:0 0 0 5px}.garSep{width:1px;height:20px;background:rgba(255,243,224,.25);margin:0 8px}.garEmpty{margin:24px 8px;opacity:.8}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
 .garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:8px}/* marge : le cadre de sélection (manette) ne doit pas être coupé par le bord défilant */
 .garCard{display:flex;flex-direction:column;align-items:center;padding:6px 6px 8px;min-height:0;background:rgba(255,255,255,.06);color:inherit;border:2px solid transparent}
 .garCard.sel{border-color:var(--sun)}.garCard img{width:100%;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .3s}.garCard img.ok{opacity:1}
