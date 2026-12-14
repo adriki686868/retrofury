@@ -40,6 +40,7 @@ test('commandes rejouées exactement malgré la gigue (pas de recalage)', () => 
     const fr = snap && ack != null ? snap.f + (tick - ack) : room.race.frame + 1 + out.length * 2;
     hist.push({ tick, inp: fr < R.goFrame ? emptyInput() : unpackInput(p) });
     if (pend.length === 2) { out.push({ s: tick, i: pend, at: f + 1 + Math.floor(r() * 6) }); pend = []; }
+    room.players.get('p1').bucket = 240; // le test tourne bien plus vite que le temps réel : sans ça, l'anti-rafale jetait les derniers paquets
     while (out.length && out[0].at <= f) { const o = out.shift(); room.onMessage('p1', JSON.stringify({ t: 'in', s: o.s, i: o.i })); }
     room.tick();
   }
@@ -53,4 +54,29 @@ test('commandes rejouées exactement malgré la gigue (pas de recalage)', () => 
   assert.ok(err < 0.05, 'prédiction exacte (écart ' + err.toFixed(3) + ' m)');
   const ghost = { ...me }; applyState(ghost, s);
   assert.ok(Math.abs(ghost.h - me.h) < 0.01);
+});
+
+test('PC figé un instant : la voiture continue sur sa lancée au lieu de s\'arrêter net', () => {
+  const room = new Room('ABCDF', { send() {}, close() {} });
+  room.join('p1', 'A', PROTOCOL_VERSION);
+  room.onMessage('p1', JSON.stringify({ t: 'settings', ai: 0, track: 'corniche' }));
+  room.onMessage('p1', JSON.stringify({ t: 'start' }));
+  room.onMessage('p1', JSON.stringify({ t: 'loaded' }));
+  room.tick();
+  const p = room.players.get('p1'), car = () => room.race.cars.find((c) => c.id === 'p1');
+  let tick = 0;
+  const send = () => { p.bucket = 240; const i = packInput({ ...emptyInput(), throttle: 1 }); tick += 2; room.onMessage('p1', JSON.stringify({ t: 'in', s: tick, i: [i, i] })); };
+  while (room.race.frame < room.race.goFrame + 240) { if (room.race.frame % 2 === 0) send(); room.tick(); }
+  const v0 = Math.hypot(car().vx, car().vz);
+  assert.ok(v0 > 10, 'lancée : ' + v0);
+  // 0,4 s sans aucune commande (PC figé)
+  const x0 = car().x, z0 = car().z;
+  for (let f = 0; f < 24; f++) room.tick();
+  const moved = Math.hypot(car().x - x0, car().z - z0);
+  assert.ok(moved > v0 * 0.15, 'la voiture a continué : ' + moved.toFixed(2) + ' m');
+  assert.ok(p.owed > 0 && p.owed <= 30);
+  // le PC repart au même rythme : une commande sur deux est sautée le temps de rattraper les pas joués en roue libre
+  for (let f = 0; f < 120; f++) { if (f % 2 === 0) send(); room.tick(); }
+  assert.equal(p.owed, 0);
+  assert.ok(p.q.length < 10, 'file : ' + p.q.length);
 });
