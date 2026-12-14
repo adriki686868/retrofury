@@ -1321,12 +1321,12 @@ function showOnlineResults(res, ch = null, group = null) {
   const OT = onlineTour && onlineTour.ev;
   if (OT && mine && (OT.mode !== 'champ' || (ch && ch.last))) {
     const n = group ? group.n : eventStars(OT, { place: OT.mode === 'champ' ? myRank : mine.place, bestLap: mine.best }, onlineTour.level);
-    const r = prof.recordStars(OT.id, n);
+    const r = prof.recordStars(OT.id, n, onlineTour.level);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
-    const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [OT.id]: r.prev }) >= rg.need).length;
-    for (const rg of REGIONS.filter((rg) => regionOpen(prof.profile.tour, rg)).slice(before)) tourUnl.push({ kind: 'Région ouverte', name: rg.name });
-    const L = onlineTour.level;
+    const L = onlineTour.level, TL = prof.profile.tourL[L] || {};
+    const before = REGIONS.filter((rg) => totalStars({ ...TL, [OT.id]: r.prev }) >= rg.need).length;
+    for (const rg of REGIONS.filter((rg) => regionOpen(TL, rg)).slice(before)) tourUnl.push({ kind: 'Région ouverte', name: rg.name });
     let won = n > 0 ? prof.markDone([`tev:${L}:${OT.id}`]) : [];
     if (n > 0 && tourLevelFull(prof.profile, L)) won = won.concat(prof.markDone([`tour:${L}`, `full:tour:${L}`]));
     for (const id of won) tourUnl.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
@@ -2333,7 +2333,7 @@ function showResults() {
   if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, settings.aiLevel || 'intermediaire');
-    const r = prof.recordStars(tourEv.id, n);
+    const r = prof.recordStars(tourEv.id, n, settings.aiLevel || 'intermediaire');
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
     const before = REGIONS.filter((rg) => totalStars({ ...prof.profile.tour, [tourEv.id]: r.prev }) >= rg.need).length;

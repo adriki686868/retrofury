@@ -76,10 +76,12 @@ export function buy(kind, id) {
 
 // Tour du monde : garde le meilleur nombre d'étoiles de l'épreuve ; renvoie les voitures gagnées.
 const openCars = () => Object.keys(UNLOCKS.car).filter((id) => unlocked('car', id));
-export function recordStars(evId, stars) {
+// level : niveau réel de l'épreuve (en ligne = niveau du salon, pas celui des Réglages) ; sans lui, niveau courant.
+export function recordStars(evId, stars, level) {
   const before = openCars();
-  const prev = profile.tour[evId] || 0;
-  if (stars > prev) { profile.tour[evId] = stars; save(); }
+  const T = TL.includes(level) ? (profile.tourL[level] = profile.tourL[level] || {}) : profile.tour;
+  const prev = T[evId] || 0;
+  if (stars > prev) { T[evId] = stars; save(); }
   return { prev, fresh: openCars().filter((id) => !before.includes(id)) };
 }
 // Succès (ex. « race:expert », « tev:expert:allemagne.1 ») ; renvoie les voitures que ça débloque.
