@@ -261,6 +261,7 @@ function nameTag(root, name, human) {
   return s;
 }
 function setupRace() {
+  ratioCeil = Infinity; freezes.length = 0;
   const m = mode;
   me = R.cars.find((c) => c.id === myId) || R.cars[0];
   for (const md of models) { scene.remove(md.root); disposeCarModel(md); }
@@ -1164,7 +1165,7 @@ function onNet(m) {
   if (m.t === 'start') startOnlineRace(m);
   if (m.t === 'wait') showWait(m);
   if (m.t === 'go') showWait(null);
-  if (m.t === 'snap') { net.latestAt = performance.now() / 1000; if (R && R.traffic && m.tr) { m.tr.forEach((t, i) => { const o = R.traffic[i]; if (o) { o.x = t[0]; o.z = t[1]; o.h = t[2]; } }); (m.br || []).forEach((a, i) => { if (R.barrels[i]) R.barrels[i].alive = !!a; }); } }
+  if (m.t === 'snap') { if (net.latestAt && performance.now() / 1000 - net.latestAt > 0.25) freezeTag('réseau'); net.latestAt = performance.now() / 1000; if (R && R.traffic && m.tr) { m.tr.forEach((t, i) => { const o = R.traffic[i]; if (o) { o.x = t[0]; o.z = t[1]; o.h = t[2]; } }); (m.br || []).forEach((a, i) => { if (R.barrels[i]) R.barrels[i].alive = !!a; }); } }
   if (m.t === 'ev') for (const e of m.l) handleEvent(e);
   if (m.t === 'results') { if (m.group && lobby && lobby.save) lobby.save.tour = m.group.tour; showOnlineResults(m.res, m.champ, m.group); }
 }
@@ -1393,12 +1394,30 @@ const tmpV = new THREE.Vector3();
 const soloInputs = new Map();
 // Compteur d'images : moyenne et pire image sur 1 s, résolution de rendu (et ping en ligne)
 let fpsN = 0, fpsT = 0, fpsWorst = 0;
+// Journal des gels en course (image > 150 ms) avec ce qui venait de se passer : affiché avec le compteur d'images/s
+// (Réglages) pour qu'un joueur puisse envoyer une capture. Étiquettes posées par freezeTag (décor, résolution, réseau…).
+const freezes = [], lastTag = {};
+function freezeTag(k) { lastTag[k] = performance.now(); }
+window.__rfTag = freezeTag;
+document.addEventListener('visibilitychange', () => freezeTag('onglet caché'));
+function noteFreeze(raw) {
+  if (state !== 'race' || raw < 0.15) return;
+  const now = performance.now(), why = Object.keys(lastTag).filter((k) => now - lastTag[k] < raw * 1000 + 600);
+  freezes.push({ ms: Math.round(raw * 1000), why: why.join('+') || '?', at: Math.round((R?.t || 0)) });
+  if (freezes.length > 30) freezes.shift();
+}
+function freezeText() {
+  if (!freezes.length) return '';
+  const top = freezes.reduce((a, f) => (f.ms > a.ms ? f : a));
+  const why = {}; for (const f of freezes) why[f.why] = (why[f.why] || 0) + 1;
+  return ` · gels ${freezes.length} (max ${top.ms} ms) : ` + Object.entries(why).map(([k, n]) => `${k} ×${n}`).join(', ');
+}
 function fpsMeter(dt) {
   if (!settings.fps) return;
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
   if (fpsT < 1) return;
   const res = Math.round(pixelRatio * 100);
-  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} %` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '');
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} %` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + freezeText();
   fpsN = 0; fpsT = 0; fpsWorst = 0;
 }
 
@@ -1553,6 +1572,7 @@ function frame() {
     if (peekId) { if (padJustPressed(3)) $('peekGarage').click(); else if (padJustPressed(1)) closePeek(); }
     else if (padJustPressed(2)) { const f = document.activeElement?.closest?.('[data-act=carPeek]') || $('resUnlock').querySelector('[data-act=carPeek]'); if (f && !$('resUnlock').classList.contains('pg-off')) f.click(); }
   }
+  noteFreeze(dt);
   if (dt > 0.1) dt = 0.1;
   time += dt;
   world.seaUniforms.uTime.value = time;
@@ -2347,7 +2367,7 @@ function showResults() {
 }
 
 // Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon.
-let slowWins = 0;
+let slowWins = 0, ratioCeil = Infinity;
 function autoQuality(dt) {
   if (settings.quality !== 'auto') return;
   // Hors course, la résolution ne bouge jamais : chaque changement réalloue l'image et faisait clignoter
@@ -2361,9 +2381,12 @@ function autoQuality(dt) {
   frameTimes = [];
   const cap = ratioCap(), floor = 0.45;
   // une seule fenêtre lente (chargement, compilation) ne suffit pas : il en faut deux d'affilée
-  if (p90 > 1 / 52 && pixelRatio > floor && (slowWins += 1) >= 2) { slowWins = 0; pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
-  else if (p90 < 1 / 62 && pixelRatio < cap && (qualityTimer += 1) > 6) { slowWins = 0; pixelRatio = Math.min(cap, pixelRatio + 0.1); qualityTimer = 0; }
+  // Chaque changement de résolution réalloue l'image (petit gel) : on ne remonte jamais jusqu'au niveau qui
+  // a ralenti pendant la course (sinon, sur écran 144 Hz, ça montait et redescendait sans arrêt = gels réguliers)
+  if (p90 > 1 / 52 && pixelRatio > floor && (slowWins += 1) >= 2) { slowWins = 0; ratioCeil = pixelRatio - 0.05; pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
+  else if (p90 < 1 / 62 && Math.min(cap, ratioCeil) > pixelRatio + 0.05 && (qualityTimer += 1) > 12) { slowWins = 0; pixelRatio = Math.min(cap, ratioCeil, pixelRatio + 0.1); qualityTimer = 0; }
   else { if (p90 <= 1 / 52) slowWins = 0; return; }
+  freezeTag('résolution');
   renderer.setPixelRatio(pixelRatio); resize();
 }
 
