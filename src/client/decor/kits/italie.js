@@ -329,3 +329,39 @@ export function trajineras(ctx, z, o = {}) {
   ground(put(hull, L('trajH', 0x2f6fd6)));
   put(new THREE.CylinderGeometry(1.25, 1.25, 6, 8, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.5, 1).translate(0, 2.3, 0), L('trajT', 0xffffff, { side: THREE.DoubleSide }), (c, i) => c.setHex(C[i % C.length]));
 }
+
+// ---------- Canada (2e passe) ----------
+/** Cabanes en rondins (murs de troncs empilés, toit à deux pans sombre, cheminée de pierre). */
+export function cabanesRondins(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 70, 12, 16, 7);
+  const logs = [];
+  for (let y = 0; y < 7; y++) for (const [w, d, u, v] of [[6.4, 0.5, 0, 2.2], [6.4, 0.5, 0, -2.2], [0.5, 4.9, 3, 0], [0.5, 4.9, -3, 0]]) logs.push(new THREE.CylinderGeometry(0.26, 0.26, Math.max(w, d), 6).rotateZ(w > d ? Math.PI / 2 : 0).rotateX(w > d ? 0 : Math.PI / 2).translate(u, 0.26 + y * 0.46, v));
+  logs.push(new THREE.BoxGeometry(5.6, 3.2, 4).translate(0, 1.6, 0));
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries(logs.map((g) => g.toNonIndexed())), L('rondins', 0x8a5a34)));
+  put(new THREE.CylinderGeometry(3.8, 3.8, 7.2, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.42, 1.0).translate(0, 3.3 + 3.8 * 0.21, 0), L('toitR', 0x3a3a44));
+  ground(put(new THREE.BoxGeometry(0.9, 6.2, 0.9).translate(2.6, 3.1, 0.8), L('pierreC', 0x8a8478)));
+}
+
+/** Canoës rouges et verts retournés sur un chevalet ou tirés sur la rive. */
+export function canots(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 30, 7, 8, 2.5);
+  const g = mergeGeometries([new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.45, 0.35, 2.6).translate(0, 0.38, 0), ...[-1.2, 1.2].map((v) => new THREE.BoxGeometry(1.2, 0.1, 0.1).translate(0, 0.05, v))].map((x) => x.toNonIndexed()));
+  ground(instanced(ctx.root, g, L('canot', 0xffffff, { side: THREE.DoubleSide }), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2 + k; c.setHex([0xc8102e, 0x2f8a6a, 0xe8862a][i % 3]); }, { shadow: false, cell: 240 }));
+}
+
+// ---------- Mexique : cactus variés (demande d'Adrien) ----------
+/** Cactus mélangés en style maison : cierges en orgue, figuiers de Barbarie (raquettes), cactus-boules, petits saguaros. */
+export function cactus(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 16, 7, o.spread || 40, 4);
+  const kinds = [[], []];
+  pts.forEach((p, i) => kinds[i % 2].push(p));
+  const vert = L('cactusV', 0xffffff), C = [0x4a8a4a, 0x5a9a52, 0x3e7a48, 0x6a9a5a];
+  const orgue = mergeGeometries([[0, 0, 4.2], [0.7, 0.3, 3.2], [-0.6, 0.4, 3.6], [0.2, -0.7, 2.6], [-0.3, -0.5, 2.2]].map(([u, v, hh]) => new THREE.CylinderGeometry(0.28, 0.32, hh, 7).translate(u, hh / 2, v).toNonIndexed()));
+  const nopal = mergeGeometries([[0, 0.7, 0, 0], [0.55, 1.5, 0, 0.5], [-0.5, 1.4, 0.1, -0.4], [0.2, 2.1, 0, 0.2]].map(([u, y, v, r]) => new THREE.SphereGeometry(0.55, 7, 5).scale(1, 1.25, 0.25).rotateZ(r).translate(u, y, v).toNonIndexed()));
+  const boule = mergeGeometries([new THREE.SphereGeometry(0.6, 9, 6).scale(1, 0.85, 1).translate(0, 0.45, 0), new THREE.SphereGeometry(0.35, 7, 5).translate(0.8, 0.28, 0.3)].map((g) => g.toNonIndexed()));
+  const saguaro = mergeGeometries([new THREE.CylinderGeometry(0.42, 0.48, 5.5, 8).translate(0, 2.75, 0), new THREE.CylinderGeometry(0.26, 0.28, 1.4, 6).rotateZ(Math.PI / 2).translate(0.75, 2.2, 0), new THREE.CylinderGeometry(0.26, 0.26, 1.8, 6).translate(1.35, 3, 0), new THREE.CylinderGeometry(0.24, 0.26, 1.1, 6).rotateZ(Math.PI / 2).translate(-0.65, 2.9, 0), new THREE.CylinderGeometry(0.24, 0.24, 1.3, 6).translate(-1.1, 3.5, 0)].map((g) => g.toNonIndexed()));
+  const at = (g, x, z) => g.clone().translate(x, 0, z);
+  const bosquets = [mergeGeometries([orgue, at(nopal, 2.2, 0.8), at(boule, -1.6, 1.4), at(boule, 1.2, -1.8)]), mergeGeometries([saguaro, at(nopal, -2, -0.6), at(boule, 1.6, 1.6), at(orgue, -0.6, 3.2)])];
+  bosquets.forEach((g, t) => ground(instanced(ctx.root, g, vert, kinds[t], (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.05, zz); d.rotation.y = k * 6.3; d.scale.setScalar(0.65 + k * 0.23); c.setHex(C[(i + t) % C.length]); }, { cell: 240 })));
+}
