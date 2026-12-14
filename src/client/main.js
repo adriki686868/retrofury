@@ -1200,7 +1200,7 @@ async function stepCustom(k, d) {
 function renderProfile() {
   const p = prof.levelProgress();
   $('prof').innerHTML = `<span class="lv">Niv. ${p.level}</span><span><span class="xpb" style="display:block"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><small>${prof.profile.xp.toLocaleString('fr-FR')} XP · niveau suivant dans ${p.toNext.toLocaleString('fr-FR')}</small></span><span>💰 ${prof.profile.credits.toLocaleString('fr-FR')}</span>`;
-  const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} · XP et crédits à gagner`;
+  const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} succès · XP et crédits à gagner`;
   // Salon : l'hôte ne peut choisir que ses circuits débloqués
   for (const o of $('lTrack').options) o.disabled = !prof.unlocked('track', o.value);
 }
@@ -2636,7 +2636,7 @@ function resultButtons({ last = true } = {}) {
   else if (careerRun) B.push({ act: 'careerMenu', label: `Cartes · ${MODE_NAME[careerRun.mode]} ${LEVEL_NAMES[careerRun.L]}` });
   else if (champ && champ.endur && !local) B.push({ act: 'endurMenu', label: 'Menu Endurance' }); // avant : « Menu Championnat », qui ouvrait le Championnat
   else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
-  else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAMES[mode] || 'du mode'}` });
+  else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAME[mode] || MODE_NAMES[mode] || 'du mode'}` }); // MODE_NAME connaît aussi Fracas
   B.push({ act: 'quitMenu', label: 'Menu principal' });
   return B;
 }
