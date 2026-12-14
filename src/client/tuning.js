@@ -336,15 +336,19 @@ function wheelsTune(m, S, t) {
     }
     // liseré coloré sur le flanc extérieur du pneu
     if (t.stripe != null) {
-      const W = S.wheels.find((q) => Math.abs(q.x - c.x) < 0.2 && Math.abs(q.z - c.z) < 0.2) || { r: m.wheelR || 0.34 };
-      const halfW = Math.max(0.06, (b.max.x - b.min.x) / 2);
-      const g = new THREE.TorusGeometry(W.r * 0.8, W.r * 0.035, 6, 40); g.rotateY(Math.PI / 2); g.userData.own = true;
-      const ring = new THREE.Mesh(g, stripeMat(t.stripe)); ring.name = 'rf-liseré';
-      // placé dans le repère de la voiture puis rattaché à la roue (il tourne et se penche avec elle)
-      ring.position.set(c.x + side * (halfW * 0.92), c.y, c.z); ring.updateMatrix();
+      // tout est calculé dans le repère propre de la roue (sa boîte à elle) : ni l'orientation de la voiture
+      // (en course, au garage sur le plateau), ni l'échelle de la voiture ne peuvent décaler le liseré
       w.updateMatrixWorld(true);
-      const M = new THREE.Matrix4().copy(w.matrixWorld).invert().multiply(m.root.matrixWorld).multiply(ring.matrix);
-      M.decompose(ring.position, ring.quaternion, ring.scale);
+      const lb = boxIn(w, new THREE.Matrix4().copy(w.matrixWorld).invert()), lc = lb.getCenter(new THREE.Vector3()), sz = lb.getSize(new THREE.Vector3());
+      const ax = sz.x <= sz.y && sz.x <= sz.z ? 'x' : sz.y <= sz.z ? 'y' : 'z'; // axe de la roue = côté le plus mince
+      const rr = (ax === 'x' ? Math.min(sz.y, sz.z) : ax === 'y' ? Math.min(sz.x, sz.z) : Math.min(sz.x, sz.y)) / 2;
+      // flanc extérieur : le côté de l'axe qui s'éloigne du centre de la voiture
+      const o = lc.clone(); o[ax] += 1; o.applyMatrix4(w.matrixWorld).applyMatrix4(inv);
+      const dir = Math.sign(o.x - c.x) === side ? 1 : -1;
+      const g = new THREE.TorusGeometry(rr * 0.8, rr * 0.035, 6, 40); g.userData.own = true;
+      if (ax === 'x') g.rotateY(Math.PI / 2); else if (ax === 'y') g.rotateX(Math.PI / 2);
+      const ring = new THREE.Mesh(g, stripeMat(t.stripe)); ring.name = 'rf-liseré';
+      ring.position.copy(lc); ring.position[ax] += dir * (sz[ax] / 2) * 0.92;
       w.add(ring); (m.stripes || (m.stripes = [])).push(ring);
     }
   });
