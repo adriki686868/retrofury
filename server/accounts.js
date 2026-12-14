@@ -446,7 +446,7 @@ function sanitizeProfile(p) {
     endurOn[l] = { idx: Math.max(0, Math.min(1000, r.idx | 0)), table: r.table.slice(0, 12).map((e) => ({ name: String((e && e.name) || '').slice(0, 16), pts: Math.max(0, Math.min(1e5, (e && e.pts) | 0)) })) };
   }
   const ach = {};
-  if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9]{1,12}$/.test(k)) ach[k] = 1;
+  if (p.ach && typeof p.ach === 'object') for (const k of Object.keys(p.ach).slice(0, 200)) if (/^[a-zA-Z0-9_]{1,32}$/.test(k)) ach[k] = 1; // ids « full_tour_debutant »… (bug 14/12 : refusés, le succès revenait à chaque course)
   return {
     xp: Math.max(0, Math.min(1e8, +p.xp || 0)), credits: Math.max(0, Math.min(1e8, +p.credits || 0)),
     owned: { car: ids(p.owned?.car), track: ids(p.owned?.track), part: ids(p.owned?.part) }, tour, tourL, stats: cleanStats(p.stats), done, ach, custom: cleanCustom(p.custom), endur, endurOn,
