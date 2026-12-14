@@ -65,6 +65,7 @@ export class NetClient {
       this.pend = []; this.hits = []; this.vis.clear(); this.correction = { x: 0, z: 0, h: 0 };
       this.leadS = null; this.clockOff = null; // les trames repartent de 0 à chaque course (sinon les autres voitures saccadaient dès la 2e course)
       this.waiting = !!m.wait;
+      this.batch = Math.max(1, Math.min(8, m.ib || INPUT_BATCH)); // taille des paquets de commandes fixée par le serveur
     }
     if (m.t === 'go') this.waiting = false;
     if (m.t === 'snap') {
@@ -98,7 +99,7 @@ export class NetClient {
     const packed = packInput(input);
     // Une commande par pas, envoyées par paquets : le serveur les rejoue toutes, dans l'ordre
     this.pend.push(packed);
-    if (this.pend.length >= INPUT_BATCH) { this.raw({ t: 'in', s: this.tick, i: this.pend }); this.pend = []; }
+    if (this.pend.length >= (this.batch || INPUT_BATCH)) { this.raw({ t: 'in', s: this.tick, i: this.pend }); this.pend = []; }
     // On simule avec la commande telle que le serveur la décodera (volant arrondi au centième, etc.)
     const q = unpackInput(packed);
     const sim = phase === 'pre' || phase === 'still' ? emptyInput() : phase === 'fin' ? { ...emptyInput(), steer: q.steer } : q;
