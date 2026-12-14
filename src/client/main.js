@@ -31,7 +31,7 @@ import { perfOf } from '../shared/carStats.js';
 import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
-import { ACHIEVEMENTS, achProgress, modeProgress } from '../shared/achievements.js';
+import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
 import { UNLOCKS, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
@@ -399,6 +399,11 @@ const LEVEL_DESC = {
   debutant: 'Pour découvrir, adversaires accessibles', intermediaire: 'Ça se bat, il faut des trajectoires propres',
   expert: 'Peu d’erreurs permises', allstar: 'Le plus haut niveau, chaque dixième compte',
 };
+// Jauge « batterie » d'un niveau (même style que celles des modes), plafonnée à 100 %
+function lvlBat(f) {
+  f = Math.max(0, Math.min(1, f || 0)); const pc = Math.floor(f * 100), col = `hsl(${Math.round(f * 120)},80%,52%)`;
+  return `<span class="bat lvlBat"><span class="cell"><i style="width:${Math.max(3, pc)}%;background:${col}"></i></span><span>${pc} %</span></span>`;
+}
 function openLevel(a) {
   lvlFor = a;
   $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas' }[a];
@@ -418,7 +423,7 @@ function openLevel(a) {
       return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]} <small class="prize">${n} circuits · ${endDur(n)}${sv ? ` · en cours : circuit ${sv.idx + 1}/${n}` : ''}</small><small>${LEVEL_DESC[l]}</small><small class="prize">${prize}</small></button>`;
     }
     if (a === 'tour' && !tourLevelOpen(prof.profile.tourL, l)) return `<button disabled class="locked">🔒 ${LEVEL_NAMES[l]}${l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}</small></button>`;
-    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small><small class="prize">${prize}</small></button>`;
+    return `<button data-act="lvl" data-l="${l}" class="${l === (settings.aiLevel || 'intermediaire') ? 'primary' : ''}">${LEVEL_NAMES[l]}${a === 'tour' && l === 'expert' ? '<em class="sNote">débloque les versions <b class="sTag">S</b> des voitures de pays</em>' : a === 'tour' && l === 'allstar' ? '<em class="sNote">débloque les versions <b class="sTag">SX</b> des voitures de pays</em>' : ''}${a === 'tour' ? lvlBat(tourLevelProgress(prof.profile, l)) : `<small>${LEVEL_DESC[l]}${a === 'tt' ? ' · chronos plus serrés' : ''}</small>`}<small class="prize">${prize}</small></button>`;
   }).join('');
   setState('lvl');
 }
@@ -2633,7 +2638,7 @@ function renderAch() {
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
     const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas') continue;
-    const f = modeProgress(prof.profile, m), pc = Math.round(f * 100);
+    const f = Math.max(0, Math.min(1, modeProgress(prof.profile, m))), pc = Math.floor(f * 100); // floor : 100 % seulement quand tout est fait
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');
     if (!bat) { bat = document.createElement('span'); bat.className = 'bat'; b.appendChild(bat); }
