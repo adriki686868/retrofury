@@ -640,6 +640,7 @@ document.addEventListener('click', (e) => {
   if (a === 'careerMenu') { clearRaceModels(); champ = null; lvlFor = careerRun ? careerRun.mode : lvlFor; setState('career'); return; }
   if (a === 'cnext' && careerRun) { const id = b.dataset.id; careerRun = { ...careerRun, tracks: [id] }; pendingMode = careerEvMode(careerRun.mode, careerRun.L, id); settings.track = id; saveSettings(); clearRaceModels(); loadTrack(id); startRace(pendingMode); return; }
   if (a === 'modeMenu') { clearRaceModels(); pendingMode = mode; setState('selTrack'); }
+  if (a === 'endurMenu') { clearRaceModels(); champ = null; openLevel('endur'); return; }
   if (a === 'champMenu') { clearRaceModels(); champ = null; pendingMode = 'champ'; setState('selCar'); }
   if (a === 'offlineMenu') { clearRaceModels(); champ = null; tourEv = null; setState('offline'); }
   if (a === 'mpCopy' && net) {
@@ -2630,9 +2631,10 @@ function resultButtons({ last = true } = {}) {
     const ids = tracksFor(mode).filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
     if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
   }
-  if (!(champ && !last)) B.push({ act: 'restart', label: champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
+  if (!(champ && !last)) B.push({ act: 'restart', label: champ ? (champ.endur ? 'Recommencer l’endurance' : 'Recommencer le championnat') : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
   if (tourEv) B.push({ act: 'tourRegion', label: 'Tour du monde' });
   else if (careerRun) B.push({ act: 'careerMenu', label: `Cartes · ${MODE_NAME[careerRun.mode]} ${LEVEL_NAMES[careerRun.L]}` });
+  else if (champ && champ.endur && !local) B.push({ act: 'endurMenu', label: 'Menu Endurance' }); // avant : « Menu Championnat », qui ouvrait le Championnat
   else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
   else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAMES[mode] || 'du mode'}` });
   B.push({ act: 'quitMenu', label: 'Menu principal' });
@@ -2682,7 +2684,7 @@ function showResults() {
     if (champ.endur && champ.L && !local) prof.saveEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names }); // sauvegarde auto après chaque circuit
     if (champ.endur && champ.L && local) saveLocalEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names, n: local.n, cars: champ.def.local.cars }); // écran scindé : sauvegarde à part
     starsPlace = order.indexOf('p1') + 1;
-    champHtml = `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
+    champHtml = `<table><tr><td class="lbl" colspan="2">${champ.endur ? 'Endurance' : 'Championnat'} · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
     if (last && gain) {
       const bonus = champBonus(starsPlace);
@@ -2692,8 +2694,8 @@ function showResults() {
   $('champTable').innerHTML = champHtml;
   // Remise des trophées en fin de championnat
   $('resTrophy').innerHTML = champ && last ? (() => {
-    const T = [['🏆', 'Champion !', 'gold'], ['🥈', 'Vice-champion', 'silver'], ['🥉', '3e du championnat', 'bronze']][starsPlace - 1];
-    return T ? `<div class="trophy ${T[2]}"><div class="cup">${T[0]}</div><b class="neo">${T[1]}</b><small>${champ.endur ? 'Endurance' : 'Championnat'} · ${champ.pts.p1 || 0} points</small></div>` : `<div class="trophy"><b class="neo">${starsPlace}e du championnat</b><small>${champ.pts.p1 || 0} points · le podium sera pour la prochaine fois</small></div>`;
+    const du = champ.endur ? 'de l’endurance' : 'du championnat', T = [['🏆', 'Champion !', 'gold'], ['🥈', 'Vice-champion', 'silver'], ['🥉', `3e ${du}`, 'bronze']][starsPlace - 1];
+    return T ? `<div class="trophy ${T[2]}"><div class="cup">${T[0]}</div><b class="neo">${T[1]}</b><small>${champ.endur ? 'Endurance' : 'Championnat'} · ${champ.pts.p1 || 0} points</small></div>` : `<div class="trophy"><b class="neo">${starsPlace}e ${du}</b><small>${champ.pts.p1 || 0} points · le podium sera pour la prochaine fois</small></div>`;
   })() : '';
   resCelebrate(champ ? (last ? starsPlace : 0) : (mode === 'tt' || (R.drift && !local) ? 0 : me.place));
   if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
@@ -2738,7 +2740,7 @@ function showResults() {
   if (R.drift && !local && dBest) { const rec = loadJSON('retrofury.driftBest', null); if (!rec || dBest.total > rec.total) { saveJSON('retrofury.driftBest', { total: dBest.total, pts: dBest.pts }); unlocks.push({ kind: 'Record perso', name: `${dBest.total.toFixed(1).replace('.', ',')} / 10 au concours de drift` }); } }
   const title = R.drift ? (local ? (me.place === 1 ? 'Victoire !' : `Concours : ${me.place}e`) : `Meilleure note : ${dBest ? dBest.total.toFixed(1).replace('.', ',') : '0'} / 10`)
     : mode === 'tt' ? (best ? `Terminé · meilleur tour ${fmt(best)}` : 'Terminé')
-    : champ && last ? (starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`)
+    : champ && last ? (starsPlace === 1 ? 'Champion !' : `${champ.endur ? 'Endurance' : 'Championnat'} : ${starsPlace}e`) // même titre qu’en ligne
     : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
   unlocks.push(...achUnlocks());
   revealResults({ title, stars, gain: g.html, unlocks, buttons: withGarage(resultButtons({ last }), unlocks) });
@@ -3054,7 +3056,15 @@ function drawLeaderboard() {
 }
 
 // ---- Succès et jauges de progression ----
-function achUnlocks() { return prof.claimAchievements().map((a) => ({ kind: `Succès · ${[a.xp ? `+${a.xp} XP` : '', a.cr ? `+${a.cr} crédits` : ''].filter(Boolean).join(', ')}`, name: a.name })); }
+function achUnlocks() {
+  const lv0 = prof.levelProgress().level, got = prof.claimAchievements();
+  const out = got.map((a) => ({ kind: `Succès · ${[a.xp ? `+${a.xp} XP` : '', a.cr ? `+${a.cr} crédits` : ''].filter(Boolean).join(', ')}`, name: a.name }));
+  if (got.length) { // les succès versent XP et crédits : barre du haut à jour tout de suite (avant : seulement au retour au menu)
+    const lv1 = prof.levelProgress().level; if (lv1 > lv0) out.push({ kind: 'Niveau supérieur', name: `Niveau ${lv1}` });
+    renderProfile();
+  }
+  return out;
+}
 function renderAch() {
   const p = prof.profile, done = ACHIEVEMENTS.filter((a) => p.ach?.[a.id]);
   $('achHead').textContent = `${done.length} sur ${ACHIEVEMENTS.length} · ${done.reduce((s, a) => s + a.xp, 0).toLocaleString('fr-FR')} XP et ${done.reduce((s, a) => s + a.cr, 0).toLocaleString('fr-FR')} crédits gagnés`;
