@@ -396,3 +396,34 @@ export function koinobori(ctx, z, o = {}) {
   const carpe = (y, len) => new THREE.ConeGeometry(0.45 * len / 2.6, len, 8).rotateZ(-Math.PI / 2).translate(len / 2 + 0.1, y, 0);
   put(mergeGeometries([carpe(8.2, 2.8), carpe(6.9, 2.3), carpe(5.7, 1.9)].map((g) => g.toNonIndexed())), L('koi', 0xffffff), (c, i) => c.setHex([0xc8102e, 0x2f6fd6, 0xff7ac8, 0x1a1a20][i % 4]));
 }
+
+// ---------- Chine (2e passe) ----------
+/** Pavillons de jardin : colonnes rouges, toit vert sombre aux coins relevés, socle de pierre. */
+export function pavillons(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 90, 12, 12, 7);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 4; }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.CylinderGeometry(3.4, 3.6, 0.6, 6).translate(0, 0.3, 0), ...[0, 1, 2, 3, 4, 5].map((k) => new THREE.CylinderGeometry(0.2, 0.2, 3.4, 6).translate(Math.cos(k * Math.PI / 3) * 2.6, 2.3, Math.sin(k * Math.PI / 3) * 2.6))].map((g) => g.toNonIndexed())), L('pavR', 0xb8202a)));
+  const roof = new THREE.ConeGeometry(4.4, 2.4, 6, 2).translate(0, 5.1, 0), p = roof.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 4.3) p.setY(i, y + 0.55); }
+  put(mergeGeometries([roof.toNonIndexed(), new THREE.SphereGeometry(0.3, 6, 4).translate(0, 6.4, 0).toNonIndexed()]), L('pavT', 0x2f5a4a));
+}
+
+/** Dragon de fête : long corps segmenté rouge et or porté par des perches, tête et queue. */
+export function dragonFete(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 220, 10, 6, 14);
+  const segs = [];
+  for (let j = 0; j < 9; j++) { const u = (j - 4) * 1.5, y = 2.6 + Math.sin(j * 0.9) * 0.6; segs.push(new THREE.SphereGeometry(0.75, 8, 5).scale(1.2, 0.9, 0.9).translate(u, y, 0), new THREE.CylinderGeometry(0.05, 0.05, y, 4).translate(u, y / 2, 0)); }
+  segs.push(new THREE.BoxGeometry(1.6, 1.1, 1.1).translate(7.1, 3, 0), new THREE.ConeGeometry(0.25, 0.9, 4).translate(7.1, 3.9, 0.35), new THREE.ConeGeometry(0.25, 0.9, 4).translate(7.1, 3.9, -0.35), new THREE.ConeGeometry(0.5, 1.6, 4).rotateZ(Math.PI / 2).translate(-7.3, 2.7, 0));
+  instanced(ctx.root, mergeGeometries(segs.map((g) => g.toNonIndexed())), L('dragon', 0xc8102e, { emissive: 0x401008 }), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  const scales = [];
+  for (let j = 0; j < 9; j++) scales.push(new THREE.ConeGeometry(0.3, 0.6, 4).translate((j - 4) * 1.5, 3.4 + Math.sin(j * 0.9) * 0.6, 0));
+  instanced(ctx.root, mergeGeometries(scales.map((g) => g.toNonIndexed())), L('dragonO', 0xffd23f, { emissive: 0x5a4000 }), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false, cell: 240 });
+}
+
+/** Radeaux de bambou à toit de toile sur la rivière (côté eau), comme sur la Li. */
+export function radeaux(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 24, 8, 12, 3);
+  const g = mergeGeometries([...[-0.8, -0.4, 0, 0.4, 0.8].map((u) => new THREE.CylinderGeometry(0.18, 0.18, 8, 6).rotateX(Math.PI / 2).translate(u, 0.2, 0)), ...[[-0.8, -1], [0.8, -1], [-0.8, 1], [0.8, 1]].map(([u, v]) => new THREE.BoxGeometry(0.08, 1.5, 0.08).translate(u, 1, v))].map((x) => x.toNonIndexed()));
+  ground(instanced(ctx.root, g, L('bambouR', 0xb8a050), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }, { shadow: false, cell: 240 }));
+  instanced(ctx.root, new THREE.CylinderGeometry(1.1, 1.1, 2.4, 8, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(0, 1.75, 0), L('toile', 0x2f6fd6, { side: THREE.DoubleSide }), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }, { shadow: false, cell: 240 });
+}
