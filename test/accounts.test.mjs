@@ -95,3 +95,12 @@ test('changer de pseudo : unicité, validation, délai, mise à jour partout', a
   const c = await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' });
   assert.equal(c.status, 200);
 });
+
+test('profil : les succès « full_… » (niveaux à 100 %) sont gardés par le serveur', async () => {
+  const A = mk();
+  const r = await call(A, 'POST', '/api/register', { name: 'Succes', password: 'secret123' });
+  const profile = { xp: 10, credits: 5, owned: { car: [], track: [] }, done: { 'full:tour:debutant': 1 }, ach: { full_tour_debutant: 1, full_endur_intermediaire: 1, win1: 1 } };
+  const m = await call(A, 'PUT', '/api/profile', { profile }, r.body.token);
+  assert.equal(m.status, 200);
+  for (const k of ['full_tour_debutant', 'full_endur_intermediaire', 'win1']) assert.equal(m.body.profile.ach[k], 1, k);
+});
