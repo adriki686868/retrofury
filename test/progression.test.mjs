@@ -31,3 +31,17 @@ test('gains calculés pour une vraie course IA', () => {
   const first = R.cars.find((c) => c.place === 1);
   assert.ok(g[first.id].lines.some((l) => l.label === 'Victoire'));
 });
+
+test('Tour Débutant à 100 % : ni La flèche ni Constellation (bug 14/12) ; victoire libre = aucune voiture', async () => {
+  const { isUnlocked } = await import('../src/shared/progression.js');
+  const { EVENTS, TOUR_LEVELS } = await import('../src/shared/tour.js');
+  const { newAchievements } = await import('../src/shared/achievements.js');
+  const all = Object.fromEntries(Object.keys(EVENTS).map((id) => [id, 3]));
+  const p = { xp: 0, owned: { car: [] }, tour: {}, tourL: { debutant: all }, done: { 'tour:debutant': 1, 'free:elim:debutant': 1, 'free:tt:debutant': 1, 'free:champ:debutant': 1 }, ach: {}, stats: {} };
+  assert.equal(isUnlocked(p, 'car', 'globetrotter'), true);
+  for (const id of ['apex', 'rempart', 'seconde', 'laurier']) assert.equal(isUnlocked(p, 'car', id), false, id);
+  assert.ok(!newAchievements(p).some((a) => a.id === 's240'));
+  for (const L of TOUR_LEVELS) p.tourL[L] = all;
+  assert.equal(isUnlocked(p, 'car', 'apex'), true);
+  assert.ok(newAchievements(p).some((a) => a.id === 's240'));
+});

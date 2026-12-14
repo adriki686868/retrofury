@@ -36,11 +36,10 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
-import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS } from '../shared/progression.js';
+import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS, tourLevelFull } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
-const tourLevelFull = (P, L) => Object.keys(EVENTS).every((id) => (((P.tourL || {})[L] || {})[id] || 0) >= 3);
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
@@ -2551,9 +2550,11 @@ function showResults() {
     }
   }
   else if (tourEv) { if (stars && stars.n > 0) keys.push(`tev:${L}:${tourEv.id}`); }
-  else if (champ) { if (last && starsPlace === 1 && (!champ.endur || R.nAI >= ENDUR_MIN_AI)) { keys.push(`${champ.endur ? 'endur' : 'champ'}:${champ.endur ? champ.L || L : L}`); if (champ.endur) keys.push(`full:endur:${champ.L || L}`); } }
-  else if (mode === 'elim' && me.place === 1 && R.cars.length > 1) keys.push(`elim:${L}`);
-  else if (mode === 'tt' && best && best <= ttT[2]) keys.push(`tt:${L}`);
+  // Parties libres (hors carrière) : clés free:… pour les succès seulement ; elles ne débloquent plus de voiture
+  // (bug 14/12 : une seule victoire libre donnait la voiture qu'on annonce à 7 épreuves de carrière)
+  else if (champ) { if (last && starsPlace === 1 && (!champ.endur || R.nAI >= ENDUR_MIN_AI)) { keys.push(champ.endur ? `endur:${champ.L || L}` : `free:champ:${L}`); if (champ.endur) keys.push(`full:endur:${champ.L || L}`); } }
+  else if (mode === 'elim' && me.place === 1 && R.cars.length > 1) keys.push(`free:elim:${L}`);
+  else if (mode === 'tt' && best && best <= ttT[2]) keys.push(`free:tt:${L}`);
   let won = prof.markDone(keys);
   if (tourEv && keys.length && tourLevelFull(prof.profile, L)) won = won.concat(prof.markDone([`tour:${L}`, `full:tour:${L}`]));
   for (const id of won) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });

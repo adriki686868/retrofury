@@ -1,12 +1,12 @@
 // Succès : objectifs qui rapportent XP et crédits (versés une seule fois, automatiquement).
-import { levelOf, UNLOCKS, isUnlocked, countryDone, LEVEL_IDS } from './progression.js';
+import { levelOf, UNLOCKS, isUnlocked, countryDone, LEVEL_IDS, tourLevelFull } from './progression.js';
 import { REGIONS, totalStars, bestTour, TOUR_MAX, EVENTS, TOUR_LEVELS } from './tour.js';
 import { CAREER_MODES, careerLevels, careerMaps, careerCount } from './career.js';
 
 const wins = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.wins || 0), 0);
 const podiums = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.podiums || 0), 0);
 const races = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.races || 0), 0);
-const anyDone = (p, pre) => Object.keys(p.done || {}).some((k) => k.startsWith(pre));
+const anyDone = (p, pre) => Object.keys(p.done || {}).some((k) => k.startsWith(pre) || k.startsWith('free:' + pre)); // free: = partie libre (hors carrière)
 const doneAt = (p, lvl) => Object.keys(p.done || {}).filter((k) => !k.startsWith('tev:') && !k.startsWith('full:') && k.endsWith(':' + lvl)).length;
 const countries = (p) => REGIONS.filter((r) => countryDone(p, r.id)).length;
 const cars = (p) => Object.keys(UNLOCKS.car).filter((id) => isUnlocked(p, 'car', id)).length;
@@ -30,14 +30,14 @@ const LIST = [
   ['c10', 'Grand voyageur', 'Termine 10 pays', countries, 10, 1800, 1400],
   ['c20', 'Tour du monde bouclé', 'Termine les 20 pays', countries, 20, 5000, 4000],
   ['s60', 'Pluie d’étoiles', '60 étoiles dans le Tour', (p) => totalStars(bestTour(p)), 60, 800, 600],
-  ['s240', 'Constellation', `Toutes les étoiles du Tour (${TOUR_MAX})`, (p) => totalStars(bestTour(p)), TOUR_MAX, 6000, 5000],
+  ['s240', 'Constellation', `Toutes les étoiles du Tour dans les 4 niveaux (${TOUR_MAX * 4})`, (p) => TOUR_LEVELS.reduce((s, L) => s + tourLevelStars(p, L), 0), TOUR_MAX * 4, 6000, 5000],
   ['lv5', 'Niveau 5', 'Atteins le niveau 5', (p) => levelOf(p.xp), 5, 0, 500],
   ['lv10', 'Niveau 10', 'Atteins le niveau 10', (p) => levelOf(p.xp), 10, 0, 1200],
   ['lv20', 'Niveau 20', 'Atteins le niveau 20', (p) => levelOf(p.xp), 20, 0, 3000],
   ['car5', 'Petit garage', 'Possède 5 voitures', cars, 5, 400, 300],
   ['car15', 'Collectionneur', 'Possède 15 voitures', cars, 15, 1200, 900],
   ['car30', 'Grand garage', 'Possède 30 voitures', cars, 30, 2500, 2000],
-  ['carAll', 'Musée roulant', 'Possède les 51 voitures', cars, 51, 8000, 6000],
+  ['carAll', 'Musée roulant', `Possède les ${Object.keys(UNLOCKS.car).length} voitures`, cars, Object.keys(UNLOCKS.car).length, 8000, 6000], // nombre réel (l’ancien « 51 » datait d’avant les versions S/SX)
   ['on1', 'Entre potes', 'Fais une course en ligne', online, 1, 200, 150],
   ['on25', 'Pilier du salon', '25 courses en ligne', online, 25, 1000, 800],
 ];
