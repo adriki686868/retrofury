@@ -26,6 +26,7 @@ const sameHex = (a, b) => { if (a.length !== b.length) return false; let d = 0; 
 const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const SESSION_DAYS = 60;
+const RENAME_MS = 24 * 3600e3; // délai entre deux changements de pseudo
 const ONLINE_MS = 90_000;
 const today = () => new Date().toISOString().slice(0, 10); // jour UTC
 // Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
@@ -178,6 +179,34 @@ export class Accounts {
     if (method === 'POST' && path === '/api/recovery') {
       const recovery = recoveryCode(); u.recov = await sha(normCode(recovery)); await this.store.put('user:' + u.id, u);
       return { recovery };
+    }
+    // Mon compte : changer de pseudo (unique, insensible à la casse ; 1 changement par 24 h sauf la casse)
+    if (method === 'POST' && path === '/api/rename') {
+      const name = String(b.name || '').trim();
+      if (!NAME_RE.test(name)) return { status: 400, body: { err: 'Pseudo : 3 à 16 caractères (lettres, chiffres, _ ou -).' } };
+      if (name === u.name) return { status: 400, body: { err: 'C’est déjà ton pseudo.' } };
+      const caseOnly = name.toLowerCase() === u.name.toLowerCase();
+      if (!caseOnly) {
+        const left = RENAME_MS - (Date.now() - (u.renamed || 0));
+        if (left > 0) return { status: 429, body: { err: `Un seul changement de pseudo par jour. Réessaie dans ${Math.ceil(left / 3600e3)} h.` } };
+        const owner = await this.store.get('name:' + name.toLowerCase());
+        if (owner && owner !== u.id) return { status: 409, body: { err: 'Ce pseudo est déjà pris.' } };
+      }
+      const old = u.name;
+      await this.store.put('name:' + name.toLowerCase(), u.id);
+      if (!caseOnly) { await this.store.delete('name:' + old.toLowerCase()); u.renamed = Date.now(); }
+      u.name = name; await this.store.put('user:' + u.id, u);
+      // Le pseudo est recopié dans les classements du jour et les sauvegardes de groupe : on les met à jour.
+      // (Amis, demandes et notifications retrouvent le pseudo par l'identifiant : rien à faire.)
+      const fix = async (key) => {
+        const list = await this.store.get(key);
+        if (Array.isArray(list) && list.some((e) => e.uid === u.id)) { for (const e of list) if (e.uid === u.id) e.name = name; await this.store.put(key, list); }
+      };
+      const d = today();
+      for (const track of Object.keys(TRACKS)) await fix(`day:${d}:${track}`);
+      await fix(`defi:${d}`);
+      for (const id of u.saves || []) { const sv = await this.store.get('save:' + id); if (sv?.names) { sv.names[u.id] = name; await this.store.put('save:' + id, sv); } }
+      return { user: this.publicUser(u) };
     }
     // ---- Sauvegardes de groupe du Tour du monde ----
     if (method === 'GET' && path === '/api/saves') {

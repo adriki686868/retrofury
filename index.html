@@ -101,6 +101,7 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .stgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stbox{background:rgba(255,243,224,.08);border-radius:12px;padding:10px 12px}.stbox b{display:block;font-size:26px;font-family:"Russo One",sans-serif;color:#ffd27a}.stbox small{opacity:.8}
 .field.code{text-transform:uppercase;letter-spacing:.2em;font-family:"Russo One",sans-serif;width:160px}
 .err{color:#ff8a7a;min-height:1.4em;margin:8px 0}
+.err.good{color:#7dffb0}
 .players{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
 .saveList{display:flex;flex-direction:column;gap:8px;margin:10px 0}.saveList button{text-align:left}.saveList small{display:block;opacity:.75}
 #lSave .sv{padding:10px 12px;border-radius:10px;background:rgba(255,201,60,.12);margin-bottom:10px}#lSave .sv b{font-size:18px}#lSave .m{display:inline-block;margin:4px 8px 0 0;font-size:13px}#lSave .m.no{opacity:.55;text-decoration:line-through}
@@ -529,10 +530,14 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 
 <div class="panel" id="myAcc"><div class="card">
   <h2>Mon compte</h2>
+  <form id="nameForm" class="wform" autocomplete="off">
+    <label>Pseudo <small>(3 à 16 caractères : lettres, chiffres, _ ou -)</small><input class="field" id="nameNew" type="text" minlength="3" maxlength="16" pattern="[A-Za-z0-9_\-]{3,16}" spellcheck="false" required></label>
+    <div class="btns"><button class="primary" type="submit">Changer de pseudo</button></div>
+  </form>
   <form id="pwForm" class="wform" autocomplete="on">
     <label>Mot de passe actuel <small>(vide si compte Google)</small><input class="field" id="pwOld" type="password" autocomplete="current-password" maxlength="72"></label>
     <label>Nouveau mot de passe<input class="field" id="pwNew" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
-    <div class="btns"><button class="primary" type="submit">Changer le mot de passe</button></div>
+    <div class="btns"><button type="submit">Changer le mot de passe</button></div>
   </form>
   <div class="btns"><button data-act="newRecov">Nouveau code de secours<small>L’ancien ne marchera plus</small></button></div>
   <p class="err" id="myAccMsg" role="alert"></p>

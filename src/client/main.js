@@ -445,7 +445,7 @@ document.addEventListener('click', (e) => {
   if (a === 'wBack') welcomeView('choice');
   if (a === 'wForgot') welcomeView('forgot');
   if (a === 'recOk') setState('menu');
-  if (a === 'myAcc') { $('myAccMsg').textContent = ''; setState('myAcc'); }
+  if (a === 'myAcc') { $('myAccMsg').textContent = ''; $('myAccMsg').classList.remove('good'); $('nameNew').value = Acc.account.user?.name || ''; setState('myAcc'); }
   if (a === 'newRecov') Acc.newRecovery().then((r) => { if (r.recovery) { $('recCode').textContent = r.recovery; setState('recov'); } else $('myAccMsg').textContent = r.err || 'Échec.'; });
   if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
@@ -2143,6 +2143,15 @@ $('pwForm').addEventListener('submit', async (e) => {
   const r = await Acc.changePassword($('pwOld').value, $('pwNew').value);
   $('myAccMsg').textContent = r.ok ? 'Mot de passe changé.' : (r.err || 'Échec.');
   if (r.ok) { $('pwOld').value = ''; $('pwNew').value = ''; }
+});
+$('nameForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('myAccMsg').textContent = '…'; $('myAccMsg').classList.remove('good');
+  const old = Acc.account.user?.name, r = await Acc.rename($('nameNew').value.trim());
+  if (!r.user) { $('myAccMsg').textContent = r.err || 'Échec.'; return; }
+  // Le pseudo des salons en ligne suit le compte s'il était identique (ou vide)
+  if (!settings.name || settings.name === old) { settings.name = r.user.name; saveSettings(); }
+  $('nameNew').value = r.user.name; renderAcct();
+  $('myAccMsg').textContent = `Pseudo changé : ${r.user.name}`; $('myAccMsg').classList.add('good');
 });
 $('wLoginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('wErr').textContent = 'Connexion…';
