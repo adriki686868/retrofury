@@ -23,7 +23,7 @@ import { createCarModel, animateCar, joltCar, disposeCarModel, carLod } from './
 import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
-import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
+import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, padDiag, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
 import { readInputDev, listPads, devPressed, endDevFrame, endCodeFrame, setLobbyKeys, drainLobbyKeys, KB_HELP } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
@@ -1645,7 +1645,7 @@ function fpsMeter(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
   if (fpsT < 1) return;
   const res = Math.round(pixelRatio * 100);
-  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} % (${renderer.domElement.width}×${renderer.domElement.height})` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + freezeText();
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} % (${renderer.domElement.width}×${renderer.domElement.height})` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + padDiag() + freezeText();
   fpsN = 0; fpsT = 0; fpsWorst = 0;
 }
 
