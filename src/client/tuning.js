@@ -303,10 +303,52 @@ export function applyTuning(m, t = {}) {
   if (dg) { const me = new THREE.Mesh(dg, t.mat === 'paint' ? carbonMat() : darkMat()); me.castShadow = true; grp.add(me); }
   m.body.add(grp); m.tuning = grp;
   if (t.neon != null) { const n = neons(S, t.neon); n.position.y = 0; m.root.add(n); m.neon = n; }
+  wheelsTune(m, S, t);
+}
+// ---------- Roues : carrossage et liseré des pneus ----------
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = new THREE.Vector3();
+function wheelsTune(m, S, t) {
+  m.root.updateMatrixWorld(true);
+  const rootQ = m.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const inv = new THREE.Matrix4().copy(m.root.matrixWorld).invert();
+  const camb = ((t.camber || 0) * Math.PI) / 180;
+  m.wheels.forEach((w) => {
+    const c = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()).applyMatrix4(inv), side = c.x >= 0 ? 1 : -1;
+    // carrossage : haut de la roue penché vers l'intérieur (rotation autour de l'axe avant-arrière de la voiture)
+    if (camb) {
+      if (w.userData.q0) { // roue d'origine (Sketchfab) : axe exprimé dans le repère du parent
+        w.parent.getWorldQuaternion(_q); _q.premultiply(rootQ).invert();
+        _ax.set(0, 0, 1).applyQuaternion(_q);
+        w.userData.cq = new THREE.Quaternion().setFromAxisAngle(_ax, side * camb);
+        w.quaternion.copy(w.userData.cq).multiply(w.userData.q0).multiply(_q2.setFromAxisAngle(new THREE.Vector3(1, 0, 0), w.userData.spin || 0));
+      } else if (w.parent && w.parent !== m.root) { w.parent.rotation.z = side * camb; w.parent.userData.rfCamber = true; }
+    }
+    // liseré coloré sur le flanc extérieur du pneu
+    if (t.stripe != null) {
+      const W = S.wheels.find((q) => Math.abs(q.x - c.x) < 0.2 && Math.abs(q.z - c.z) < 0.2) || { r: m.wheelR || 0.34 };
+      const b = new THREE.Box3().setFromObject(w); b.applyMatrix4(inv);
+      const halfW = Math.max(0.06, (b.max.x - b.min.x) / 2);
+      const g = new THREE.TorusGeometry(W.r * 0.8, W.r * 0.035, 6, 40); g.rotateY(Math.PI / 2); g.userData.own = true;
+      const ring = new THREE.Mesh(g, stripeMat(t.stripe)); ring.name = 'rf-liseré';
+      // placé dans le repère de la voiture puis rattaché à la roue (il tourne et se penche avec elle)
+      ring.position.set(c.x + side * (halfW * 0.92), c.y, c.z); ring.updateMatrix();
+      w.updateMatrixWorld(true);
+      const M = new THREE.Matrix4().copy(w.matrixWorld).invert().multiply(m.root.matrixWorld).multiply(ring.matrix);
+      M.decompose(ring.position, ring.quaternion, ring.scale);
+      w.add(ring); (m.stripes || (m.stripes = [])).push(ring);
+    }
+  });
+}
+const STRIPE_MATS = new Map();
+function stripeMat(color) {
+  if (!STRIPE_MATS.has(color)) { const mt = new THREE.MeshStandardMaterial({ color, roughness: 0.6 }); mt.userData.shared = true; STRIPE_MATS.set(color, mt); }
+  return STRIPE_MATS.get(color);
 }
 export function setTuningPaint(m, color) { if (m.tunPaint) m.tunPaint.color.set(color); }
 export function clearTuning(m) {
   if (m.tuning) { m.tuning.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); } }); m.tuning.parent?.remove(m.tuning); m.tuning = null; }
   if (m.neon) { m.neon.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } }); m.neon.parent?.remove(m.neon); m.neon = null; }
+  for (const r of m.stripes || []) { r.parent?.remove(r); r.geometry.dispose(); } m.stripes = [];
+  for (const w of m.wheels) { delete w.userData.cq; if (w.parent?.userData.rfCamber) { w.parent.rotation.z = 0; w.parent.userData.rfCamber = false; } }
   if (m.model?.userData.rfDrop) { m.model.position.y += m.model.userData.rfDrop; m.model.userData.rfDrop = 0; }
 }

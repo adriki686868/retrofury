@@ -1033,14 +1033,14 @@ function renderCustom(open) {
 function renderTuning(el) {
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const fa = el.contains(document.activeElement) ? document.activeElement : null;
-  const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"]${fa.dataset.d ? `[data-d="${fa.dataset.d}"]` : ''}` : null), fPad = fa?.classList.contains('padf');
+  const fKey = fa && fa.dataset.act ? `[data-act="${fa.dataset.act}"]` + ['k', 'id', 'd'].map((q) => (fa.dataset[q] ? `[data-${q}="${fa.dataset[q]}"]` : '')).join('') : null, fPad = fa?.classList.contains('padf');
   const cr = prof.profile.credits;
   const buy = (k, p) => (p.price > 0 && !p.noShop ? `<button class="tunBuy" data-act="tunBuy" data-k="${k}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
   let html = '';
   for (const [k, list] of Object.entries(TUNING)) {
     const p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
-    if (k === 'neon') {
-      const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust.neon === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="neon" data-id="${q.id}" style="background:${q.v == null ? '#2a2233' : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="Néons ${q.name}">${q.v == null ? '∅' : o ? '' : '🔒'}</button>`; }).join('');
+    if (k === 'neon' || k === 'stripe' || k === 'smoke') {
+      const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" data-k2="${k}" style="background:${q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${TUNING_LABEL[k]} ${q.name}">${q.v == null ? (k === 'smoke' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
       html += `<div class="paintRow"><span>${TUNING_LABEL[k]}</span><div class="sws">${sws}</div><small class="${ok ? '' : 'lk'}">${p.name}${ok ? '' : ` · 🔒 ${partHow(p)}`}</small>${ok ? '' : buy(k, p)}</div>`;
       continue;
     }
@@ -1054,7 +1054,7 @@ async function tuneChanged() {
   if (previewModel) (await import('./carModel.js')).setTune(previewModel, tuneOf(garCust));
 }
 function tunPick(k, id) {
-  if (k === 'neon' && id === garCust.neon) id = 'aucun';
+  if ((k === 'neon' || k === 'stripe' || k === 'smoke') && id === garCust[k]) id = 'aucun';
   garCust[k] = id;
   if (partOpen(prof.profile, k, id)) prof.setCustom(garCust.car, k, id); // l'aperçu montre aussi les pièces verrouillées
   renderCustom(true); tuneChanged();
@@ -2054,7 +2054,7 @@ function renderRace(dt) {
     for (const s of [-1, 1]) {
       const wx = c.x - fx * 1.38 + fz * -0.86 * s, wz = c.z - fz * 1.38 - fx * -0.86 * s;
       skids.add(c.id + s, wx, wz, fx, fz, drifting || brakeMark);
-      if ((drifting || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2);
+      if ((drifting || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2, 0, drifting ? md.tune?.smoke ?? null : null);
     }
   });
   if (R.traffic) renderFracas(dt);

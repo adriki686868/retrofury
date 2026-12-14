@@ -28,20 +28,22 @@ export function createSkids(scene, max = 900) {
   };
 }
 
+const _c = new THREE.Color();
 export function createSmoke(scene, max = 180) {
   const pos = new Float32Array(max * 3), alpha = new Float32Array(max), size = new Float32Array(max);
-  const vel = new Float32Array(max * 3), life = new Float32Array(max);
+  const vel = new Float32Array(max * 3), life = new Float32Array(max), col = new Float32Array(max * 3).fill(1);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+  g.setAttribute('col', new THREE.BufferAttribute(col, 3)); // fumée colorée (tuning) : multiplie la couleur de base
   g.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { color: { value: new THREE.Color(0xffe6d6) }, scale: { value: 400 } },
-    vertexShader: `attribute float alpha; attribute float size; varying float vA; uniform float scale;
-      void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying float vA; uniform vec3 color;
-      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(pow(color, vec3(2.2)), vA * smoothstep(0.5, 0.1, d));
+    vertexShader: `attribute float alpha; attribute float size; attribute vec3 col; varying float vA; varying vec3 vC; uniform float scale;
+      void main(){ vA = alpha; vC = col; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; varying vec3 vC; uniform vec3 color;
+      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(pow(color * vC, vec3(2.2)), vA * smoothstep(0.5, 0.1, d));
       #include <colorspace_fragment>
       }`,
   });
@@ -51,8 +53,9 @@ export function createSmoke(scene, max = 180) {
   let head = 0;
   return {
     material: m,
-    emit(x, y, z, vx, vz, s = 1, tint = 0) {
+    emit(x, y, z, vx, vz, s = 1, tint = 0, color = null) {
       const i = head; head = (head + 1) % max;
+      if (color != null) { _c.set(color); col[i * 3] = _c.r * 1.15; col[i * 3 + 1] = _c.g * 1.15; col[i * 3 + 2] = _c.b * 1.15; } else col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 1;
       pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
       vel[i * 3] = vx * 0.3 + (Math.random() - 0.5) * 2; vel[i * 3 + 1] = 1 + Math.random(); vel[i * 3 + 2] = vz * 0.3 + (Math.random() - 0.5) * 2;
       life[i] = 1; size[i] = s;
@@ -65,7 +68,7 @@ export function createSmoke(scene, max = 180) {
         size[i] += dt * 3.5;
         alpha[i] = Math.max(0, life[i]) * 0.3;
       }
-      g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.size.needsUpdate = true;
+      g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.size.needsUpdate = true; g.attributes.col.needsUpdate = true;
     },
   };
 }

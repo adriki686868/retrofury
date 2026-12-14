@@ -590,7 +590,7 @@ export function animateCar(m, c, vf, dt, time) {
     const q0 = w.userData.q0;
     if (!q0) { w.rotation.x += (vf / (m.wheelR || 0.39)) * dt; continue; }
     w.userData.spin = (w.userData.spin + (vf / (w.userData.r || m.wheelR || 0.39)) * dt) % (Math.PI * 2);
-    w.quaternion.copy(q0).multiply(_spinQ.setFromAxisAngle(_AXLE, w.userData.spin));
+    (w.userData.cq ? w.quaternion.copy(w.userData.cq).multiply(q0) : w.quaternion.copy(q0)).multiply(_spinQ.setFromAxisAngle(_AXLE, w.userData.spin));
   }
   for (const f of m.fronts) f.rotation.y = c.steer * 0.42;
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
