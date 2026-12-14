@@ -70,7 +70,7 @@ export class Accounts {
     const { members, names, tour } = m;
     const sv = await this.intGetSave(id); if (!sv) return null;
     if (members && !sv.started) {
-      sv.members = [...new Set([sv.owner, ...members])].slice(0, 10); sv.started = true;
+      sv.members = [...new Set([sv.owner, ...members])].slice(0, 20); sv.started = true;
       for (const uid of sv.members) {
         sv.names[uid] = names?.[uid] || sv.names[uid] || '?';
         const mu = await this.store.get('user:' + uid);
@@ -101,7 +101,7 @@ export class Accounts {
   async intPresence(m) {
     if (!Array.isArray(m.uids)) return null;
     const r = m.room && typeof m.room === 'object' ? cleanRoomInfo(m.room) : null;
-    for (const uid of m.uids.slice(0, 10)) {
+    for (const uid of m.uids.slice(0, 20)) {
       if (typeof uid !== 'string' || uid.length > 32) continue;
       if (r) await this.store.put('room:' + uid, { ...r, at: Date.now() }); else await this.store.delete('room:' + uid);
     }

@@ -498,6 +498,8 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 #lobby .players .pn{display:flex;flex-direction:column;line-height:1.15}#lobby .players .pn small{font-size:12px;opacity:.75}
 #lobby .players .tag{font:700 12px "Chakra Petch";padding:2px 10px;transform:skewX(-14deg);opacity:1;background:rgba(255,243,224,.14);text-shadow:none}
 #lobby .players .tag.ok{background:var(--teal);color:var(--plum)}#lobby .players .tag.host{background:var(--sun);color:var(--plum)}
+/* plus de 10 pilotes (jusqu'à 20) : deux colonnes compactes */
+#lobby .players.many{grid-template-columns:1fr 1fr;column-gap:16px;row-gap:0}#lobby .players.many li{padding:3px 2px;gap:7px;min-width:0}#lobby .players.many img{width:48px;height:30px}#lobby .players.many .pn{min-width:0}#lobby .players.many .pn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lobby .players.many .pn small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lobby .players.many .tag{font-size:10px;padding:1px 6px}#lobby .players.many i{width:12px;height:12px}
 .friendRooms .fr{display:block;width:100%;text-align:left;margin-top:10px;padding:10px 12px;background:linear-gradient(90deg,rgba(20,6,30,.55),rgba(20,6,30,.15))!important;color:var(--cream)!important;border-left:4px solid rgba(255,243,224,.3);border-radius:0;transform:none!important;box-shadow:none!important;min-height:0}
 .friendRooms .fr.open{border-left-color:var(--teal)}.friendRooms .fr:hover,.friendRooms .fr.padf,.friendRooms .fr:focus-visible{background:linear-gradient(90deg,rgba(46,196,182,.35),rgba(46,196,182,.05))!important}
 .friendRooms .fr b{font-size:17px}.friendRooms .fr .n{float:right;font:400 15px "Russo One"}.friendRooms .fr div{font-size:14px;opacity:.9;font-weight:500}.friendRooms .fr em{font-style:normal;font-size:13px;color:var(--sun)}.friendRooms .fr.open em{color:var(--teal)}
@@ -841,7 +843,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <div class="panel" id="play"><div class="card">
   <h2>Jouer</h2>
   <div class="btns">
-    <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 10</small></button>
+    <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 20</small></button>
     <button data-act="offline">Hors ligne<small id="offCount">Tour du monde et 7 modes</small></button>
     <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4</small></button>
   </div>

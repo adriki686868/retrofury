@@ -13,11 +13,14 @@ import { emptyInput } from '../src/shared/physics.js';
 // Trou dans les commandes d'un joueur (PC figé) : au-delà de COAST_AFTER pas sans rien recevoir,
 // jusqu'à COAST_MAX pas joués avec sa dernière commande
 const COAST_AFTER = 8, COAST_MAX = 30;
-import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
+// Au-delà de cette distance (m) de ma voiture, une autre voiture n'est envoyée qu'à 15 Hz (elle fait quelques pixels)
+const FAR_M = 180;
+import { MAX_PLAYERS, MAX_CARS, inputBatch, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
 import { cleanLook } from '../src/shared/custom.js';
 import { rushGain, RUSH_LIDS } from '../src/shared/rush.js';
 
-const PLAYER_COLORS = [0xff5a3c, 0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0x8ac926, 0xff924c, 0xc77dff, 0xf1faee];
+const PLAYER_COLORS = [0xff5a3c, 0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0x8ac926, 0xff924c, 0xc77dff, 0xf1faee,
+  0x00d1ff, 0xff006e, 0xb5e48c, 0xffd6a5, 0x9b5de5, 0x00f5d4, 0xfee440, 0xef476f, 0x06d6a0, 0xa0c4ff]; // 20 joueurs
 const tracks = {};
 const getTrack = (id) => (tracks[id] ||= buildTrack(TRACKS[id]));
 
@@ -200,7 +203,7 @@ export class Room {
     const T = getTrack(trackId);
     const humans = [...this.players.values()];
     const entrants = [];
-    const nAI = M === 'tt' || drift || M === 'rush' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai;
+    const nAI = Math.max(0, Math.min(MAX_CARS - humans.length, M === 'tt' || drift || M === 'rush' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai));
     const off = 0; // même force d'IA dans tous les modes
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
@@ -212,6 +215,7 @@ export class Room {
     if (drift) setupDrift(this.race, S.rounds);
     else if (!elim && M !== 'rush') this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
     this.race.tourEv = ev ? ev.id : null;
+    this.race.ib = inputBatch(humans.length);
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
     this.race.aiLvl = lvl; this.race.nAI = nAI;
@@ -240,7 +244,7 @@ export class Room {
       const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); p.gap = 0;
       // pas déjà joués en roue libre pendant un trou : leurs vraies commandes arrivent en retard, on les saute
       while (p.owed > 0 && q.length) { const d = q.shift(); p.ack = d.k; p.input = d.i; p.owed--; }
-    } else if (p.ack && ++p.gap > COAST_AFTER && p.owed < COAST_MAX) {
+    } else if (p.ack && ++p.gap > COAST_AFTER + 2 * ((this.race.ib || 2) - 2) && p.owed < COAST_MAX) { // paquets plus gros = trous normaux plus longs
       // plus rien depuis 8 pas (PC du joueur figé, bien au-delà de la gigue normale) : la voiture continue
       // avec sa dernière commande au lieu de s'arrêter net chez les autres (0,5 s au plus)
       p.owed++; out.push(p.input);
@@ -253,7 +257,7 @@ export class Room {
 
   startMsg() {
     const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur, L: this.champ.L || null } : null;
-    return { t: 'start', rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, ...(this.race.drift ? { dr: driftView(this.race) } : {}), aiLevel: this.race.aiLvl || this.settings.aiLevel };
+    return { t: 'start', ib: this.race.ib || 2, rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, ...(this.race.drift ? { dr: driftView(this.race) } : {}), aiLevel: this.race.aiLvl || this.settings.aiLevel };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
@@ -274,7 +278,7 @@ export class Room {
 
     const hadEv = R.events.length > 0;
     if (R.events.length) { this.broadcast({ t: 'ev', f: R.frame, l: R.events.map((e) => ({ ...e, time: e.time != null ? r3(e.time) : undefined })) }); R.events.length = 0; }
-    if (R.frame % SNAPSHOT_EVERY === 0) this.broadcast(this.snapshot());
+    if (R.frame % SNAPSHOT_EVERY === 0) this.snapshots();
 
     // Fin : tous les humains arrivés, ou 30 s après le premier arrivé
     const humans = R.cars.filter((c) => !c.isAI);
@@ -300,27 +304,43 @@ export class Room {
     if ((humans.length && humans.every((c) => c.finished)) || (this.finishDeadline && R.t > this.finishDeadline) || !humans.length) this.endRace();
   }
 
-  snapshot() {
+  /** État de la course, une fois par envoi (30 Hz). Chaque voiture est sérialisée une seule fois, puis chaque
+   *  joueur reçoit son message : son propre n° de pas confirmé (acks) et les voitures lointaines (à plus de
+   *  FAR_M de la sienne) une fois sur deux seulement. À 20 joueurs, ça divise le débit par ~2. */
+  snapshots() {
     const R = this.race;
-    const acks = {};
-    // Pour chaque joueur : n° de pas CLIENT correspondant à cet état (sert à la réconciliation)
-    // n° du dernier pas du joueur appliqué (exact) : le client repart de cet état et rejoue la suite
-    for (const p of this.players.values()) if (p.ack) acks[p.id] = p.ack;
-    return {
-      t: 'snap', f: R.frame, tt: r3(R.t), acks,
-      c: R.cars.map((c) => [
+    const cars = R.cars.map((c) => {
+      const a = [
         c.id, r2(c.x), r2(c.z), r3(c.h), r2(c.vx), r2(c.vz), r3(c.steer), r3(c.boost),
         (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0) | (c.out ? 64 : 0),
         c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
         Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
         r3(c.recoverDur), r3(c.driftAmt), r3(c.driftAxis), r2(c.driftV), r3(c.driftP), r3(c.spin), r3(c.stun), r3(c.grassT), r3(c.flipT || 0), r3(c.wreck || 0), r3(c.safe || 0),
-      ]),
+      ];
+      // valeurs nulles en fin de liste retirées (le client les remet à 0) : -40 % sur une voiture qui roule normalement
+      while (a.length > 16 && !a[a.length - 1]) a.pop();
+      if (a.length === 16 && !a[15].length) a.pop();
+      return { c, s: JSON.stringify(a) };
+    });
+    const extra = JSON.stringify({
       // mode Fracas : circulation et barils
       ...(R.mode === 'rush' ? { // Heure de pointe : circulation (position, voie, vitesse, clignotant, accident) et score de chacun
         rt: R.traffic.map((o) => [Math.round(o.s * 10) / 10, r2(o.lat), Math.round(o.v * 10) / 10, o.lane, o.tl, o.blink > 0 ? (o.bdir || 1) : 0, o.wreck > 0 ? r2(o.h) : null]),
         rs: R.cars.map((c) => [Math.round(c.score || 0), Math.round(c.dist || 0), c.near || 0, c.combo || 1, r2(c.comboT || 0), c.bestCombo || 1, c.crashed ? 1 : 0, r2(c.rushT || 0)]),
       } : R.traffic ? { tr: R.traffic.map((o) => [r2(o.x), r2(o.z), r3(o.h)]), br: R.barrels.map((b) => (b.alive ? 1 : 0)) } : {}),
-    };
+    }).slice(1);
+    const head = `{"t":"snap","f":${R.frame},"tt":${r3(R.t)},`;
+    const thin = (R.frame / SNAPSHOT_EVERY) % 2 === 1 && !R.drift && R.mode !== 'rush'; // une fois sur deux : voitures lointaines omises
+    const byId = new Map(cars.map((e) => [e.c.id, e.c]));
+    const all = cars.map((e) => e.s).join(',');
+    for (const p of this.players.values()) {
+      // n° du dernier pas du joueur appliqué (exact) : le client repart de cet état et rejoue la suite
+      const acks = p.ack ? `{"${p.id}":${p.ack}}` : '{}';
+      const me = byId.get(p.id);
+      let list = all;
+      if (thin && me && !me.out) list = cars.filter((e) => e.c === me || (e.c.x - me.x) ** 2 + (e.c.z - me.z) ** 2 < FAR_M * FAR_M).map((e) => e.s).join(',');
+      this.io.send(p.id, `${head}"acks":${acks},"c":[${list}]${extra.length > 1 ? ',' + extra : '}'}`);
+    }
   }
 
   endRace() {
@@ -391,7 +411,7 @@ export class Room {
       const upd = { op: 'update', id: S.id, endur: { [champ.L]: run }, endurDone: champ.won ? champ.L : undefined };
       if (!S.started) { // 1re course : les joueurs connectés présents deviennent membres
         const names = {}; for (const p of this.players.values()) if (p.uid && R.cars.some((c) => c.id === p.id)) names[p.uid] = p.uname || p.name;
-        S.members = [...new Set([S.owner, ...Object.keys(names)])].slice(0, 10); Object.assign(S.names, names); S.started = true;
+        S.members = [...new Set([S.owner, ...Object.keys(names)])].slice(0, MAX_PLAYERS); Object.assign(S.names, names); S.started = true;
         upd.members = S.members; upd.names = names;
       }
       this.saves.call(upd).catch(() => {});
@@ -402,7 +422,7 @@ export class Room {
     const upd = { op: 'update', id: S.id };
     if (!S.started) { // 1re course : les joueurs connectés présents deviennent membres
       const names = {}; for (const p of this.players.values()) if (p.uid && R.cars.some((c) => c.id === p.id)) names[p.uid] = p.uname || p.name;
-      S.members = [...new Set([S.owner, ...Object.keys(names)])].slice(0, 10); Object.assign(S.names, names); S.started = true;
+      S.members = [...new Set([S.owner, ...Object.keys(names)])].slice(0, MAX_PLAYERS); Object.assign(S.names, names); S.started = true;
       upd.members = S.members; upd.names = names;
     }
     const isMember = (id) => S.members.includes(uidOf.get(id));
@@ -419,7 +439,7 @@ export class Room {
   // (mode, circuit, joueurs, état). Envoyé seulement si ça change, sinon rafraîchi toutes les 60 s.
   pushPresence(force = false) {
     if (!this.saves) return;
-    const uids = [...new Set([...this.players.values()].map((p) => p.uid).filter(Boolean))].slice(0, 10);
+    const uids = [...new Set([...this.players.values()].map((p) => p.uid).filter(Boolean))].slice(0, MAX_PLAYERS);
     const gone = [...(this.presUids || [])].filter((u) => !uids.includes(u));
     const host = [...this.players.values()].find((p) => p.host), S = this.settings, C = this.champ;
     const info = uids.length ? { code: this.code, host: host ? host.name : '', mode: S.mode, track: S.track, tourEv: S.mode === 'tour' ? S.tourEv : null, endurL: S.mode === 'endur' ? S.endurL : null,

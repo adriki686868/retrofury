@@ -23,7 +23,7 @@ Méthode manuelle : `npx wrangler login` puis `npx wrangler deploy`.
 ## Multijoueur
 
 Menu → Multijoueur → Créer un salon, puis « Copier le lien d'invitation » (ou donner le code à 5 lettres).
-L'hôte choisit le nombre de pilotes IA et de tours, puis lance. Jusqu'à 10 joueurs par salon.
+L'hôte choisit le nombre de pilotes IA et de tours, puis lance. Jusqu'à 20 joueurs par salon.
 
 ## Commandes
 

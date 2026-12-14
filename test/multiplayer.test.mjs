@@ -78,11 +78,11 @@ test('code invalide refusé', async () => {
   c.ws.close();
 });
 
-test('salon complet à 10', async () => {
+test('salon complet à 20', async () => {
   const h = client('H'); await h.ready;
   const { code } = await h.wait((m) => m.t === 'welcome');
   const others = [];
-  for (let i = 0; i < 9; i++) { const c = client('J' + i, code); await c.ready; await c.wait((m) => m.t === 'welcome'); others.push(c); }
+  for (let i = 0; i < 19; i++) { const c = client('J' + i, code); await c.ready; await c.wait((m) => m.t === 'welcome'); others.push(c); }
   const extra = client('Trop', code); await extra.ready;
   const e = await extra.wait((m) => m.t === 'err');
   assert.match(e.msg, /complet/);
