@@ -201,7 +201,7 @@ export class Room {
     this.race.tourEv = ev ? ev.id : null;
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
-    this.race.aiLvl = lvl;
+    this.race.aiLvl = lvl; this.race.nAI = nAI;
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.look ? { look: e.look } : {}) }));
     this.state = 'racing';
     this.finishDeadline = 0;
@@ -308,7 +308,7 @@ export class Room {
       champ = { idx: C.idx, total: C.tracks.length, standings, last, endur: C.endur, L: C.L || null, next: last ? null : C.tracks[C.idx + 1] };
       if (C.endur) { // vainqueur humain = niveau gagné pour tous les humains du salon
         const top = standings[0], hum = top && this.players.has(top.id);
-        champ.won = !!(last && hum);
+        champ.won = !!(last && hum && (R.nAI || 0) >= 3); // sans au moins 3 IA, aucune récompense (gagnée d'office)
       }
     }
     const group = this.saveResult(res, champ);

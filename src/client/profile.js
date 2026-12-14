@@ -4,7 +4,7 @@ import { modeStars } from '../shared/tour.js';
 import { newAchievements } from '../shared/achievements.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return legacy({ owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ...p }); } catch {}
+  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return (p.tourL ? (x) => x : legacy)({ owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ...p }); } catch {}
   return { xp: 0, credits: 0, owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ach: {} };
 })();
 // Anciennes voitures du Tour (6 étoiles d'un mode) : gardées par ceux qui les avaient déjà.
@@ -30,7 +30,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); }
 export function replaceProfile(p) {
   if (!p) return;
   Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {}, endurOn: p.endurOn || {} });
-  legacy(profile); pointTour(profile);
+  pointTour(profile); // (plus de legacy ici : il donnait des voitures Expert avec 6 étoiles du Tour Débutant)
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
 // Endurance : partie en cours par niveau, sauvegardée après chaque circuit (Adrien 13/12). null = effacer.
@@ -69,7 +69,7 @@ export function buyPart(kind, id, price) {
 }
 export function buy(kind, id) {
   const u = UNLOCKS[kind][id];
-  if (!u || unlocked(kind, id) || profile.credits < u.price) return false;
+  if (!u || !(u.price > 0) || unlocked(kind, id) || profile.credits < u.price) return false; // jamais une voiture gagnée par un succès (S, SX, carrière…)
   profile.credits -= u.price; profile.owned[kind] = [...(profile.owned[kind] || []), id]; save();
   return true;
 }
