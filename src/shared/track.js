@@ -224,6 +224,18 @@ export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly
 /** Circuits jouables dans un mode : ceux du mode + les circuits classiques communs à tous les modes. */
 export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; if (m === 'rush') return ['pointe']; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };
 
+/** Multijoueur (Adrien 14/12) : toutes les cartes du jeu jouables en salon, sauf le toit du concours de drift et l'autoroute
+ *  de l'Heure de pointe (réservés à leur mode). */
+export const MP_TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].drift && !TRACKS[id].straight && !TRACKS[id].modes?.includes('rush'));
+/** Famille d'origine d'un circuit (tri « par mode » du salon). */
+export const TRACK_FAMILIES = [['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['classic', 'Classiques'], ['inv', 'Sens inverse']];
+export const trackFamily = (id) => { const d = TRACKS[id]; if (!d) return 'classic'; if (d.base) return 'inv'; if (d.modes?.[0]) return d.modes[0]; if (d.career) return d.career; if (d.world) return 'tour'; return 'classic'; };
+/** Pays d'un circuit (tri « par pays ») : les 1ers circuits portent le nom de leur région inventée. */
+const REGION_COUNTRY = { 'Côte d’Ambre': 'France', 'Port-Lumière': 'Japon', 'Monts Boréaux': 'Norvège' };
+export const trackCountry = (id) => { const r = TRACKS[id]?.region || 'Autres'; return REGION_COUNTRY[r] || r; };
+/** Circuits proposés en salon pour un mode : ceux faits pour le mode (y compris carrière), puis les classiques. */
+export const mpTracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; if (m === 'rush') return ['pointe']; return [...MP_TRACK_IDS.filter((id) => trackFamily(id) === m), ...MP_TRACK_IDS.filter((id) => trackFamily(id) === 'classic')]; };
+
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);

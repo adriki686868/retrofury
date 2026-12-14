@@ -3,7 +3,7 @@
 import { weatherFor } from '../shared/weather.js';
 import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
-import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack } from '../shared/track.js';
+import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
@@ -569,9 +569,10 @@ document.addEventListener('click', (e) => {
   if (a === 'lBack') { lobbyStep = 0; showLobbyStep(); }
   if (a === 'lGo') lobbyGoPress();
   if (a === 'lModeStep' && isHost()) stepValue($('lMode'), +b.dataset.d);
-  if (a === 'lTrkOpen' && isHost()) { lobbyStep = 2; showLobbyStep(); setTimeout(() => padFocus($('lTrackList').querySelector('.sel') || $('lTrackList').querySelector('button')), 30); }
+  if (a === 'lTrkOpen' && isHost()) { lobbyStep = 2; showLobbyStep(); setTimeout(() => $('lTrackList').querySelector('.sel')?.scrollIntoView({ block: 'center' }), 0); setTimeout(() => padFocus($('lTrackList').querySelector('.sel') || $('lTrackList').querySelector('button')), 30); }
   if (a === 'lTrkClose') { lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
-  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
+  if (a === 'lTrkSort') { lobbyTrkSort = b.dataset.v; try { localStorage.setItem('retrofury.trkSort', lobbyTrkSort); } catch {} renderLobbyTracks(); setTimeout(() => padFocus(b), 20); }
+  if (a === 'lTrk' && net) { const L = lobbyTrkList(), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
   if (a === 'lPickCar' && prof.unlocked('car', b.dataset.id)) { settings.car = b.dataset.id; saveSettings(); renderGarage(); lobbyCarChanged(); }
   if (a === 'lGarage' && net) { garageCar = settings.car; garCust = null; garReturn = 'lobby'; garView = 'det'; setState('garage'); }
   if (a === 'frJoin' && b.dataset.code) joinFriendRoom(b.dataset.code);
@@ -1360,10 +1361,36 @@ function renderLobby() {
   $('lHost').style.display = host && !SV && !CW ? '' : 'none'; // réglages figés pendant un championnat
   $('lSum').style.display = (host && !CW) || SV ? 'none' : '';
   // Circuits : grille de boutons (ouverte depuis la ligne Circuit)
-  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(S.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === S.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+  renderLobbyTracks();
   renderLobbyGarage();
   showLobbyStep();
 }
+// Circuits du salon (Adrien 14/12) : toutes les cartes du jeu, triées au choix.
+// 'mode' = circuits faits pour le mode choisi + classiques ; 'fam' = tout, rangé par mode d'origine ; 'pays' = tout, par pays ; 'az' = tout, A → Z.
+let lobbyTrkSort = (() => { try { return localStorage.getItem('retrofury.trkSort') || 'mode'; } catch { return 'mode'; } })();
+const byName = (a, b) => TRACKS[a].name.localeCompare(TRACKS[b].name, 'fr');
+function lobbyTrkGroups() {
+  const mode = lobby?.settings?.mode;
+  if (lobbyTrkSort === 'fam') return TRACK_FAMILIES.map(([f, label]) => [label, MP_TRACK_IDS.filter((id) => trackFamily(id) === f)]).filter(([, L]) => L.length);
+  if (lobbyTrkSort === 'pays') { const G = new Map(); for (const id of MP_TRACK_IDS) { const r = trackCountry(id); if (!G.has(r)) G.set(r, []); G.get(r).push(id); } return [...G].sort((a, b) => a[0].localeCompare(b[0], 'fr')).map(([r, L]) => [r, L.sort(byName)]); }
+  if (lobbyTrkSort === 'az') return [[null, [...MP_TRACK_IDS].sort(byName)]];
+  return [[null, mpTracksFor(mode)]];
+}
+const lobbyTrkList = () => lobbyTrkGroups().flatMap(([, L]) => L);
+function renderLobbyTracks() {
+  if (!lobby) return;
+  const S = lobby.settings, groups = lobbyTrkGroups(), n = groups.reduce((k, [, L]) => k + L.length, 0);
+  for (const b of document.querySelectorAll('#lTrkSort button')) b.classList.toggle('on', b.dataset.v === lobbyTrkSort);
+  $('lTrkCount').textContent = `${n} circuit${n > 1 ? 's' : ''}`;
+  const btn = (id) => `<button data-act="lTrk" data-id="${id}" class="${id === S.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(lobbyTrkSort === 'pays' ? FAMILY_NAME[trackFamily(id)] : TRACKS[id].region || '')}</small></button>`;
+  const el = $('lTrackList'), html = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Parmi ces ${n} circuits</small></button>`
+    + groups.map(([label, L]) => (label ? `<p class="trkGrp">${escapeHtml(label)} · ${L.length}</p>` : '') + L.map(btn).join('')).join('');
+  if (el.dataset.html === html) return; // le salon se met à jour souvent : ne pas perdre le défilement ni le focus
+  const top = el.scrollTop, foc = el.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  el.innerHTML = html; el.dataset.html = html; el.scrollTop = top;
+  if (foc) { const f = el.querySelector(`[data-id="${foc}"]`), pf = document.querySelector('.padf'); if (f) { f.focus({ preventScroll: true }); if (!pf || !pf.isConnected) f.classList.add('padf'); } }
+}
+const FAMILY_NAME = Object.fromEntries(TRACK_FAMILIES);
 // Garage du salon : voitures débloquées du joueur (rangée de vignettes) + bouton unique
 function renderLobbyGarage() {
   if (!lobby) return;
@@ -1489,7 +1516,7 @@ function sendLobbySettings() {
   if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: dr ? lobby?.settings.races || 4 : +$('lRaces').value || 0, ...(dr ? { rounds: Math.max(1, Math.min(3, +$('lRaces').value || 2)) } : {}), tourEv: $('lTourE').value || undefined }); }
 // Sous-titre « Hors ligne » : nombre de modes calculé à partir des boutons réels (hors Tour du monde)
 $('offCount').textContent = `Tour du monde et ${$('offline').querySelectorAll('.btns button:not([data-act=tour])').length} modes`;
-$('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
+$('lTrack').innerHTML = MP_TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
 for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces', 'lTourE']) $(id).addEventListener('change', sendLobbySettings);
@@ -3150,13 +3177,13 @@ const LOC_KEYS = { ok: ['Croix', 'Espace', 'Entrée'], back: ['Rond', 'A', 'Reto
 const keysTxt = (k) => LOC_KEYS[k].map((x) => `<kbd>${x}</kbd>`).join('');
 function renderLocal() {
   const L = localSetup, el = $('local');
-  const tracks = tracksFor('race').filter((id) => prof.unlocked('track', id));
+  const tracks = MP_TRACK_IDS.filter((id) => prof.unlocked('track', id)); // toutes les cartes du jeu (Adrien 14/12)
   if (!tracks.includes(L.track)) L.track = tracks.includes(settings.track) ? settings.track : tracks[0];
   localSlots.forEach((s, i) => { const c = slotCars(s, i); if (!c.includes(s.car)) s.car = c[0] || 'solstice'; });
   if (locPhase === 1 && localSlots.length < L.n) locPhase = 0;
   el.classList.toggle('ph0', locPhase === 0); el.classList.toggle('ph1', locPhase === 1);
   for (const sp of document.querySelectorAll('#locSteps span')) sp.classList.toggle('on', sp.dataset.p === String(locPhase));
-  $('locTrack').innerHTML = tracks.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${TRACKS[t].name}</option>`).join('');
+  $('locTrack').innerHTML = [...TRACK_FAMILIES].sort((a, b) => (b[0] === 'race') - (a[0] === 'race') || (b[0] === 'classic') - (a[0] === 'classic')).map(([f, label]) => { const G = tracks.filter((t) => trackFamily(t) === f); return G.length ? `<optgroup label="${label}">${G.map((t) => `<option value="${t}"${t === L.track ? ' selected' : ''}>${escapeHtml(TRACKS[t].name)} · ${escapeHtml(TRACKS[t].region || '')}</option>`).join('')}</optgroup>` : ''; }).join('');
   const lvls = LEVEL_IDS.filter((l) => endurOpen(prof.profile.done, l));
   if (L.mode.startsWith('endur') && !lvls.includes(L.mode.slice(6))) L.mode = 'race';
   $('locMode').innerHTML = `<option value="race">Course simple</option><option value="drift">Concours de drift</option>` + lvls.map((l) => `<option value="endur:${l}">Endurance ${LEVEL_NAMES[l]}</option>`).join('');

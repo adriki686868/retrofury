@@ -299,7 +299,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #menu .btns button{box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
 .lstep{display:none}.lstep.on{display:block}#lobby h3{margin:6px 0 10px;color:var(--sun)}
-.trkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.trkGrid button{min-height:0;padding:10px 12px;text-align:left}.trkGrid button.sel{background:var(--sun);color:var(--plum)}.trkGrid small{display:block;opacity:.7}
+.trkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.trkGrid button{min-height:0;padding:10px 12px;text-align:left}.trkGrid button.sel{background:var(--sun);color:var(--plum)}.trkGrid small{display:block;opacity:.7}.trkGrid .trkGrp{grid-column:1/-1;margin:10px 0 0;padding-left:6px;font:700 13px "Chakra Petch";color:var(--sun);letter-spacing:.06em;text-transform:uppercase}.tabs.trkSort{grid-template-columns:repeat(4,1fr)}.tabs.trkSort button{text-align:center;justify-content:center;font-size:14px;padding:8px 4px}#lTrackList{grid-template-columns:repeat(4,1fr);max-height:58vh;padding:4px 8px 4px 4px}#lTrackList button{padding:7px 10px}#lTrackList b{font-size:15px}
 .readyBtn.on{background:#2fbf71;border-color:#2fbf71;color:#fff}
 .players .tag.ok{color:#2fbf71;font-weight:700}
 #lChamp table{width:100%;margin:6px 0 10px}
@@ -1059,7 +1059,8 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
     </div>
   </div>
   <div class="lstep" data-s="2">
-    <p class="lbl lHead">Circuit</p>
+    <p class="lbl lHead">Circuit · <span id="lTrkCount"></span></p>
+    <div class="tabs trkSort" id="lTrkSort"><button data-act="lTrkSort" data-v="mode">Ce mode</button><button data-act="lTrkSort" data-v="fam">Par mode</button><button data-act="lTrkSort" data-v="pays">Par pays</button><button data-act="lTrkSort" data-v="az">Tous A → Z</button></div>
     <div class="trkGrid" id="lTrackList"></div>
     <div class="btns" style="margin-top:14px"><button data-act="lTrkClose">Retour au salon</button></div>
   </div>
