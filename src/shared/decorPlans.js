@@ -155,13 +155,13 @@ export const DECOR_PLANS = {
   c_rues_de_la_medina: { zones: [{ kit: 'souk', from: 0, to: 0.999 }] },
   // ---------- Italie ----------
   w_cote_amalfitaine: { far: [{ kind: 'chaine', a: 2.6, span: 1.8, d: 600, n: 7, h: 210, r: 150, c: 0x5a7a5a }], zones: [
-    { kit: 'village', from: 0.05, to: 0.22, side: 'terre', house: 'med', rows: 3 }, { kit: 'rangees', from: 0.26, to: 0.42, type: 'citron' },
-    { kit: 'port', from: 0.46, to: 0.62 }, { kit: 'terrasses', from: 0.46, to: 0.62, side: 'terre', colors: [0xffd23f, 0xf2eee6, 0x2f6fd6] }, { kit: 'village', from: 0.7, to: 0.86, side: 'terre', house: 'med' }] },
-  w_colisee_express: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'fontaine', 'reverbere', 'kiosque'], every: 36 }, { kit: 'terrasses', from: 0.15, to: 0.35, colors: [0x2f8a4a, 0xf2eee6, 0xd8302a] }, { kit: 'banderoles', from: 0.55, to: 0.85, text: 'ROMA', every: 120 }] },
-  w_canaux_de_venise: { cityGap: 14, zones: [{ kit: 'canal', from: 0.04, to: 0.3, side: 1, w: 11.5 }, { kit: 'canal', from: 0.36, to: 0.62, side: -1, w: 11.5 }, { kit: 'canal', from: 0.68, to: 0.94, side: 1, w: 11.5 }, { kit: 'guirlandes', from: 0.3, to: 0.36, n: 3 }] },
+    { kit: 'village', from: 0.05, to: 0.22, side: 'terre', house: 'med', rows: 3 }, { kit: 'lido', from: 0.05, to: 0.22 }, { kit: 'rangees', from: 0.26, to: 0.42, type: 'citron' },
+    { kit: 'port', from: 0.46, to: 0.62 }, { kit: 'terrasses', from: 0.46, to: 0.62, side: 'terre', colors: [0xffd23f, 0xf2eee6, 0x2f6fd6] }, { kit: 'scooters', from: 0.46, to: 0.62, side: 'terre' }, { kit: 'village', from: 0.7, to: 0.86, side: 'terre', house: 'med' }, { kit: 'lido', from: 0.7, to: 0.86 }] },
+  w_colisee_express: { zones: [{ kit: 'ruines', from: 0.4, to: 0.52 }, { kit: 'scooters', from: 0.05, to: 0.35 }, { kit: 'palmeraie', from: 0.6, to: 0.75, key: 'pin', rows: 1, every: 22 }, { kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'fontaine', 'reverbere', 'kiosque'], every: 36 }, { kit: 'terrasses', from: 0.15, to: 0.35, colors: [0x2f8a4a, 0xf2eee6, 0xd8302a] }, { kit: 'banderoles', from: 0.55, to: 0.85, text: 'ROMA', every: 120 }] },
+  w_canaux_de_venise: { cityGap: 14, zones: [{ kit: 'pontsCanal', from: 0.06, to: 0.3, side: 1, w: 11.5 }, { kit: 'pontsCanal', from: 0.38, to: 0.62, side: -1, w: 11.5 }, { kit: 'pontsCanal', from: 0.7, to: 0.94, side: 1, w: 11.5 }, { kit: 'canal', from: 0.04, to: 0.3, side: 1, w: 11.5 }, { kit: 'canal', from: 0.36, to: 0.62, side: -1, w: 11.5 }, { kit: 'canal', from: 0.68, to: 0.94, side: 1, w: 11.5 }, { kit: 'guirlandes', from: 0.3, to: 0.36, n: 3 }] },
   w_collines_de_toscane: { far: [{ kind: 'canopee', a: 1.5, span: 3, d: 420, n: 12, h: 45, r: 210, c: 0x6a8a4a }], zones: [
     { kit: 'rangees', from: 0.04, to: 0.2, type: 'cypres' }, { kit: 'rangees', from: 0.24, to: 0.44, type: 'vigne' }, { kit: 'village', from: 0.48, to: 0.58, house: 'med' },
-    { kit: 'rangees', from: 0.62, to: 0.78, type: 'olivier' }, { kit: 'rangees', from: 0.82, to: 0.96, type: 'tournesol' }] },
+    { kit: 'rangees', from: 0.62, to: 0.78, type: 'olivier' }, { kit: 'rangees', from: 0.82, to: 0.96, type: 'ble' }, { kit: 'bottesFoin', from: 0.82, to: 0.96 }, { kit: 'ruines', from: 0.2, to: 0.23, every: 200 }] },
   l_anneau_des_apennins: { far: [{ kind: 'chaine', a: 0, span: 3, d: 700, n: 10, h: 200, r: 170, c: 0x5a6a5a, snow: true }], zones: [
     { kit: 'rangees', from: 0.05, to: 0.18, type: 'cypres' }, { kit: 'village', from: 0.22, to: 0.32, house: 'med' }, { kit: 'rangees', from: 0.36, to: 0.5, type: 'vigne' },
     { kit: 'animaux', from: 0.55, to: 0.68, type: 'mouton' }, { kit: 'rangees', from: 0.72, to: 0.86, type: 'olivier' }, { kit: 'murets', from: 0.88, to: 0.98 }] },
