@@ -1,6 +1,7 @@
 // Succès : objectifs qui rapportent XP et crédits (versés une seule fois, automatiquement).
 import { levelOf, UNLOCKS, isUnlocked, countryDone, LEVEL_IDS } from './progression.js';
-import { REGIONS, totalStars, bestTour, TOUR_MAX } from './tour.js';
+import { REGIONS, totalStars, bestTour, TOUR_MAX, EVENTS, TOUR_LEVELS } from './tour.js';
+import { CAREER_MODES, careerLevels, careerMaps, careerCount } from './career.js';
 
 const wins = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.wins || 0), 0);
 const podiums = (p) => Object.values(p.stats || {}).reduce((s, m) => s + (m.podiums || 0), 0);
@@ -54,7 +55,19 @@ export const achProgress = (p, a) => Math.min(a.goal, a.value(p) || 0);
 export const newAchievements = (p) => ACHIEVEMENTS.filter((a) => !(p.ach || {})[a.id] && achProgress(p, a) >= a.goal);
 
 // Progression d'un mode hors ligne (0..1), pour la jauge à côté du bouton.
+// Toujours entre 0 et 1 (bug 14/12 : le Tour affichait 101 % car il comptait 12 étoiles par pays au lieu de 15).
+const clamp01 = (x) => (x > 0 ? Math.min(1, x) : 0);
+/** Étoiles d'un niveau du Tour, seulement sur les épreuves qui existent (3 max chacune). */
+export const tourLevelStars = (p, L) => Object.entries((p.tourL || {})[L] || {}).reduce((s, [id, v]) => s + (EVENTS[id] ? Math.min(3, v || 0) : 0), 0);
+/** Progression d'un niveau du Tour (0..1). */
+export const tourLevelProgress = (p, L) => clamp01(tourLevelStars(p, L) / TOUR_MAX);
 export function modeProgress(p, mode) {
-  if (mode === 'tour') return totalStars(p.tour) / (REGIONS.length * 12);
-  return LEVEL_IDS.filter((l) => (p.done || {})[`${mode}:${l}`]).length / LEVEL_IDS.length;
+  // Tour du monde : progression totale, les 4 niveaux confondus (Adrien 14/12)
+  if (mode === 'tour') return clamp01(TOUR_LEVELS.reduce((s, L) => s + tourLevelStars(p, L), 0) / (TOUR_LEVELS.length * TOUR_MAX));
+  // Carrières : épreuves réussies sur toutes les épreuves de tous les niveaux
+  if (CAREER_MODES.includes(mode)) {
+    const LV = careerLevels(mode), tot = LV.reduce((s, L) => s + careerMaps(mode, L).length, 0);
+    return tot ? clamp01(LV.reduce((s, L) => s + careerCount(p, mode, L), 0) / tot) : 0;
+  }
+  return clamp01(LEVEL_IDS.filter((l) => (p.done || {})[`${mode}:${l}`]).length / LEVEL_IDS.length);
 }
