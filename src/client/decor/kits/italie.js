@@ -369,7 +369,7 @@ export function cactus(ctx, z, o = {}) {
 // ---------- Japon (2e passe) ----------
 /** Enseignes verticales lumineuses sur mât (bandes de « caractères » néon), le long des rues. */
 export function enseignesNeon(ctx, z, o = {}) {
-  const T = ctx.T, pts = [], C = [0xff3c8a, 0x3cf0ff, 0xffd23f, 0x9d5cff, 0x7fe07f, 0xff8a3c];
+  const T = ctx.T, pts = [], C = o.colors || [0xff3c8a, 0x3cf0ff, 0xffd23f, 0x9d5cff, 0x7fe07f, 0xff8a3c];
   for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 16) / T.ds)))) for (const sd of sides(z, ctx, i)) {
     if (ctx.rand() < 0.3) continue; const [x, zz, h] = ctx.side(i, sd, T.limit + 3.2); if (ctx.clear(x, zz, 1.5)) pts.push([x, zz, h, ctx.rand()]);
   }
@@ -426,4 +426,44 @@ export function radeaux(ctx, z, o = {}) {
   const g = mergeGeometries([...[-0.8, -0.4, 0, 0.4, 0.8].map((u) => new THREE.CylinderGeometry(0.18, 0.18, 8, 6).rotateX(Math.PI / 2).translate(u, 0.2, 0)), ...[[-0.8, -1], [0.8, -1], [-0.8, 1], [0.8, 1]].map(([u, v]) => new THREE.BoxGeometry(0.08, 1.5, 0.08).translate(u, 1, v))].map((x) => x.toNonIndexed()));
   ground(instanced(ctx.root, g, L('bambouR', 0xb8a050), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }, { shadow: false, cell: 240 }));
   instanced(ctx.root, new THREE.CylinderGeometry(1.1, 1.1, 2.4, 8, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(0, 1.75, 0), L('toile', 0x2f6fd6, { side: THREE.DoubleSide }), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }, { shadow: false, cell: 240 });
+}
+
+// ---------- Inde (2e passe) ----------
+/** Temples à shikhara : socle à gradins, sanctuaire, tour courbe ocre surmontée d'un amalaka et d'un fanion. */
+export function templesShikhara(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 110, 14, 12, 8);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.setScalar(0.85 + k * 0.3); }, { cell: 240 });
+  const base = [new THREE.BoxGeometry(9, 0.8, 9).translate(0, 0.4, 0), new THREE.BoxGeometry(7.4, 0.8, 7.4).translate(0, 1.2, 0), new THREE.BoxGeometry(5.4, 3.2, 5.4).translate(0, 3.2, 0), new THREE.BoxGeometry(3.6, 2.6, 2).translate(0, 2.9, 3.4)];
+  ground(put(mergeGeometries(base.map((g) => g.toNonIndexed())), L('templeS', 0xe0b47a)));
+  const tower = new THREE.CylinderGeometry(0.6, 2.9, 7.5, 8, 6).translate(0, 8.55, 0), p = tower.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = (p.getY(i) - 4.8) / 7.5, f = 1 + 0.22 * Math.sin(y * Math.PI); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); }
+  tower.computeVertexNormals();
+  put(mergeGeometries([tower.toNonIndexed(), new THREE.CylinderGeometry(1, 1, 0.5, 12).translate(0, 12.5, 0).toNonIndexed(), new THREE.ConeGeometry(0.35, 1.2, 6).translate(0, 13.3, 0).toNonIndexed()]), L('shikhara', 0xd0703a));
+  put(mergeGeometries([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 4).translate(0.3, 14.2, 0), new THREE.BoxGeometry(0.02, 0.6, 1).translate(0.3, 15, 0.5)].map((g) => g.toNonIndexed())), L('fanionT', 0xff8a1a, { side: THREE.DoubleSide }));
+}
+
+/** Chhatris : petits pavillons de grès à coupole sur quatre piliers, sur une terrasse. */
+export function chhatris(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 60, 11, 12, 5);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.setScalar(1.3 + k * 0.5); }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(4.6, 1, 4.6).translate(0, 0.5, 0), ...[[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].map(([u, v]) => new THREE.BoxGeometry(0.35, 2.8, 0.35).translate(u, 2.4, v)), new THREE.BoxGeometry(4.2, 0.35, 4.2).translate(0, 3.95, 0)].map((g) => g.toNonIndexed())), L('gres', 0xd89a6a)));
+  put(mergeGeometries([new THREE.SphereGeometry(1.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1).translate(0, 4.1, 0), new THREE.ConeGeometry(0.2, 0.9, 6).translate(0, 6.6, 0)].map((g) => g.toNonIndexed())), L('coupole', 0xf0e2c8));
+}
+
+/** Auto-rickshaws jaune et vert garés au bord du chemin (une seule géométrie à couleurs de sommets). */
+export function rickshaws(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 26, 5, 6, 2);
+  const parts = [[new THREE.BoxGeometry(1.3, 0.9, 2.4).translate(0, 0.75, -0.1), 0x2f8a3a], [new THREE.BoxGeometry(1.35, 0.15, 2.2).translate(0, 1.85, -0.2), 0xffd23f], [new THREE.BoxGeometry(1.25, 0.7, 0.1).translate(0, 1.5, 0.9), 0xffd23f], [new THREE.BoxGeometry(0.08, 0.7, 0.08).translate(-0.6, 1.5, -1.2), 0x1a1a20], [new THREE.BoxGeometry(0.08, 0.7, 0.08).translate(0.6, 1.5, -1.2), 0x1a1a20], [new THREE.BoxGeometry(1.1, 0.12, 0.8).translate(0, 1.2, 1.1), 0x2f8a3a], ...[[-0.6, -0.9], [0.6, -0.9], [0, 1.1]].map(([u, v]) => [new THREE.CylinderGeometry(0.28, 0.28, 0.2, 8).rotateZ(Math.PI / 2).translate(u, 0.28, v), 0x1a1a20])];
+  const geo = mergeGeometries(parts.map(([g, c]) => { g = g.toNonIndexed(); const col = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }));
+  ground(instanced(ctx.root, geo, L('rickshaw', 0xffffff, { vertexColors: true }), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h + (k > 0.5 ? 0 : Math.PI) + (k - 0.5) * 0.4; d.scale.setScalar(1.4); }, { shadow: false, cell: 240 }));
+}
+
+/** Camions peints : cabine bariolée, benne en bois cerclée de bandes de couleur, garés en bord de route. */
+export function camionsPeints(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 90, 6, 6, 5), C = [0xe8402a, 0xffd23f, 0x2f6fd6, 0xff7ac8, 0x2f8a6a];
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + (k > 0.5 ? 0 : Math.PI); fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(2.4, 1.1, 7.6).translate(0, 0.95, 0), ...[[-1.15, -2.6], [1.15, -2.6], [-1.15, 1], [1.15, 1], [-1.15, 2.6], [1.15, 2.6]].map(([u, v]) => new THREE.CylinderGeometry(0.5, 0.5, 0.35, 8).rotateZ(Math.PI / 2).translate(u, 0.5, v))].map((g) => g.toNonIndexed())), L('chassisC', 0x2a2a30)));
+  put(mergeGeometries([new THREE.BoxGeometry(2.4, 2, 2).translate(0, 2.5, 2.7), new THREE.BoxGeometry(2.5, 0.5, 2.1).translate(0, 3.75, 2.75)].map((g) => g.toNonIndexed())), L('cabineC', 0xffffff), (c, i) => c.setHex(C[i % C.length]));
+  put(new THREE.BoxGeometry(2.5, 2.4, 5).translate(0, 2.7, -1.2), L('benneC', 0x9a6a3a));
+  put(mergeGeometries([0.9, 1.6, 2.3].map((y) => new THREE.BoxGeometry(2.56, 0.22, 5.06).translate(0, 1.6 + y, -1.2).toNonIndexed())), L('bandesC', 0xffffff), (c, i) => c.setHex(C[(i + 2) % C.length]));
 }
