@@ -163,6 +163,14 @@ body.racing #fsBtn{display:none}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
 body.local .hud{display:none}body.local #banner{display:block}
+#locSlots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.lslot{display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-left:4px solid var(--pc,#665);background:rgba(20,12,36,.55);transform:skewX(-6deg);min-height:118px}
+.lslot>*{transform:skewX(6deg)}.lslot.empty{border-left-color:rgba(255,243,224,.25);opacity:.75}.lslot.empty .lwait{font-size:20px;animation:lwait 1.4s ease-in-out infinite}
+@keyframes lwait{50%{opacity:.35}}.lslot small{opacity:.7;font-size:12px;line-height:1.3}.lslot b{color:var(--pc,#fff3e0)}
+.lslot .lcar{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px}.lslot .lcar span{flex:1;text-align:center}
+.lslot .lcar button,.lslot .lready{padding:2px 12px!important;min-height:0!important;font-size:16px}
+.lslot.ready{box-shadow:inset 0 0 0 2px #7dff9b}.lslot.ready .lready{color:#7dff9b}
+#local .locCur{outline:3px solid var(--sun);outline-offset:3px;box-shadow:0 0 18px rgba(255,200,90,.45)}
 #locHud{display:none;position:fixed;inset:0;pointer-events:none;z-index:5}body.local #locHud{display:block}
 #locHud .lh{position:absolute;padding:6px 12px;border-radius:12px;background:rgba(20,12,36,.72);font-weight:700;font-size:17px;display:flex;gap:10px;align-items:baseline}
 #locHud .lh span{color:#ffd23f}#locHud .lh b{color:#ff4fb8}
@@ -635,8 +643,9 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
   <div class="row"><label for="locMode">Mode</label><select id="locMode"></select></div>
   <div class="row"><label for="locTrack">Circuit</label><select id="locTrack"></select></div>
   <div class="row"><label for="locAI">Adversaires IA</label><select id="locAI"><option value="0">Aucun</option><option value="4">4</option><option value="8">8</option></select></div>
+  <div class="row"><label for="locSave">Sauvegarde</label><select id="locSave"></select></div>
   <p class="sub" id="locMsg"></p>
-  <div class="btns"><button class="primary" id="locResume" data-act="locResume" hidden></button><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
+  <div class="btns"><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
   <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
 

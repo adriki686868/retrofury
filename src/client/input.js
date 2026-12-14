@@ -37,6 +37,15 @@ function setBinding(dev, action, slot, value) {
 
 // ---------- Clavier ----------
 const down = new Set();
+const codes = new Set(), codePressed = new Set(); // touches physiques (e.code) : deux joueurs sur un même clavier
+// Salon local : touches pour rejoindre / choisir / être prêt, par moitié de clavier
+let lobbyOn = false; const lobbyQ = [];
+const LOBBY_KEYS = {
+  Space: ['kbL', 'ok'], KeyA: ['kbL', 'left'], KeyD: ['kbL', 'right'], KeyW: ['kbL', 'up'], KeyS: ['kbL', 'down'], KeyQ: ['kbL', 'back'],
+  Enter: ['kbR', 'ok'], NumpadEnter: ['kbR', 'ok'], ArrowLeft: ['kbR', 'left'], ArrowRight: ['kbR', 'right'], ArrowUp: ['kbR', 'up'], ArrowDown: ['kbR', 'down'], Backspace: ['kbR', 'back'],
+};
+export function setLobbyKeys(on) { if (on !== lobbyOn) lobbyQ.length = 0; lobbyOn = on; }
+export const drainLobbyKeys = () => lobbyQ.splice(0);
 const pressed = new Set();
 const byCode = new Map();          // code physique -> touche
 const order = new Map(); let seq = 0; // ordre d'appui (dernière direction pressée prioritaire)
@@ -45,6 +54,10 @@ let capture = null; // { dev, action, slot, done }
 
 addEventListener('keydown', (e) => {
   const k = norm(e);
+  if (!capture) { if (!codes.has(e.code)) codePressed.add(e.code); codes.add(e.code); }
+  if (lobbyOn && !capture && !e.repeat && LOBBY_KEYS[e.code] && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+    e.preventDefault(); e.stopPropagation(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); lobbyQ.push({ dev: LOBBY_KEYS[e.code][0], act: LOBBY_KEYS[e.code][1] });
+  } else if (lobbyOn && LOBBY_KEYS[e.code]) e.preventDefault();
   if (capture && capture.dev === 'kb') {
     e.preventDefault(); e.stopPropagation(); e.rfCaptured = true;
     if (k !== 'Escape') setBinding('kb', capture.action, capture.slot, k);
@@ -60,8 +73,8 @@ addEventListener('keydown', (e) => {
   down.add(k);
   if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) && document.activeElement?.tagName !== 'SELECT') e.preventDefault();
 }, true);
-addEventListener('keyup', (e) => { const k = byCode.get(e.code) ?? norm(e); byCode.delete(e.code); down.delete(k); down.delete(norm(e)); }, true);
-const releaseAll = () => { down.clear(); byCode.clear(); };
+addEventListener('keyup', (e) => { codes.delete(e.code); const k = byCode.get(e.code) ?? norm(e); byCode.delete(e.code); down.delete(k); down.delete(norm(e)); }, true);
+const releaseAll = () => { down.clear(); byCode.clear(); codes.clear(); codePressed.clear(); };
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
@@ -175,7 +188,12 @@ export function readInputDev(dev, autoDrift) {
   const inp = emptyInput();
   if (capture) return inp;
   const sens = settings.steerSens ?? 1, dsens = settings.driftSens ?? 1, dz = settings.deadzone ?? 0.12;
-  if (dev === 'kb') {
+  if (dev === 'kbL' || dev === 'kbR') {
+    const K = KB_SPLIT[dev], h = (a) => K[a].some((c) => codes.has(c));
+    inp.throttle = h('up') ? 1 : 0; inp.brake = h('down') ? 1 : 0;
+    inp.steer = ((h('left') ? 1 : 0) - (h('right') ? 1 : 0)) * Math.min(1, 0.55 + 0.45 * sens);
+    inp.drift = h('drift'); inp.boost = h('boost');
+  } else if (dev === 'kb') {
     inp.throttle = kbHeld('up') || mouse.l ? 1 : 0;
     inp.brake = kbHeld('down') || mouse.r ? 1 : 0;
     const L = kbHeld('left'), Rt = kbHeld('right');
@@ -200,6 +218,7 @@ export function readInputDev(dev, autoDrift) {
 }
 // Bouton d'action tout juste pressé sur un appareil donné (ex. se replacer, changer de caméra)
 export function devPressed(dev, action) {
+  if (dev === 'kbL' || dev === 'kbR') { const cs = KB_SPLIT[dev][action] || []; let hit = false; for (const c of cs) if (codePressed.has(c)) { codePressed.delete(c); hit = true; } return hit; }
   if (dev === 'kb') { let hit = false; for (const k of bindings.kb[action]) if (k != null && pressed.has(k)) { pressed.delete(k); hit = true; } return hit; }
   const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[dev];
   if (!gp) return false;
@@ -207,3 +226,17 @@ export function devPressed(dev, action) {
   return bindings.pad[action].some((b) => b != null && (now[b] || 0) > 0.5 && !((before[b] || 0) > 0.5));
 }
 export function endDevFrame() { for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) if (gp) prevByPad.set(gp.index, gp.buttons.map((b) => b.value)); }
+
+// ---------- Deux joueurs sur un seul clavier : touches fixes (codes physiques, ZQSD en AZERTY = WASD en QWERTY) ----------
+// Pas de Ctrl : Ctrl + Z/W/Q fermerait ou annulerait dans le navigateur pendant que l'autre joueur appuie.
+export const KB_SPLIT = {
+  kbL: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], drift: ['Space'], boost: ['ShiftLeft'], reset: ['KeyR'] },
+  kbR: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], drift: ['ShiftRight', 'Numpad0'], boost: ['Enter', 'NumpadEnter'], reset: ['Backspace', 'NumpadDecimal'] },
+};
+export const KB_HELP = {
+  kb: 'Z Q S D ou flèches · Espace drift · Maj boost · R replacer · souris : clic gauche gaz, clic droit frein',
+  kbL: 'Z Q S D · Espace drift · Maj gauche boost · R replacer',
+  kbR: 'Flèches · Maj droite (ou 0 du pavé) drift · Entrée boost · Retour arrière replacer',
+};
+// Fin d'image : les appuis physiques non lus sont oubliés (pas d'action fantôme plus tard)
+export function endCodeFrame() { codePressed.clear(); }
