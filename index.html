@@ -640,6 +640,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 #crGrid.rushGrid .cmap b{white-space:normal;line-height:1.2}
 #career #crFoot{display:flex;margin:clamp(10px,1.8vh,18px) 0 0;justify-content:center}#career #crFoot button{width:auto;min-width:min(420px,80vw)}
 #career #crFoot:empty{display:none}
+/* Harmonisation 15/12 : lisibilité des sous-titres sur les boutons crème (choix du niveau, accueil, boutique).
+   La couleur soleil des sous-titres (.btns>button small) est prévue pour les boutons prune ; sur fond crème
+   ou jaune (sélection) elle était quasi invisible (contraste 1,3 à 1,4). Les boutons prune (menus, fin de course) ne changent pas. */
+:where(.btns:not(#resBtns))>button:not(.primary):not(.backBtn) small{color:#5b2a6e}
+#lvlList button small{color:#5b2a6e}#lvlList button small.prize{color:#a8321a}
+#lvlList button .sNote{color:#b0177a}#lvlList button .sTag{color:#b0177a;text-shadow:none}
+.shopGrid button.poor .pr{color:#c0262d}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
