@@ -1703,8 +1703,15 @@ function drawVeils() {
   }
   if (drawn) renderer.autoClear = true;
 }
-function frame() {
+// Plafond d'images/s : au-delà de 144 img/s (écrans rapides, synchro verticale coupée), la carte graphique
+// tourne à vide et la file d'images peut se remplir jusqu'à figer l'écran (gels de Hundsruk à 220 img/s).
+const FPS_CAP = 144;
+let lastFrameAt = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  now = now || performance.now();
+  if (now - lastFrameAt < 1000 / FPS_CAP - 1) return;
+  lastFrameAt = now;
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
