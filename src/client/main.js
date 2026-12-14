@@ -32,7 +32,7 @@ import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf, LOCKED_PARTS } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
@@ -1053,7 +1053,7 @@ function renderCustom(open) {
   // la ligne est redessinée à chaque choix : on garde le focus manette sur le même bouton (sinon il sautait ailleurs dans le menu)
   const fa = el.contains(document.activeElement) ? document.activeElement : null;
   const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k)).map(([k, list]) => {
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k) && !LOCKED_PARTS[garCust.car]?.includes(k)).map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
     if (k === 'sticker') return stickerRow(list, p, ok, lockTxt);
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
@@ -1069,6 +1069,7 @@ function renderTuning(el) {
   const buy = (k, p) => (p.price > 0 && !p.noShop ? `<button class="tunBuy" data-act="tunBuy" data-k="${k}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
   let html = '';
   for (const [k, list] of Object.entries(TUNING)) {
+    if (LOCKED_PARTS[garCust.car]?.includes(k)) continue;
     const p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
     if (k === 'neon' || k === 'stripe' || k === 'smoke') {
       const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" data-k2="${k}" style="background:${q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${TUNING_LABEL[k]} ${q.name}">${q.v == null ? (k === 'smoke' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
