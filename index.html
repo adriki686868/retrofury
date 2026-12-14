@@ -486,6 +486,31 @@ html.touch body.racing #fps{display:none}
 @media (orientation:portrait){html.touch #rotateMsg{display:flex;position:fixed;inset:0;z-index:2147483646;align-items:center;justify-content:center;text-align:center;background:#1a0f2e;color:#fff3e0;font:700 26px "Chakra Petch",sans-serif}
 #rotateMsg b{display:block;font-size:90px;animation:rotPh 1.8s ease-in-out infinite}}
 @keyframes rotPh{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+/* Concours de drift */
+#driftHud{position:fixed;inset:0;pointer-events:none;z-index:30;display:none}
+body.drifting #driftHud{display:block}
+body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #raceInfo.top{display:none}
+#driftHud .dTop{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:22px;align-items:baseline;padding:8px 22px 12px;border-radius:14px;background:rgba(42,20,51,.55);font-size:18px;white-space:nowrap;overflow:hidden}
+#driftHud .dTop b{font-family:"Retro Sport","Russo One",sans-serif;font-size:26px;color:var(--sun);text-transform:uppercase}
+#driftHud .dTop::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:calc(var(--dRun,0)*100%);background:linear-gradient(90deg,#ff4fd8,#ffc93c)}
+#driftHud .dScore{position:absolute;top:96px;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 3px 0 var(--plum),0 0 22px rgba(255,79,216,.55)}
+#driftHud .dScore b{display:block;font:900 64px/1 "Russo One",sans-serif;color:#fff}
+#driftHud .dScore span{font-size:18px;font-weight:700;color:#ffc4f2}
+#driftHud .dScore.hot b{color:var(--sun);animation:dPulse .35s ease-in-out infinite alternate}
+@keyframes dPulse{to{transform:scale(1.07)}}
+#driftHud .dBoard{position:absolute;top:18px;left:22px;min-width:210px;font-size:17px}
+#driftHud .dBoard div{display:grid;grid-template-columns:26px 1fr 46px;gap:6px;padding:2px 8px;border-radius:8px}
+#driftHud .dBoard .on{background:rgba(255,79,216,.25)}#driftHud .dBoard .me{color:var(--sun)}
+#driftHud .dVote{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);pointer-events:auto;text-align:center;padding:16px 22px;border-radius:18px;background:rgba(42,20,51,.82);box-shadow:0 0 40px rgba(255,79,216,.35)}
+#driftHud .dVote h3{margin:0 0 10px;font-size:22px}
+#driftHud .dNotes{display:flex;gap:8px;justify-content:center}
+#driftHud .dNotes button{width:52px;height:52px;border-radius:12px;border:2px solid rgba(255,243,224,.5);background:rgba(255,255,255,.08);color:#fff;font:900 22px "Russo One",sans-serif;cursor:pointer}
+#driftHud .dNotes button:hover,#driftHud .dNotes button.sel{border-color:var(--sun);background:linear-gradient(180deg,#ff4fd8,#d42cff);transform:translateY(-3px)}
+#driftHud .dVote small{display:block;margin-top:10px;opacity:.75}#driftHud .dWait{margin:8px 0 0;font-size:14px;opacity:.8}
+#driftHud .dCard{position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;padding:18px 34px;border-radius:20px;background:rgba(42,20,51,.8);box-shadow:0 0 50px rgba(255,201,60,.35)}
+#driftHud .dCard small{font-size:20px;font-weight:700}
+#driftHud .dCard b{display:block;font:900 84px/1.05 "Russo One",sans-serif;color:var(--sun)}#driftHud .dCard b i{font-size:30px;font-style:normal;color:#fff}
+#driftHud .dCard span{display:block;font-size:16px;opacity:.9;margin-top:4px}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -702,6 +727,7 @@ html.touch body.racing #fps{display:none}
     <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
     <button data-act="fracas">Fracas<small>Takedowns et circulation</small></button>
     <button data-act="tt">Contre-la-montre<small>Face à ton fantôme</small></button>
+    <button data-act="drift">Concours de drift<small>15 s pour faire ton meilleur drift sur le toit</small></button>
     <button data-act="endur">Endurance<small>Les circuits enchaînés : 6, 15, 45 ou tous</small></button>
     <button data-act="daily">Défi du jour<small>Même épreuve pour tous, classement entre potes</small></button>
   </div>
@@ -880,7 +906,7 @@ html.touch body.racing #fps{display:none}
   </div>
   <div class="lstep" data-s="1" id="lHost">
     <h3>Mode</h3>
-    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
+    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="drift">Concours de drift</option><option value="tour">Tour du monde</option></select></div>
     <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
     <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
     <div class="row" id="lRacesRow"><span id="lRacesLbl">Nombre de courses</span><select id="lRaces"></select></div>
