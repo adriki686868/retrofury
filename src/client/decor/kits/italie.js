@@ -184,3 +184,38 @@ export function trolls(ctx, z, o = {}) {
   ].map((x) => x.toNonIndexed()));
   ground(instanced(ctx.root, g, L('troll', 0x7a7a6a), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.2, zz); d.rotation.y = h + Math.PI + (k - 0.5); d.scale.setScalar(0.8 + k * 0.6); c.setHex(i % 2 ? 0x7a7a6a : 0x6a7468); }, { cell: 240 }));
 }
+
+// ---------- Égypte (2e passe) ----------
+/** Obélisques de granite rose à pointe dorée, sur un socle. */
+export function obelisques(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 150, 12, 10, 4);
+  const g = mergeGeometries([
+    new THREE.BoxGeometry(2.6, 1, 2.6).translate(0, 0.5, 0),
+    new THREE.CylinderGeometry(0.62, 1.0, 14, 4, 1).rotateY(Math.PI / 4).translate(0, 8, 0),
+  ].map((x) => x.toNonIndexed()));
+  ground(instanced(ctx.root, g, L('granit', 0xc88a7a), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.setScalar(0.85 + k * 0.4); }, { cell: 240 }));
+  instanced(ctx.root, new THREE.ConeGeometry(0.88, 1.3, 4).rotateY(Math.PI / 4).translate(0, 15.65, 0), L('orE', 0xe8b840, { emissive: 0x5a3a08 }), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.setScalar(0.85 + k * 0.4); }, { shadow: false, cell: 240 });
+}
+
+/** Colonnades de temple : grosses colonnes papyriformes en grès, linteau peint de bandes bleues. */
+export function temple(ctx, z, o = {}) {
+  clearCorridor(ctx.root, ctx.T, z.from, z.to, ctx.T.limit + 40, ctx.T.limit + 6);
+  const sets = spots(ctx, z, o.every || 110, 14, 10, 12);
+  const n = 5, gap = 3.6, cols = [];
+  for (let j = 0; j < n; j++) {
+    const u = (j - (n - 1) / 2) * gap;
+    cols.push(new THREE.CylinderGeometry(1.05, 1.2, 8, 10).translate(u, 4, 0), new THREE.CylinderGeometry(1.5, 1.05, 1.2, 10).translate(u, 8.6, 0));
+  }
+  const put = (geo, m) => instanced(ctx.root, geo, m, sets, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries(cols.map((x) => x.toNonIndexed())), L('gres', 0xe0c08a)));
+  put(new THREE.BoxGeometry(n * gap + 1.6, 1.4, 3).translate(0, 9.9, 0), L('linteau', 0xd8b47e));
+  put(new THREE.BoxGeometry(n * gap + 1.7, 0.35, 3.1).translate(0, 9.7, 0), L('bandeB', 0x2f6fd6, { emissive: 0x0a1a40 }));
+}
+
+/** Jarres de terre cuite groupées (bord des villages et du souk). */
+export function jarres(ctx, z, o = {}) {
+  const pts = [];
+  for (const [x, zz, h, k] of spots(ctx, z, o.every || 22, 6, 10, 2)) for (let j = 0; j < 3; j++) pts.push([x + Math.cos(h + j * 2.1) * 0.9, zz + Math.sin(h + j * 2.1) * 0.9, k + j * 0.2]);
+  const g = new THREE.LatheGeometry([[0, 0], [0.42, 0.05], [0.62, 0.55], [0.5, 1.05], [0.26, 1.25], [0.3, 1.4]].map(([a, b]) => new THREE.Vector2(a, b)), 8);
+  ground(instanced(ctx.root, g, L('jarre', 0xffffff), pts, (d, [x, zz, k], i, c) => { d.position.set(x, 0, zz); d.scale.setScalar(0.8 + (k % 1) * 0.5); c.setHex(i % 3 ? 0xb8643a : 0xd08a50); }, { shadow: false, cell: 240 }));
+}

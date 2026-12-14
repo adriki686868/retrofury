@@ -141,18 +141,18 @@ export const DECOR_PLANS = {
   c_cirque_de_granit: { far: [{ kind: 'chaine', a: 0, span: 6.2, d: 450, n: 14, h: 230, r: 150, snow: true, c: 0x7a7a8a }], zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 4 }] },
   c_nuit_blanche: { zones: [{ kit: 'village', from: 0.3, to: 0.4, house: 'nordic' }, { kit: 'sechoirs', from: 0.45, to: 0.55 }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'renne' }] },
   // ---------- Égypte ----------
-  pyramides: { far: [{ kind: 'canopee', a: 2, span: 3, d: 480, n: 12, h: 30, r: 230, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'dromadaire' }, { kit: 'souk', from: 0.6, to: 0.7 }, { kit: 'palmeraie', from: 0.75, to: 0.9, key: 'dattier' }] },
-  w_delta_du_nil: { zones: [{ kit: 'felouques', from: 0.05, to: 0.4 }, { kit: 'palmeraie', from: 0.44, to: 0.6, key: 'dattier' }, { kit: 'village', from: 0.64, to: 0.78, house: 'mud' }, { kit: 'felouques', from: 0.82, to: 0.98 }] },
+  pyramides: { far: [{ kind: 'canopee', a: 2, span: 3, d: 480, n: 12, h: 30, r: 230, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.4, type: 'dromadaire' }, { kit: 'souk', from: 0.6, to: 0.7 }, { kit: 'palmeraie', from: 0.75, to: 0.9, key: 'dattier' }, { kit: 'obelisques', from: 0.05, to: 0.15 }, { kit: 'temple', from: 0.45, to: 0.52 }, { kit: 'jarres', from: 0.6, to: 0.7 }] },
+  w_delta_du_nil: { zones: [{ kit: 'felouques', from: 0.05, to: 0.4 }, { kit: 'palmeraie', from: 0.44, to: 0.6, key: 'dattier' }, { kit: 'village', from: 0.64, to: 0.78, house: 'mud' }, { kit: 'felouques', from: 0.82, to: 0.98 }, { kit: 'jarres', from: 0.64, to: 0.78 }, { kit: 'temple', from: 0.6, to: 0.62 }] },
   w_dunes_du_sinai: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 420, n: 16, h: 40, r: 240, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.2, to: 0.35, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.5, to: 0.6, rows: 3 }, { kit: 'animaux', from: 0.7, to: 0.85, type: 'dromadaire' }] },
-  w_bazar_du_caire: { zones: [{ kit: 'souk', from: 0, to: 0.999 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5, bulbs: [0xffb03a, 0xffd23f, 0xff7a2a] }] },
+  w_bazar_du_caire: { zones: [{ kit: 'souk', from: 0, to: 0.999 }, { kit: 'jarres', from: 0.1, to: 0.35 }, { kit: 'obelisques', from: 0.7, to: 0.72 }, { kit: 'guirlandes', from: 0.4, to: 0.6, n: 5, bulbs: [0xffb03a, 0xffd23f, 0xff7a2a] }] },
   l_traversee_du_desert: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 480, n: 18, h: 40, r: 250, c: 0xd8b070 }], zones: [
-    { kit: 'animaux', from: 0.05, to: 0.2, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.24, to: 0.34 }, { kit: 'village', from: 0.36, to: 0.44, house: 'mud' }, { kit: 'felouques', from: 0.5, to: 0.68 }, { kit: 'souk', from: 0.72, to: 0.8 }, { kit: 'animaux', from: 0.84, to: 0.98, type: 'dromadaire' }] },
-  m_ligne_droite_d_or: { zones: [{ kit: 'palmeraie', from: 0.1, to: 0.4, rows: 2 }, { kit: 'banderoles', from: 0.5, to: 0.8, text: 'MASR', colors: ['#c8102e', '#ffffff', '#111111'], every: 120 }] },
+    { kit: 'animaux', from: 0.05, to: 0.2, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.24, to: 0.34 }, { kit: 'village', from: 0.36, to: 0.44, house: 'mud' }, { kit: 'felouques', from: 0.5, to: 0.68 }, { kit: 'temple', from: 0.46, to: 0.49 }, { kit: 'obelisques', from: 0.69, to: 0.71 }, { kit: 'souk', from: 0.72, to: 0.8 }, { kit: 'animaux', from: 0.84, to: 0.98, type: 'dromadaire' }] },
+  m_ligne_droite_d_or: { zones: [{ kit: 'palmeraie', from: 0.1, to: 0.4, rows: 2 }, { kit: 'obelisques', from: 0.42, to: 0.5 }, { kit: 'banderoles', from: 0.5, to: 0.8, text: 'MASR', colors: ['#c8102e', '#ffffff', '#111111'], every: 120 }] },
   m_marathon_des_dunes: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 440, n: 16, h: 40, r: 240, c: 0xd8b070 }], zones: [{ kit: 'animaux', from: 0.3, to: 0.5, type: 'dromadaire' }] },
   c_arene_des_dunes: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 420, n: 14, h: 35, r: 230, c: 0xd8b070 }], zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }] },
-  c_grand_prix_du_nil: { zones: [{ kit: 'felouques', from: 0.2, to: 0.5 }, { kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }, { kit: 'palmeraie', from: 0.55, to: 0.8, rows: 2 }] },
+  c_grand_prix_du_nil: { zones: [{ kit: 'felouques', from: 0.2, to: 0.5 }, { kit: 'gradins', from: 0.9, to: 0.99, tiers: 5 }, { kit: 'palmeraie', from: 0.55, to: 0.8, rows: 2 }, { kit: 'temple', from: 0.6, to: 0.66 }] },
   c_piste_des_caravanes: { zones: [{ kit: 'animaux', from: 0.1, to: 0.35, type: 'dromadaire' }, { kit: 'palmeraie', from: 0.45, to: 0.55 }, { kit: 'animaux', from: 0.65, to: 0.9, type: 'dromadaire' }] },
-  c_rues_de_la_medina: { zones: [{ kit: 'souk', from: 0, to: 0.999 }] },
+  c_rues_de_la_medina: { zones: [{ kit: 'souk', from: 0, to: 0.999 }, { kit: 'jarres', from: 0.3, to: 0.6 }] },
   // ---------- Italie ----------
   w_cote_amalfitaine: { far: [{ kind: 'chaine', a: 2.6, span: 1.8, d: 600, n: 7, h: 210, r: 150, c: 0x5a7a5a }], zones: [
     { kit: 'village', from: 0.05, to: 0.22, side: 'terre', house: 'med', rows: 3 }, { kit: 'lido', from: 0.05, to: 0.22 }, { kit: 'rangees', from: 0.26, to: 0.42, type: 'citron' },
