@@ -263,7 +263,7 @@ async function attachModel(m, id) {
   m.body.visible = false;
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
   const inWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (glbWheels.includes(p)) return true; return false; };
-  if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n))) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
+  if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n)) && (!spec.paintMat || n.material?.name === spec.paintMat)) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
   if (spec.tint) { setFinishFrame(o); if (m.finish) o.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, m.finish, m.color2); }); }
   // vitres des modèles Sketchfab : verre fumé lisse et un peu transparent (on voit l'habitacle), reflets du ciel
   o.traverse((n) => { if (n.isMesh && /glass_transp/i.test(n.material?.name || '') && !/light|lamp|blink|revers|brake|indic/i.test(n.name)) n.material = windowGlass(); });

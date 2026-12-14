@@ -111,6 +111,8 @@ variant('vortex', 'phenix', 'Vortex', 'Supercar', 0xe63946, 0.65);
 variant('etincelle', 'lynx', 'Étincelle', 'Compacte', 0xffd166, 0.1);
 variant('fleche', 'solstice', 'Flèche', 'Sportive', 0x06d6a0, 0.3);
 variant('zenith', 'phenix', 'Zénith R', 'Hypercar', 0xf1fa3c, 0.9);
+// Compacte vive (Adrien 14/12, copie fidèle sans marque) : modèle Sketchfab CC-BY de tonielpro520 (Crédits)
+variant('vivace', 'lynx', 'Vivace 85', 'Petite bombe', 0xc8102e, 0.22);
 // Course hors ligne (Adrien 13/12) : 3 voitures par niveau ; modèles Sketchfab CC-BY (D. Zhabotinsky, voir Crédits)
 variant('milano', 'lynx', 'Milano 95', 'Citadine', 0x2a9d8f, 0.05);
 variant('ace', 'lynx', 'Ace 11', 'Compacte', 0xf4b400, 0.15);

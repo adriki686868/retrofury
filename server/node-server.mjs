@@ -28,7 +28,7 @@ const accounts = new Accounts({
 async function api(req, res, url) {
   let body = {};
   if (req.method === 'POST' || req.method === 'PUT') {
-    let raw = ''; for await (const c of req) { raw += c; if (raw.length > 65536) { res.writeHead(413).end(); return; } }
+    let raw = ''; for await (const c of req) { raw += c; if (raw.length > 262144) { res.writeHead(413).end(); return; } }
     try { body = JSON.parse(raw || '{}'); } catch { res.writeHead(400).end(); return; }
   } else body = Object.fromEntries(url.searchParams);
   const auth = (req.headers.authorization || '').replace(/^Bearer /, '');
