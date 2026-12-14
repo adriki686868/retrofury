@@ -467,3 +467,41 @@ export function camionsPeints(ctx, z, o = {}) {
   put(new THREE.BoxGeometry(2.5, 2.4, 5).translate(0, 2.7, -1.2), L('benneC', 0x9a6a3a));
   put(mergeGeometries([0.9, 1.6, 2.3].map((y) => new THREE.BoxGeometry(2.56, 0.22, 5.06).translate(0, 1.6 + y, -1.2).toNonIndexed())), L('bandesC', 0xffffff), (c, i) => c.setHex(C[(i + 2) % C.length]));
 }
+
+// ---------- Australie (2e passe) ----------
+/** Road trains : tracteur à pare-buffle et trois remorques, garés sur le bas-côté (une géométrie à couleurs de sommets). */
+export function roadTrains(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 260, 11, 3, 11);
+  const vc = (g, c) => { g = g.toNonIndexed(); const col = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const parts = [vc(new THREE.BoxGeometry(2.5, 2.6, 3).translate(0, 2.4, 12.5), 0xe8402a), vc(new THREE.BoxGeometry(2.4, 1.6, 2.2).translate(0, 1.8, 14.6), 0xe8402a), vc(new THREE.BoxGeometry(2.6, 1.2, 0.3).translate(0, 1.2, 15.8), 0xd8d8e0), vc(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 6).translate(1.1, 4.4, 11.2), 0xd8d8e0)];
+  for (let t = 0; t < 3; t++) { const zc = 6.5 - t * 8.6; parts.push(vc(new THREE.BoxGeometry(2.5, 2.8, 8).translate(0, 2.6, zc), [0xd8d8e0, 0xc8b89a, 0xd8d8e0][t]), vc(new THREE.BoxGeometry(2.56, 0.3, 8.06).translate(0, 1.4, zc), 0x2f6fd6)); }
+  for (let v = 13; v > -20; v -= 4.2) for (const u of [-1.15, 1.15]) parts.push(vc(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 8).rotateZ(Math.PI / 2).translate(u, 0.55, v), 0x1a1a20));
+  ground(instanced(ctx.root, mergeGeometries(parts), L('roadTrain', 0xffffff, { vertexColors: true }), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2 + (k > 0.5 ? 0 : Math.PI); }, { cell: 240 }));
+}
+
+/** Panneaux jaunes en losange « kangourous », tout près du bord de route. */
+export function panneauxKangourou(ctx, z, o = {}) {
+  const T = ctx.T, pts = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 140) / T.ds)))) { const sd = ctx.rand() < 0.5 ? -1 : 1; const [x, zz, h] = ctx.side(i, sd, T.limit + 3); if (ctx.clear(x, zz, 1.5)) pts.push([x, zz, h]); }
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; d.scale.setScalar(1.5); }, { shadow: false, cell: 240 });
+  ground(put(new THREE.BoxGeometry(0.1, 2.2, 0.1).translate(0, 1.1, 0), L('poteauP', 0xc8c8d0)));
+  put(new THREE.BoxGeometry(1.5, 1.5, 0.08).rotateZ(Math.PI / 4).translate(0, 2.9, 0), L('panneauJ', 0xffc81a));
+  const sil = mergeGeometries([new THREE.SphereGeometry(0.22, 6, 4).scale(1, 1.3, 0.3).translate(0.05, 2.8, 0.06), new THREE.SphereGeometry(0.1, 6, 4).scale(1.4, 1, 0.3).translate(0.28, 3.15, 0.06), new THREE.BoxGeometry(0.45, 0.06, 0.04).rotateZ(-0.5).translate(-0.3, 2.62, 0.06), new THREE.BoxGeometry(0.06, 0.3, 0.04).translate(0.1, 2.5, 0.06)].map((g) => g.toNonIndexed()));
+  put(sil, L('silK', 0x1a1a20));
+}
+
+/** Tours de sauveteurs : cabine jaune sur pilotis, drapeaux rouge et jaune, planches posées. */
+export function sauveteurs(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 110, 8, 8, 4);
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(d); }, { cell: 240 });
+  ground(put(mergeGeometries([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => new THREE.BoxGeometry(0.2, 3, 0.2).translate(u, 1.5, v).toNonIndexed()).concat([new THREE.BoxGeometry(2.8, 2, 2.8).translate(0, 4, 0).toNonIndexed(), new THREE.ConeGeometry(2.4, 1.2, 4).rotateY(Math.PI / 4).translate(0, 5.6, 0).toNonIndexed()])), L('tourSauv', 0xffd23f)));
+  const flag = (u, y) => [new THREE.CylinderGeometry(0.05, 0.05, 4.5, 4).translate(u, 2.25, 3), new THREE.BoxGeometry(0.03, 0.5, 0.9).translate(u, 4.1 + y, 3.45), new THREE.BoxGeometry(0.03, 0.5, 0.9).translate(u, 3.6 + y, 3.45)];
+  put(mergeGeometries([...flag(-1.4, 0), ...flag(1.4, 0)].map((g, j) => g.toNonIndexed())), L('drapSauv', 0xe8402a, { side: THREE.DoubleSide }));
+}
+
+/** Rochers ronds empilés (boules de granite rouge érodé) dans le désert. */
+export function rochersBoules(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 45, 9, 18, 6);
+  const g = mergeGeometries([[0, 1.5, 0, 1.6], [2.4, 1.1, 0.6, 1.2], [1.1, 3.3, 0.3, 1.0], [-2, 0.9, 1, 0.95], [-0.8, 0.7, -2, 0.8]].map(([u, y, v, r]) => new THREE.IcosahedronGeometry(r, 1).scale(1.1, 0.95, 1).translate(u, y, v).toNonIndexed()));
+  ground(instanced(ctx.root, g, L('bouleR', 0xffffff), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.2, zz); d.rotation.y = k * 6.3; d.scale.setScalar(0.8 + k * 0.4); c.setHex([0xb8603a, 0xc8703e, 0xa8502e][i % 3]); }, { cell: 240 }));
+}
