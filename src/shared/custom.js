@@ -82,8 +82,34 @@ export const FINISHES = [
   { id: 'camo', name: 'Camo néon', type: 13, two: true, wins: SHOP_ONLY, ach: 'c5', achName: 'Globe-trotteur', price: 0, noShop: true },
   { id: 'cameleon', name: 'Caméléon néon', type: 10, wins: SHOP_ONLY, ach: 'star', achName: 'All Star', price: 0, noShop: true },
 ];
-export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES };
-export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto' };
+// Tuning (onglet Tuning du garage, voulu par Adrien 14/12) : pièces générées en code qui s'ajustent à TOUTES les voitures
+// (src/client/tuning.js). v = niveau de la pièce (0 = aucune) ; neon : couleur ; drop : rabaissement.
+const T = (id, name, v, wins, price, extra = {}) => ({ id, name, v, wins, price, ...extra });
+export const TUNING = {
+  skirt: [T('aucun', 'D’origine', 0, 0, 0), T('fine', 'Jupes fines', 1, 2, 700), T('lame', 'Jupes à lame', 2, 6, 1400), T('marche', 'Marchepieds course', 3, 12, 2200)],
+  front: [T('aucun', 'D’origine', 0, 0, 0), T('levre', 'Lèvre fine', 1, 1, 500), T('ailettes', 'Lame à ailettes', 2, 5, 1300), T('course', 'Lame course', 3, 10, 2000)],
+  rear: [T('aucun', 'D’origine', 0, 0, 0), T('simple', 'Diffuseur simple', 1, 1, 500), T('lames5', 'Diffuseur 5 lames', 2, 5, 1300), T('lames7', 'Diffuseur 7 lames', 3, 10, 2000)],
+  wing: [T('aucun', 'Aucun', 0, 0, 0), T('becquet', 'Becquet', 1, 3, 800), T('gt', 'Aileron GT', 2, 8, 1800), T('grand', 'Grand aileron', 3, 15, 3000)],
+  hood: [T('aucun', 'D’origine', 0, 0, 0), T('prise', 'Prise d’air', 1, 2, 700), T('ouies', 'Ouïes', 2, 6, 1200), T('shaker', 'Écope « shaker »', 3, 14, 2600)],
+  flare: [T('aucun', 'D’origine', 0, 0, 0), T('leger', 'Ailes élargies', 1, 9, 2000), T('large', 'Kit large', 2, 20, 3500)],
+  tmat: [T('caisse', 'Couleur carrosserie', 'paint', 0, 0), T('noir', 'Noir mat', 'dark', 0, 0), T('carbone', 'Carbone', 'carbon', SHOP_ONLY, 2500, { level: 10 })],
+  neon: [T('aucun', 'Aucun', null, 0, 0), T('rose', 'Rose', 0xff2bd6, 4, 1500), T('cyan', 'Cyan', 0x22e6ff, 4, 1500), T('vert', 'Vert', 0x57ff3a, 7, 1800),
+    T('violet', 'Violet', 0x8f4dff, 7, 1800), T('orange', 'Orange', 0xff8a1f, 12, 2200), T('rouge', 'Rouge', 0xff2a3a, 12, 2200), T('blanc', 'Blanc', 0xe8f4ff, 18, 2600)],
+  drop: [T('origine', 'Hauteur d’origine', 0, 0, 0), T('bas', 'Rabaissée', 1, 0, 0), T('tresbas', 'Très basse', 2, 6, 1000)],
+};
+export const TUNING_LABEL = { skirt: 'Bas de caisse', front: 'Pare-choc avant', rear: 'Pare-choc arrière', wing: 'Aileron', hood: 'Capot', flare: 'Ailes', tmat: 'Matière', neon: 'Néons', drop: 'Hauteur' };
+export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES, ...TUNING };
+/** Personnalisation affichée dans l'onglet Détails (le reste = onglet Tuning). */
+export const PERSO_KINDS = ['paint', 'finish', 'rim', 'sticker', 'engine'];
+export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto',
+  skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine' };
+/** Réglages de tuning pour le rendu (null si la voiture est d'origine). */
+export function tuneOf(cu) {
+  if (!cu) return null;
+  const v = (k) => TUNING[k].find((x) => x.id === cu[k])?.v ?? TUNING[k][0].v;
+  const t = { skirt: v('skirt'), front: v('front'), rear: v('rear'), wing: v('wing'), hood: v('hood'), flare: v('flare'), mat: v('tmat'), neon: v('neon'), drop: v('drop') };
+  return t.skirt || t.front || t.rear || t.wing || t.hood || t.flare || t.neon != null || t.drop ? t : null;
+}
 // 2e couleur des finitions à deux tons (dégradés, grille, camo) : une des peintures unies
 export const PAINT2 = PAINTS.filter((p) => p.color != null);
 
@@ -146,8 +172,8 @@ export function cleanCustom(obj) {
   }
   return out;
 }
-/** Apparence visible par les autres joueurs en ligne (peinture, finition, jantes, sticker ; pas le son). */
-const LOOK_KEYS = ['paint', 'finish', 'rim', 'sticker'];
+/** Apparence visible par les autres joueurs en ligne (peinture, finition, jantes, sticker, tuning ; pas le son). */
+const LOOK_KEYS = ['paint', 'finish', 'rim', 'sticker', ...Object.keys(TUNING)];
 export function cleanLook(c) {
   if (!c || typeof c !== 'object') return null;
   const out = {};

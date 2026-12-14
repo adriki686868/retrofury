@@ -1,7 +1,8 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
-import { paint2Color } from '../shared/custom.js';
+import { paint2Color, tuneOf } from '../shared/custom.js';
+import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finishUniforms, setFinishUniforms, FINISH_VERT_HEAD, FINISH_VERT, FINISH_FRAG_HEAD, FINISH_FRAG } from './finishes.js';
@@ -234,7 +235,7 @@ let flames = [];
     const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun' };
+  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom) };
   if (!ghost && modelSpec(id)) {
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
@@ -295,6 +296,7 @@ async function attachModel(m, id) {
   if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5'); }
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
+  if (m.tune && !m.root.userData.silhouette) { try { applyTuning(m, m.tune); } catch (e) { console.warn('Tuning', e?.message || e); } }
   if (m.root.userData.silhouette) o.traverse((n) => { if (n.isMesh) n.material = m.root.userData.silhouette; });
   if (!m.hd && !m.noLod) prepCarLod(m).catch((e) => console.warn("LOD voiture", e?.message || e)); // voitures de course : version lointaine allégée
 }
@@ -466,9 +468,12 @@ export function setFinish(m, id, color2) {
 }
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
 export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
+/** Change le tuning d'une voiture déjà affichée (garage). t = tuneOf(personnalisation), null = d'origine. */
+export function setTune(m, t) { m.tune = t; if (!m.model || m.root.userData.silhouette) return; if (t) applyTuning(m, t); else clearTuning(m); }
 /** Change la peinture d'une voiture déjà affichée. */
 export function setPaint(m, color) {
   m.color = color;
+  setTuningPaint(m, color);
   if (m.model) m.model.traverse((n) => { if (n.isMesh && n.material.userData.tint) n.material.userData.tint.value.set(color); });
   else if (m.paint) m.paint.color.set(color);
 }

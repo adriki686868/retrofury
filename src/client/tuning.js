@@ -20,8 +20,18 @@ export function scanBody(m) {
   o.traverse((n) => {
     if (!n.isMesh || isWheel(n) || n.material?.name === 'rf-vitre') return;
     M.multiplyMatrices(inv, n.matrixWorld);
-    const pos = n.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 60000));
-    for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i).applyMatrix4(M); pts.push(v.x, v.y, v.z); }
+    // échantillonnage des TRIANGLES (pas seulement des sommets) : les modèles légers ont de grands panneaux sans sommet au milieu
+    const pos = n.geometry.attributes.position, ix = n.geometry.index, T = ix ? ix.count / 3 : pos.count / 3;
+    const step = Math.max(1, Math.floor(T / 80000)), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let t = 0; t < T; t += step) {
+      const i0 = ix ? ix.getX(3 * t) : 3 * t, i1 = ix ? ix.getX(3 * t + 1) : 3 * t + 1, i2 = ix ? ix.getX(3 * t + 2) : 3 * t + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(M); b.fromBufferAttribute(pos, i1).applyMatrix4(M); c.fromBufferAttribute(pos, i2).applyMatrix4(M);
+      const e = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), k = Math.min(24, Math.ceil(e / 0.06));
+      for (let u = 0; u <= k; u++) for (let w = 0; w <= k - u; w++) {
+        const fu = u / k || 0, fw = w / k || 0, fv = 1 - fu - fw;
+        pts.push(a.x * fv + b.x * fu + c.x * fw, a.y * fv + b.y * fu + c.y * fw, a.z * fv + b.z * fu + c.z * fw);
+      }
+    }
   });
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < pts.length; i += 3) {
@@ -48,7 +58,7 @@ export function scanBody(m) {
   for (const w of m.wheels) {
     const b = new THREE.Box3();
     w.updateMatrixWorld(true);
-    b.setFromObject(w.parent?.isGroup && w.parent !== m.root ? w.parent : w);
+    b.setFromObject(w);
     if (b.isEmpty()) continue;
     const c = b.getCenter(new THREE.Vector3()).applyMatrix4(inv);
     wheels.push({ x: c.x, y: c.y, z: c.z, r: Math.max(0.25, (m.wheelR || (b.max.y - b.min.y) / 2)) });
@@ -65,16 +75,27 @@ export function scanBody(m) {
 // ---------- Outils de géométrie ----------
 /** Balaye un profil 2D (u = vers l'extérieur, v = vers le haut) le long d'une suite de points 3D.
  *  out(i) = vecteur « extérieur » au point i (unitaire), up = (0,1,0) par défaut. */
-function sweep(path, prof, out, { up = () => new THREE.Vector3(0, 1, 0), caps = true } = {}) {
-  const pos = [], idx = [], n = prof.length;
-  path.forEach((p, i) => { const o = out(i), u = up(i); for (const [a, b] of prof) pos.push(p.x + o.x * a + u.x * b, p.y + o.y * a + u.y * b, p.z + o.z * a + u.z * b); });
-  for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < n; k++) {
+function sweep(path, prof, out, { up = () => new THREE.Vector3(0, 1, 0), caps = true, taper = 0 } = {}) {
+  const pos = [], idx = [], n = prof.length, N = path.length;
+  const ring = (i) => { const p = path[i], o = out(i), u = up(i);
+    // taper : la pièce s'affine aux deux bouts (fondue dans la carrosserie)
+    const e = taper ? Math.min(1, Math.min(i, N - 1 - i) / (taper * (N - 1))) : 1, k = 0.35 + 0.65 * Math.sin(e * Math.PI / 2);
+    return prof.map(([a, b]) => [p.x + (o.x * a + u.x * b) * k, p.y + (o.y * a + u.y * b) * k, p.z + (o.z * a + u.z * b) * k]); };
+  for (let i = 0; i < N; i++) for (const v of ring(i)) pos.push(...v);
+  for (let i = 0; i < N - 1; i++) for (let k = 0; k < n; k++) {
     const A = i * n + k, B = i * n + ((k + 1) % n), C = A + n, D = B + n; idx.push(A, C, B, B, C, D);
   }
-  if (caps) for (const [i, f] of [[0, true], [path.length - 1, false]]) for (let k = 1; k < n - 1; k++) { const a = i * n, b = i * n + k, c = i * n + k + 1; f ? idx.push(a, c, b) : idx.push(a, b, c); }
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  g = g.toNonIndexed(); g.computeVertexNormals(); return g;
+  g.computeVertexNormals(); g = g.toNonIndexed();
+  if (!caps) return g;
+  const cp = [];
+  for (const [i, f] of [[0, true], [N - 1, false]]) { const r = ring(i); for (let k = 1; k < n - 1; k++) { const a = r[0], b = r[k], c = r[k + 1]; cp.push(...(f ? [a, c, b] : [a, b, c]).flat()); } }
+  let cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.computeVertexNormals();
+  return mergeGeometries([g, cg]);
 }
+/** Arrondit un profil fermé (coins coupés) pour des reflets doux. */
+const round = (pr, t = 0.28) => pr.flatMap((p, i) => { const a = pr[(i + pr.length - 1) % pr.length], b = pr[(i + 1) % pr.length];
+  return [[p[0] + (a[0] - p[0]) * t, p[1] + (a[1] - p[1]) * t], [p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t]]; });
 const box = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); g.deleteAttribute('uv'); return g; };
 const strip = (g) => { g.deleteAttribute('uv'); return g; };
 const merge = (list) => list.length ? mergeGeometries(list.map((g) => { if (g.index) g = g.toNonIndexed(); if (g.attributes.uv) g.deleteAttribute('uv'); return g; })) : null;
@@ -87,15 +108,15 @@ const P = () => ({ paint: [], dark: [], trim: [] });
 /** Bas de caisse : jupe le long du bas de porte, entre les passages de roue. style 1 = fine, 2 = large à lame, 3 = à marchepied. */
 function skirts(S, style) {
   const r = P(), za = S.zr + S.R * 1.18, zb = S.zf - S.R * 1.18; if (zb - za < 0.6) return r;
-  const N = 16, zs = [...Array(N + 1)].map((_, i) => za + (zb - za) * (i / N));
+  const N = 28, zs = [...Array(N + 1)].map((_, i) => za + (zb - za) * (i / N));
   const sides = smooth(zs.map((z) => S.at(S.side, z))), sills = smooth(zs.map((z) => S.at(S.sill, z)));
   const prof = style === 1 ? [[-0.03, 0.09], [0.035, 0.08], [0.045, 0.0], [-0.03, -0.01]]
     : style === 2 ? [[-0.04, 0.13], [0.05, 0.11], [0.07, 0.02], [0.09, -0.01], [0.05, -0.035], [-0.04, -0.02]]
       : [[-0.04, 0.16], [0.06, 0.15], [0.08, 0.06], [0.13, 0.04], [0.13, -0.01], [-0.04, -0.03]];
   for (const sx of [1, -1]) {
     const path = zs.map((z, i) => new THREE.Vector3(sx * (sides[i] - 0.015), sills[i] + 0.01, z));
-    const pr = sx > 0 ? prof : prof.map(([a, b]) => [a, b]).reverse();
-    r[style === 2 ? 'paint' : 'paint'].push(sweep(path, pr, () => new THREE.Vector3(sx, 0, 0)));
+    const pr = round(sx > 0 ? prof : prof.slice().reverse());
+    r.paint.push(sweep(path, pr, () => new THREE.Vector3(sx, 0, 0), { taper: 0.12 }));
     if (style >= 2) r.dark.push(sweep(path.map((p) => p.clone().setY(p.y - 0.025)), (sx > 0 ? [[0.02, 0.0], [0.1, -0.01], [0.1, -0.02], [0.02, -0.02]] : [[0.02, -0.02], [0.1, -0.02], [0.1, -0.01], [0.02, 0.0]]), () => new THREE.Vector3(sx, 0, 0)));
   }
   return r;
@@ -108,7 +129,7 @@ function lip(S, style, rearSide) {
   const zz = smooth(zs, 2), zEnd = rearSide ? S.z0 : S.z1;
   const yb = S.at(S.sill, zEnd - dir * 0.15) + 0.0;
   const path = xs.map((x, i) => new THREE.Vector3(x, yb, zz[i] - dir * 0.04));
-  const reach = [0.07, 0.11, 0.17][style - 1], th = [0.03, 0.035, 0.04][style - 1];
+  const reach = [0.07, 0.11, 0.17][style - 1] * (rearSide ? 0.45 : 1), th = [0.03, 0.035, 0.04][style - 1];
   const prof = [[-0.05, th], [reach, 0.004], [reach, -0.008], [-0.05, -0.012]];
   const g = sweep(path, rearSide ? prof : prof, (i) => {
     const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], t = b.clone().sub(a).normalize();
@@ -182,26 +203,31 @@ function hood(S, style) {
       r.dark.push(box(0.3, 0.012, 0.035, sx * 0.33, y, z, -slope));
     }
   } else {
-    const y = yc + 0.02;
-    r.paint.push(box(0.36, 0.16, 0.46, 0, y + 0.06, zc - 0.05, -slope * 0.5));
-    r.dark.push(box(0.3, 0.1, 0.02, 0, y + 0.08, zc + 0.19, -slope * 0.5));
+    // écope « shaker » : bloc arrondi qui sort du capot, bouche noire vers l'avant
+    const y = yc - 0.01, L2 = 0.5, prof = round([[-0.19, 0], [-0.17, 0.15], [0.17, 0.15], [0.19, 0]], 0.3);
+    const path = [0, 0.25, 0.5, 0.75, 1].map((t) => new THREE.Vector3(0, y + (S.at(S.top, zc - 0.2 + t * L2) - yc), zc - 0.2 + t * L2));
+    r.paint.push(sweep(path, prof.map(([a, b]) => [a, b * (1.0 - 0.0)]), () => new THREE.Vector3(1, 0, 0), { taper: 0.0 }));
+    r.dark.push(box(0.3, 0.1, 0.03, 0, path[4].y + 0.075, zc - 0.2 + L2 + 0.005));
   }
   return r;
 }
 /** Élargisseurs d'ailes (kit large) : arc autour de chaque roue. */
 function flares(S, style) {
-  const r = P(), N = 14, w = [0.05, 0.09][style - 1];
+  const r = P(), N = 26, w = [0.07, 0.12][style - 1];
   for (const W of S.wheels) {
     const sx = Math.sign(W.x) || 1, zc = W.z, Ra = W.r * 1.22, yc = W.y;
+    // flanc de la caisse autour du passage de roue (au droit de la roue il n'y a que l'intérieur du passage)
+    let flank = 0; for (const dz of [-1.6, -1.4, 1.4, 1.6]) { const z = zc + dz * W.r; if (z > S.z0 + 0.1 && z < S.z1 - 0.1) flank = Math.max(flank, S.at(S.side, z)); }
+    flank = Math.max(flank, Math.abs(W.x) + 0.08);
     const path = [], outs = [];
     for (let i = 0; i <= N; i++) {
       const a = Math.PI * (0.08 + 0.84 * (i / N)), z = zc + Math.cos(a) * Ra, y = yc + Math.sin(a) * Ra;
-      const xs = S.at(S.side, Math.max(S.z0 + 0.05, Math.min(S.z1 - 0.05, z)));
-      path.push(new THREE.Vector3(sx * (xs - 0.02), y, z)); outs.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
+      const xs = flank;
+      path.push(new THREE.Vector3(sx * (xs - 0.02 - 0.015 * Math.sin(a)), y, z)); outs.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
     }
     const prof = [[-0.0, -0.06], [w, -0.02], [w * 0.8, 0.04], [0, 0.05]];
     // u = vers l'extérieur latéral (x), v = vers l'extérieur de l'arc
-    r.paint.push(sweep(path, sx > 0 ? prof : prof.slice().reverse(), () => new THREE.Vector3(sx, 0, 0), { up: (i) => { const o = outs[i]; return new THREE.Vector3(0, o.y, o.x); } }));
+    r.paint.push(sweep(path, round(sx > 0 ? prof : prof.slice().reverse()), () => new THREE.Vector3(sx, 0, 0), { taper: 0.15, up: (i) => { const o = outs[i]; return new THREE.Vector3(0, o.y, o.x); } }));
   }
   return r;
 }
@@ -223,13 +249,15 @@ function neonTex() {
 function neons(S, color) {
   const grp = new THREE.Group(); grp.name = 'rf-neon';
   const mat = new THREE.MeshBasicMaterial({ map: neonTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 1 });
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(2 * S.hw + 0.9, S.L * 0.9 + 0.6), mat);
+  const pg = new THREE.PlaneGeometry(2 * S.hw + 0.9, S.L * 0.9 + 0.6); pg.userData.own = true;
+  const pl = new THREE.Mesh(pg, mat);
   pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.035, (S.z0 + S.z1) / 2); pl.renderOrder = 2; grp.add(pl);
   // tubes lumineux sous les bas de caisse (vus de côté)
-  const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), toneMapped: false });
+  const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), toneMapped: false }); mat.userData.neon = tm.userData.neon = true;
   const za = S.zr + S.R * 1.1, zb = S.zf - S.R * 1.1;
   for (const sx of [1, -1]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, Math.max(0.3, zb - za), 6), tm);
+    const cg = new THREE.CylinderGeometry(0.014, 0.014, Math.max(0.3, zb - za), 6); cg.userData.own = true;
+    const t = new THREE.Mesh(cg, tm);
     t.rotation.x = Math.PI / 2; t.position.set(sx * (S.at(S.side, (za + zb) / 2) - 0.12), S.at(S.sill, (za + zb) / 2) - 0.015, (za + zb) / 2); grp.add(t);
   }
   return grp;
@@ -268,8 +296,9 @@ export function applyTuning(m, t = {}) {
   const grp = new THREE.Group(); grp.name = 'rf-tuning';
   grp.position.y = -drop;
   const paintL = parts.flatMap((p) => p.paint), darkL = parts.flatMap((p) => p.dark);
-  const bodyMat = t.mat === 'carbon' ? carbonMat() : t.mat === 'dark' ? darkMat() : m.tunPaint || (m.tunPaint = new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.22, metalness: 0.3, envMapIntensity: 1.5 }));
+  const bodyMat = t.mat === 'carbon' ? carbonMat() : t.mat === 'dark' ? darkMat() : m.tunPaint || (m.tunPaint = new THREE.MeshStandardMaterial({ name: 'rf-tun-peinture', color: m.color, roughness: 0.22, metalness: 0.3, envMapIntensity: 1.5 }));
   const pg = merge(paintL), dg = merge(darkL);
+  for (const g of [pg, dg]) if (g) g.userData.own = true;
   if (pg) { const me = new THREE.Mesh(pg, bodyMat); me.castShadow = true; grp.add(me); }
   if (dg) { const me = new THREE.Mesh(dg, t.mat === 'paint' ? carbonMat() : darkMat()); me.castShadow = true; grp.add(me); }
   m.body.add(grp); m.tuning = grp;
@@ -281,4 +310,3 @@ export function clearTuning(m) {
   if (m.neon) { m.neon.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } }); m.neon.parent?.remove(m.neon); m.neon = null; }
   if (m.model?.userData.rfDrop) { m.model.position.y += m.model.userData.rfDrop; m.model.userData.rfDrop = 0; }
 }
-export { strip };
