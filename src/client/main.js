@@ -3067,7 +3067,7 @@ function renderAch() {
 // Jauge « batterie » à côté de chaque mode hors ligne
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
-    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas') continue;
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m)) continue; // Fracas a aussi sa carrière (20 × 3) : jauge comme les autres
     const f = Math.max(0, Math.min(1, modeProgress(prof.profile, m))), pc = Math.floor(f * 100); // floor : 100 % seulement quand tout est fait
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');
