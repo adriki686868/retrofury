@@ -1,6 +1,7 @@
 // Kits d'Italie (2e passe) : ruines romaines, scooters garés, lido à parasols rayés, ponts en arc sur le canal,
 // bottes de foin rondes, pins parasols. Formes simples en aplats, instanciées (peu d'appels de dessin).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { instanced, indicesIn, mat, clearCorridor } from '../kit.js';
 
 const L = (k, c, o = {}) => mat(k, () => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o }));
@@ -105,4 +106,46 @@ export function chateauRuine(ctx, z, o = {}) {
 export function lande(ctx, z, o = {}) {
   const pts = spots(ctx, z, o.every || 5, 5, 45, 1.5);
   ground(instanced(ctx.root, new THREE.SphereGeometry(1, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), L('bruyere', 0xffffff), pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.1, zz); d.scale.set(1 + k * 1.6, 0.5 + k * 0.4, 1 + k * 1.2); c.setHex(i % 5 === 0 ? 0x8a8a80 : i % 2 ? 0x8a4a8a : 0x9a5a96); }, { shadow: false }));
+}
+
+// ---------- Allemagne (2e passe) ----------
+/** Chapiteaux de fête de la bière : longue tente blanche, toit à rayures bleu et blanc, tonneaux devant. */
+export function bierzelt(ctx, z, o = {}) {
+  const tents = [], barrels = [];
+  for (const [x, zz, h, k, sd] of spots(ctx, z, o.every || 90, 18, 8, 13)) {
+    tents.push([x, zz, h]);
+    const ca = Math.cos(h), sa = Math.sin(h);
+    // tonneaux alignés le long de la façade côté route (local x = le long de la route, z vers la route)
+    for (let j = 0; j < 4; j++) { const t = (j - 1.5) * 3, v = -sd * 7.6; barrels.push([x + ca * t + sa * v, zz - sa * t + ca * v, k + j]); }
+  }
+  const put = (list, geo, m, fn = () => {}) => instanced(ctx.root, geo, m, list, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(c, i); }, { cell: 240 });
+  ground(put(tents, new THREE.BoxGeometry(22, 5, 12).translate(0, 2.5, 0), L('zelt', 0xf6f2ea)));
+  // toit à deux pans (prisme) blanc, rayé de bandes bleues ; fanions au faîte
+  const prism = (len, r) => new THREE.CylinderGeometry(r, r, len, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.45, 1);
+  put(tents, prism(22.4, 7.2).translate(0, 5 + 7.2 * 0.225, 0), L('zeltT', 0xf6f2ea));
+  put(tents, mergeGeometries([-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4].map((u) => prism(1.4, 7.3).translate(u, 5 + 7.2 * 0.225, 0)).concat([new THREE.BoxGeometry(22.2, 0.8, 12.2).translate(0, 4.6, 0)])), L('zeltS', 0x2f6fd6));
+  put(tents, mergeGeometries([-9, -3, 3, 9].flatMap((u) => [new THREE.CylinderGeometry(0.07, 0.07, 2, 4).translate(u, 10.6, 0), new THREE.ConeGeometry(0.5, 1.4, 3).rotateZ(Math.PI / 2).scale(1, 1, 0.25).translate(u + 0.7, 11.2, 0)])), L('fanion', 0xffd23f, { emissive: 0x403010 }));
+  ground(instanced(ctx.root, new THREE.CylinderGeometry(0.55, 0.55, 1.2, 8).translate(0, 0.6, 0), L('tonneau', 0x9a6234), barrels, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { shadow: false, cell: 240 }));
+}
+
+/** Piles de bûches de la Forêt-Noire (rondins couchés en tas) et scierie au toit sombre. */
+export function boisEmpile(ctx, z, o = {}) {
+  const logs = [];
+  for (const [x, zz, h] of spots(ctx, z, o.every || 26, 8, 18, 4)) {
+    const ca = Math.cos(h), sa = Math.sin(h);
+    for (const [u, y] of [[-0.9, 0.4], [0, 0.4], [0.9, 0.4], [-0.45, 1.15], [0.45, 1.15], [0, 1.9]]) logs.push([x + ca * u, y, zz - sa * u, h]);
+  }
+  instanced(ctx.root, new THREE.CylinderGeometry(0.42, 0.42, 4, 7).rotateX(Math.PI / 2), L('rondin', 0x8a5a34), logs, (d, [x, y, zz, h], i, c) => { d.position.set(x, y, zz); d.rotation.y = h; c.setHex(i % 3 ? 0x8a5a34 : 0xa8764a); }, { shadow: false });
+}
+
+/** Pans du mur de Berlin couverts de graffitis néon (panneaux de couleur alternée). */
+export function murBerlin(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], C = [0xff3c8a, 0x3cf0ff, 0xffd23f, 0x9d5cff, 0x7fe07f, 0xff8a3c];
+  const sd = o.side || 1;
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(3.6 / T.ds)))) {
+    const [x, zz, h] = ctx.side(i, sd, T.limit + 7); if (ctx.clear(x, zz, 3)) pts.push([x, zz, h]);
+  }
+  ground(instanced(ctx.root, new THREE.BoxGeometry(3.5, 3.6, 0.45).translate(0, 1.8, 0), L('mur', 0xd8d4cc), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 }));
+  instanced(ctx.root, new THREE.BoxGeometry(3.2, 2.2, 0.5).translate(0, 1.5, 0), L('graff', 0xffffff, { emissive: 0x303030 }), pts.filter((_, i) => i % 4 !== 3), (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; c.setHex(C[(i * 7) % C.length]); }, { shadow: false, cell: 240 });
+  instanced(ctx.root, new THREE.CylinderGeometry(0.4, 0.4, 3.6, 8).rotateZ(Math.PI / 2).translate(0, 3.6, 0), L('murT', 0xe4e0d8), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.y = 0.98; }, { shadow: false, cell: 240 });
 }
