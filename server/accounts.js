@@ -29,7 +29,7 @@ const SESSION_DAYS = 60;
 const RENAME_MS = 24 * 3600e3; // délai entre deux changements de pseudo
 const ONLINE_MS = 90_000;
 const PRESENCE_MS = 150_000; // le salon rafraîchit la présence au moins chaque minute
-const MODES_OK = ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'];
+const MODES_OK = ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'drift', 'tour'];
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
 const int = (v, a, b) => (Number.isInteger(v) ? Math.max(a, Math.min(b, v)) : 0);
 function cleanRoomInfo(r) {

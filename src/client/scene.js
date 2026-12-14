@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
+import { buildRoof } from './sceneRoof.js';
 import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
 import { weatherFor } from '../shared/weather.js';
 import { procLandmarksFor } from './landmarks.js';
@@ -56,19 +57,20 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
 export function buildWorld(scene, T, quality) {
   const root = new THREE.Group();
   scene.add(root);
-  const w = ({ city: buildCity, snow: buildSnow }[T.def.theme] || buildCoast)(scene, root, T, quality);
+  const w = ({ city: buildCity, snow: buildSnow, roof: buildRoof }[T.def.theme] || buildCoast)(scene, root, T, quality);
   w.root = root;
-  w.features = addFeatures(root, T, quality);
-  w.decor = buildDecor(root, T, quality); // décor propre au circuit (fiche décor), avant le relief
+  const arena = !!T.def.arena; // parking du concours de drift : décor entièrement fait par sceneRoof.js
+  w.features = arena ? null : addFeatures(root, T, quality);
+  w.decor = arena ? null : buildDecor(root, T, quality); // décor propre au circuit (fiche décor), avant le relief
   w.weather = buildWeather(scene, root, T.def, quality);
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
   // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
-  placeProcLandmarks(root, T, H);
+  if (!arena) placeProcLandmarks(root, T, H);
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
-  import('./assets.js').then(async (A) => {
+  if (!arena) import('./assets.js').then(async (A) => {
     // tous les fichiers du circuit demandés en même temps (avant : monuments et habillage chargés l'un après l'autre)
     import('./models.js').then(({ LANDMARKS }) => { if (!root.parent) return; const urls = (LANDMARKS[T.def.id] || []).map((l) => l.url); root.traverse((o) => { if (o.userData.single) urls.push(o.userData.single.url); });
       A.preload([...urls, 'assets/props/gradins.glb', 'assets/props/pneus.glb', 'assets/props/panneau.glb']); }).catch(() => {});
