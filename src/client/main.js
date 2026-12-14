@@ -228,6 +228,7 @@ function drawSpeedLines(k, dt) {
 let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
+let crLast = ''; // dernière carte / épreuve choisie dans la carrière : le focus y revient au retour (manette)
 let careerRun = null; // carrière hors ligne : { mode, L, tracks } de l'épreuve en cours
 let resumeT = 0, resumeGo = 0; // décompte à la reprise après une pause (hors ligne)
 let introT = 0; // présentation du mode et du circuit avant le compte à rebours (hors ligne)
@@ -458,20 +459,20 @@ const MODE_NAME = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre'
 const CAREER_GOAL = { race: 'Réussis chaque épreuve (gagne la course ou l’élimination, décroche l’argent en contre-la-montre)', elim: 'Sois le dernier survivant sur chaque carte', tt: 'Décroche l’argent sur chaque carte', champ: 'Sois champion des 2 coupes', endur: 'Gagne l’endurance sur les 6 cartes enchaînées', fracas: 'Gagne la course sur chaque carte' };
 function renderCareer() {
   if (lvlFor === 'rush') { renderRushCareer(); return; }
-  $('crGrid').classList.remove('rushGrid'); $('career').querySelector('h2').textContent = 'Choisis la carte';
+  $('crGrid').classList.remove('rushGrid'); $('crGrid').classList.toggle('fewGrid', lvlFor === 'champ' || lvlFor === 'endur'); $('career').querySelector('h2').textContent = 'Choisis la carte';
   const m = lvlFor, L = settings.aiLevel || 'debutant', maps = careerMaps(m, L), P = prof.profile, n = careerCount(P, m, L);
   $('crMode').textContent = `${MODE_NAME[m]} · ${LEVEL_NAMES[L]}`;
   const LVs = careerLevels(m), nextL = LVs[LVs.indexOf(L) + 1];
   const carsTxt = isStepMode(m) ? ` Voitures à ${COURSE_STEPS.join(', ')} épreuves.` : '';
   $('crProg').innerHTML = `<b>${n}/${maps.length}</b> · ${CAREER_GOAL[m]}${nextL ? ` pour ouvrir le niveau ${LEVEL_NAMES[nextL]}` : ''}.${carsTxt}`;
-  const card = (id, act, k) => { const d = TRACKS[id], ok = mapDone(P, m, L, id), em = false ? `<em class="evMode">${k + 1}. ${MODE_NAME[careerEvMode(m, L, id)]}</em>` : ''; return `<button class="cmap${ok ? ' done' : ''}${act ? '' : ' static'}" ${act ? `data-act="cmap" data-id="${id}"` : 'tabindex="-1"'}>${ok ? '<span class="ok">✓</span>' : ''}${em}${trackSvg(id)}<b>${escapeHtml(d?.name || id)}</b><small>${escapeHtml(d?.region || '')}</small></button>`; };
+  const card = (id, act, k) => { const d = TRACKS[id], ok = mapDone(P, m, L, id), em = false ? `<em class="evMode">${k + 1}. ${MODE_NAME[careerEvMode(m, L, id)]}</em>` : ''; return `<button class="cmap${ok ? ' done' : ''}${act ? '' : ' static'}" ${act ? `data-act="cmap" data-id="${id}"` : 'tabindex="-1"'}>${ok ? '<span class="ok">✓</span>' : ''}${act ? `<span class="cnum">${k + 1}</span>` : ''}${em}${trackSvg(id)}<b>${escapeHtml(d?.name || id)}</b><small>${escapeHtml(d?.region || '')}</small></button>`; };
   let html = '';
   if (m === 'champ') cupsOf(m, L).forEach((cup, i) => { const ok = cup.every((id) => mapDone(P, m, L, id)); html += `<div class="cup"><b>Coupe ${i + 1}${ok ? ' ✓' : ''}</b><button class="${ok ? '' : 'primary'}" data-act="ccup" data-i="${i}">Lancer la coupe ${i + 1} (3 courses)</button></div>` + cup.map((id) => card(id, false)).join(''); });
   else if (m === 'endur') html = maps.map((id) => card(id, false)).join('');
   else html = maps.map((id, k) => card(id, true, k)).join('');
   $('crGrid').innerHTML = html;
   $('crFoot').innerHTML = m === 'endur' ? `<button class="primary" data-act="cendur">Lancer l’endurance (6 circuits enchaînés)</button>` : (m === 'champ' ? '' : `<button data-act="crFree">Course libre (autres circuits)</button>`);
-  const first = $('crGrid').querySelector('button[data-act]') || $('crFoot').querySelector('button'); if (first) padFocus(first);
+  const first = (crLast && $('crGrid').querySelector(`[data-act=cmap][data-id="${crLast}"]`)) || $('crGrid').querySelector('button[data-act]') || $('crFoot').querySelector('button'); if (first) padFocus(first);
 }
 function startMode(a) {
   if (a === 'race' || a === 'tt' || a === 'elim' || a === 'fracas') { pendingMode = a; champ = null; setState('selTrack'); }
@@ -488,13 +489,13 @@ document.addEventListener('click', (e) => {
   if (a === 'fullscreen') { toggleFullscreen(); return; } // bouton ⛶ (il ne faisait plus rien : l'action n'était traitée que pour les modes)
   // Menu en 3 étapes : mode -> circuit -> voiture
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
-  if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); if (CAREER_MODES.includes(lvlFor) || lvlFor === 'rush') { careerRun = null; setState('career'); } else startMode(lvlFor); }
+  if (a === 'lvl') { crLast = ''; settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); if (CAREER_MODES.includes(lvlFor) || lvlFor === 'rush') { careerRun = null; setState('career'); } else startMode(lvlFor); }
   if (a === 'crBack') setState('lvl');
-  if (a === 'cmap') { const id = b.dataset.id; careerRun = { mode: lvlFor, L: settings.aiLevel, tracks: [id] }; pendingMode = careerEvMode(lvlFor, settings.aiLevel, id); champ = null; tourEv = null; settings.track = id; saveSettings(); loadTrack(id); setState('selCar'); }
+  if (a === 'cmap') { const id = b.dataset.id; crLast = id; careerRun = { mode: lvlFor, L: settings.aiLevel, tracks: [id] }; pendingMode = careerEvMode(lvlFor, settings.aiLevel, id); champ = null; tourEv = null; settings.track = id; saveSettings(); loadTrack(id); setState('selCar'); }
   if (a === 'ccup') { const cup = cupsOf('champ', settings.aiLevel)[+b.dataset.i]; careerRun = { mode: 'champ', L: settings.aiLevel, tracks: cup }; pendingMode = 'champ'; champ = null; tourEv = null; loadTrack(cup[0]); setState('selCar'); }
   if (a === 'cendur') { const six = careerMaps('endur', settings.aiLevel); careerRun = { mode: 'endur', L: settings.aiLevel, tracks: six }; pendingMode = 'endur'; champ = null; tourEv = null; loadTrack(six[0]); setState('selCar'); }
   if (a === 'crFree') { careerRun = null; startMode(lvlFor); }
-  if (a === 'rushEv') { careerRun = { mode: 'rush', L: settings.aiLevel, n: +b.dataset.n, tracks: ['pointe'] }; pendingMode = 'rush'; champ = null; tourEv = null; loadTrack('pointe', rushEvOf(careerRun.L, careerRun.n).w); setState('selCar'); }
+  if (a === 'rushEv') { crLast = b.dataset.n; careerRun = { mode: 'rush', L: settings.aiLevel, n: +b.dataset.n, tracks: ['pointe'] }; pendingMode = 'rush'; champ = null; tourEv = null; loadTrack('pointe', rushEvOf(careerRun.L, careerRun.n).w); setState('selCar'); }
   if (a === 'rushFree') { careerRun = { mode: 'rush', L: settings.aiLevel, n: 0, tracks: ['pointe'] }; pendingMode = 'rush'; champ = null; tourEv = null; loadTrack('pointe', 'couchant'); setState('selCar'); }
   if (a === 'rushNext' && careerRun) { careerRun = { ...careerRun, n: +b.dataset.id }; clearRaceModels(); startRush(careerRun.L, careerRun.n); return; }
   if (a === 'lvlBack') setState('offline');
@@ -1905,7 +1906,7 @@ function stepValue(el, d) {
 }
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
@@ -2005,6 +2006,13 @@ function menuPad(dt) {
         else if (dy < 0) g = spatialNext(inPanel.filter((e) => !e.classList.contains('garCard')), cur, 0, -1); // tout en haut : boutons de tri / onglets
       }
       if (g) { padFocus(g); g.scrollIntoView({ block: 'nearest' }); cur = g; }
+      continue;
+    }
+    // Carrières hors ligne (choix de la carte / de l'épreuve, Adrien 14/12) : gauche/droite = épreuve précédente/suivante,
+    // dans l'ordre 1 → 20 (passe à la rangée suivante au bout d'une ligne) ; haut/bas = même colonne (spatialNext plus bas)
+    if (dx && state === 'career' && cur.matches('#crGrid .cmap[data-act]')) {
+      const cards = [...document.querySelectorAll('#crGrid .cmap[data-act]')], g = cards[cards.indexOf(cur) + dx];
+      if (g) { padFocus(g); cur = g; }
       continue;
     }
     // Options du garage : haut/bas passe à la ligne de boutons voisine (sinon la grille des stickers « aspirait »
@@ -2911,10 +2919,10 @@ function renderRushCareer() {
   const L = RUSH_LEVELS_UI.includes(settings.aiLevel) ? settings.aiLevel : 'debutant', P = prof.profile, n = rushCount(P, L);
   $('crMode').textContent = `Heure de pointe · ${LEVEL_NAMES[L]}`;
   $('crProg').innerHTML = `<b>${n}/20</b> · Réussis l’objectif de chaque épreuve. Un seul choc avec un véhicule et c’est fini ! La voiture du niveau se gagne à 20/20.`;
-  $('crGrid').classList.add('rushGrid'); $('career').querySelector('h2').textContent = 'Choisis l’épreuve';
+  $('crGrid').classList.add('rushGrid'); $('crGrid').classList.remove('fewGrid'); $('career').querySelector('h2').textContent = 'Choisis l’épreuve';
   $('crGrid').innerHTML = RUSH_CAREER[L].map((e) => { const ok = !!(P.done || {})[rushKey(L, e.n)]; return `<button class="cmap${ok ? ' done' : ''}" data-act="rushEv" data-n="${e.n}">${ok ? '<span class="ok">✓</span>' : ''}<span class="rnum">${e.n}</span><b>${rushGoalText(e)}</b><small class="rgoal">${AMB_NAME[e.amb]}</small></button>`; }).join('');
   $('crFoot').innerHTML = `<button data-act="rushFree">Partie libre (sans objectif)</button>`;
-  const first = $('crGrid').querySelector('button[data-act]'); if (first) padFocus(first);
+  const first = (crLast && $('crGrid').querySelector(`[data-act=rushEv][data-n="${crLast}"]`)) || $('crGrid').querySelector('button[data-act]'); if (first) padFocus(first);
 }
 function startRush(L, n) { const ev = rushEvOf(L, n); startRace('rush', { track: 'pointe', weather: ev.w, rushL: L }); }
 
