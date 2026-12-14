@@ -263,9 +263,13 @@ async function attachModel(m, id) {
   const inWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (glbWheels.includes(p)) return true; return false; };
   if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n))) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
   if (spec.tint) { setFinishFrame(o); if (m.finish) o.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, m.finish, m.color2); }); }
+  // vitres des modèles Sketchfab : verre fumé lisse et un peu transparent (on voit l'habitacle), reflets du ciel
+  o.traverse((n) => { if (n.isMesh && /glass_transp/i.test(n.material?.name || '') && !/light|lamp|blink|revers|brake|indic/i.test(n.name)) n.material = windowGlass(); });
+  if (spec.driver && !m.root.userData.silhouette) { const d = makeDriver(); d.position.set(...spec.driver.pos); if (spec.driver.scale) d.scale.setScalar(spec.driver.scale); m.driverMesh = d; }
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
+  if (m.driverMesh) m.body.add(m.driverMesh); // conducteur : suit le roulis de la caisse
   if (glbWheels.length && !spec.keepWheels) {
     for (const w of m.wheels) w.parent.visible = false;
     m.wheels.length = 0; m.fronts.length = 0;
@@ -317,6 +321,52 @@ async function attachRims(m, A, rimId) {
   m.rim = rimId;
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
+// Verre des vitres (partagé par toutes les voitures, jamais libéré)
+let WINDOW_GLASS = null;
+function windowGlass() {
+  if (!WINDOW_GLASS) { WINDOW_GLASS = new THREE.MeshStandardMaterial({ name: 'rf-vitre', color: 0x0b1118, roughness: 0.03, metalness: 0.15, envMapIntensity: 2.4, transparent: true, opacity: 0.62, depthWrite: false }); WINDOW_GLASS.userData.shared = true; }
+  return WINDOW_GLASS;
+}
+// Conducteur (Birdie, voiturette ouverte) : personnage simple en volumes arrondis, assis, mains au volant, casquette.
+// Repère : assis sur l'origine (dessus du siège), regarde vers +Z. Environ 1 300 triangles, matériaux partagés.
+let DRIVER_PARTS = null; const CAPS = new Map();
+function makeDriver() {
+  if (!DRIVER_PARTS) {
+    const M = (c, r = 0.75) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: r }); m.userData.shared = true; return m; };
+    DRIVER_PARTS = { skin: M(0xc98f6b, 0.6), shirt: M(0xf3efe4, 0.8), pants: M(0xcdbb95, 0.85), cap: M(0x1d3557, 0.7), shoe: M(0x202024, 0.5), glasses: M(0x0c0c10, 0.15),
+      sph: new THREE.SphereGeometry(1, 14, 10), dome: new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), box: new THREE.BoxGeometry(1, 1, 1) };
+  }
+  const P = DRIVER_PARTS, g = new THREE.Group(); g.name = 'conducteur';
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), UPV = V(0, 1, 0);
+  const limb = (a, b, r, mat) => { // capsule entre deux points
+    const d = b.clone().sub(a), L = d.length(), k = r.toFixed(3) + '_' + L.toFixed(3);
+    const geo = CAPS.get(k) || CAPS.set(k, new THREE.CapsuleGeometry(r, Math.max(0.001, L - 2 * r), 3, 10)).get(k), m = new THREE.Mesh(geo, mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UPV, d.normalize()); m.castShadow = true; g.add(m); return m;
+  };
+  const ball = (p, r, mat, sy = 1) => { const m = new THREE.Mesh(P.sph, mat); m.position.copy(p); m.scale.set(r, r * sy, r); m.castShadow = true; g.add(m); return m; };
+  // jambes (cuisses vers l'avant, tibias vers le plancher), chaussures
+  for (const sx of [1, -1]) {
+    const hip = V(0.1 * sx, 0.09, 0.02), knee = V(0.12 * sx, 0.13, 0.44), foot = V(0.13 * sx, -0.46, 0.5);
+    limb(hip, knee, 0.075, P.pants); limb(knee, foot, 0.06, P.pants);
+    const sh = new THREE.Mesh(P.box, P.shoe); sh.scale.set(0.1, 0.08, 0.24); sh.position.copy(foot).add(V(0, -0.02, 0.07)); g.add(sh);
+  }
+  // bassin et buste légèrement penché en arrière
+  ball(V(0, 0.12, 0.0), 0.17, P.pants, 0.7);
+  limb(V(0, 0.18, -0.02), V(0, 0.52, -0.07), 0.17, P.shirt);
+  ball(V(0, 0.55, -0.07), 0.19, P.shirt, 0.55); // épaules
+  // bras vers le volant
+  for (const sx of [1, -1]) {
+    const sh = V(0.2 * sx, 0.56, -0.06), el = V(0.25 * sx, 0.4, 0.24), hand = V(0.16 * sx, 0.47, 0.53);
+    limb(sh, el, 0.058, P.shirt); limb(el, hand, 0.048, P.skin); ball(hand, 0.05, P.skin);
+  }
+  // cou, tête, lunettes, casquette à visière
+  limb(V(0, 0.6, -0.06), V(0, 0.7, -0.04), 0.05, P.skin);
+  ball(V(0, 0.81, -0.03), 0.105, P.skin, 1.12);
+  const gl = new THREE.Mesh(P.box, P.glasses); gl.scale.set(0.17, 0.035, 0.03); gl.position.set(0, 0.83, 0.07); g.add(gl);
+  const cap = new THREE.Mesh(P.dome, P.cap); cap.scale.set(0.115, 0.09, 0.12); cap.position.set(0, 0.86, -0.035); cap.castShadow = true; g.add(cap);
+  const vis = new THREE.Mesh(P.box, P.cap); vis.scale.set(0.16, 0.012, 0.1); vis.position.set(0, 0.865, 0.11); vis.rotation.x = -0.12; g.add(vis);
+  return g;
+}
 // Pneu de monoplace : tore épais et large (flanc arrondi), axe le long de X ; rayon 0.39 comme les roues de base
 // Slick : flanc droit, bande de roulement plate, épaules à petit rayon (pas un boudin)
 const SLICK = (() => {
