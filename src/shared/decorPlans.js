@@ -198,15 +198,15 @@ export const DECOR_PLANS = {
   c_quai_des_conteneurs: { zones: [{ kit: 'conteneurs', from: 0.05, to: 0.45 }, { kit: 'conteneurs', from: 0.55, to: 0.95 }] },
   // ---------- Allemagne ----------
   autobahn: { zones: [{ kit: 'portiques', from: 0, to: 0.999, every: 420 }, { kit: 'moulins', from: 0.1, to: 0.5, type: 'eolienne' }, { kit: 'rangees', from: 0.55, to: 0.8, type: 'ble' }] },
-  oktoberfest: { zones: [{ kit: 'guirlandes', from: 0.1, to: 0.45, n: 8, text: 'PROST', textColors: ['#2f6fd6', '#ffffff', '#ffffff'] }, { kit: 'mobilier', from: 0.5, to: 0.95, types: ['mai', 'reverbere'], every: 60 }, { kit: 'grandeRoue', from: 0.6, to: 0.8 }, { kit: 'village', from: 0.5, to: 0.95, house: 'fachwerk' }] },
-  w_foret_noire: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 450, n: 16, h: 55, r: 220, c: 0x1f4a32 }], zones: [{ kit: 'village', from: 0.3, to: 0.42, house: 'fachwerk' }, { kit: 'animaux', from: 0.6, to: 0.72, type: 'vache' }] },
-  w_berlin_neon: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'kiosque', 'reverbere', 'metro'], every: 34 }, { kit: 'guirlandes', from: 0.4, to: 0.55, n: 5, bulbs: [0xff3c8a, 0x3cf0ff, 0x9d5cff] }] },
+  oktoberfest: { zones: [{ kit: 'guirlandes', from: 0.1, to: 0.45, n: 8, text: 'PROST', textColors: ['#2f6fd6', '#ffffff', '#ffffff'] }, { kit: 'mobilier', from: 0.5, to: 0.95, types: ['mai', 'reverbere'], every: 60 }, { kit: 'grandeRoue', from: 0.6, to: 0.8 }, { kit: 'village', from: 0.5, to: 0.95, house: 'fachwerk' }, { kit: 'bierzelt', from: 0.12, to: 0.42 }] },
+  w_foret_noire: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 450, n: 16, h: 55, r: 220, c: 0x1f4a32 }], zones: [{ kit: 'village', from: 0.3, to: 0.42, house: 'fachwerk' }, { kit: 'animaux', from: 0.6, to: 0.72, type: 'vache' }, { kit: 'boisEmpile', from: 0.45, to: 0.56 }, { kit: 'boisEmpile', from: 0.76, to: 0.86 }] },
+  w_berlin_neon: { zones: [{ kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere', 'kiosque', 'reverbere', 'metro'], every: 34 }, { kit: 'guirlandes', from: 0.4, to: 0.55, n: 5, bulbs: [0xff3c8a, 0x3cf0ff, 0x9d5cff] }, { kit: 'murBerlin', from: 0.6, to: 0.8, side: 1 }] },
   l_ring_des_forets: { far: [{ kind: 'canopee', a: 0, span: 6.2, d: 520, n: 18, h: 60, r: 230, c: 0x1f4a32 }, { kind: 'chaine', a: 0.6, span: 1.4, d: 900, n: 5, h: 220, r: 180, snow: true }], zones: [
-    { kit: 'village', from: 0.1, to: 0.2, house: 'fachwerk' }, { kit: 'animaux', from: 0.3, to: 0.42, type: 'vache' }, { kit: 'rangees', from: 0.5, to: 0.62, type: 'vigne' }, { kit: 'village', from: 0.7, to: 0.8, house: 'fachwerk' }, { kit: 'moulins', from: 0.84, to: 0.98, type: 'eolienne' }] },
-  m_circuit_des_pins: { zones: [{ kit: 'village', from: 0.4, to: 0.5, house: 'fachwerk' }] },
+    { kit: 'village', from: 0.1, to: 0.2, house: 'fachwerk' }, { kit: 'boisEmpile', from: 0.22, to: 0.28 }, { kit: 'animaux', from: 0.3, to: 0.42, type: 'vache' }, { kit: 'rangees', from: 0.5, to: 0.62, type: 'vigne' }, { kit: 'village', from: 0.7, to: 0.8, house: 'fachwerk' }, { kit: 'moulins', from: 0.84, to: 0.98, type: 'eolienne' }] },
+  m_circuit_des_pins: { zones: [{ kit: 'village', from: 0.4, to: 0.5, house: 'fachwerk' }, { kit: 'boisEmpile', from: 0.6, to: 0.75 }] },
   m_grande_ceinture: { zones: [{ kit: 'portiques', from: 0, to: 0.999, every: 380 }, { kit: 'mobilier', from: 0, to: 0.999, types: ['reverbere'], every: 40 }] },
   c_plaine_aux_moulins: { zones: [{ kit: 'moulins', from: 0.05, to: 0.95, type: 'eolienne' }, { kit: 'rangees', from: 0.1, to: 0.4, type: 'ble' }, { kit: 'village', from: 0.45, to: 0.55, house: 'fachwerk' }, { kit: 'rangees', from: 0.6, to: 0.9, type: 'tournesol' }] },
-  c_chicane_des_pins: { zones: [{ kit: 'village', from: 0.2, to: 0.3, house: 'fachwerk' }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'vache' }] },
+  c_chicane_des_pins: { zones: [{ kit: 'village', from: 0.2, to: 0.3, house: 'fachwerk' }, { kit: 'boisEmpile', from: 0.4, to: 0.5 }, { kit: 'animaux', from: 0.6, to: 0.75, type: 'vache' }] },
   c_autodrome_des_pinedes: { zones: [{ kit: 'gradins', from: 0.9, to: 0.99, tiers: 6 }, { kit: 'banderoles', from: 0.2, to: 0.5, text: 'GRAND PRIX', every: 120 }] },
   c_zone_industrielle: { zones: [{ kit: 'conteneurs', from: 0.1, to: 0.4 }, { kit: 'moulins', from: 0.5, to: 0.9, type: 'eolienne' }] },
   // ---------- France (Côte d'Ambre) ----------
