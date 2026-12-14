@@ -7,6 +7,7 @@ import { pointAt, queryTrack } from './track.js';
 import { createBrain, think } from './ai.js';
 import { setupFracas, fracasBefore, fracasAfter } from './fracas.js';
 import { setupRush, rushBefore, rushAfter, rushPlaces } from './rush.js';
+import { stepDrift } from './drift.js';
 
 export const COUNTDOWN = 3;
 
@@ -52,6 +53,7 @@ export function createRace(T, mode, entrants, opts = {}) {
 
 /** Avance la course d'un pas fixe. inputs : Map id -> entrée du joueur. */
 export function stepRace(R, inputs) {
+  if (R.drift) { stepDrift(R, inputs); return; } // concours de drift : passages à tour de rôle (drift.js)
   const { T } = R;
   R.t += DT; R.frame++;
   const started = R.t >= 0;

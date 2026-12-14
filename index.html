@@ -449,7 +449,70 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 
 .duo.trio{grid-template-columns:1fr 1fr 1fr}
 /* Salon plus grand (Adrien 13/12 18h38) ; l'étape voiture (.side) garde sa place pour l'aperçu */
-#lobby:not(.side)>.card{width:min(860px,100%);zoom:1.22}
+/* Salon en ligne (refonte 14/12) : mode en grand à gauche, pilotes au centre, salons des amis à droite ; garage à part */
+#lobby>.card{width:min(1480px,100%);max-height:100%;overflow:auto;padding:18px 24px}
+#lobby.side>.card{width:min(520px,100%)}
+.lTop{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:8px}.lTop h2{margin:0;font-size:clamp(26px,2.4vw,38px)}
+.lTopBtns{display:flex;gap:10px;margin-left:auto}#lLink{display:none}.lTopBtns button{min-height:38px;padding:6px 16px;font-size:15px}
+#lobby.side .lTop h2,#lobby.side .lTopBtns{display:none}
+.lSteps{display:flex;gap:6px}.lSteps span{font:700 13px "Chakra Petch";padding:4px 14px;transform:skewX(-14deg);background:rgba(255,243,224,.12);color:rgba(255,243,224,.7);text-shadow:none}.lSteps span.on{background:var(--cor);color:#fff}
+.lCols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.85fr);gap:34px;align-items:start}
+.lHead{font:700 14px "Chakra Petch";color:var(--sun);letter-spacing:.06em;text-transform:uppercase;margin:6px 0 6px}
+.modeBig{display:flex;align-items:center;gap:14px;font:900 clamp(34px,4vw,62px) "Retro Sport","Russo One",sans-serif;text-transform:uppercase;line-height:1.05;white-space:nowrap}
+#lModeName:disabled{opacity:1;cursor:default}#lModeName{min-height:0;padding:0 4px;box-shadow:none!important;transform:none!important;font:inherit;text-transform:inherit;border-radius:0;outline-offset:6px;text-shadow:none;filter:drop-shadow(0 3px 6px rgba(20,6,30,.6));background:linear-gradient(180deg,#fff 0%,#fff 52%,#ffc4f2 66%,#ff4fd8 84%,#d42cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;overflow:hidden;text-overflow:ellipsis}
+.modeBig .mArrow{background:none!important;box-shadow:none!important;color:var(--sun)!important;font-size:.55em;min-height:0;padding:0 4px;transform:none!important}
+#lModeDesc{margin:2px 0 10px;font-size:16px}
+#lModeRow{display:none!important}
+.lOpt{display:flex;align-items:center;gap:12px;padding:6px 0 6px 10px;border-bottom:1px solid rgba(255,243,224,.12);border-left:4px solid transparent}
+.lOpt>span{flex:1;font-size:17px}.lOpt select,.lOpt button{min-width:240px;text-align:center}
+.lOpt:focus-within{border-left-color:var(--teal);background:linear-gradient(90deg,rgba(46,196,182,.22),rgba(46,196,182,0))}
+.lGoBtns{margin-top:16px}
+.lSum{font-size:17px;margin:8px 0}
+#lobby .players li{background:none;border-bottom:1px solid rgba(255,243,224,.1);border-radius:0;padding:6px 2px}
+#lobby .players img{width:74px;height:44px;object-fit:contain;flex:none}
+#lobby .players .pn{display:flex;flex-direction:column;line-height:1.15}#lobby .players .pn small{font-size:12px;opacity:.75}
+#lobby .players .tag{font:700 12px "Chakra Petch";padding:2px 10px;transform:skewX(-14deg);opacity:1;background:rgba(255,243,224,.14);text-shadow:none}
+#lobby .players .tag.ok{background:var(--teal);color:var(--plum)}#lobby .players .tag.host{background:var(--sun);color:var(--plum)}
+.friendRooms .fr{display:block;width:100%;text-align:left;margin-top:10px;padding:10px 12px;background:linear-gradient(90deg,rgba(20,6,30,.55),rgba(20,6,30,.15))!important;color:var(--cream)!important;border-left:4px solid rgba(255,243,224,.3);border-radius:0;transform:none!important;box-shadow:none!important;min-height:0}
+.friendRooms .fr.open{border-left-color:var(--teal)}.friendRooms .fr:hover,.friendRooms .fr.padf,.friendRooms .fr:focus-visible{background:linear-gradient(90deg,rgba(46,196,182,.35),rgba(46,196,182,.05))!important}
+.friendRooms .fr b{font-size:17px}.friendRooms .fr .n{float:right;font:400 15px "Russo One"}.friendRooms .fr div{font-size:14px;opacity:.9;font-weight:500}.friendRooms .fr em{font-style:normal;font-size:13px;color:var(--sun)}.friendRooms .fr.open em{color:var(--teal)}
+.friendRooms .none{font-size:14px;opacity:.75;margin-top:8px}
+.mpFriends{position:absolute;right:3vw;top:24vh;width:min(380px,28vw)}
+@media (max-width:1100px){.lCols{grid-template-columns:1fr 1fr}.lRight{grid-column:1/-1}.mpFriends{display:none}}
+.lOwn{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px}.lOwn button{width:62px;height:38px;min-height:0;padding:0;border-radius:5px;background:rgba(255,243,224,.08)!important;box-shadow:none!important;transform:none!important}.lOwn button.sel{background:rgba(255,201,60,.55)!important}.lOwn img{width:100%;height:100%;object-fit:contain}
+#lGoMsg{margin:0;font-size:14px}
+.lWho{margin-top:10px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px}.lWho .ok{color:var(--teal)}
+
+/* Salon local (refonte 14/12) : 1. mode + joueurs, 2. garage en écran scindé (voiture 3D par joueur), départ auto */
+#local>.card{width:min(1480px,100%);max-height:calc(100% - 70px);margin-top:70px;overflow:auto;padding:8px 24px 64px}
+#local .lTop h2{font-size:clamp(26px,2.4vw,38px)!important;margin:0}
+.locPh{display:none}#local.ph0 #locP0,#local.ph1 #locP1{display:block}
+.locCols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:start}
+#locModeName{background:linear-gradient(180deg,#fff 0%,#fff 52%,#ffc4f2 66%,#ff4fd8 84%,#d42cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 3px 6px rgba(20,6,30,.6))}
+#local .locCur{outline:none!important;box-shadow:none!important;border-left-color:var(--teal)!important;background:linear-gradient(90deg,rgba(46,196,182,.25),rgba(46,196,182,0))}
+#local .modeBig.locRow{border-left:4px solid transparent;padding-left:8px}
+#local .lOpt select{pointer-events:auto}
+.lslot2{display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid rgba(255,243,224,.12);font-size:17px}
+.lslot2 i{width:14px;height:14px;border-radius:50%;flex:none}.lslot2 .d{font-size:13px;opacity:.8}.lslot2 .a{margin-left:auto;font-size:13px;text-align:right}
+.lslot2.empty{opacity:.65}.lslot2.empty b{animation:lwait 1.4s ease-in-out infinite}
+.locGar{display:grid;gap:22px;margin-top:6px}
+.lgc{border-top:5px solid var(--pc);padding-top:8px;display:flex;flex-direction:column;min-width:0}
+.lgc .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lgc .h b{color:var(--pc);font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lgc .h span{font-size:13px;opacity:.8;white-space:nowrap}
+.lgc .cv{position:relative;height:clamp(100px,18vh,210px);display:flex;align-items:center;justify-content:space-between}
+.lgc .cv .la{font:800 30px "Chakra Petch";color:var(--sun)!important;background:none!important;box-shadow:none!important;transform:none!important;min-height:0;padding:0 4px;z-index:1}
+.lgc .st .bnd{border:0;min-height:0;cursor:pointer}
+.lgc .nm{text-align:center;font:900 clamp(17px,1.6vw,24px) "Retro Sport","Russo One",sans-serif;text-transform:uppercase}
+.lgc .ct{text-align:center;font-size:13px;opacity:.8;margin-bottom:4px}
+.lgc .carstat{margin:6px 0 8px}
+.lgc .own{display:flex;gap:4px;flex-wrap:wrap}.lgc .own img{width:52px;height:31px;object-fit:contain;border-radius:4px;background:rgba(255,243,224,.08)}.lgc .own img.sel{background:rgba(255,201,60,.55)}
+.lgc .st{margin-top:auto;padding-top:10px;text-align:center}
+.bnd{display:inline-block;transform:skewX(-14deg);background:rgba(255,243,224,.16);color:var(--cream);padding:7px 20px;font:800 16px "Chakra Petch";text-shadow:none}.bnd>*{display:inline-block;transform:skewX(14deg)}.bnd.ok{background:var(--teal);color:var(--plum)}
+.locHints{position:fixed;left:0;right:0;bottom:0;min-height:44px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center;align-items:center;padding:6px 12px;background:linear-gradient(0deg,rgba(15,4,24,.9),rgba(15,4,24,0));font:600 14px "Chakra Petch";z-index:6}
+.locHints kbd{background:var(--cream);color:var(--plum);margin-right:6px}
+.locLogin{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);display:grid;gap:10px;padding:22px 26px;background:rgba(30,10,44,.96);border-left:5px solid var(--pc,#ff4fb8);z-index:20}
+.locLogin[hidden]{display:none}
+#local .backBtn{position:fixed}
+#local #locSlots{display:block!important}.lslot2 b{white-space:nowrap}
 /* Pause : commandes allégées (2 colonnes, une touche par action) */
 .ctrlMini{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:18px;font-size:14px}
 .ctrlMini>div{display:flex;align-items:center;gap:10px;min-width:0}
@@ -494,6 +557,31 @@ html.touch body.racing #fps{display:none}
 @media (orientation:portrait){html.touch #rotateMsg{display:flex;position:fixed;inset:0;z-index:2147483646;align-items:center;justify-content:center;text-align:center;background:#1a0f2e;color:#fff3e0;font:700 26px "Chakra Petch",sans-serif}
 #rotateMsg b{display:block;font-size:90px;animation:rotPh 1.8s ease-in-out infinite}}
 @keyframes rotPh{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+/* Concours de drift */
+#driftHud{position:fixed;inset:0;pointer-events:none;z-index:30;display:none}
+body.drifting #driftHud{display:block}
+body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #raceInfo.top{display:none}
+#driftHud .dTop{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:22px;align-items:baseline;padding:8px 22px 12px;border-radius:14px;background:rgba(42,20,51,.55);font-size:18px;white-space:nowrap;overflow:hidden}
+#driftHud .dTop b{font-family:"Retro Sport","Russo One",sans-serif;font-size:26px;color:var(--sun);text-transform:uppercase}
+#driftHud .dTop::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:calc(var(--dRun,0)*100%);background:linear-gradient(90deg,#ff4fd8,#ffc93c)}
+#driftHud .dScore{position:absolute;top:96px;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 3px 0 var(--plum),0 0 22px rgba(255,79,216,.55)}
+#driftHud .dScore b{display:block;font:900 64px/1 "Russo One",sans-serif;color:#fff}
+#driftHud .dScore span{font-size:18px;font-weight:700;color:#ffc4f2}
+#driftHud .dScore.hot b{color:var(--sun);animation:dPulse .35s ease-in-out infinite alternate}
+@keyframes dPulse{to{transform:scale(1.07)}}
+#driftHud .dBoard{position:absolute;top:18px;left:22px;min-width:210px;font-size:17px}
+#driftHud .dBoard div{display:grid;grid-template-columns:26px 1fr 46px;gap:6px;padding:2px 8px;border-radius:8px}
+#driftHud .dBoard .on{background:rgba(255,79,216,.25)}#driftHud .dBoard .me{color:var(--sun)}
+#driftHud .dVote{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);pointer-events:auto;text-align:center;padding:16px 22px;border-radius:18px;background:rgba(42,20,51,.82);box-shadow:0 0 40px rgba(255,79,216,.35)}
+#driftHud .dVote h3{margin:0 0 10px;font-size:22px}
+#driftHud .dNotes{display:flex;gap:8px;justify-content:center}
+#driftHud .dNotes button{width:52px;height:52px;border-radius:12px;border:2px solid rgba(255,243,224,.5);background:rgba(255,255,255,.08);color:#fff;font:900 22px "Russo One",sans-serif;cursor:pointer}
+#driftHud .dNotes button:hover,#driftHud .dNotes button.sel{border-color:var(--sun);background:linear-gradient(180deg,#ff4fd8,#d42cff);transform:translateY(-3px)}
+#driftHud .dVote small{display:block;margin-top:10px;opacity:.75}#driftHud .dWait{margin:8px 0 0;font-size:14px;opacity:.8}
+#driftHud .dCard{position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;padding:18px 34px;border-radius:20px;background:rgba(42,20,51,.8);box-shadow:0 0 50px rgba(255,201,60,.35)}
+#driftHud .dCard small{font-size:20px;font-weight:700}
+#driftHud .dCard b{display:block;font:900 84px/1.05 "Russo One",sans-serif;color:var(--sun)}#driftHud .dCard b i{font-size:30px;font-style:normal;color:#fff}
+#driftHud .dCard span{display:block;font-size:16px;opacity:.9;margin-top:4px}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
@@ -685,22 +773,43 @@ html.touch body.racing #fps{display:none}
   <h2>Jouer</h2>
   <div class="btns">
     <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 10</small></button>
-    <button data-act="offline">Hors ligne<small>Tour du monde et 6 modes</small></button>
+    <button data-act="offline">Hors ligne<small id="offCount">Tour du monde et 7 modes</small></button>
     <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4</small></button>
   </div>
   <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
 
 <div class="panel" id="local"><div class="card">
-  <h2>Partie locale</h2>
-  <div class="tabs" id="locN"><button data-act="locN" data-n="2">2 joueurs</button><button data-act="locN" data-n="4">4 joueurs</button></div>
-  <div id="locSlots"></div>
-  <div class="row"><label for="locMode">Mode</label><select id="locMode"></select></div>
-  <div class="row"><label for="locTrack">Circuit</label><select id="locTrack"></select></div>
-  <div class="row"><label for="locAI">Adversaires IA</label><select id="locAI"><option value="0">Aucun</option><option value="4">4</option><option value="8">8</option></select></div>
-  <div class="row"><label for="locSave">Sauvegarde</label><select id="locSave"></select></div>
-  <p class="sub" id="locMsg"></p>
-  <div class="btns"><button class="primary" id="locGo" data-act="locGo">Lancer la course</button></div>
+  <div class="lTop"><div class="lSteps" id="locSteps"><span data-p="0">1. Mode</span><span data-p="1">2. Garage</span><span>3. Départ</span></div><h2>Partie locale</h2><span class="lbl lHead" id="locSum"></span></div>
+  <div class="locPh" id="locP0">
+    <div class="locCols">
+      <div class="lLeft">
+        <p class="lbl lHead">Mode de jeu · réglé par le joueur 1</p>
+        <div class="modeBig locRow" data-r="mode"><button class="mArrow" data-act="locStep" data-r="mode" data-d="-1" tabindex="-1" aria-label="Mode précédent">◀</button><span id="locModeName" class="locBigName"></span><button class="mArrow" data-act="locStep" data-r="mode" data-d="1" tabindex="-1" aria-label="Mode suivant">▶</button></div>
+        <p class="sub" id="locModeDesc"></p>
+        <select id="locMode" hidden></select>
+        <div class="row lOpt locRow" data-r="track"><label for="locTrack">Circuit</label><select id="locTrack" tabindex="-1"></select></div>
+        <div class="row lOpt locRow" data-r="ai"><label for="locAI">Adversaires IA</label><select id="locAI" tabindex="-1"><option value="0">Aucun</option><option value="4">4</option><option value="8">8</option></select></div>
+        <div class="row lOpt locRow" data-r="n"><label for="locNsel">Écran</label><select id="locNsel" tabindex="-1"><option value="2">2 joueurs</option><option value="4">4 joueurs</option></select></div>
+        <div class="row lOpt locRow" data-r="save"><label for="locSave">Sauvegarde</label><select id="locSave" tabindex="-1"></select></div>
+        <div class="btns lGoBtns"><button class="primary" id="locGo" data-act="locGo" tabindex="-1">Choisir les voitures ▸</button></div>
+      </div>
+      <div class="lMid">
+        <p class="lbl lHead">Joueurs</p>
+        <div id="locSlots"></div>
+        <p class="sub" id="locMsg"></p>
+      </div>
+    </div>
+  </div>
+  <div class="locPh" id="locP1"><div class="locGar" id="locGar"></div></div>
+  <div class="locHints" id="locHints"></div>
+  <form class="locLogin" id="locLogin" hidden>
+    <p class="lbl lHead" id="locLoginT">Connexion</p>
+    <input class="field" id="locLoginId" maxlength="64" placeholder="Pseudo ou e-mail" autocomplete="off" aria-label="Pseudo ou e-mail">
+    <input class="field" id="locLoginPw" type="password" maxlength="128" placeholder="Mot de passe" autocomplete="off" aria-label="Mot de passe">
+    <p class="err" id="locLoginErr" role="alert"></p>
+    <div class="btns duo"><button type="submit" class="primary">Se connecter</button><button type="button" data-act="locLoginClose">Annuler</button></div>
+  </form>
   <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
 
@@ -861,7 +970,7 @@ html.touch body.racing #fps{display:none}
   <div class="row"><input id="mpCode" class="field code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code du salon"><button data-act="mpJoin">Rejoindre</button></div>
   <p class="err" id="mpErr" role="alert"></p>
   <div class="btns"><button data-act="saves">Tour du monde en groupe<small>Progression commune avec tes potes</small></button><button class="backBtn" data-act="mpBack">Retour</button></div>
-</div></div>
+</div><div class="friendRooms mpFriends" id="mpFriends"></div></div>
 
 <div class="panel" id="saves"><div class="card">
   <h2>Tour du monde en groupe</h2>
@@ -873,53 +982,65 @@ html.touch body.racing #fps{display:none}
 </div></div>
 
 <div class="panel" id="lobby"><div class="card">
-  <p class="lbl step" id="lStep"></p>
-  <h2>Salon <span class="num" id="lCode"></span></h2>
-  <div class="lstep" data-s="0">
-    <p class="sub" id="lInfo"></p>
-    <div class="btns duo trio" style="margin-bottom:12px"><button data-act="mpCopy">Copier le lien<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami</button><button data-act="opts">Réglages</button></div>
-    <div id="lSave"></div>
-    <div id="lChamp"></div>
-    <ul class="players" id="lPlayers"></ul>
-    <p class="sub" id="lSum"></p>
-    <div class="btns" style="margin-top:12px">
-      <button class="readyBtn" data-act="lReady" id="lReady">Prêt <small>R · Triangle</small></button>
-      <button class="primary hostOnly" data-act="mpStart" id="lStartChamp" hidden>Course suivante</button>
-      <button class="primary hostOnly" data-act="lNext" id="lToMode">Choisir le mode</button>
-      <button class="primary guestOnly" data-act="lToCar">Choisir ma voiture</button>
-      <button data-act="mpLeave">Quitter le salon</button>
-    </div>
+  <div class="lTop">
+    <div class="lSteps" id="lStep"><span data-s="0">1. Salon</span><span data-s="3">2. Garage</span><span>3. Départ</span></div>
+    <h2>Salon <span class="num" id="lCode"></span></h2>
+    <div class="lTopBtns"><button data-act="mpCopy">Copier le lien<small id="lLink"></small></button><button data-act="lInvite">Inviter un ami</button><button data-act="opts">Réglages</button></div>
   </div>
-  <div class="lstep" data-s="1" id="lHost">
-    <h3>Mode</h3>
-    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="rush">Heure de pointe</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
-    <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
-    <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
-    <div class="row" id="lRacesRow"><span id="lRacesLbl">Nombre de courses</span><select id="lRaces"></select></div>
-    <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
-    <div class="row" id="lAIonRow"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
-    <div class="row aiOpt" id="lAIlvlRow"><span id="lAIlvlLbl">Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
-    <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-    <select id="lTrack" hidden></select>
-    <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>
+  <div class="lstep" data-s="0">
+    <div class="lCols">
+      <div class="lLeft">
+        <p class="lbl lHead" id="lModeHead">Mode de jeu</p>
+        <div class="modeBig"><button class="hostOnly mArrow" data-act="lModeStep" data-d="-1" aria-label="Mode précédent" tabindex="-1">◀</button><button id="lModeName" class="modeName" data-act="lModeStep" data-d="1"></button><button class="hostOnly mArrow" data-act="lModeStep" data-d="1" aria-label="Mode suivant" tabindex="-1">▶</button></div>
+        <p class="sub" id="lModeDesc"></p>
+        <div id="lSave"></div>
+        <div id="lHost">
+          <div class="row lOpt" id="lModeRow"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="drift">Concours de drift</option><option value="rush">Heure de pointe</option><option value="tour">Tour du monde</option></select></div>
+          <div class="row lOpt tourOpt"><span>Pays</span><select id="lTourC"></select></div>
+          <div class="row lOpt tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
+          <div class="row lOpt" id="lTrackRow"><span>Circuit</span><button data-act="lTrkOpen" id="lTrkBtn"></button></div>
+          <div class="row lOpt" id="lRacesRow"><span id="lRacesLbl">Nombre de courses</span><select id="lRaces"></select></div>
+          <div class="row lOpt" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
+          <div class="row lOpt" id="lAIselRow"><span>Pilotes IA</span><select id="lAIsel"><option value="0">Aucun</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+          <div class="row lOpt aiOpt" id="lAIlvlRow"><span id="lAIlvlLbl">Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
+          <input type="checkbox" id="lAIon" hidden><select id="lAI" hidden><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          <select id="lTrack" hidden></select>
+        </div>
+        <p class="sub lSum" id="lSum"></p>
+        <div id="lChamp"></div>
+        <div class="btns lGoBtns">
+          <button class="primary" data-act="lToCar" id="lToCar">Garage ▸</button>
+          <button class="primary hostOnly" data-act="mpStart" id="lStartChamp" hidden>Course suivante</button>
+          <button data-act="mpLeave">Quitter le salon</button>
+        </div>
+      </div>
+      <div class="lMid">
+        <p class="lbl lHead" id="lPilots">Pilotes</p>
+        <ul class="players" id="lPlayers"></ul>
+        <p class="sub" id="lInfo"></p>
+      </div>
+      <div class="lRight friendRooms" id="lFriends"></div>
+    </div>
   </div>
   <div class="lstep" data-s="2">
-    <h3>Circuit</h3>
+    <p class="lbl lHead">Circuit</p>
     <div class="trkGrid" id="lTrackList"></div>
-    <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>
+    <div class="btns" style="margin-top:14px"><button data-act="lTrkClose">Retour au salon</button></div>
   </div>
   <div class="lstep" data-s="3">
-    <h3>Ta voiture</h3>
+    <p class="lbl lHead" id="lCarHead">Ta voiture</p>
     <div class="pick"><button data-act="carPrev" aria-label="Voiture précédente">◀</button><div id="lCar"></div><button data-act="carNext" aria-label="Voiture suivante">▶</button></div>
     <div class="carstat" id="lCarStat"></div>
-    <div class="btns" style="margin-top:14px">
-      <button class="primary hostOnly" data-act="mpStart" id="lStart">Lancer la course</button>
-      <button class="readyBtn" data-act="lReady" id="lReady2">Prêt <small>R · Triangle</small></button>
-      <button data-act="lPrev">Retour</button>
+    <div class="lOwn" id="lOwn"></div>
+    <div class="btns lGoBtns">
+      <button class="primary" data-act="lGo" id="lGo">C’est parti !</button>
+      <p class="sub" id="lGoMsg"></p>
+      <button data-act="lGarage">Peinture, jantes, sticker <kbd>P</kbd></button>
+      <button data-act="lBack">Retour au salon</button>
     </div>
+    <div class="lWho" id="lWho"></div>
   </div>
 </div></div>
-
 <canvas id="confetti"></canvas>
 <div id="carPeek"><div class="pk">
   <div id="peekName"></div>

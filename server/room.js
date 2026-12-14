@@ -6,9 +6,13 @@ import { TRACKS, TRACK_IDS, tracksFor, buildTrack } from '../src/shared/track.js
 import { CHAMP_POINTS, champTracks, EVENTS, REGIONS, eventStars, regionOpen } from '../src/shared/tour.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
+import { DRIFT_TRACK, setupDrift, castVote, driftView, bestOf } from '../src/shared/drift.js';
 import { ENDUR_LEVELS, endurTracks, endurAiLevel, endurAiBase, endurAiSkill } from '../src/shared/endurance.js';
 import { createBrain } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
+// Trou dans les commandes d'un joueur (PC figé) : au-delà de COAST_AFTER pas sans rien recevoir,
+// jusqu'à COAST_MAX pas joués avec sa dernière commande
+const COAST_AFTER = 8, COAST_MAX = 30;
 import { MAX_PLAYERS, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
 import { cleanLook } from '../src/shared/custom.js';
 import { rushGain, RUSH_LIDS } from '../src/shared/rush.js';
@@ -28,7 +32,7 @@ export class Room {
     this.view = null;               // vue du globe partagée par le chef : { c: pays ouvert ou null }
     this.players = new Map();     // id -> joueur
     this.state = 'lobby';
-    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, endurL: 'debutant', tourEv: REGIONS[0].events[0].id };
+    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, rounds: 2, endurL: 'debutant', tourEv: REGIONS[0].events[0].id };
     this.endurRes = null; // reprise d'endurance envoyée par l'hôte (sa sauvegarde perso)
     this.champ = null; // championnat / endurance en cours
     this.race = null;
@@ -46,7 +50,7 @@ export class Room {
     const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
     const p = {
       id, name: cleanName(name), color, car: 'solstice', ready: false, host: this.players.size === 0,
-      input: emptyInput(), seq: 0, q: [], ack: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
+      input: emptyInput(), seq: 0, q: [], ack: 0, owed: 0, gap: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
     };
     this.players.set(id, p);
     this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
@@ -64,7 +68,8 @@ export class Room {
     // En course : sa voiture est reprise par l'IA pour ne pas fausser la course
     if (this.race) {
       const c = this.race.cars.find((c) => c.id === id);
-      if (c && !c.finished) { c.isAI = true; c.brain = createBrain(0.92, c.lat); c.name += ' (IA)'; }
+      if (c && this.race.drift) c.left = true; // concours de drift : il passe ses tours, on ne l'attend plus pour voter
+      else if (c && !c.finished) { c.isAI = true; c.brain = createBrain(0.92, c.lat); c.name += ' (IA)'; }
     }
     this.broadcastLobby();
   }
@@ -103,6 +108,9 @@ export class Room {
       case 'loaded': // circuit chargé : le départ attend tout le monde (ou LOAD_TIMEOUT)
         if (this.race && this.race.wait && this.race.cars.some((c) => c.id === id)) { this.race.wait.loaded.add(id); this.sendWait(); }
         break;
+      case 'vote': // concours de drift : note du passage (1 à 10), vérifiée par castVote (juge, phase, une seule fois)
+        if (this.race && this.race.drift && castVote(this.race, id, m.v)) this.broadcast({ t: 'dr', d: driftView(this.race) });
+        break;
       case 'ping':
         if (typeof m.c === 'number') this.sendTo(id, { t: 'pong', c: m.c, f: this.race ? this.race.frame : 0 });
         break;
@@ -118,12 +126,13 @@ export class Room {
       case 'settings':
         if (!p.host || this.state === 'racing' || this.champ?.waiting) return; // réglages figés pendant un championnat
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
-        if ((this.save ? ['tour', 'endur'] : ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour', 'rush']).includes(m.mode)) this.settings.mode = m.mode;
+        if ((this.save ? ['tour', 'endur'] : ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'drift', 'tour', 'rush']).includes(m.mode)) this.settings.mode = m.mode;
         if (ENDUR_LEVELS.includes(m.endurL)) this.settings.endurL = m.endurL;
         if (typeof m.endurFresh === 'boolean') this.endurFresh = m.endurFresh;
         if ('endurRes' in m) this.endurRes = cleanEndur(m.endurRes, this.settings.endurL);
         if (typeof m.tourEv === 'string' && Object.hasOwn(EVENTS, m.tourEv)) this.settings.tourEv = m.tourEv;
         if (Number.isInteger(m.races)) this.settings.races = Math.max(0, Math.min(90, m.races));
+        if (Number.isInteger(m.rounds)) this.settings.rounds = Math.max(1, Math.min(3, m.rounds));
         if (Number.isInteger(m.laps)) this.settings.laps = Math.max(1, Math.min(10, m.laps));
         if (Number.isInteger(m.ai)) this.settings.ai = Math.max(0, Math.min(5, m.ai));
         if (typeof m.aiLevel === 'string' && Object.hasOwn(AI_LEVELS, m.aiLevel)) this.settings.aiLevel = m.aiLevel;
@@ -186,26 +195,28 @@ export class Room {
       const n = S.mode === 'endur' ? S.races : Math.max(2, Math.min(8, S.races || 4));
       this.champ = { tracks: champTracks(tracksFor(S.mode).includes(S.track) ? S.track : tracksFor(S.mode)[0], tracksFor(S.mode), n), idx: 0, pts: {}, names: {}, endur: S.mode === 'endur' };
     }
-    const trackId = M === 'rush' ? 'pointe' : this.champ ? this.champ.tracks[this.champ.idx] : ev ? ev.track : S.track;
+    const drift = M === 'drift' && !this.champ;
+    const trackId = M === 'rush' ? 'pointe' : drift ? DRIFT_TRACK : this.champ ? this.champ.tracks[this.champ.idx] : ev ? ev.track : S.track;
     const T = getTrack(trackId);
     const humans = [...this.players.values()];
     const entrants = [];
-    const nAI = M === 'tt' || M === 'rush' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai;
+    const nAI = M === 'tt' || drift || M === 'rush' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai;
     const off = 0; // même force d'IA dans tous les modes
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
     for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ai: true, skill: skill0 + off + i * 0.012 });
-    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
+    for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.owed = 0; h.gap = 0; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     const rushL = RUSH_LIDS.includes(S.aiLevel) ? S.aiLevel : 'expert'; // Heure de pointe : niveau = niveau choisi (All Star = Expert)
-    this.race = createRace(T, M === 'rush' ? 'rush' : elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants, { rushL });
-    if (!elim && M !== 'rush') this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
+    this.race = createRace(T, M === 'rush' ? 'rush' : drift ? 'drift' : elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants, { rushL });
+    if (drift) setupDrift(this.race, S.rounds);
+    else if (!elim && M !== 'rush') this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
     this.race.tourEv = ev ? ev.id : null;
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
     this.race.aiLvl = lvl; this.race.nAI = nAI;
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.look ? { look: e.look } : {}) }));
-    this.state = 'racing';
+    this.state = 'racing'; this.raceFrames = 0; this.pushPresence();
     this.finishDeadline = 0;
     // Attente des joueurs : la course (et son décompte 3, 2, 1) ne démarre qu'une fois tout le monde chargé
     if (this.loadWait) this.race.wait = { until: Date.now() + LOAD_TIMEOUT * 1000, loaded: new Set(), sent: 0 };
@@ -225,7 +236,15 @@ export class Room {
   consume(p) {
     const q = p.q;
     const out = [];
-    if (q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); }
+    if (q.length) {
+      const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); p.gap = 0;
+      // pas déjà joués en roue libre pendant un trou : leurs vraies commandes arrivent en retard, on les saute
+      while (p.owed > 0 && q.length) { const d = q.shift(); p.ack = d.k; p.input = d.i; p.owed--; }
+    } else if (p.ack && ++p.gap > COAST_AFTER && p.owed < COAST_MAX) {
+      // plus rien depuis 8 pas (PC du joueur figé, bien au-delà de la gigue normale) : la voiture continue
+      // avec sa dernière commande au lieu de s'arrêter net chez les autres (0,5 s au plus)
+      p.owed++; out.push(p.input);
+    }
     // file restée trop pleine pendant 2 s (gigue passée, horloge du PC un peu rapide) : un pas de rattrapage
     p.minQ = Math.min(p.minQ, q.length);
     if (++p.win >= 120) { if (p.minQ >= 3 && q.length) { const e = q.shift(); p.ack = e.k; p.input = e.i; out.push(e.i); } p.minQ = Infinity; p.win = 0; }
@@ -234,12 +253,13 @@ export class Room {
 
   startMsg() {
     const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur, L: this.champ.L || null } : null;
-    return { t: 'start', rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, aiLevel: this.race.aiLvl || this.settings.aiLevel };
+    return { t: 'start', rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, ...(this.race.drift ? { dr: driftView(this.race) } : {}), aiLevel: this.race.aiLvl || this.settings.aiLevel };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
   tick() {
     if (this.state !== 'racing' || !this.race) return;
+    if (++this.raceFrames % 3600 === 0) this.pushPresence(); // course longue : présence rafraîchie chaque minute
     const R = this.race;
     if (R.wait) { // chargement : tout le monde prêt, ou délai dépassé (les retardataires partent en retard)
       const W = R.wait, now = Date.now();
@@ -252,6 +272,7 @@ export class Room {
     for (const p of this.players.values()) inputs.set(p.id, this.consume(p));
     stepRace(R, inputs);
 
+    const hadEv = R.events.length > 0;
     if (R.events.length) { this.broadcast({ t: 'ev', f: R.frame, l: R.events.map((e) => ({ ...e, time: e.time != null ? r3(e.time) : undefined })) }); R.events.length = 0; }
     if (R.frame % SNAPSHOT_EVERY === 0) this.broadcast(this.snapshot());
 
@@ -261,6 +282,12 @@ export class Room {
     if (R.mode === 'rush') { // Heure de pointe : fin 3 s après le crash du dernier joueur
       if (R.over && !this.finishDeadline) this.finishDeadline = R.t + 3;
       if ((this.finishDeadline && R.t > this.finishDeadline) || !humans.length) this.endRace();
+      return;
+    }
+    if (R.drift) { // concours de drift : fin 2 s après le dernier passage (ou si plus aucun joueur)
+      if (R.frame % 6 === 0 || hadEv) this.broadcast({ t: 'dr', d: driftView(R) });
+      if (R.over && !this.finishDeadline) this.finishDeadline = R.t + 2;
+      if ((this.finishDeadline && R.t > this.finishDeadline) || !humans.some((c) => this.players.has(c.id))) this.endRace();
       return;
     }
     if (R.mode === 'elim') {
@@ -302,9 +329,10 @@ export class Room {
     const rw = R.mode === 'rush' ? Object.fromEntries(R.cars.map((c) => { const g = rushGain(c); if (R.cars.length > 1 && c.place === 1) { g.lines.push({ label: 'Meilleur score du salon', xp: 200, cr: 150 }); g.xp += 200; g.cr += 150; } return [c.id, g]; })) : rewardsForRace(R);
     const res = [...R.cars].sort((a, b) => a.place - b.place).map((c) => ({
       id: c.id, name: c.name, place: c.place, finished: c.finished, time: c.finished ? r3(c.finishTime) : null,
-      best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out,
+      best: c.lapTimes.length ? r3(Math.min(...c.lapTimes)) : null, ai: c.isAI, out: c.out && !R.drift,
       gain: c.isAI ? null : rw[c.id],
       ...(R.mode === 'rush' ? { score: Math.round(c.score || 0), dist: Math.round(c.dist || 0), near: c.near || 0, combo: c.bestCombo || 1 } : {}),
+      ...(R.drift ? { drift: { best: bestOf(R, c.id), runs: R.drift.runs[c.id] } } : {}),
     }));
     let champ = null;
     if (this.champ) {
@@ -387,7 +415,26 @@ export class Room {
     return { ev: ev.id, n, prev, tour: S.tour };
   }
 
+  // Présence pour les amis : chaque compte connecté du salon est noté « dans le salon X » côté comptes
+  // (mode, circuit, joueurs, état). Envoyé seulement si ça change, sinon rafraîchi toutes les 60 s.
+  pushPresence(force = false) {
+    if (!this.saves) return;
+    const uids = [...new Set([...this.players.values()].map((p) => p.uid).filter(Boolean))].slice(0, 10);
+    const gone = [...(this.presUids || [])].filter((u) => !uids.includes(u));
+    const host = [...this.players.values()].find((p) => p.host), S = this.settings, C = this.champ;
+    const info = uids.length ? { code: this.code, host: host ? host.name : '', mode: S.mode, track: S.track, tourEv: S.mode === 'tour' ? S.tourEv : null, endurL: S.mode === 'endur' ? S.endurL : null,
+      n: this.players.size, max: this.maxPlayers, state: this.state === 'racing' ? 'racing' : 'lobby', step: C ? [C.idx + 1, C.tracks.length] : null, save: !!this.save } : null;
+    const sig = JSON.stringify([uids, info && { ...info }]), now = Date.now();
+    if (gone.length) this.saves.call({ op: 'presence', uids: gone, room: null }).catch(() => {});
+    this.presUids = new Set(uids);
+    if (!force && sig === this.presSig && now - (this.presAt || 0) < 60000) return;
+    if (!uids.length) { this.presSig = sig; return; }
+    this.presSig = sig; this.presAt = now;
+    this.saves.call({ op: 'presence', uids, room: info }).catch(() => {});
+  }
+
   broadcastLobby() {
+    this.pushPresence();
     const here = new Set([...this.players.values()].map((p) => p.uid).filter(Boolean));
     const S = this.save;
     this.broadcast({

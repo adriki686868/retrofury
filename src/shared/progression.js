@@ -120,7 +120,21 @@ export function lapRewards(isPersonalBest) {
 }
 
 // Résultats d'une course terminée -> gains pour chaque voiture (par id).
+// Concours de drift : participation selon le nombre de passages, place (s'il y a des adversaires) et meilleure note
+export function driftRewards(R) {
+  const out = {}, total = R.cars.length, n = Math.max(2, total);
+  for (const c of R.cars) {
+    const lines = [], add = (label, xp, cr) => { if (xp || cr) lines.push({ label, xp: Math.round(xp), cr: Math.round(cr * CREDIT_RATE) }); };
+    const runs = (R.drift.runs[c.id] || []).filter((r) => !r.skip), best = runs.reduce((b, r) => (!b || r.total > b.total ? r : b), null);
+    add(`Passages : ${runs.length}`, 40 * runs.length, 25 * runs.length);
+    if (total > 1) { const rank = (n - c.place) / (n - 1); add(c.place === 1 ? 'Concours gagné' : `Concours : ${c.place}e`, 60 + 240 * rank, 50 + 200 * rank); }
+    if (best && best.total > 0) add(`Meilleure note : ${best.total.toFixed(1).replace('.', ',')} / 10`, 25 * best.total, 20 * best.total);
+    out[c.id] = { lines, xp: lines.reduce((s, l) => s + l.xp, 0), cr: lines.reduce((s, l) => s + l.cr, 0) };
+  }
+  return out;
+}
 export function rewardsForRace(R) {
+  if (R.drift) return driftRewards(R);
   const total = R.cars.length;
   let fastId = null, fast = Infinity;
   for (const c of R.cars) for (const t of c.lapTimes) if (t < fast) { fast = t; fastId = c.id; }
