@@ -8,7 +8,7 @@
 //   pb:<uid>        -> { <circuit>: meilleur tour }
 //   day:<date>:<circuit> -> [{ uid, name, t }] (classement mondial du jour, 100 meilleurs)
 import { REF } from '../src/shared/tour.js';
-import { cleanCustom } from '../src/shared/custom.js';
+import { cleanCustom, stickerId } from '../src/shared/custom.js';
 import { TRACKS } from '../src/shared/track.js';
 import { dailyChallenge } from '../src/shared/daily.js';
 
@@ -235,6 +235,33 @@ export class Accounts {
     if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
     if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
     if (method === 'PUT' && path === '/api/profile') { u.profile = mergeProfile(u.profile, sanitizeProfile(b.profile)); await this.store.put('user:' + u.id, u); return { profile: u.profile }; }
+
+    // Stickers importés par le joueur (choix d'Adrien 14/12 : visibles par lui et ses amis seulement)
+    // stk:<uid> -> [{ id, data }] (4 au plus, image 256 px au plus, envoyée déjà réduite par le jeu)
+    if (method === 'GET' && path === '/api/stickers') return { list: (await this.store.get('stk:' + u.id)) || [] };
+    if (method === 'POST' && path === '/api/stickers') {
+      const data = String(b.data || '');
+      if (!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 60000) return { status: 400, body: { err: 'Image refusée (format ou taille).' } };
+      const id = stickerId(data);
+      let list = ((await this.store.get('stk:' + u.id)) || []).filter((x) => x.id !== id);
+      list = [...list, { id, data }].slice(-4);
+      await this.store.put('stk:' + u.id, list);
+      return { id, list: list.map((x) => x.id) };
+    }
+    if (method === 'POST' && path === '/api/stickers/del') {
+      const list = ((await this.store.get('stk:' + u.id)) || []).filter((x) => x.id !== String(b.id || ''));
+      await this.store.put('stk:' + u.id, list);
+      return { ok: true };
+    }
+    if (method === 'GET' && path === '/api/sticker') {
+      const oid = await this.store.get('name:' + String(b.owner || '').toLowerCase().slice(0, 24));
+      const o = oid && (await this.store.get('user:' + oid));
+      if (!o) return { status: 404, body: { err: 'Introuvable' } };
+      // amis dans les deux sens (une simple demande ne suffit pas)
+      if (o.id !== u.id && !((o.friends || []).includes(u.id) && (u.friends || []).includes(o.id))) return { status: 403, body: { err: 'Réservé aux amis' } };
+      const x = ((await this.store.get('stk:' + o.id)) || []).find((q) => q.id === String(b.id || ''));
+      return x ? { data: x.data } : { status: 404, body: { err: 'Introuvable' } };
+    }
 
     if (method === 'GET' && path === '/api/friends') {
       const list = [];

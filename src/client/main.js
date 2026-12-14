@@ -28,7 +28,7 @@ import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, tuneOf } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
@@ -305,7 +305,8 @@ function sendMyCar() {
   if (!net) return;
   settings.car = okCar(settings.car);
   const cu = customOf(prof.profile, settings.car), look = {};
-  for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex', ...Object.keys(TUNING)]) look[k] = cu[k];
+  for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex', ...Object.keys(TUNING), 'pzone', 'psize']) look[k] = cu[k];
+  if (cu.pstk && Acc.account.user) { look.pstk = cu.pstk; look.powner = Acc.account.user.name; } // sticker perso : seuls mes amis pourront le charger
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
@@ -582,6 +583,7 @@ document.addEventListener('click', (e) => {
   if (a === 'paintPick') pickPaint(b.dataset.id);
   if (a === 'stickerPick') pickSticker(b.dataset.id);
   if (a === 'paint2Pick') pickPaint2(b.dataset.id);
+  if (a.startsWith('pstk')) { persoAct(a, b); return; }
   if (a === 'tunPick') { tunPick(b.dataset.k, b.dataset.id); return; }
   if (a === 'tunBuy') { tunBuy(b.dataset.k); return; }
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
@@ -1046,9 +1048,42 @@ function renderTuning(el) {
     }
     html += `<div class="crow"><span>${TUNING_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${TUNING_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${partHow(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${TUNING_LABEL[k]} suivant">▶</button></div>` + (ok ? '' : buy(k, p));
   }
+  html += persoRow();
   const w = totalWins(prof.profile);
   el.innerHTML = html + `<div class="wins">💰 ${cr.toLocaleString('fr-FR')} crédits · ${w} victoire${w > 1 ? 's' : ''} · les pièces s’ajustent à chaque voiture</div>`;
   if (fKey) { const nb = el.querySelector(fKey); if (nb) { if (fPad) padFocus(nb); else nb.focus({ preventScroll: true }); } }
+}
+// Stickers perso : mes images (4 au plus), zone et taille sur cette voiture
+let stkSynced = false;
+function persoRow() {
+  if (!stkSynced && Acc.account.user) { stkSynced = true; import('./myStickers.js').then((S) => S.syncStickers()).then(() => { if (state === 'garage' && garView === 'tun') renderCustom(true); }); }
+  const list = myStk();
+  const chips = list.map((x) => `<button class="sw stk ${garCust.pstk === x.id ? 'on' : ''}" data-act="pstkPick" data-id="${x.id}" style="background-image:url(${x.data})" aria-label="Mon sticker"></button>`).join('');
+  const zone = PERSO_ZONES.find(([z]) => z === garCust.pzone)?.[1] || 'Flancs', size = ['Petit', 'Moyen', 'Grand'][(garCust.psize || 2) - 1];
+  const sel = garCust.pstk && list.some((x) => x.id === garCust.pstk);
+  return `<div class="paintRow"><span>Mes stickers · ${list.length} sur 4</span><div class="sws"><button class="sw stk" data-act="pstkPick" data-id="" aria-label="Aucun sticker perso">∅</button>${chips}${list.length < 4 ? '<button class="sw stk" data-act="pstkAdd" aria-label="Importer une image">＋</button>' : ''}</div>`
+    + `<small>${list.length ? 'Visibles par toi et tes amis seulement' : 'Importe ton image (PNG, JPEG ou WebP) : visible par toi et tes amis seulement'}${Acc.account.user ? '' : ' · connecte-toi pour que tes amis la voient'}</small>`
+    + (sel ? `<button class="tunBuy" data-act="pstkDel">Supprimer cette image</button>` : '') + '</div>'
+    + (sel ? `<div class="crow"><span>Position</span><button data-act="pstkZone" data-d="-1" aria-label="Position précédente">◀</button><b>${zone}</b><button data-act="pstkZone" data-d="1" aria-label="Position suivante">▶</button></div>`
+      + `<div class="crow"><span>Taille</span><button data-act="pstkSize" data-d="-1" aria-label="Plus petit">◀</button><b>${size}</b><button data-act="pstkSize" data-d="1" aria-label="Plus grand">▶</button></div>` : '');
+}
+let myStkMod = null;
+const myStk = () => (myStkMod ? myStkMod.myStickers() : (import('./myStickers.js').then((S) => { myStkMod = S; if (state === 'garage' && garView === 'tun') renderCustom(true); }), []));
+async function persoChangedCar() {
+  for (const k of ['pstk', 'pzone', 'psize']) prof.setCustom(garCust.car, k, garCust[k]);
+  renderCustom(true);
+  if (previewModel) (await import('./carModel.js')).applyPerso(previewModel, garCust.pstk ? { id: garCust.pstk, zone: garCust.pzone, size: garCust.psize } : null);
+}
+function persoAct(a, b) {
+  if (a === 'pstkPick') { garCust.pstk = b.dataset.id === garCust.pstk ? '' : b.dataset.id; persoChangedCar(); }
+  if (a === 'pstkZone') { const i = PERSO_ZONES.findIndex(([z]) => z === garCust.pzone); garCust.pzone = PERSO_ZONES[(i + +b.dataset.d + PERSO_ZONES.length) % PERSO_ZONES.length][0]; persoChangedCar(); }
+  if (a === 'pstkSize') { garCust.psize = Math.max(1, Math.min(3, (garCust.psize || 2) + +b.dataset.d)); persoChangedCar(); }
+  if (a === 'pstkDel') { const id = garCust.pstk; garCust.pstk = ''; import('./myStickers.js').then((S) => { S.removeSticker(id); persoChangedCar(); }); }
+  if (a === 'pstkAdd') {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp';
+    inp.onchange = async () => { const S = await import('./myStickers.js'); const r = await S.importSticker(inp.files[0]); if (r.err) { toast(r.err); return; } garCust.pstk = r.id; persoChangedCar(); };
+    inp.click();
+  }
 }
 async function tuneChanged() {
   if (previewModel) (await import('./carModel.js')).setTune(previewModel, tuneOf(garCust));

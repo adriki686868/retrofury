@@ -161,6 +161,7 @@ export function customOf(profile, carId) {
   for (const [k, list] of Object.entries(CUSTOM_PARTS)) out[k] = list.some((x) => x.id === c[k]) ? c[k] : DEFAULT_CUSTOM[k];
   out.hex = Number.isInteger(c.hex) ? c.hex : 0xff3c6e;
   out.paint2 = PAINT2.some((x) => x.id === c.paint2) ? c.paint2 : 'noir';
+  Object.assign(out, cleanPerso(c, { pstk: '', pzone: 'side', psize: 2 }));
   return out;
 }
 /** Nettoie l'objet custom reçu d'un client (côté serveur). */
@@ -173,6 +174,7 @@ export function cleanCustom(obj) {
     for (const [k, list] of Object.entries(CUSTOM_PARTS)) if (list.some((x) => x.id === c[k])) e[k] = c[k];
     if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) e.hex = c.hex;
     if (PAINT2.some((x) => x.id === c.paint2)) e.paint2 = c.paint2;
+    Object.assign(e, cleanPerso(c));
     out[car] = e;
   }
   return out;
@@ -185,7 +187,26 @@ export function cleanLook(c) {
   for (const k of LOOK_KEYS) if (typeof c[k] === 'string' && CUSTOM_PARTS[k].some((x) => x.id === c[k])) out[k] = c[k];
   if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) out.hex = c.hex;
   if (typeof c.paint2 === 'string' && PAINT2.some((x) => x.id === c.paint2)) out.paint2 = c.paint2;
+  Object.assign(out, cleanPerso(c));
+  if (out.pstk && typeof c.powner === 'string' && /^[\p{L}\p{N}_ .-]{2,24}$/u.test(c.powner)) out.powner = c.powner; else delete out.pstk;
   return Object.keys(out).length ? out : null;
+}
+/** Identifiant d'une image de sticker perso (empreinte 48 bits, même calcul côté jeu et serveur). */
+export function stickerId(data) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < data.length; i++) { const c = data.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return ((h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0')).slice(0, 12);
+}
+// Sticker importé par le joueur : identifiant de l'image (empreinte), zone (capot, flancs, toit) et taille (1 à 3)
+export const PERSO_ZONES = [['side', 'Flancs'], ['hood', 'Capot'], ['roof', 'Toit']];
+function cleanPerso(c, def = {}) {
+  const o = { ...def };
+  if (typeof c.pstk === 'string' && /^[a-f0-9]{12}$|^$/.test(c.pstk)) o.pstk = c.pstk;
+  if (PERSO_ZONES.some(([z]) => z === c.pzone)) o.pzone = c.pzone;
+  if ([1, 2, 3].includes(c.psize)) o.psize = c.psize;
+  return o;
 }
 /** Couleur de peinture (null = couleur d'origine de la voiture). cu = personnalisation, pour la couleur perso. */
 export const paintColor = (id, cu) => (id === 'perso' ? cu?.hex ?? null : PAINTS.find((p) => p.id === id)?.color ?? null);
