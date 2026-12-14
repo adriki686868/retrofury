@@ -32,7 +32,7 @@ import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf, LOCKED_PARTS } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
@@ -647,7 +647,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { rankCol.clear(); rankKey = ''; document.body.classList.remove('showRank'); showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -677,6 +677,7 @@ function syncOpts() {
   $('oTGas').textContent = settings.autoGas ? 'Activée' : 'Désactivée'; $('oTGas').classList.toggle('sel', !!settings.autoGas);
   for (const r of document.querySelectorAll('.tiltOnly')) r.hidden = settings.touchSteer !== 'tilt';
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
+  $('oRank').textContent = settings.liveRank ? 'Affiché' : 'Masqué'; $('oRank').classList.toggle('sel', !!settings.liveRank);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
@@ -698,6 +699,7 @@ $('oTInv').addEventListener('click', () => { settings.tiltInvert = !settings.til
 $('oTGas').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); touchUI.applyLayout(); syncOpts(); });
 $('oTilt').addEventListener('input', (e) => { settings.tiltSens = +e.target.value; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
+$('oRank').addEventListener('click', () => { settings.liveRank = !settings.liveRank; saveSettings(); syncOpts(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
@@ -1061,7 +1063,7 @@ function renderCustom(open) {
   // la ligne est redessinée à chaque choix : on garde le focus manette sur le même bouton (sinon il sautait ailleurs dans le menu)
   const fa = el.contains(document.activeElement) ? document.activeElement : null;
   const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k)).map(([k, list]) => {
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k) && !LOCKED_PARTS[garCust.car]?.includes(k)).map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
     if (k === 'sticker') return stickerRow(list, p, ok, lockTxt);
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
@@ -1077,6 +1079,7 @@ function renderTuning(el) {
   const buy = (k, p) => (p.price > 0 && !p.noShop ? `<button class="tunBuy" data-act="tunBuy" data-k="${k}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
   let html = '';
   for (const [k, list] of Object.entries(TUNING)) {
+    if (LOCKED_PARTS[garCust.car]?.includes(k)) continue;
     const p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
     if (k === 'neon' || k === 'stripe' || k === 'smoke') {
       const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" data-k2="${k}" style="background:${q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${TUNING_LABEL[k]} ${q.name}">${q.v == null ? (k === 'smoke' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
@@ -2421,6 +2424,33 @@ function renderRace(dt) {
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
   $('boostG').classList.toggle('on', me.boosting);
   if (R.mode === 'rush') rushHud(view); else drawMini();
+  liveRank(view);
+}
+
+// Classement en direct, minimaliste (Réglages > Graphismes > Classement en direct). Rebâti seulement quand l'ordre change.
+let rankKey = '';
+const rankCol = new Map();
+function liveRank(view) {
+  const on = !!settings.liveRank && !local && mode !== 'tt' && R.mode !== 'tt' && R.mode !== 'rush' && !R.drift && R.cars.length > 1;
+  document.body.classList.toggle('showRank', on);
+  if (!on) { rankKey = ''; return; }
+  const hi = spectating && view ? view : me;
+  const list = [...R.cars].sort((a, b) => (a.place || 99) - (b.place || 99));
+  let rows = list;
+  if (list.length > 10) { // grand salon : les 3 premiers, puis les voisins du joueur suivi
+    const k = list.indexOf(hi), lo = Math.max(3, Math.min(k - 2, list.length - 5));
+    rows = [...list.slice(0, 3), null, ...list.slice(lo, lo + 5)];
+    if (lo === 3) rows.splice(3, 1);
+  }
+  const key = rows.map((c) => c ? `${c.id}${c.out ? 'o' : ''}${c.finished ? 'f' : ''}${c === hi ? '*' : ''}` : '-').join(',');
+  if (key === rankKey) return;
+  rankKey = key;
+  $('liveRank').innerHTML = rows.map((c) => {
+    if (!c) return '<div class="gap">···</div>';
+    let cl = rankCol.get(c.id);
+    if (!cl) { cl = '#' + new THREE.Color(models[R.cars.indexOf(c)]?.color ?? c.cfg?.color ?? 0xffffff).getHexString(); rankCol.set(c.id, cl); }
+    return `<div class="r${c === hi ? ' me' : ''}${c.out ? ' out' : ''}${c.finished && !c.out ? ' fin' : ''}"><b class="num">${c.place || '–'}</b><i style="--c:${cl}"></i><span>${escapeHtml(c.name || '')}</span></div>`;
+  }).join('');
 }
 
 // Gains : ajoutés au profil et affichés sous le classement
