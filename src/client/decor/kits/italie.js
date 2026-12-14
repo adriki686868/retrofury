@@ -365,3 +365,34 @@ export function cactus(ctx, z, o = {}) {
   const bosquets = [mergeGeometries([orgue, at(nopal, 2.2, 0.8), at(boule, -1.6, 1.4), at(boule, 1.2, -1.8)]), mergeGeometries([saguaro, at(nopal, -2, -0.6), at(boule, 1.6, 1.6), at(orgue, -0.6, 3.2)])];
   bosquets.forEach((g, t) => ground(instanced(ctx.root, g, vert, kinds[t], (d, [x, zz, h, k], i, c) => { d.position.set(x, -0.05, zz); d.rotation.y = k * 6.3; d.scale.setScalar(0.65 + k * 0.23); c.setHex(C[(i + t) % C.length]); }, { cell: 240 })));
 }
+
+// ---------- Japon (2e passe) ----------
+/** Enseignes verticales lumineuses sur mât (bandes de « caractères » néon), le long des rues. */
+export function enseignesNeon(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], C = [0xff3c8a, 0x3cf0ff, 0xffd23f, 0x9d5cff, 0x7fe07f, 0xff8a3c];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 16) / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    if (ctx.rand() < 0.3) continue; const [x, zz, h] = ctx.side(i, sd, T.limit + 3.2); if (ctx.clear(x, zz, 1.5)) pts.push([x, zz, h, ctx.rand()]);
+  }
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.y = 0.85 + k * 0.3; fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(0.25, 4, 0.25).translate(0, 2, 0), new THREE.BoxGeometry(2, 7.6, 0.4).translate(0, 7.8, 0)].map((g) => g.toNonIndexed())), L('enseigneF', 0x1a1426)));
+  put(mergeGeometries([4.7, 6.1, 7.5, 8.9, 10.3].map((y, j) => new THREE.BoxGeometry(j % 2 ? 1.1 : 1.5, 0.85, 0.5).translate(0, y, 0))), mat('enseigneN', () => new THREE.MeshBasicMaterial({ color: 0xffffff })), (c, i) => c.setHex(C[i % C.length]));
+}
+
+/** Jardins zen : cercle de gravier ratissé (anneaux), trois rochers, pin taillé en nuages. */
+export function jardinZen(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 60, 12, 10, 8);
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(d); }, { shadow: false, cell: 240 });
+  put(mergeGeometries([new THREE.CircleGeometry(5.5, 24).rotateX(-Math.PI / 2).translate(0, 0.04, 0), ...[2, 3.3, 4.6].map((r) => new THREE.RingGeometry(r, r + 0.18, 24).rotateX(-Math.PI / 2).translate(0, 0.07, 0))].map((g) => g.toNonIndexed())), L('gravier', 0xe8e2d4));
+  ground(put(mergeGeometries([[1.2, 0.5, 0.6, 0.9], [-1.4, -0.8, 0.45, 0.6], [0.2, -1.8, 0.35, 0.45]].map(([u, v, s, hh]) => new THREE.DodecahedronGeometry(s * 2, 0).scale(1, hh, 1).translate(u, s * hh, v).toNonIndexed())), L('rocheZ', 0x6a6a72)));
+  const pin = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.3, 3.2, 6).rotateZ(0.25).translate(6.5, 1.6, 2), new THREE.SphereGeometry(1.1, 7, 4).scale(1.4, 0.5, 1.2).translate(6.1, 3.3, 2), new THREE.SphereGeometry(0.8, 7, 4).scale(1.4, 0.5, 1.2).translate(7.4, 2.4, 2.2), new THREE.SphereGeometry(0.7, 7, 4).scale(1.4, 0.5, 1.2).translate(5.6, 2.1, 1.6)].map((g) => g.toNonIndexed()));
+  ground(put(pin, L('pinZ', 0x2f5a3a)));
+}
+
+/** Koinobori : carpes en tissu colorées flottant au vent sur de hauts mâts (villages). */
+export function koinobori(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 45, 9, 10, 2);
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h + k; fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(new THREE.CylinderGeometry(0.1, 0.12, 9, 6).translate(0, 4.5, 0), L('matK', 0xf2eee6)));
+  const carpe = (y, len) => new THREE.ConeGeometry(0.45 * len / 2.6, len, 8).rotateZ(-Math.PI / 2).translate(len / 2 + 0.1, y, 0);
+  put(mergeGeometries([carpe(8.2, 2.8), carpe(6.9, 2.3), carpe(5.7, 1.9)].map((g) => g.toNonIndexed())), L('koi', 0xffffff), (c, i) => c.setHex([0xc8102e, 0x2f6fd6, 0xff7ac8, 0x1a1a20][i % 4]));
+}
