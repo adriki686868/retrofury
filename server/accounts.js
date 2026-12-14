@@ -28,6 +28,14 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const SESSION_DAYS = 60;
 const RENAME_MS = 24 * 3600e3; // délai entre deux changements de pseudo
 const ONLINE_MS = 90_000;
+const PRESENCE_MS = 150_000; // le salon rafraîchit la présence au moins chaque minute
+const MODES_OK = ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'tour'];
+const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+const int = (v, a, b) => (Number.isInteger(v) ? Math.max(a, Math.min(b, v)) : 0);
+function cleanRoomInfo(r) {
+  return { code: /^[A-Z]{5}$/.test(r.code) ? r.code : '', host: str(r.host, 16) || '', mode: MODES_OK.includes(r.mode) ? r.mode : 'race', track: str(r.track, 32), tourEv: str(r.tourEv, 32), endurL: str(r.endurL, 16),
+    n: int(r.n, 0, 99), max: int(r.max, 1, 99), state: r.state === 'racing' ? 'racing' : 'lobby', step: Array.isArray(r.step) ? [int(r.step[0], 0, 999), int(r.step[1], 0, 999)] : null, save: !!r.save };
+}
 const today = () => new Date().toISOString().slice(0, 10); // jour UTC
 // Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
 // Tour le plus rapide plausible : 82 % du meilleur tour d'une IA rapide (les meilleures voitures vont ~13 % plus vite).
@@ -84,7 +92,18 @@ export class Accounts {
     if (m.op === 'whoami') return this.intWhoami(m.token);
     if (m.op === 'get') return this.intGetSave(m.id);
     if (m.op === 'update') return this.intUpdateSave(m.id, m);
+    if (m.op === 'presence') return this.intPresence(m);
     return null;
+  }
+  // Salon où se trouve chaque compte (vu par ses amis) ; périmé après PRESENCE_MS sans nouvelle
+  async intPresence(m) {
+    if (!Array.isArray(m.uids)) return null;
+    const r = m.room && typeof m.room === 'object' ? cleanRoomInfo(m.room) : null;
+    for (const uid of m.uids.slice(0, 10)) {
+      if (typeof uid !== 'string' || uid.length > 32) continue;
+      if (r) await this.store.put('room:' + uid, { ...r, at: Date.now() }); else await this.store.delete('room:' + uid);
+    }
+    return { ok: true };
   }
   publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile || null }; }
   async newSession(u) {
@@ -240,7 +259,10 @@ export class Accounts {
       const list = [];
       for (const fid of u.friends || []) {
         const f = await this.store.get('user:' + fid);
-        if (f) list.push({ name: f.name, online: Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0, mutual: (f.friends || []).includes(u.id) });
+        if (!f) continue;
+        const mutual = (f.friends || []).includes(u.id), rm = mutual ? await this.store.get('room:' + fid) : null; // salon visible seulement entre amis réciproques
+        const room = rm && Date.now() - rm.at < PRESENCE_MS ? rm : null;
+        list.push({ name: f.name, online: !!room || Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0, mutual, room });
       }
       list.sort((a, b2) => b2.online - a.online || a.name.localeCompare(b2.name));
       const requests = [];

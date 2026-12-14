@@ -203,7 +203,7 @@ export class Room {
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
     this.race.aiLvl = lvl; this.race.nAI = nAI;
     this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.look ? { look: e.look } : {}) }));
-    this.state = 'racing';
+    this.state = 'racing'; this.raceFrames = 0; this.pushPresence();
     this.finishDeadline = 0;
     // Attente des joueurs : la course (et son décompte 3, 2, 1) ne démarre qu'une fois tout le monde chargé
     if (this.loadWait) this.race.wait = { until: Date.now() + LOAD_TIMEOUT * 1000, loaded: new Set(), sent: 0 };
@@ -238,6 +238,7 @@ export class Room {
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
   tick() {
     if (this.state !== 'racing' || !this.race) return;
+    if (++this.raceFrames % 3600 === 0) this.pushPresence(); // course longue : présence rafraîchie chaque minute
     const R = this.race;
     if (R.wait) { // chargement : tout le monde prêt, ou délai dépassé (les retardataires partent en retard)
       const W = R.wait, now = Date.now();
@@ -376,7 +377,26 @@ export class Room {
     return { ev: ev.id, n, prev, tour: S.tour };
   }
 
+  // Présence pour les amis : chaque compte connecté du salon est noté « dans le salon X » côté comptes
+  // (mode, circuit, joueurs, état). Envoyé seulement si ça change, sinon rafraîchi toutes les 60 s.
+  pushPresence(force = false) {
+    if (!this.saves) return;
+    const uids = [...new Set([...this.players.values()].map((p) => p.uid).filter(Boolean))].slice(0, 10);
+    const gone = [...(this.presUids || [])].filter((u) => !uids.includes(u));
+    const host = [...this.players.values()].find((p) => p.host), S = this.settings, C = this.champ;
+    const info = uids.length ? { code: this.code, host: host ? host.name : '', mode: S.mode, track: S.track, tourEv: S.mode === 'tour' ? S.tourEv : null, endurL: S.mode === 'endur' ? S.endurL : null,
+      n: this.players.size, max: this.maxPlayers, state: this.state === 'racing' ? 'racing' : 'lobby', step: C ? [C.idx + 1, C.tracks.length] : null, save: !!this.save } : null;
+    const sig = JSON.stringify([uids, info && { ...info }]), now = Date.now();
+    if (gone.length) this.saves.call({ op: 'presence', uids: gone, room: null }).catch(() => {});
+    this.presUids = new Set(uids);
+    if (!force && sig === this.presSig && now - (this.presAt || 0) < 60000) return;
+    if (!uids.length) { this.presSig = sig; return; }
+    this.presSig = sig; this.presAt = now;
+    this.saves.call({ op: 'presence', uids, room: info }).catch(() => {});
+  }
+
   broadcastLobby() {
+    this.pushPresence();
     const here = new Set([...this.players.values()].map((p) => p.uid).filter(Boolean));
     const S = this.save;
     this.broadcast({

@@ -333,6 +333,7 @@ function setState(s) {
   setLobbyKeys(s === 'local');
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
+  if (s === 'mp') pollFriendRooms(true); // salons des amis à droite
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
   if (s === 'offline') renderModeBars();
@@ -495,7 +496,7 @@ document.addEventListener('click', (e) => {
     const c = document.querySelector(`#garGrid .garCard[data-id="${garageCar}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); }
     return;
   }
-  if (a === 'toMenu' && state === 'garage' && garReturn) { garReturn = null; setState('selCar'); return; }
+  if (a === 'toMenu' && state === 'garage' && garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); return; }
   if (a === 'toMenu') setState('menu');
   if (a === 'garFromSel') { garReturn = 'selCar'; garageCar = settings.car; garCust = null; garView = 'vit'; setState('garage'); }
   // ---- compte, amis, statistiques, classements ----
@@ -537,6 +538,7 @@ document.addEventListener('click', (e) => {
     if (prof.buy(kind, id)) { audio.sfx('best'); renderGarage(); renderProfile(); }
   }
   if (a === 'carPrev' || a === 'carNext') { do settings.car = CAR_IDS[(CAR_IDS.indexOf(settings.car) + (a === 'carNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; while (net && !prof.unlocked('car', settings.car)); saveSettings(); renderGarage(); sendMyCar(); }
+  if ((a === 'carPrev' || a === 'carNext') && state === 'lobby') lobbyCarChanged();
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
@@ -545,10 +547,16 @@ document.addEventListener('click', (e) => {
   if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('play');
-  if (a === 'lNext') lobbyGo(1);
-  if (a === 'lPrev') lobbyGo(-1);
-  if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); }
-  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); }
+  if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); renderLobbyGarage(); }
+  if (a === 'lBack') { lobbyStep = 0; showLobbyStep(); }
+  if (a === 'lGo') lobbyGoPress();
+  if (a === 'lModeStep' && isHost()) stepValue($('lMode'), +b.dataset.d);
+  if (a === 'lTrkOpen' && isHost()) { lobbyStep = 2; showLobbyStep(); setTimeout(() => padFocus($('lTrackList').querySelector('.sel') || $('lTrackList').querySelector('button')), 30); }
+  if (a === 'lTrkClose') { lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
+  if (a === 'lTrk' && net) { const L = tracksFor(lobby?.settings?.mode), id = b.dataset.id === 'random' ? L[Math.floor(Math.random() * L.length)] : b.dataset.id; $('lTrack').value = id; sendLobbySettings(); lobbyStep = 0; showLobbyStep(); setTimeout(() => padFocus($('lTrkBtn')), 30); }
+  if (a === 'lPickCar' && prof.unlocked('car', b.dataset.id)) { settings.car = b.dataset.id; saveSettings(); renderGarage(); lobbyCarChanged(); }
+  if (a === 'lGarage' && net) { garageCar = settings.car; garCust = null; garReturn = 'lobby'; garView = 'det'; setState('garage'); }
+  if (a === 'frJoin' && b.dataset.code) joinFriendRoom(b.dataset.code);
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -587,14 +595,13 @@ document.addEventListener('click', (e) => {
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
   if (a === 'garCard') { garFromGrid = { scroll: $('garGrid').scrollTop }; seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
-  if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { garReturn = null; setState('selCar'); } }
+  if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); } }
   if (a === 'garBuy' && prof.buy('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); renderProfile(); audio.sfx('best'); }
   if (a === 'trkRandom') { const ids = tracksFor(pendingMode).filter((id) => prof.unlocked('track', id)); settings.track = ids[Math.floor(Math.random() * ids.length)]; saveSettings(); loadTrack(settings.track); setState('selCar'); }
   if (a === 'mpCreate' || a === 'mpJoin') goOnline(a === 'mpJoin' ? $('mpCode').value.trim().toUpperCase() : '');
   if (a === 'mpStart' && net) { sendLobbySettings(); net.send({ t: 'start' }); }
   if (a === 'mpToLobby' && net) net.send({ t: 'lobby' });
   if (a === 'mpLeave') leaveOnline();
-  if (a === 'lReady' && net && lobby) { const meP = lobby.players.find((p) => p.id === myId); net.send({ t: 'ready', v: !meP?.ready }); }
   if (a === 'champLobby' && net) { net.send({ t: 'champLobby' }); setState('lobby'); }
   if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
@@ -846,12 +853,13 @@ function carGroup(id) { const u = UNLOCKS.car[id] || {}; return u.done ? u.done.
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
-function requestThumb(id) {
-  const key = thumbKey(id);
+// plain : couleurs d'origine, jamais en silhouette (voitures des autres joueurs, salons)
+function requestThumb(id, plain = false) {
+  const key = plain ? id + ':d' : thumbKey(id);
   if (thumbs.has(key)) return thumbs.get(key);
   thumbs.set(key, null);
-  const locked = key.endsWith(':l'), cu = customOf(prof.profile, id);
-  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu }); m.noLod = true;
+  const locked = key.endsWith(':l'), cu = plain ? {} : customOf(prof.profile, id);
+  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked || plain ? null : cu }); m.noLod = true;
   if (locked) m.root.userData.silhouette = silhouetteMat;
   Promise.resolve(m.ready).then(() => {
     if (locked) toSilhouette(m.root);
@@ -1169,7 +1177,7 @@ function onNet(m) {
   if (m.t === 'lobby') {
     lobby = m; renderLobby();
     // on reste sur l'écran d'invitation d'amis ou les réglages ouverts depuis le salon (avant : retour forcé au salon à chaque mise à jour)
-    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby')) {
+    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby') && !(state === 'garage' && garReturn === 'lobby')) {
       if (mode === 'online') clearRaceModels();
       mode = 'online'; setState('lobby');
     }
@@ -1183,80 +1191,167 @@ function onNet(m) {
 }
 const evLabel = (e) => `${MODE_NAMES[e.mode] || e.mode} · ${e.mode === 'champ' ? '4 circuits' : e.name}`;
 const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host);
+// Salon en ligne (refonte 14/12, choix d'Adrien) : 0 = salon (mode en grand + options, pilotes, salons des amis),
+// 2 = grille des circuits (ouverte depuis la ligne Circuit), 3 = garage. Valider sa voiture = prêt ;
+// l'hôte a « C'est parti » (2e appui = départ sans attendre ceux qui sont encore au garage).
+const LOBBY_MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas', tour: 'Tour du monde' };
+const LOBBY_DESC = {
+  race: 'Le premier à franchir la ligne gagne.',
+  elim: 'À la fin de chaque tour, le dernier est éliminé et passe en spectateur.',
+  tt: 'Chacun son chrono sur 3 tours, sans contact : le meilleur temps gagne.',
+  champ: 'Plusieurs courses à la suite, des points à chaque arrivée.',
+  endur: 'Tous les circuits du niveau à la suite, des IA de plus en plus fortes, sauvegarde après chaque circuit.',
+  fracas: 'Course avec chocs : envoie les autres dans le décor.',
+  tour: 'Une épreuve du Tour du monde, à plusieurs.',
+};
+let lobbyForce = 0; // hôte : instant du 1er appui sur « C'est parti » quand quelqu'un n'est pas prêt
+const lobbyRacers = () => (lobby ? lobby.players.filter((p) => !p.spec) : []);
 function renderLobby() {
   if (!lobby || !net) return;
   const meP = lobby.players.find((p) => p.id === myId);
-  const host = !!(meP && meP.host);
+  const host = !!(meP && meP.host), S = lobby.settings, CW = lobby.champ, SV = lobby.save;
   $('lCode').textContent = net.code || '';
   $('lLink').textContent = inviteLink();
-  $('lInfo').textContent = `${lobby.players.length} / ${lobby.max} pilotes. ` + (host ? 'Tu es l’hôte : lance quand tout le monde est là.' : 'L’hôte lancera la course.');
+  const guests = lobbyRacers().filter((p) => !p.host), nReady = guests.filter((p) => p.ready).length;
+  $('lPilots').textContent = `Pilotes · ${lobby.players.length} / ${lobby.max}`;
   $('lPlayers').innerHTML = lobby.players.map((p) => {
-    const li = document.createElement('li');
-    const dot = document.createElement('i'); dot.style.background = '#' + p.color.toString(16).padStart(6, '0');
-    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === myId ? ' (toi)' : '');
-    const tag = document.createElement('span'); tag.className = 'tag' + (p.ready ? ' ok' : ''); tag.textContent = [p.host ? 'Hôte' : p.spec ? 'Spectateur' : '', p.ready ? 'Prêt ✓' : 'Pas prêt'].filter(Boolean).join(' · ');
-    li.append(dot, nm, tag);
-    return li.outerHTML;
+    const url = requestThumb(p.car, true), col = '#' + p.color.toString(16).padStart(6, '0');
+    const tag = p.host ? ['host', 'Hôte'] : p.spec ? ['', 'Spectateur'] : p.ready ? ['ok', 'Voiture validée ✓'] : ['', 'Au garage…'];
+    return `<li><i style="background:${col}"></i><img data-thumb="${p.car}:d" ${url ? `src="${url}" class="ok"` : ''} alt=""><span class="pn"><b>${escapeHtml(p.name)}${p.id === myId ? ' (toi)' : ''}</b><small>${escapeHtml(carNameHTML(p.car).replace(/<[^>]+>/g, ''))}</small></span><span class="tag ${tag[0]}">${tag[1]}</span></li>`;
   }).join('');
-  // Prêt / pas prêt, et championnat en pause entre deux courses (classement + course suivante)
-  const nReady = lobby.players.filter((p) => p.ready).length;
-  for (const id of ['lReady', 'lReady2']) { $(id).classList.toggle('on', !!meP?.ready); $(id).firstChild.textContent = meP?.ready ? 'Prêt ✓ ' : 'Je suis prêt '; }
-  $('lInfo').textContent += ` ${nReady} sur ${lobby.players.length} prêts.`;
-  const CW = lobby.champ;
+  $('lInfo').textContent = host ? (guests.length ? `${nReady} sur ${guests.length} ont validé leur voiture.` : 'Envoie le code ou le lien à tes potes, ou lance seul avec des IA.') : 'L’hôte choisit le mode. Valide ta voiture au garage : tu seras prêt.';
+  // Mode en grand + options (l'hôte les change ; les autres voient le résumé)
+  const LM = S.mode, TV = EVENTS[S.tourEv];
+  $('lModeHead').textContent = host ? 'Mode de jeu' : 'Mode de jeu · choisi par l’hôte';
+  $('lModeName').textContent = SV ? 'Tour en groupe' : LOBBY_MODES[LM] || LM;
+  $('lModeDesc').textContent = SV ? 'Progression commune : le chef choisit l’épreuve sur le globe ou une endurance.' : LOBBY_DESC[LM] || '';
   $('lChamp').innerHTML = CW ? `<table><tr><td class="lbl" colspan="2">${CW.endur ? 'Endurance' : 'Championnat'} · ${CW.idx + 1} course${CW.idx ? 's' : ''} sur ${CW.total} · suivante : ${escapeHtml(TRACKS[CW.next]?.name || '')}</td><td class="lbl num">Points</td></tr>` + CW.table.map((r, i) => `<tr><td class="num">${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num">${r.pts}</td></tr>`).join('') + '</table>' : '';
-  $('lStartChamp').hidden = !CW || !host; $('lToMode').hidden = !!CW;
-  $('lStart').textContent = CW ? 'Course suivante' : 'Lancer la course';
-  $('lAIon').checked = lobby.settings.ai > 0; $('lAI').value = Math.max(1, lobby.settings.ai); $('lAIlvl').value = lobby.settings.aiLevel || 'intermediaire'; $('lLaps').value = lobby.settings.laps;
-  for (const el of document.querySelectorAll('.aiOpt')) el.style.display = lobby.settings.ai > 0 ? '' : 'none';
-  $('lTrack').value = lobby.settings.track; $('lMode').value = lobby.settings.mode;
-  const LM = lobby.settings.mode, TV = EVENTS[lobby.settings.tourEv];
+  $('lStartChamp').hidden = !CW || !host;
+  $('lAIon').checked = S.ai > 0; $('lAI').value = Math.max(1, S.ai); $('lAIsel').value = String(S.ai); $('lAIlvl').value = S.aiLevel || 'intermediaire'; $('lLaps').value = S.laps;
+  for (const el of document.querySelectorAll('.aiOpt')) el.style.display = S.ai > 0 ? '' : 'none';
+  $('lTrack').value = S.track; $('lMode').value = LM;
+  $('lTrkBtn').textContent = TRACKS[S.track]?.name || '';
   // Tour du monde : l'hôte choisit parmi SES pays ouverts
   const open = REGIONS.filter((r) => regionOpen(prof.profile.tour, r) || (TV && r.id === TV.region));
   $('lTourC').innerHTML = open.map((r) => `<option value="${r.id}">${escapeHtml(r.countryName)}</option>`).join('');
   if (TV) { $('lTourC').value = TV.region; const rg = REGIONS.find((r) => r.id === TV.region); $('lTourE').innerHTML = rg.events.map((e) => `<option value="${e.id}">${escapeHtml(evLabel(e))}</option>`).join(''); $('lTourE').value = TV.id; }
   for (const el of document.querySelectorAll('.tourOpt')) el.style.display = LM === 'tour' ? '' : 'none';
-  $('lLapsRow').style.display = LM === 'tour' ? 'none' : '';
-  $('lLaps').disabled = LM === 'elim' || LM === 'tt' || LM === 'endur';
+  $('lTrackRow').style.display = LM === 'tour' || LM === 'champ' || LM === 'endur' ? 'none' : '';
+  $('lLapsRow').style.display = LM === 'tour' || LM === 'elim' || LM === 'tt' || LM === 'endur' ? 'none' : '';
   $('lRacesRow').style.display = (LM === 'champ' || LM === 'endur') ? '' : 'none';
   $('lRaces').innerHTML = (LM === 'endur' ? endurLobbyOpts(lobby) : [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-  $('lRaces').value = LM === 'endur' ? (lobby.settings.endurL || 'debutant') + (lobbyEndRes ? ':r' : '') : lobby.settings.races;
+  $('lRaces').value = LM === 'endur' ? (S.endurL || 'debutant') + (lobbyEndRes ? ':r' : '') : S.races;
   if (LM === 'endur' && $('lRaces').selectedIndex < 0) $('lRaces').selectedIndex = 0;
   $('lRacesLbl').textContent = LM === 'endur' ? 'Niveau' : 'Nombre de courses';
   if (LM === 'endur') $('lAIlvlRow').style.display = 'none'; // en endurance, les IA montent toutes seules
-  $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance ${LEVEL_NAMES[lobby.settings.endurL] || ''}, ${endurCount(lobby.settings.endurL || 'debutant')} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? (LM === 'endur' ? ` · ${lobby.settings.ai} IA de plus en plus fortes` : ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
+  $('lSum').textContent = LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[S.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${S.races} courses`, endur: `Endurance ${LEVEL_NAMES[S.endurL] || ''}, ${endurCount(S.endurL || 'debutant')} circuits`, fracas: `Fracas, ${S.laps} tours` }[LM] || S.laps + ' tours'}${S.ai > 0 ? (LM === 'endur' ? ` · ${S.ai} IA de plus en plus fortes` : ` · ${S.ai} IA ${(AI_LEVELS[S.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
   // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
-  const SV = lobby.save;
   $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${TOUR_MAX}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
     + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button>'
       + endurLobbyOpts(lobby).map(([v, t]) => `<button data-act="lEndSv" data-v="${v}">Endurance ${escapeHtml(t)}<small>Sauvegardée dans le groupe après chaque circuit</small></button>`).join('') + '</div>'
-      : '<p class="sub">Le chef choisit l’épreuve sur le globe ou une endurance.</p>') : '';
-  for (const el of document.querySelectorAll('.hostOnly')) el.style.display = host ? '' : 'none';
-  for (const el of document.querySelectorAll('.guestOnly')) el.style.display = host ? 'none' : '';
-  if (SV) { $('lStart').style.display = 'none'; for (const b of $('lobby').querySelectorAll('[data-act=lNext]')) b.style.display = 'none'; for (const b of $('lobby').querySelectorAll('.lstep[data-s="0"] [data-act=lToCar]')) b.style.display = ''; }
-  // Circuits : grille de boutons (étape 3)
-  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(lobby.settings.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === lobby.settings.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+      : '') : '';
+  for (const el of document.querySelectorAll('#lobby .hostOnly')) el.style.display = host && !SV && !CW ? '' : 'none';
+  $('lStartChamp').style.display = host && CW ? '' : 'none';
+  $('lHost').style.display = host && !SV && !CW ? '' : 'none'; // réglages figés pendant un championnat
+  $('lSum').style.display = (host && !CW) || SV ? 'none' : '';
+  // Circuits : grille de boutons (ouverte depuis la ligne Circuit)
+  $('lTrackList').innerHTML = `<button data-act="lTrk" data-id="random"><b>Au hasard</b><small>Surprise</small></button>` + tracksFor(S.mode).map((id) => `<button data-act="lTrk" data-id="${id}" class="${id === S.track ? 'sel' : ''}"><b>${escapeHtml(TRACKS[id].name)}</b><small>${escapeHtml(TRACKS[id].region || '')}</small></button>`).join('');
+  renderLobbyGarage();
   showLobbyStep();
 }
-// Salon en étapes : 0 salon et invitations, 1 mode et réglages (chef), 2 circuit (chef), 3 voiture avec aperçu
+// Garage du salon : voitures débloquées du joueur (rangée de vignettes) + bouton unique
+function renderLobbyGarage() {
+  if (!lobby) return;
+  const meP = lobby.players.find((p) => p.id === myId), host = !!meP?.host, CW = lobby.champ, SV = lobby.save;
+  const mine = CAR_IDS.filter((id) => prof.unlocked('car', id)), i = mine.indexOf(settings.car);
+  $('lCarHead').textContent = `Ta voiture · ${i + 1} / ${mine.length}`;
+  $('lOwn').innerHTML = mine.length > 1 ? mine.map((id) => { const url = requestThumb(id); return `<button data-act="lPickCar" data-id="${id}" class="${id === settings.car ? 'sel' : ''}" tabindex="-1" title="${escapeHtml(CARS[id].name)}"><img data-thumb="${thumbKey(id)}" ${url ? `src="${url}" class="ok"` : ''} alt=""></button>`; }).join('') : '';
+  const guests = lobbyRacers().filter((p) => !p.host), late = guests.filter((p) => !p.ready);
+  const forcing = lobbyForce && performance.now() - lobbyForce < 5000;
+  if (host) {
+    const go = CW ? 'Course suivante' : SV ? 'Choisir l’épreuve' : 'C’est parti !';
+    $('lGo').textContent = forcing && late.length ? 'Partir sans attendre ▸' : go + (guests.length ? ` · ${guests.length - late.length} / ${guests.length} prêts` : '');
+    $('lGoMsg').textContent = forcing && late.length ? `Encore au garage : ${late.map((p) => p.name).join(', ')}. Appuie encore pour partir quand même.` : SV ? 'Le globe s’ouvre pour choisir l’épreuve.' : '';
+  } else {
+    $('lGo').textContent = meP?.ready ? 'Voiture validée ✓ · changer' : 'Valider ma voiture';
+    $('lGoMsg').textContent = meP?.ready ? 'Tu es prêt : l’hôte lance la course.' : 'Valide ta voiture pour être prêt.';
+  }
+  $('lGo').classList.toggle('on', !host && !!meP?.ready);
+  $('lWho').innerHTML = lobbyRacers().filter((p) => p.id !== myId).map((p) => `<span class="${p.host || p.ready ? 'ok' : ''}">${escapeHtml(p.name)} ${p.host ? '(hôte)' : p.ready ? '✓' : '…'}</span>`).join('');
+}
+// Bouton unique du garage : invité = valider / dévalider sa voiture ; hôte = départ (2e appui si quelqu'un traîne)
+function lobbyGoPress() {
+  if (!net || !lobby) return;
+  const meP = lobby.players.find((p) => p.id === myId);
+  if (!meP) return;
+  if (!meP.host) { sendMyCar(); net.send({ t: 'ready', v: !meP.ready }); return; }
+  if (lobby.save && !lobby.champ) { openOnlineGlobe(); return; }
+  const late = lobbyRacers().filter((p) => !p.host && !p.ready);
+  if (late.length && !(lobbyForce && performance.now() - lobbyForce < 5000)) { lobbyForce = performance.now(); renderLobbyGarage(); return; }
+  lobbyForce = 0; sendMyCar(); sendLobbySettings(); net.send({ t: 'start' });
+}
+// Voiture changée dans le salon : envoyée aux autres ; un invité déjà prêt redevient « au garage » (il revalide)
+function lobbyCarChanged() {
+  if (!net || !lobby) return;
+  sendMyCar();
+  const meP = lobby.players.find((p) => p.id === myId);
+  if (meP && !meP.host && meP.ready) net.send({ t: 'ready', v: false });
+  renderLobbyGarage();
+}
+// Rejoindre (ou regarder, s'il est en course) le salon d'un ami : on quitte d'abord le salon actuel
+function joinFriendRoom(code) {
+  if (net && net.code === code) return;
+  if (net) { net.close(); net = null; lobby = null; if (mode === 'online') { clearRaceModels(); mode = 'race'; } }
+  lobbyStep = 0; if (state !== 'mp') setState('mp'); if (!$('mpName').value.trim() && Acc.account.user) $('mpName').value = Acc.account.user.name; $('mpCode').value = code; goOnline(code);
+}
 let lobbyStep = 0;
-const LSTEP_NAMES = ['Salon', 'Mode', 'Circuit', 'Voiture'];
 function showLobbyStep() {
   if (!lobby) return;
-  if (!isHost() && (lobbyStep === 1 || lobbyStep === 2)) lobbyStep = 0;
+  if (!isHost() && lobbyStep === 2) lobbyStep = 0;
   for (const el of document.querySelectorAll('#lobby .lstep')) el.classList.toggle('on', +el.dataset.s === lobbyStep);
-  $('lStep').textContent = isHost() && !lobby.save ? `Étape ${lobbyStep + 1} sur 4 · ${LSTEP_NAMES[lobbyStep]}` : LSTEP_NAMES[lobbyStep];
+  for (const el of document.querySelectorAll('#lStep span')) el.classList.toggle('on', +el.dataset.s === (lobbyStep === 2 ? 0 : lobbyStep));
   const side = lobbyStep === 3 && state === 'lobby';
   $('lobby').classList.toggle('side', side);
   if (side !== previewOn) showPreview(side);
+  if (lobbyStep === 0 && state === 'lobby') pollFriendRooms();
 }
-function lobbyGo(d) {
-  const tour = lobby && lobby.settings.mode === 'tour';
-  let n = lobbyStep + d;
-  if (lobby && lobby.save) n = d > 0 ? 3 : 0;
-  else if (!isHost()) n = d > 0 ? 3 : 0;
-  else if (n === 2 && tour) n += d; // Tour du monde : l'épreuve fixe le circuit
-  lobbyStep = Math.max(0, Math.min(3, n)); showLobbyStep();
+function lobbyGo(d) { lobbyStep = d > 0 ? 3 : 0; showLobbyStep(); }
+// Salons des amis (à droite du salon et de l'écran Multijoueur) : rafraîchis toutes les 10 s tant qu'ils sont affichés
+let friendRoomsAt = 0, friendRoomsBusy = false, friendRoomsData = null;
+function friendRoomsHTML() {
+  if (!Acc.isLoggedIn()) return `<p class="lbl lHead">Salons de tes amis</p><p class="none">Connecte-toi à ton compte pour voir les salons de tes amis.</p>`;
+  if (!friendRoomsData) return `<p class="lbl lHead">Salons de tes amis</p><p class="none">Chargement…</p>`;
+  const rooms = new Map(), free = [];
+  for (const f of friendRoomsData) {
+    if (f.room && f.room.code && f.room.code !== net?.code) { const r = rooms.get(f.room.code) || { ...f.room, friends: [] }; r.friends.push(f.name); rooms.set(f.room.code, r); }
+    else if (f.online && !(f.room && f.room.code === net?.code)) free.push(f.name);
+  }
+  const what = (r) => r.mode === 'tour' && EVENTS[r.tourEv] ? `Tour du monde · ${REGIONS.find((x) => x.id === EVENTS[r.tourEv].region)?.countryName || ''}`
+    : r.mode === 'endur' ? `Endurance ${LEVEL_NAMES[r.endurL] || ''}` : r.mode === 'champ' ? 'Championnat' : `${LOBBY_MODES[r.mode] || 'Course'} · ${TRACKS[r.track]?.name || ''}`;
+  const list = [...rooms.values()].sort((a, b) => (a.state === 'racing') - (b.state === 'racing'));
+  return `<p class="lbl lHead">Salons de tes amis</p>` + (list.length ? list.map((r) => {
+    const openR = r.state !== 'racing' && r.n < r.max;
+    const st = r.state === 'racing' ? `En course${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''} · regarder` : r.n >= r.max ? 'Complet' : 'Dans le salon · rejoindre';
+    return `<button class="fr${openR ? ' open' : ''}" data-act="frJoin" data-code="${r.code}"${r.n >= r.max ? ' disabled' : ''}><span class="n">${r.n} / ${r.max}</span><b>Salon de ${escapeHtml(r.host || r.friends[0])}</b><div>${escapeHtml(what(r))}${r.save ? ' · groupe' : ''}</div><div>${r.friends.map(escapeHtml).join(', ')}</div><em>${st}</em></button>`;
+  }).join('') : '<p class="none">Aucun ami dans un salon pour l’instant.</p>')
+    + (free.length ? `<p class="none">En ligne sans salon : ${free.slice(0, 8).map(escapeHtml).join(', ')}${state === 'lobby' ? ' · « Inviter un ami » en haut' : ''}</p>` : '');
 }
+function drawFriendRooms() {
+  const el = state === 'lobby' ? $('lFriends') : state === 'mp' ? $('mpFriends') : null;
+  if (!el) return;
+  const foc = document.activeElement?.closest?.('.friendRooms') ? document.activeElement.dataset.code : null;
+  el.innerHTML = friendRoomsHTML();
+  if (foc) { const b = el.querySelector(`[data-code="${foc}"]`); if (b) padFocus(b); }
+}
+async function pollFriendRooms(force = false) {
+  drawFriendRooms();
+  if (!Acc.isLoggedIn() || friendRoomsBusy || (!force && performance.now() - friendRoomsAt < 9000)) return;
+  friendRoomsBusy = true; friendRoomsAt = performance.now();
+  const r = await Acc.friends(); friendRoomsBusy = false;
+  if (r && Array.isArray(r.friends)) friendRoomsData = r.friends;
+  drawFriendRooms();
+}
+setInterval(() => { if ((state === 'lobby' && lobbyStep === 0) || state === 'mp') pollFriendRooms(); }, 10000);
 // Endurance en ligne : niveaux ouverts dans le profil de l'hôte (ou la sauvegarde de groupe), reprise possible
 let lobbyEndRes = false;
 function endurRun(lb, L) { return (lb && lb.save && lb.save.endur && lb.save.endur[L]) || (lb && lb.save ? null : (prof.profile.endurOn || {})[L]) || null; }
@@ -1278,10 +1373,13 @@ function sendLobbySettings() {
     return;
   }
   if (net) net.send({ t: 'settings', ai: $('lAIon').checked ? +$('lAI').value : 0, aiLevel: $('lAIlvl').value, laps: +$('lLaps').value, track: $('lTrack').value, mode: $('lMode').value, races: +$('lRaces').value || 0, tourEv: $('lTourE').value || undefined }); }
+// Sous-titre « Hors ligne » : nombre de modes calculé à partir des boutons réels (hors Tour du monde)
+$('offCount').textContent = `Tour du monde et ${$('offline').querySelectorAll('.btns button:not([data-act=tour])').length} modes`;
 $('lTrack').innerHTML = TRACK_IDS.map((id) => `<option value="${id}">${TRACKS[id].name}</option>`).join('');
 $('sDiff').addEventListener('change', () => { settings.aiLevel = $('sDiff').value; saveSettings(); prof.setTourLevel(settings.aiLevel); });
 renderProfile();
 for (const id of ['lAI', 'lAIon', 'lAIlvl', 'lLaps', 'lTrack', 'lMode', 'lRaces', 'lTourE']) $(id).addEventListener('change', sendLobbySettings);
+$('lAIsel').addEventListener('change', () => { const v = +$('lAIsel').value; $('lAIon').checked = v > 0; $('lAI').value = String(Math.max(1, v)); sendLobbySettings(); });
 $('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.id === $('lTourC').value); $('lTourE').innerHTML = `<option value="${rg.events[0].id}"></option>`; $('lTourE').value = rg.events[0].id; sendLobbySettings(); });
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
@@ -1579,7 +1677,7 @@ function frame() {
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
-  if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $('lReady').click(); // Triangle : prêt / pas prêt
+  if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $(lobbyStep === 3 ? 'lGo' : 'lToCar').click(); // Triangle : garage, puis valider / c'est parti
   // Écran de fin : X sur une voiture débloquée = prévisualisation ; dans l'aperçu, Y = garage, B = retour
   if (state === 'results') {
     if (peekId) { if (padJustPressed(3)) $('peekGarage').click(); else if (padJustPressed(1)) closePeek(); }
@@ -2531,7 +2629,7 @@ function joinInvite(code) {
 function acceptInviteFromKey() { if (inviteToastEl && state !== 'race' && state !== 'paused') { const c = inviteToastEl.dataset.code; inviteToastEl.close(); joinInvite(c); return true; } return false; }
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyY' && !e.target.closest?.('input')) acceptInviteFromKey(); });
 // Salon : R (clavier) pour se dire prêt / pas prêt
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && $('lobby').classList.contains('show') && !e.target.closest?.('input,select')) { e.preventDefault(); $('lReady').click(); } });
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && state === 'lobby' && $('lobby').classList.contains('show') && !e.target.closest?.('input,select')) { e.preventDefault(); $(lobbyStep === 3 ? 'lGo' : 'lToCar').click(); } if (e.code === 'KeyP' && !e.repeat && state === 'lobby' && lobbyStep === 3 && !e.target.closest?.('input,select')) { e.preventDefault(); document.querySelector('[data-act=lGarage]').click(); } });
 async function answerRequest(name, yes) {
   const r = await (yes ? Acc.acceptFriend(name) : Acc.declineFriend(name));
   notif.requests = notif.requests.filter((x) => x !== name); updateFrBtn();
