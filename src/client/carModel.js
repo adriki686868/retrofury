@@ -276,7 +276,17 @@ async function attachModel(m, id) {
       }
     }
   }
-  if (spec.rims === false && glbWheels.length) { m.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(glbWheels[0]); m.wheelR = (b.max.y - b.min.y) / 2 / (m.root.scale.x || 1); } // rayon des roues d'origine (vitesse de rotation)
+  if (spec.rims === false && glbWheels.length) { // roues d'origine (Sketchfab)
+    m.root.updateMatrixWorld(true);
+    for (const w of glbWheels) {
+      // rayon de chaque roue (avant et arrière peuvent différer) pour une vitesse de rotation juste
+      const b = new THREE.Box3().setFromObject(w); w.userData.r = (b.max.y - b.min.y) / 2 / (m.root.scale.x || 1);
+      // l'essieu est l'axe X propre à la roue, mais le nœud est déjà tourné de 90° : tourner rotation.x le ferait
+      // pivoter autour de l'axe avant-arrière (roue qui bascule). On tourne donc autour de son axe à elle.
+      w.userData.q0 = w.quaternion.clone(); w.userData.spin = 0;
+    }
+    m.wheelR = glbWheels[0].userData.r;
+  }
   if (spec.rims) { fitWheels(m, o, spec.wheels); m.slicks = !!spec.slicks; await attachRims(m, A, m.rim || (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5'); }
   m.defaultRim = (DEFAULT_RIM[id] || DEFAULT_RIM[CARS[id]?.shape || id]) || 'sport5';
   if (!m.root.userData.silhouette) applySticker(m);
@@ -517,8 +527,14 @@ function addNightLights(m, S, ready) {
 /** Allume les feux de nuit d'une voiture. */
 export function setCarNight(m, on) { if (m.night) m.night.visible = on; }
 
+const _spinQ = new THREE.Quaternion(), _AXLE = new THREE.Vector3(1, 0, 0);
 export function animateCar(m, c, vf, dt, time) {
-  for (const w of m.wheels) w.rotation.x += (vf / (m.wheelR || 0.39)) * dt;
+  for (const w of m.wheels) {
+    const q0 = w.userData.q0;
+    if (!q0) { w.rotation.x += (vf / (m.wheelR || 0.39)) * dt; continue; }
+    w.userData.spin = (w.userData.spin + (vf / (w.userData.r || m.wheelR || 0.39)) * dt) % (Math.PI * 2);
+    w.quaternion.copy(q0).multiply(_spinQ.setFromAxisAngle(_AXLE, w.userData.spin));
+  }
   for (const f of m.fronts) f.rotation.y = c.steer * 0.42;
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   const vl = c.vx * -fz + c.vz * fx;
