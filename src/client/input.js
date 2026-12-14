@@ -83,7 +83,10 @@ const kbHeld = (a) => bindings.kb[a].some((k) => k != null && down.has(k));
 const kbLast = (a) => Math.max(0, ...bindings.kb[a].map((k) => (k != null && down.has(k) ? order.get(k) || 0 : 0)));
 
 // ---------- Manette ----------
+// Valeur d'un bouton : certains pilotes de manette PlayStation donnent pressed = vrai avec value = 0 sur les gâchettes
+const btnVal = (b) => Math.max(b.value || 0, b.pressed ? 1 : 0);
 let pad = null, padNow = [], padPrev = [];
+const stuck = new Map();
 export let usingPad = false;
 function pollPad() {
   padPrev = padNow;
@@ -93,10 +96,23 @@ function pollPad() {
   let best = null;
   for (const p of pads) if (p && p.connected && (!best || (p.timestamp || 0) > (best.timestamp || 0))) best = p;
   pad = best;
-  padNow = pad ? pad.buttons.map((b) => b.value) : [];
+  padNow = pad ? pad.buttons.map(btnVal) : [];
+  // Bouton déjà enfoncé quand on découvre la manette (gâchette mal calibrée qui reste à 1 au repos, ex. L2 = frein bloqué) :
+  // ignoré tant qu'il n'est pas revenu au repos une fois
+  if (pad) {
+    let st = stuck.get(pad.index);
+    if (!st) stuck.set(pad.index, (st = new Set(padNow.map((v, i) => (v > 0.5 ? i : -1)).filter((i) => i >= 0))));
+    for (const i of st) { if ((padNow[i] || 0) < 0.2) st.delete(i); else padNow[i] = 0; }
+  }
 }
 const padVal = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : padNow[b] || 0)));
 // Bouton de manette tout juste pressé (pour les notifications : X = bouton 2)
+// Diagnostic (ligne du compteur d'images/s) : manette lue, gâchettes, gaz et frein vus par le jeu
+export function padDiag() {
+  if (!pad) return '';
+  const st = stuck.get(pad.index), f = (v) => (v || 0).toFixed(2);
+  return ` · manette ${pad.mapping || 'non standard'} (${[...(navigator.getGamepads?.() || [])].filter((p) => p && p.connected).length}) gaz ${f(padVal('up'))} frein ${f(padVal('down'))} R2 ${f(pad.buttons[7] && btnVal(pad.buttons[7]))} L2 ${f(pad.buttons[6] && btnVal(pad.buttons[6]))}` + (st && st.size ? ` bloqués ${[...st].join(',')}` : '');
+}
 export const padJustPressed = (i) => (padNow[i] || 0) > 0.5 && !((padPrev[i] || 0) > 0.5);
 export const padPressed = (a) => !capture && padHit(a);
 const padHit = (a) => bindings.pad[a].some((b) => b != null && (padNow[b] || 0) > 0.5 && !((padPrev[b] || 0) > 0.5));
@@ -232,10 +248,10 @@ export function devPressed(dev, action) {
   if (dev === 'kb') { let hit = false; for (const k of bindings.kb[action]) if (k != null && pressed.has(k)) { pressed.delete(k); hit = true; } return hit; }
   const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[dev];
   if (!gp) return false;
-  const now = gp.buttons.map((b) => b.value), before = prevByPad.get(dev) || [];
+  const now = gp.buttons.map(btnVal), before = prevByPad.get(dev) || [];
   return bindings.pad[action].some((b) => b != null && (now[b] || 0) > 0.5 && !((before[b] || 0) > 0.5));
 }
-export function endDevFrame() { for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) if (gp) prevByPad.set(gp.index, gp.buttons.map((b) => b.value)); }
+export function endDevFrame() { for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) if (gp) prevByPad.set(gp.index, gp.buttons.map(btnVal)); }
 
 // ---------- Deux joueurs sur un seul clavier : touches fixes (codes physiques, ZQSD en AZERTY = WASD en QWERTY) ----------
 // Pas de Ctrl : Ctrl + Z/W/Q fermerait ou annulerait dans le navigateur pendant que l'autre joueur appuie.
