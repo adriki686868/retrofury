@@ -1422,7 +1422,7 @@ function fpsMeter(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
   if (fpsT < 1) return;
   const res = Math.round(pixelRatio * 100);
-  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} %` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + freezeText();
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} % (${renderer.domElement.width}×${renderer.domElement.height})` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + freezeText();
   fpsN = 0; fpsT = 0; fpsWorst = 0;
 }
 
