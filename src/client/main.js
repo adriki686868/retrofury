@@ -1260,6 +1260,14 @@ function goOnline(code) {
   $('mpErr').textContent = 'Connexion…';
   net = new NetClient({
     onMessage: onNet,
+    // coupure réseau : reconnexion automatique, la voiture est conduite par l'IA en attendant (20 s au plus)
+    onStatus: (st, n) => {
+      const el = $('waitMsg'), racing = mode === 'online' && state === 'race';
+      if (st === 'reconnecting') {
+        if (racing && el) { el.hidden = false; el.innerHTML = `<b>Connexion perdue</b><span>Reconnexion… (essai ${n} sur 8)</span><small>L’IA garde ta voiture en piste en attendant</small>`; }
+        else toastMenu('Connexion perdue, reconnexion…');
+      } else { if (el && !net?.waiting) el.hidden = true; toast(st === 'back' ? 'Reconnecté : tu reprends ta voiture' : 'Reconnecté'); }
+    },
     onClose: (reason) => {
       net = null;
       if (mode === 'online') { clearRaceModels(); mode = 'race'; }
