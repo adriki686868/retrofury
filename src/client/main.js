@@ -3020,6 +3020,12 @@ function rushPop(txt, close) { const el = $('rPop'); el.textContent = txt; el.cl
 function rushEvent(ev) {
   const mine = ev.car === myId;
   if (ev.type === 'near' && mine) { rushPop(`${ev.close ? 'DE JUSTESSE' : 'FRÔLÉ'} +${ev.pts}${ev.combo > 1 ? `  ×${ev.combo}` : ''}`, ev.close); audio.sfx(ev.close ? 'best' : 'pickup'); }
+  if (ev.type === 'bump') { // accrochage par le côté (Adrien 14/12 : rebond, pas d'accident)
+    const c = R.cars.find((x) => x.id === ev.car);
+    // en ligne, la physique tourne sur le serveur : on recrée la trace du choc pour l'animation (étincelles, caisse qui tangue)
+    if (c && mode === 'online') { c.jx = (c.jx || 0) + ev.sgn * ev.k; c.jz = c.jz || 0; c.jk = Math.max(c.jk || 0, ev.k); c.jpx = ev.px; c.jpz = ev.pz; }
+    if (mine) { shake = Math.max(shake, 0.35); audio.sfx('scrape'); if (mode === 'online' || !(me.jk > 3.5)) audio.sfx('hit'); }
+  }
   if (ev.type === 'palier' && mine) { toast(`Palier ${ev.n} · ${ev.vmin} km/h minimum`, 'good'); audio.sfx('lap'); }
   if (ev.type === 'crash') {
     for (let i = 0; i < 16; i++) smoke.emit(ev.x + (Math.random() - 0.5) * 2, 0.8, ev.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 3.2);
