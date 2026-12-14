@@ -119,6 +119,7 @@ async function propGeometry(url) {
 let prewarm = null;
 export function setPrewarm(fn) { prewarm = fn; }
 async function warm(objs) {
+  window.__rfTag?.('décor');
   if (!prewarm || !objs.length) return;
   const stage = new THREE.Group(); const back = objs.map((o) => [o, o.parent]);
   for (const o of objs) stage.add(o);
@@ -178,6 +179,7 @@ export async function upgradeProps(root) {
   // shaders compilés pendant que l'ancien décor reste affiché, puis échange d'un coup
   await warm(adds.map(([, o]) => o));
   if (!root.parent) return;
+  window.__rfTag?.('décor');
   for (const [par, o] of adds) { par.add(o); o.updateMatrixWorld(true); }
   for (const x of olds) { x.parent?.remove(x); x.geometry.dispose(); }
 }

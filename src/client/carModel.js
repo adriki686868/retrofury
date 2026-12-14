@@ -255,6 +255,7 @@ async function attachModel(m, id) {
   if (o) m.modelUrl = hdUrl; else o = await A.instance(spec.url);
   m.geoKey = m.modelUrl || spec.url; // clé du cache des stickers
   if (!o) return;
+  window.__rfTag?.('voitures');
   A.fitTo(o, { length: (CARS[id]?.hl || 2.2) * 2, rotY: spec.rotY || 0, lift: spec.lift || 0 });
   const glbWheels = [];
   o.traverse((n) => { if (/wheel|roue/i.test(n.name) && !glbWheels.some((w) => n.parent === w)) glbWheels.push(n); });
@@ -439,6 +440,7 @@ async function prepCarLod(m) {
   // un seul passage par voiture, quand le navigateur est libre (~30 ms par modèle de 50 000 triangles, puis en cache)
   await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 30)));
   if (m.disposed) return;
+  window.__rfTag?.('voitures');
   const meshes = [];
   m.root.traverse((n) => { if (n.isMesh && !n.isSprite && n.geometry?.index && n.renderOrder !== 2 && !(m.decals || []).includes(n)) meshes.push(n); });
   for (const n of meshes) {
