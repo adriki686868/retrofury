@@ -75,7 +75,12 @@ export const CAR_CREDITS = [
   { car: 'exterminator', name: "Exterminator '00 - Low poly model", uid: '857f048c4bbb40b4be4fb0b765a52116' },
   { car: 'lightbody', name: "Lightbody Lifted '85 - Low poly model", uid: '67beae18c3d24be68f9c8f0ec382d8e3' },
   { car: 'conquer', name: "Conquer '89 Pickup - Low poly model", uid: '6c48c94be8974dc7a5932f697c0ba68f' },
-].map((c) => ({ ...c, author: 'Daniel Zhabotinsky', lic: 'CC-BY 4.0', link: SF + c.uid }));
+].map((c) => ({ ...c, author: 'Daniel Zhabotinsky', lic: 'CC-BY 4.0', link: SF + c.uid })).concat([
+  // Heure de pointe (14/12) : logos et inscriptions retirés, allégés pour le jeu
+  { car: 'tetard', name: 'Fiat Multipla 1998 3D Model', author: 'betier', uid: '53cb07fa6a264cca811952c7ff3f3b38' },
+  { car: 'navette', name: 'Simple european Compact van', author: 'MaG80', uid: '794dd0d59d7d4eae9a15a87802546619' },
+  { car: 'stampede', name: 'Ford Mustang Shelby 2012', author: 'David_Holiday', uid: 'b60b3a520c024fd69416d56a71900626' },
+].map((c) => ({ ...c, lic: 'CC-BY 4.0', link: SF + c.uid })));
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },
   { what: 'Taj Mahal', who: 'Fait pour Retrofury (Blender, style maison)', lic: 'Propriété du projet' },

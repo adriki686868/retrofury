@@ -44,6 +44,9 @@ export const STEP_CARS = {
   fracas: { debutant: ['bokaroo', 'lasley', 'canyon'], intermediaire: ['rancher', 'elalamo', 'cheetah'], expert: ['exterminator', 'lightbody', 'conquer'] },
 };
 for (const [m, lv] of Object.entries(STEP_CARS)) for (const [L, ids] of Object.entries(lv)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { done: `${m}:${L}:${k + 1}`, alt: UNLOCKS.car[id]?.done }; });
+// Heure de pointe (Adrien 14/12) : 1 voiture par niveau, gagnée à 20 épreuves sur 20 (copies fidèles, sans logo ; modèles Sketchfab CC-BY)
+export const RUSH_CARS = { debutant: 'tetard', intermediaire: 'navette', expert: 'stampede' };
+for (const [L, id] of Object.entries(RUSH_CARS)) UNLOCKS.car[id] = { done: `rush:${L}` };
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id] = { country: COUNTRY_LIST[i][0] }; });
 COUNTRY_CARS.forEach((id, i) => { UNLOCKS.car[id + '_s'] = { countryS: COUNTRY_LIST[i][0] }; UNLOCKS.car[id + '_sx'] = { countrySX: COUNTRY_LIST[i][0] }; });
 UNLOCKS.car.apex = { final: true };
@@ -83,6 +86,7 @@ export function unlockHint(kind, id) {
   const u = UNLOCKS[kind][id];
   if (!u) return '';
   if (u.done && u.done.split(':').length === 3) { const [m, l, k] = u.done.split(':'); return `Réussis ${[7, 14, 20][k - 1]} épreuves du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
+  if (u.done && u.done.startsWith('rush:')) return `Réussis les 20 épreuves du niveau ${LEVEL_NAMES[u.done.split(':')[1]]} en Heure de pointe.`;
   if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   if (u.countryS) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert : 12 étoiles sur 15.`;
   if (u.countrySX) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star : 12 étoiles sur 15.`;

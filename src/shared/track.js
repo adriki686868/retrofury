@@ -1,6 +1,7 @@
 import { WORLD_TRACKS } from './worldTracks.js';
 import { CAREER_TRACKS } from './careerTracks.js';
 import { EXTRA_TRACKS } from './extraTracks.js';
+import { RUSH_PERIOD, LANES, LANE_W } from './rush.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
 // à pas constant. Toutes les requêtes (position sur la piste, bord, progression) passent ici.
@@ -41,6 +42,12 @@ export function roundedPoly(poly, radii) {
 }
 
 export const TRACKS = {
+  // Heure de pointe : autoroute droite à 6 voies, dessinée comme une ligne droite infinie (src/shared/rush.js)
+  pointe: {
+    id: 'pointe', name: 'Autoroute du Crépuscule', region: 'Heure de pointe',
+    straight: true, period: RUSH_PERIOD, width: LANES * LANE_W, grassWidth: 1.8, edge: 'wall', laps: 1, scale: 1, flat: true,
+    speedMul: 1.3, theme: 'city', modes: ['rush'], points: [[0, 0], [0, 200], [1, 200], [1, 0]], pickups: [],
+  },
   corniche: {
     id: 'corniche',
     name: 'Corniche Ambrée',
@@ -213,9 +220,9 @@ TRACKS.toit_drift = {
   da: { neon: 0xff4fd8, neon2: 0xffb347, lamp: 0xffc27a, wet: 0.55 },
   points: roundedPoly([[-50, -25], [50, -25], [50, 25], [-50, 25]], 12), pickups: [],
 };
-export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly && !TRACKS[id].drift);
+export const TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].tourOnly && !TRACKS[id].drift && !TRACKS[id].straight);
 /** Circuits jouables dans un mode : ceux du mode + les circuits classiques communs à tous les modes. */
-export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };
+export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode : 'race'; if (m === 'rush') return ['pointe']; return [...TRACK_IDS.filter((id) => TRACKS[id].modes?.includes(m)), ...TRACK_IDS.filter((id) => !TRACKS[id].modes)]; };
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
@@ -257,7 +264,19 @@ function elevation(def, N, ds) {
   return { py, slope };
 }
 
+// Autoroute droite (Heure de pointe) : cap 0 (vers +z), droite = -x. Les positions ne sont pas ramenées dans la période :
+// la voiture avance sans fin, s = z modulo la période.
+function buildStraight(def) {
+  const P = def.period, ds = 2, N = Math.round(P / ds);
+  const px = new Float32Array(N), pz = new Float32Array(N), tx = new Float32Array(N), tz = new Float32Array(N).fill(1);
+  const rx = new Float32Array(N).fill(-1), rz = new Float32Array(N), heading = new Float32Array(N), curv = new Float32Array(N);
+  for (let i = 0; i < N; i++) pz[i] = i * ds;
+  return { def, N, ds, length: P, px, pz, tx, tz, rx, rz, heading, curv, surf: null, py: new Float32Array(N), slope: null, straight: true,
+    half: def.width / 2, limit: def.width / 2 + def.grassWidth };
+}
+
 export function buildTrack(def, step = 2) {
+  if (def.straight) return buildStraight(def);
   const sc = def.scale || 1;
   const P = def.points.map(([x, z]) => [x * sc, z * sc]), n = P.length;
   // 1) suréchantillonnage de la spline fermée
@@ -322,6 +341,7 @@ export function buildTrack(def, step = 2) {
 /** Projette (x, z) sur la piste. hint = dernier index connu (-1 = recherche globale). */
 export function queryTrack(T, x, z, hint = -1) {
   const { N } = T;
+  if (T.straight) { const s = ((z % T.length) + T.length) % T.length, i = Math.min(N - 1, Math.floor(s / T.ds)); return { idx: i, s, lat: -x, rx: -1, rz: 0 }; }
   let best = -1, bestD = Infinity;
   const scan = (i) => {
     const dx = x - T.px[i], dz = z - T.pz[i], d = dx * dx + dz * dz;
@@ -342,6 +362,7 @@ export function queryTrack(T, x, z, hint = -1) {
 
 /** Point de la piste à la distance s (m) et décalage latéral lat. */
 export function pointAt(T, s, lat = 0) {
+  if (T.straight) return { x: -lat, z: s, h: 0, idx: Math.min(T.N - 1, Math.max(0, Math.floor((((s % T.length) + T.length) % T.length) / T.ds))) };
   s = ((s % T.length) + T.length) % T.length;
   const f = s / T.ds, i = Math.floor(f) % T.N, j = (i + 1) % T.N, t = f - Math.floor(f);
   const x = T.px[i] + (T.px[j] - T.px[i]) * t + T.rx[i] * lat;
