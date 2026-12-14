@@ -2,6 +2,7 @@
 // ce module tournera tel quel sur le serveur autoritaire du multijoueur.
 import { weatherFor, WEATHER_FX, windDir } from './weather.js';
 import { queryTrack } from './track.js';
+import { rushVmin } from './rush.js';
 
 export const DT = 1 / 60;
 
@@ -174,6 +175,8 @@ export function stepCar(c, inp, T, dt = DT) {
     else c.driftV = Math.min(c.driftV, v);
   }
 
+  // Heure de pointe : vitesse minimale imposée (paliers), on ne peut pas freiner en dessous
+  if (T.straight) { const vm = rushVmin(c); if (vm > 0 && vf < vm) vf = Math.min(vm, vf + 30 * dt); }
   c.vx = fx * vf + rx * vl;
   c.vz = fz * vf + rz * vl;
   c.x += c.vx * dt; c.z += c.vz * dt;

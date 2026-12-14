@@ -36,6 +36,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #ttRef .ttbar .mk{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px}
 #ttRef .ttbar .mk.g{background:#ffd23f}#ttRef .ttbar .mk.s{background:#dfe4ea}#ttRef .ttbar .mk.b{background:#cd7f32}
 #hudTR{top:18px;right:22px;text-align:right}
+#rushTL{top:18px;left:22px;display:none}#rushTR{top:18px;right:22px;text-align:right;display:none;max-width:300px}
+body.rushMode #rushTL,body.rushMode #rushTR{display:block}body.rushMode #hudTL,body.rushMode #hudTR,body.rushMode #hudBL{display:none!important}
+#rScore{font-size:52px}.rCombo{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:26px;color:var(--sun)}.rCombo i{display:block;width:120px;height:8px;border-radius:4px;background:rgba(255,243,224,.2);overflow:hidden}.rCombo u{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5a3c,#ffc93c)}
+.rCombo.hot b{color:#ff4fa3;text-shadow:0 0 14px rgba(255,79,163,.8)}.rGoal{font-size:16px;font-weight:700}.rGoal.ok{color:#7dff9a}
+#rPop{position:fixed;left:50%;top:30%;transform:translate(-50%,0);pointer-events:none;font-size:34px;color:var(--sun);opacity:0;text-shadow:0 2px 0 rgba(42,20,51,.6),0 0 22px rgba(255,201,60,.55);white-space:nowrap}
+#rPop.show{animation:rpop .9s ease-out}#rPop.close{color:#ff4fa3;text-shadow:0 2px 0 rgba(42,20,51,.6),0 0 22px rgba(255,79,163,.7)}
+@keyframes rpop{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px) scale(1)}}
+.rushGrid .cmap .rgoal{display:block;font-size:13px;opacity:.9;margin-top:4px}.rushGrid .cmap .rnum{font:22px "Russo One",sans-serif;color:var(--sun)}
 #hudBR{bottom:18px;right:24px;text-align:right}
 #hudBL{bottom:18px;left:18px}
 .big{font-size:44px;line-height:1}
@@ -558,6 +566,9 @@ html.touch body.racing #fps{display:none}
   <div class="gauge" id="boostG"><i></i></div><div class="lbl" style="margin-top:4px">Boost</div>
 </div>
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
+<div class="hud" id="rushTL"><div class="lbl">Score</div><div class="big num" id="rScore">0</div><div class="rCombo num" id="rCombo"><b>×1</b><i><u></u></i></div><div class="lbl" id="rRec"></div></div>
+<div class="hud" id="rushTR"><div class="lbl">Distance</div><div class="mid num" id="rDist">0,0 km</div><div class="lbl" style="margin-top:6px">Vitesse mini</div><div class="mid num" id="rVmin">–</div><div class="lbl" style="margin-top:6px" id="rGoalL">Objectif</div><div class="rGoal" id="rGoal"></div></div>
+<div id="rPop" class="num"></div>
 <div id="banner" class="num"></div>
 <div id="waitMsg" hidden></div>
 <div id="raceInfo"></div>
@@ -701,6 +712,7 @@ html.touch body.racing #fps{display:none}
     <button data-act="race">Course<small>Le premier gagne</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
     <button data-act="fracas">Fracas<small>Takedowns et circulation</small></button>
+    <button data-act="rush">Heure de pointe<small>Autoroute bondée : frôle, n'accroche pas</small></button>
     <button data-act="tt">Contre-la-montre<small>Face à ton fantôme</small></button>
     <button data-act="endur">Endurance<small>Les circuits enchaînés : 6, 15, 45 ou tous</small></button>
     <button data-act="daily">Défi du jour<small>Même épreuve pour tous, classement entre potes</small></button>
@@ -880,13 +892,13 @@ html.touch body.racing #fps{display:none}
   </div>
   <div class="lstep" data-s="1" id="lHost">
     <h3>Mode</h3>
-    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
+    <div class="row"><span>Mode</span><select id="lMode"><option value="race">Course</option><option value="elim">Élimination</option><option value="tt">Contre-la-montre</option><option value="rush">Heure de pointe</option><option value="champ">Championnat</option><option value="endur">Endurance</option><option value="fracas">Fracas</option><option value="tour">Tour du monde</option></select></div>
     <div class="row tourOpt"><span>Pays</span><select id="lTourC"></select></div>
     <div class="row tourOpt"><span>Épreuve</span><select id="lTourE"></select></div>
     <div class="row" id="lRacesRow"><span id="lRacesLbl">Nombre de courses</span><select id="lRaces"></select></div>
     <div class="row" id="lLapsRow"><span>Nombre de tours</span><select id="lLaps"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
-    <div class="row"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
-    <div class="row aiOpt" id="lAIlvlRow"><span>Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
+    <div class="row" id="lAIonRow"><span>Ajouter des IA</span><input type="checkbox" id="lAIon"></div>
+    <div class="row aiOpt" id="lAIlvlRow"><span id="lAIlvlLbl">Niveau des IA</span><select id="lAIlvl"><option value="debutant">Débutant</option><option value="intermediaire">Intermédiaire</option><option value="expert">Expert</option><option value="allstar">All Star</option></select></div>
     <div class="row aiOpt"><span>Pilotes IA en plus</span><select id="lAI"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
     <select id="lTrack" hidden></select>
     <div class="btns duo" style="margin-top:14px"><button data-act="lPrev">Retour</button><button class="primary" data-act="lNext">Suivant</button></div>

@@ -6,14 +6,16 @@ import { createCar, stepCar, collideCars, DT, emptyInput } from './physics.js';
 import { pointAt, queryTrack } from './track.js';
 import { createBrain, think } from './ai.js';
 import { setupFracas, fracasBefore, fracasAfter } from './fracas.js';
+import { setupRush, rushBefore, rushAfter, rushPlaces } from './rush.js';
 
 export const COUNTDOWN = 3;
 
-export function createRace(T, mode, entrants) {
+export function createRace(T, mode, entrants, opts = {}) {
   // entrants : [{ id, name, cfg, ai: bool, skill }]
   const cars = entrants.map((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
-    const p = pointAt(T, -8 - row * 10 - (i % 2) * 4, side * 3.6);
+    // Heure de pointe : les joueurs partent côte à côte, un par voie (6 voies, puis une 2e rangée)
+    const p = mode === 'rush' ? pointAt(T, -6 - Math.floor(i / 6) * 12, (2.5 - [2, 3, 1, 4, 0, 5][i % 6]) * 3.6) : pointAt(T, -8 - row * 10 - (i % 2) * 4, side * 3.6);
     // Sur neige et glace, l'IA trace des trajectoires parfaites alors que le joueur glisse : on la ralentit un peu
     // pour garder le même écart qu'ailleurs (équilibre voulu par Adrien)
     const slick = T.def.theme === 'snow' || (T.def.ice || []).length > 0;
@@ -44,6 +46,7 @@ export function createRace(T, mode, entrants) {
   // pas de simulation où le départ est donné (même calcul que stepRace, arrondis compris) : sert à la prédiction en ligne
   { let t = R.t, f = 0; while (t < 0) { t += DT; f++; } R.goFrame = f; }
   if (mode === 'fracas') setupFracas(R);
+  if (mode === 'rush') setupRush(R, opts.rushL);
   return R;
 }
 
@@ -54,10 +57,11 @@ export function stepRace(R, inputs) {
   const started = R.t >= 0;
   if (started && R.t - DT < 0) R.events.push({ type: 'go' });
 
-  const fracas = R.mode === 'fracas';
+  const fracas = R.mode === 'fracas', rush = R.mode === 'rush';
   const others = fracas ? R.cars.concat(R.traffic) : R.cars;
   for (const c of R.cars) {
     if (fracas && fracasBefore(R, c)) continue; // épave : immobile
+    if (rush && rushBefore(R, c)) continue; // accident : la voiture glisse jusqu'à l'arrêt
     // En ligne, un joueur peut fournir 0 commande (paquet en retard : sa voiture attend un pas) ou 2 (rattrapage)
     const got = c.isAI ? think(c.brain, c, T, others, R.t) : inputs.get(c.id);
     if (c.out) { c.vx *= 0.9; c.vz *= 0.9; continue; } // éliminée : rangée, hors jeu
@@ -70,8 +74,9 @@ export function stepRace(R, inputs) {
       if (started && c.drifting && !c.offroad && Math.hypot(c.vx, c.vz) > 12) c.driftTime = (c.driftTime || 0) + DT;
     }
   }
-  if (R.mode !== 'tt') collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : fracas ? R.cars.filter((c) => !(c.wreck > 0) && !(c.safe > 0)) : R.cars); // contre-la-montre à plusieurs : pas de contact
+  if (R.mode !== 'tt' && !rush) collideCars(R.mode === 'elim' ? R.cars.filter((c) => !c.out) : fracas ? R.cars.filter((c) => !(c.wreck > 0) && !(c.safe > 0)) : R.cars); // contre-la-montre à plusieurs : pas de contact
   if (fracas) fracasAfter(R, started);
+  if (rush) { collideCars(R.cars.filter((c) => !c.crashed)); rushAfter(R, started); rushPlaces(R); return; } // pas de tours ni de bonus
 
   for (const c of R.cars) {
     // Bonus de boost
