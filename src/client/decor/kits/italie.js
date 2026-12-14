@@ -535,3 +535,43 @@ export function bergeries(ctx, z, o = {}) {
   ground(put(mergeGeometries([new THREE.BoxGeometry(12, 3.6, 7).translate(0, 2.2, 0), new THREE.BoxGeometry(12.2, 0.4, 7.2).translate(0, 0.2, 0), new THREE.BoxGeometry(1.4, 0.2, 4).rotateX(0.35).translate(5, 0.9, 5)].map((g) => g.toNonIndexed())), L('bergerieR', 0xb8302a)));
   put(new THREE.CylinderGeometry(4.4, 4.4, 12.6, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.4, 1).translate(0, 4 + 4.4 * 0.2, 0), L('toitTole', 0x9a9aa2));
 }
+
+// ---------- Islande (2e passe) ----------
+/** Maisons de gazon : trois pignons blancs en bois côte à côte, toits couverts d'herbe jusqu'au sol, murets de tourbe. */
+export function maisonsGazon(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 120, 13, 10, 9);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k, sd]) => { d.position.set(x, 0, zz); d.rotation.y = h + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); d.scale.setScalar(1.3); }, { cell: 240 });
+  const roofs = [], fronts = [];
+  for (const u of [-3.4, 0, 3.4]) {
+    roofs.push(new THREE.CylinderGeometry(2.2, 2.2, 7, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).scale(0.85, 0.85, 1).translate(u, 1.1, -0.5));
+    const s = new THREE.Shape(); s.moveTo(-1.6, 0); s.lineTo(1.6, 0); s.lineTo(1.6, 1.8); s.lineTo(0, 3.2); s.lineTo(-1.6, 1.8); s.closePath();
+    fronts.push(new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }).translate(u, 0, 3));
+  }
+  ground(put(mergeGeometries(roofs.map((g) => g.toNonIndexed())), L('gazonT', 0x5a8a44)));
+  ground(put(mergeGeometries(fronts.map((g) => g.toNonIndexed())), L('pignonB', 0xf2eee6)));
+  put(mergeGeometries([-3.4, 0, 3.4].map((u, j) => new THREE.BoxGeometry(j === 1 ? 0.8 : 0.6, j === 1 ? 1.6 : 0.6, 0.1).translate(u, j === 1 ? 0.8 : 1.6, 3.22).toNonIndexed())), L('porteG', 0xc8302a));
+}
+
+/** Petites églises blanches au toit rouge et clocher pointu, posées seules dans la lande. */
+export function eglisesBlanches(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 260, 14, 12, 8);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(7, 3.6, 4.4).translate(0, 1.8, 0), new THREE.BoxGeometry(1.8, 5.2, 1.8).translate(4.2, 2.6, 0)].map((g) => g.toNonIndexed())), L('egliseB', 0xf6f4ee)));
+  put(mergeGeometries([new THREE.CylinderGeometry(2.9, 2.9, 7.4, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 3.6 + 2.9 * 0.27, 0), new THREE.ConeGeometry(1.35, 3.2, 4).rotateY(Math.PI / 4).translate(4.2, 6.8, 0)].map((g) => g.toNonIndexed())), L('toitRouge', 0xc8302a));
+}
+
+/** Cairns : petites piles de pierres plates empilées au bord de la route. */
+export function cairns(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 50, 5, 5, 2);
+  const g = mergeGeometries([[0, 0.3, 0.9], [0.05, 0.75, 0.75], [-0.05, 1.15, 0.6], [0.03, 1.5, 0.45], [0, 1.8, 0.3]].map(([u, y, r]) => new THREE.DodecahedronGeometry(r, 0).scale(1, 0.55, 1).translate(u, y, 0).toNonIndexed()));
+  ground(instanced(ctx.root, g, L('cairn', 0x6a6a70), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = k * 6.3; d.scale.setScalar(1.4 + k * 0.6); }, { shadow: false, cell: 240 }));
+}
+
+/** Phares orange et blanc sur la côte (bandes, lanterne vitrée lumineuse). */
+export function phares(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 400, 12, 8, 5);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { cell: 240 });
+  ground(put(new THREE.CylinderGeometry(1.3, 1.7, 11, 10).translate(0, 5.5, 0), L('phareB', 0xf6f4ee)));
+  put(mergeGeometries([2.5, 6.5].map((y) => new THREE.CylinderGeometry(1.5 - y * 0.03 + 0.02, 1.62 - y * 0.03 + 0.02, 1.6, 10).translate(0, y, 0).toNonIndexed()).concat([new THREE.CylinderGeometry(1.6, 1.6, 0.4, 10).translate(0, 11.2, 0).toNonIndexed(), new THREE.ConeGeometry(1.2, 1.4, 10).translate(0, 13.5, 0).toNonIndexed()])), L('phareO', 0xe8642a));
+  put(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 10).translate(0, 12.2, 0), mat('lanterne', () => new THREE.MeshBasicMaterial({ color: 0xfff0a0 })));
+}
