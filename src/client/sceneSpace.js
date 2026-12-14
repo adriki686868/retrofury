@@ -103,20 +103,30 @@ function skyBody(kind, uTime) {
   if (kind === 'saturne') return saturnBody(uTime);
   const g = new THREE.Group();
   const frag = {
-    terre: `vec3 n = normalize(vP); float c = sin(n.x*7.0+sin(n.y*5.0))*sin(n.z*6.0+n.y*3.0) + 0.5*sin(n.y*13.0+n.x*4.0);
-      vec3 col = mix(vec3(0.05,0.2,0.55), vec3(0.18,0.5,0.22), step(0.45, c));
-      col = mix(col, vec3(0.92,0.95,1.0), smoothstep(0.75, 0.95, abs(n.y)));
-      float cl = sin(n.x*11.0+uT*0.05)*sin(n.y*9.0)*sin(n.z*10.0); col = mix(col, vec3(1.0), smoothstep(0.35, 0.7, cl)*0.7);`,
-    saturne: `vec3 n = normalize(vP); float b = sin(n.y*26.0 + sin(n.x*3.0)*0.4);
-      vec3 col = mix(vec3(0.86,0.74,0.5), vec3(0.72,0.56,0.34), b*0.5+0.5); col = mix(col, vec3(0.95,0.88,0.7), smoothstep(0.6,1.0,sin(n.y*9.0)));`,
+    terre: `vec3 n = normalize(vP);
+      float c = 0.0, amp = 1.0; vec3 q = n * 2.3;
+      for (int i = 0; i < 5; i++) { c += amp * sin(q.x * 1.7 + sin(q.y * 2.3 + 1.1)) * sin(q.z * 1.9 + sin(q.x * 1.3 + 2.0)) * sin(q.y * 1.5 + 0.7); q = q * 2.03 + vec3(1.7, 3.1, 0.6); amp *= 0.5; }
+      float land = smoothstep(0.08, 0.16, c);
+      vec3 col = mix(vec3(0.02,0.09,0.3), vec3(0.04,0.2,0.45), smoothstep(-0.4, 0.08, c));             // océans, plus clairs près des côtes
+      vec3 ground = mix(vec3(0.16,0.3,0.1), vec3(0.55,0.45,0.28), smoothstep(0.2, 0.55, c + 0.3*abs(n.y))); // forêts / déserts
+      col = mix(col, ground, land);
+      col = mix(col, vec3(0.92,0.95,1.0), smoothstep(0.78, 0.9, abs(n.y)));                              // calottes
+      float cl = 0.0; vec3 w = n * 3.0 + vec3(uT * 0.004, 0.0, 0.0); float ca = 1.0;
+      for (int i = 0; i < 4; i++) { cl += ca * sin(w.x * 2.1 + sin(w.z * 1.7)) * sin(w.y * 2.6 + sin(w.x * 1.9)); w = w * 1.9 + 3.7; ca *= 0.55; }
+      col = mix(col, vec3(1.0), smoothstep(0.35, 0.8, cl) * 0.85);                                       // nuages
+      col += vec3(0.12,0.25,0.6) * pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 3.0) * 1.2;   // atmosphère au bord`,
+    lune: `vec3 n = normalize(vP); float m = sin(n.x*5.0+1.0)*sin(n.y*4.0)*sin(n.z*6.0+2.0) + 0.4*sin(n.x*17.0)*sin(n.z*15.0+n.y*9.0);
+      vec3 col = mix(vec3(0.72,0.72,0.74), vec3(0.42,0.42,0.46), smoothstep(0.1, 0.5, m));`,
+    mars: `vec3 n = normalize(vP); float m = sin(n.x*6.0+sin(n.y*4.0))*sin(n.z*5.0+1.3) + 0.3*sin(n.y*15.0+n.x*7.0);
+      vec3 col = mix(vec3(0.78,0.36,0.18), vec3(0.5,0.22,0.12), smoothstep(0.0, 0.6, m)); col = mix(col, vec3(0.95,0.93,0.9), smoothstep(0.88, 0.97, abs(n.y)));`,
     jupiter: `vec3 n = normalize(vP); float w = sin(n.x*4.0 + uT*0.02)*0.15; float b = sin((n.y+w)*34.0);
       vec3 col = mix(vec3(0.92,0.84,0.72), vec3(0.72,0.42,0.28), b*0.5+0.5);
       float spot = length(vec2((atan(n.z, n.x) - 0.6) * 2.2, (n.y + 0.32) * 6.0)); col = mix(vec3(0.82,0.28,0.18), col, smoothstep(0.55, 0.9, spot));`,
   }[kind];
   const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({
     fog: false, depthWrite: false, uniforms: { uT: uTime, sunDir: { value: SUN_DIR } },
-    vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vP; varying vec3 vN; uniform float uT; uniform vec3 sunDir;
+    vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position,1.); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; uniform float uT; uniform vec3 sunDir;
       void main(){ ${frag}
         float l = clamp(dot(normalize(vN), normalize(sunDir)) * 0.9 + 0.25, 0.06, 1.0);
         gl_FragColor = vec4(pow(col * l, vec3(2.2)), 1.0);
@@ -217,15 +227,47 @@ export function buildSpace(scene, root, T, quality) {
     stars.onBeforeRender = (r, s, cam) => { stars.position.copy(cam.position); stars.updateMatrixWorld(); };
     root.add(stars);
   }
-  // Astre géant (Terre vue de la Lune, Saturne, Jupiter), suit la caméra pour rester à l'horizon
-  if (L.body) {
-    const b = skyBody(L.body, uTime), size = { terre: 230, saturne: 520, jupiter: 760 }[L.body];
+  // Les autres astres du système solaire dans le ciel (Adrien 15/12 : tous sauf celui sur lequel on roule).
+  // Taille apparente exagérée pour qu'on les voie ; ils suivent la caméra pour rester à l'horizon.
+  const SKY = {
+    lune: [['terre', 230, [0.55, 0.32, 0.77]], ['mars', 26, [-0.7, 0.35, 0.4]], ['jupiter', 40, [-0.2, 0.5, -0.85]], ['saturne', 34, [0.8, 0.42, -0.4]]],
+    mars: [['terre', 34, [0.5, 0.4, 0.75]], ['lune', 14, [0.58, 0.36, 0.72]], ['jupiter', 70, [-0.6, 0.3, 0.7]], ['saturne', 46, [0.75, 0.3, -0.55]]],
+    saturne: [['jupiter', 120, [-0.55, 0.22, 0.8]], ['mars', 18, [0.3, 0.45, -0.85]], ['terre', 20, [0.85, 0.35, 0.3]], ['lune', 9, [0.87, 0.38, 0.26]]],
+    jupiter: [['saturne', 150, [0.62, 0.22, 0.75]], ['mars', 22, [-0.4, 0.5, -0.75]], ['terre', 24, [-0.8, 0.35, 0.35]], ['lune', 10, [-0.82, 0.39, 0.31]]],
+    soleil: [['terre', 60, [0.6, 0.3, 0.75]], ['lune', 22, [0.66, 0.36, 0.7]], ['mars', 48, [-0.7, 0.28, 0.55]], ['jupiter', 150, [-0.3, 0.25, -0.9]], ['saturne', 130, [0.85, 0.3, -0.45]]],
+  }[def.astre] || [];
+  for (const [kind, size, d] of SKY) {
+    if (kind === 'terre' && def.name === 'Face Cachée') continue; // la Terre ne se voit jamais depuis la face cachée
+    const b = skyBody(kind, uTime);
     b.scale.setScalar(size);
-    const dir = new THREE.Vector3(...({ terre: [0.55, 0.32, 0.77], saturne: [0.62, 0.22, 0.75], jupiter: [-0.5, 0.18, 0.85] }[L.body])).normalize().multiplyScalar(2300);
+    const dir = new THREE.Vector3(...d).normalize().multiplyScalar(2300);
     b.userData.flat = true;
-    b.children[0].onBeforeRender = (r, s, cam) => { b.position.copy(cam.position).add(dir); b.updateMatrixWorld(true); };
+    b.children[0].onBeforeRender = (r, sc, cam) => { b.position.copy(cam.position).add(dir); b.updateMatrixWorld(true); };
     b.traverse((o) => { o.frustumCulled = false; });
     root.add(b);
+  }
+  // Astéroïdes qui traversent le ciel en tournant sur eux-mêmes (Adrien 15/12)
+  {
+    const N = hi ? 70 : 36, geo = new THREE.IcosahedronGeometry(1, 1), pa = geo.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const k = 0.75 + 0.5 * Math.abs(Math.sin(pa.getX(i) * 7.1 + pa.getY(i) * 3.3) * Math.cos(pa.getZ(i) * 5.7)); pa.setXYZ(i, pa.getX(i) * k * 1.3, pa.getY(i) * k * 0.9, pa.getZ(i) * k); }
+    geo.computeVertexNormals();
+    const tint = { lune: 0x8a8a92, mars: 0x8a5a44, saturne: 0x9c9488, jupiter: 0x8a6a5a, soleil: 0x5a3a2a }[def.astre] || 0x888888;
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95, flatShading: true }), N);
+    const A = []; for (let i = 0; i < N; i++) {
+      const a = rand() * Math.PI * 2, sp = 6 + rand() * 22;
+      A.push({ x: (rand() - 0.5) * 3000, z: (rand() - 0.5) * 3000, y: 60 + rand() * 320, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (rand() - 0.5) * 2, s: 1.5 + rand() * (rand() < 0.15 ? 26 : 8), rx: rand() * 6, ry: rand() * 6, w: 0.1 + rand() * 0.6 });
+    }
+    const o = new THREE.Object3D(), wrap = (v) => ((v % 3000) + 4500) % 3000 - 1500;
+    im.frustumCulled = false; im.userData.flat = true;
+    im.onBeforeRender = () => {
+      const t = uTime.value;
+      A.forEach((q, i) => {
+        o.position.set(cx + wrap(q.x + q.vx * t), q.y + Math.sin(t * 0.1 + i) * 6 * q.vy, cz + wrap(q.z + q.vz * t));
+        o.rotation.set(q.rx + t * q.w, q.ry + t * q.w * 0.7, 0); o.scale.setScalar(q.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+    };
+    root.add(im);
   }
   // Soleil : disque éblouissant dans le ciel (sauf sur le Soleil lui-même et sur la face cachée de la Lune)
   if (def.astre !== 'soleil' && def.name !== 'Face Cachée') {
