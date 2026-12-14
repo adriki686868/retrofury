@@ -478,7 +478,6 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'fullscreen') { toggleFullscreen(); return; } // bouton ⛶ (il ne faisait plus rien : l'action n'était traitée que pour les modes)
   // Menu en 3 étapes : mode -> circuit -> voiture
-  if (a === 'drift') { pendingMode = 'drift'; champ = null; tourEv = null; careerRun = null; setState('selCar'); } // concours de drift (solo : entraînement)
   if (MODE_ACTS.includes(a)) { if (b.closest('#offline')) openLevel(a); else startMode(a); }
   if (a === 'lvl') { settings.aiLevel = b.dataset.l; saveSettings(); prof.setTourLevel(settings.aiLevel); if (CAREER_MODES.includes(lvlFor)) { careerRun = null; setState('career'); } else startMode(lvlFor); }
   if (a === 'crBack') setState('lvl');
@@ -533,7 +532,6 @@ document.addEventListener('click', (e) => {
   if (a === 'go' && prof.unlocked('car', settings.car)) {
     if (tourEv) startEvent(tourEv);
     else if (careerRun && (careerRun.mode === 'champ' || careerRun.mode === 'endur')) startChamp({ tracks: careerRun.tracks, laps: 2, ai: 0, endur: careerRun.mode === 'endur' });
-    else if (pendingMode === 'drift') startRace('drift', { track: DRIFT_TRACK, rounds: 3 });
     else if (careerRun) startRace(pendingMode);
     else if (pendingMode === 'champ') startChamp({ tracks: tracksFor('champ').filter((id) => prof.unlocked('track', id)).slice(0, 5), laps: 2, ai: 0 }); // 5 courses (les circuits du championnat)
     else if (pendingMode === 'endur') { const L = settings.aiLevel || 'debutant'; startChamp({ tracks: endurTracks(L), laps: 2, ai: 0, endur: true, L }, null, endurResume); endurResume = null; }
