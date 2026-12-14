@@ -151,6 +151,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
 #fsBtn:hover,#fsBtn:focus{opacity:1}
 body.racing #fsBtn{display:none}
+#rkBtn{position:fixed;top:18px;right:150px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#ranks{align-items:flex-start}#ranks .card{width:min(1100px,95vw);padding:30px 40px;margin-top:max(64px,6vh)}
+#ranks .rkModes{display:flex}#ranks .rkModes button{flex:1 1 auto}@media(max-width:900px){#ranks .rkModes{flex-wrap:wrap}}#ranks .rkModes button{font-size:13px;padding:9px 2px;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rkHint{font-size:12px!important;margin:0 0 8px}
+.rkBar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.rkSel{flex:1;display:flex;align-items:center;gap:12px;min-width:300px}.rkSel select{flex:1;max-width:520px;font-size:16px}.rkSel small{opacity:.75;font-size:13px}
+.rkView{display:flex;gap:6px}.rkView button{min-height:0;padding:8px 20px;font-size:15px}.rkView button.on{background:var(--teal);color:var(--plum)}
+#rkBody{max-height:52vh;overflow:auto}#rkBody .lbt td{font-size:17px}#rkBody tr.sep td{border-top:2px dashed rgba(255,243,224,.35)}
+.rkNote{font-size:13px!important;margin-top:8px}
 #frBtn{position:fixed;top:18px;right:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #frOn{opacity:.75;font-size:13px;margin-left:6px}
 #frBadge{display:none;margin-left:8px;background:#ff3b5c;color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
@@ -705,6 +714,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
 <div class="acctBar" id="acct"></div>
 <div class="prof" id="prof"></div>
 <button id="fsBtn" data-act="fullscreen" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
+<button id="rkBtn" data-act="ranks" aria-label="Classement">🏆 Classement</button>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
@@ -781,6 +791,17 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
   <h2>Amis</h2>
   <div id="frBody"></div>
   <button class="backBtn" data-act="frBack">Retour</button>
+</div></div>
+
+<div class="panel" id="ranks"><div class="card">
+  <h2>Classement</h2>
+  <div class="tabs rkModes" id="rkModes"></div>
+  <p class="sub rkHint">Manette : L1 / R1 pour changer de mode · ← → sur la liste pour changer de carte</p>
+  <div class="rkBar"><label class="rkSel"><select id="rkSub" aria-label="Carte"></select><small id="rkSubInfo"></small></label>
+    <div class="rkView"><button data-act="rkView" data-v="world" class="on">Mondial</button><button data-act="rkView" data-v="friends">Amis</button></div></div>
+  <p class="sub" id="rkHead"></p>
+  <div id="rkBody"></div>
+  <button class="backBtn" data-act="rkBack">Retour</button>
 </div></div>
 
 <div class="panel" id="endLen"><div class="card">

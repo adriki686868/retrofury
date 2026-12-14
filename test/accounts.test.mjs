@@ -104,3 +104,46 @@ test('profil : les succès « full_… » (niveaux à 100 %) sont gardés par le
   assert.equal(m.status, 200);
   for (const k of ['full_tour_debutant', 'full_endur_intermediaire', 'win1']) assert.equal(m.body.profile.ach[k], 1, k);
 });
+
+test('classements permanents par mode et par carte (général à points, amis, scores, Tour)', async () => {
+  const A = mk();
+  const reg = async (n) => (await call(A, 'POST', '/api/register', { name: n, password: 'secret123' })).body.token;
+  const a = await reg('Adri'), b = await reg('Bob'), c = await reg('Cleo');
+  await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a); await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b);
+  const lap = async (tok, track, time, mode) => { const r = await call(A, 'POST', '/api/laptime', { track, time, mode }, tok); return r.body; };
+  assert.equal((await lap(a, 'corniche', 40, 'race')).rank, 1);
+  // anti-rafale par compte : on remet l'horloge du dernier tour à zéro entre deux envois
+  const reset = async () => { for (const k of ['Adri', 'Bob', 'Cleo']) { const uid = await A.store.get('name:' + k.toLowerCase()), u = await A.store.get('user:' + uid); u.lastLap = 0; u.lastScore = 0; await A.store.put('user:' + uid, u); } };
+  await reset(); assert.equal((await lap(b, 'corniche', 38, 'race')).rank, 1);
+  await reset(); await lap(c, 'corniche', 45, 'race');
+  await reset(); await lap(a, 'oktoberfest', 50, 'race');
+  await reset(); await lap(a, 'corniche', 41, 'elim'); // autre mode : classement séparé
+  const map = (await call(A, 'GET', '/api/ranks', { mode: 'race', sub: 'corniche' }, a)).body;
+  assert.deepEqual(map.top.map((e) => [e.rank, e.name, e.v]), [[1, 'Bob', 38], [2, 'Adri', 40], [3, 'Cleo', 45]]);
+  assert.deepEqual(map.friends.map((e) => e.name), ['Bob', 'Adri']);
+  assert.equal(map.me.rank, 2);
+  const gen = (await call(A, 'GET', '/api/ranks', { mode: 'race' }, a)).body;
+  assert.equal(gen.kind, 'pts');
+  assert.deepEqual(gen.top.map((e) => [e.name, e.v, e.w]), [['Adri', 43, 1], ['Bob', 25, 1], ['Cleo', 15, 0]]); // 18 + 25
+  assert.deepEqual(gen.subs.map((s) => s.id).sort(), ['corniche', 'oktoberfest']);
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'elim', sub: 'corniche' }, a)).body.top.length, 1);
+  // un temps moins bon ne remplace pas le record
+  await reset(); await lap(b, 'corniche', 39, 'race');
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'race', sub: 'corniche' }, a)).body.top[0].v, 38);
+  // Scores : Heure de pointe par niveau, drift ; bornes
+  assert.equal((await call(A, 'POST', '/api/score', { mode: 'rush', sub: 'expert', v: 12345 }, a)).body.rank, 1);
+  assert.equal((await call(A, 'POST', '/api/score', { mode: 'rush', sub: 'expert', v: 100 }, a)).status, 429);
+  await reset(); assert.equal((await call(A, 'POST', '/api/score', { mode: 'rush', sub: 'lune', v: 100 }, a)).status, 400);
+  assert.equal((await call(A, 'POST', '/api/score', { mode: 'drift', sub: 'toit_drift', v: 1e9 }, a)).status, 400);
+  assert.equal((await call(A, 'POST', '/api/score', { mode: 'race', sub: 'corniche', v: 10 }, a)).status, 400);
+  // Tour du monde : étoiles du profil
+  await call(A, 'PUT', '/api/profile', { profile: { xp: 0, credits: 0, owned: { car: [], track: [] }, tourL: { debutant: { fr: 0, 'fr.0': 3, 'fr.1': 2 } } } }, b);
+  const tour = (await call(A, 'GET', '/api/ranks', { mode: 'tour' }, a)).body;
+  assert.deepEqual(tour.top.map((e) => [e.name, e.v]), [['Bob', 5]]);
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'tour', sub: 'debutant' }, a)).body.top[0].v, 5);
+  // le pseudo suit partout
+  await call(A, 'POST', '/api/rename', { name: 'Bobby' }, b);
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'race', sub: 'corniche' }, a)).body.top[0].name, 'Bobby');
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'race' }, a)).body.top[1].name, 'Bobby');
+  assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'nope' }, a)).status, 400);
+});
