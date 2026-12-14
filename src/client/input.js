@@ -88,7 +88,11 @@ export let usingPad = false;
 function pollPad() {
   padPrev = padNow;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  pad = [...pads].find((p) => p && p.connected) || null;
+  // Plusieurs manettes vues par le navigateur (manette virtuelle de Steam / DS4Windows en plus de la vraie, volant…) :
+  // on suit celle dont on s'est servi en dernier (timestamp = dernier changement), pas forcément la première de la liste
+  let best = null;
+  for (const p of pads) if (p && p.connected && (!best || (p.timestamp || 0) > (best.timestamp || 0))) best = p;
+  pad = best;
   padNow = pad ? pad.buttons.map((b) => b.value) : [];
 }
 const padVal = (a) => Math.max(0, ...bindings.pad[a].map((b) => (b == null ? 0 : padNow[b] || 0)));
