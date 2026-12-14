@@ -276,3 +276,28 @@ export function cabinesPlage(ctx, z, o = {}) {
   ground(put(new THREE.BoxGeometry(2.6, 2.6, 2.4).translate(0, 1.3, 0), L('cabine', 0xffffff), (c, i) => c.setHex(C[i % C.length])));
   put(new THREE.CylinderGeometry(1.9, 1.9, 2.5, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.5, 1).translate(0, 3.05, 0), L('toitCab', 0xf2eee6));
 }
+
+// ---------- Argentine (2e passe) ----------
+/** Clôtures d'estancia : poteaux de bois et trois lisses, parallèles à la route, quelques portails. */
+export function clotures(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], step = 6;
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round(step / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    const [x, zz, h] = ctx.side(i, sd, T.limit + (o.lat || 14)); if (ctx.clear(x, zz, 2)) pts.push([x, zz, h]);
+  }
+  const g = mergeGeometries([new THREE.BoxGeometry(0.22, 1.6, 0.22).translate(0, 0.8, 0), ...[0.5, 0.95, 1.4].map((y) => new THREE.BoxGeometry(step + 0.3, 0.1, 0.08).translate(0, y, 0))]);
+  ground(instanced(ctx.root, g, L('cloture', 0x8a6a48), pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false, cell: 240 }));
+}
+
+/** Éoliennes de ferme à pales métalliques (molinos), sur pylône en treillis, avec citerne. */
+export function molinos(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 160, 16, 20, 5);
+  const metal = L('molino', 0x9a9aa2);
+  const legs = [];
+  for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) legs.push(new THREE.CylinderGeometry(0.08, 0.08, 9.4, 4).rotateX(-v * 0.1).rotateZ(u * 0.1).translate(u * 0.5, 4.6, v * 0.5));
+  for (const y of [2.5, 5, 7.5]) legs.push(new THREE.BoxGeometry(2 - y * 0.12, 0.08, 0.08).translate(0, y, -0.9 + y * 0.06), new THREE.BoxGeometry(2 - y * 0.12, 0.08, 0.08).translate(0, y, 0.9 - y * 0.06));
+  const blades = [];
+  for (let k = 0; k < 14; k++) blades.push(new THREE.BoxGeometry(0.35, 1.9, 0.04).translate(0, 1.15, 0).rotateZ((k / 14) * Math.PI * 2));
+  blades.push(new THREE.BoxGeometry(0.1, 0.1, 2.6).translate(0, 0, -1.2), new THREE.BoxGeometry(0.05, 1.2, 1).translate(0, 0, -2.4));
+  const all = [...legs, mergeGeometries(blades).translate(0, 9.6, 0.4), new THREE.CylinderGeometry(2.2, 2.2, 1.1, 12).translate(3.5, 0.55, 0)].map((g) => g.toNonIndexed());
+  ground(instanced(ctx.root, mergeGeometries(all), metal, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false, cell: 240 }));
+}
