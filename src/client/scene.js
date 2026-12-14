@@ -144,6 +144,7 @@ const HOUSE_STYLES = {
   nordic:   { walls: [0xa8322a, 0x9a2c26, 0xd9c48a, 0x2f3a46, 0xf2efe6], roof: 'gable', roofC: [0x2b2b2e, 0x3a3532], size: [5, 4, 7], roofH: 3.2 },
   mud:      { walls: [0xd9b98a, 0xceb07f, 0xe2c79a, 0xc9a774], roof: 'flat', roofC: [0xc4a273], size: [6, 3.6, 6], dome: 0xe8d6b0, domeK: 0.3 },
   indian:   { walls: [0xf4a259, 0xe76f51, 0x8ecae6, 0xffd166, 0xf6bd60, 0xe9c46a], roof: 'flat', roofC: [0xd8c3a5], size: [5, 4.5, 6], floors2: 0.4 },
+  blanc:    { walls: [0xfbf8f2, 0xf6f2ea, 0xfffdf8], roof: 'hip', roofC: [0xc8643c, 0xb85a36], size: [5, 4, 6], roofH: 1.2 },
   caminito: { walls: [0xe63946, 0xf4d35e, 0x2a9d8f, 0x3a6ea5, 0xf28e2b, 0x7fc8a9], roof: 'flat', roofC: [0x8a8a92], size: [5, 5.5, 6], beams: 0x2a2a30 },
   adobe:    { walls: [0xe8a87c, 0xd98e6a, 0xf2c18d, 0x7fc8a9, 0xe76f51], roof: 'flat', roofC: [0xc98a5e], size: [6, 3.4, 6], beams: 0x6b4a2e },
   malagasy: { walls: [0xa0442c, 0xb2543a, 0x934030], roof: 'hip', roofC: [0x8a6a3a, 0x7a5c32], size: [5, 5.5, 6], roofH: 2.6 },
