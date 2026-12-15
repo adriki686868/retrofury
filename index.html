@@ -763,6 +763,9 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 .shopGrid button.poor .pr{color:#c0262d}
 /* Aperçu de voiture en chargement (garage, boutique) : plus jamais l'ancienne voiture sous le nouveau nom */
 #carLoading{position:fixed;left:62%;top:52%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;font:600 15px "Chakra Petch",sans-serif;letter-spacing:.06em;color:#e9f6ff;text-shadow:0 0 8px #000;opacity:0;transition:opacity .15s}
+#carSecret{position:fixed;left:62%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:6px;font:600 15px "Chakra Petch",sans-serif;color:#e9f6ff;text-align:center;text-shadow:0 0 8px #000}
+#carSecret.show{display:flex}#carSecret b{font-size:120px;line-height:1;color:#3ae0ff;text-shadow:0 0 18px #3ae0ff,0 0 40px #ff3cc8}#carSecret small{opacity:.75;font-size:13px}
+.garMyst{width:100%;aspect-ratio:320/190;display:flex;align-items:center;justify-content:center;font:700 64px "Chakra Petch",sans-serif;color:#3ae0ff;text-shadow:0 0 14px #3ae0ff,0 0 30px #ff3cc8;opacity:.85}
 #carLoading.show{opacity:.9;transition-delay:.05s}
 #carLoading i{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#3ae0ff;animation:carSpin .7s linear infinite}
 @keyframes carSpin{to{transform:rotate(360deg)}}
@@ -821,6 +824,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <canvas id="game" tabindex="0"></canvas>
 <canvas id="menuBg"></canvas>
 <div id="carLoading" aria-hidden="true"><i></i>Chargement…</div>
+<div id="carSecret"><b>?</b><span>Voiture secrète</span><small>Termine le Tour du monde en Expert pour découvrir sa forme</small></div>
 
 <canvas id="speedLines"></canvas><div id="boostFx"></div>
 <div class="hud" id="hudTL">

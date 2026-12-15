@@ -387,7 +387,8 @@ function sendMyCar() {
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
-  if (s !== 'race' && s !== 'paused') hideRaceLoad(); // on quitte la course pendant son chargement
+  if (s !== 'race' && s !== 'paused') hideRaceLoad();
+  if (s !== 'garage') $('carSecret')?.classList.remove('show'); // on quitte la course pendant son chargement
   if (s === 'menu' && howtoReady && !howtoSeen()) s = 'howto'; // 1re arrivée au menu (après connexion ou invité) : « Comment jouer »
   if (s === 'lobby' && state !== 'lobby') sendMyCar(); // retour au salon (garage, fin de course) : apparence à jour
   $('results').classList.remove('underLb'); $('lb').classList.remove('show');
@@ -1050,6 +1051,8 @@ const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim',
 function carGroup(id) { const u = UNLOCKS.car[id] || {}; if (u.astre) return 'space'; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
+// Adrien 15/12 : la forme des voitures de l'étape spatiale reste secrète tant que le Tour du monde Expert n'est pas fini à 100 %
+const secretCar = (id) => !!(UNLOCKS.car[id] || {}).astre && !prof.unlocked('car', id) && !tourLevelFull(prof.profile, 'expert') && location.hash !== '#debug';
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
 // plain : couleurs d'origine, jamais en silhouette (voitures des autres joueurs, salons)
 // Vignettes : gardées d'une session à l'autre dans le cache du navigateur (la vitrine s'affiche d'un coup), refaites
@@ -1148,8 +1151,9 @@ function renderOneThumb() {
 function renderGarGrid() {
   const NEW = newCars();
   const card = (id) => {
-    const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
-    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" decoding="async" loading="lazy" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+    const open = prof.unlocked('car', id), car = CARS[id], secret = secretCar(id), key = thumbKey(id), url = secret ? null : requestThumb(id);
+    const pic = secret ? '<span class="garMyst" title="Termine le Tour du monde en Expert pour la découvrir">?</span>' : `<img data-thumb="${key}" decoding="async" loading="lazy" ${url ? `src="${url}" class="ok"` : ''} alt="">`;
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}${pic}<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
   const owned = CAR_IDS.filter((id) => prof.unlocked('car', id)).length;
   const ob = (v, t) => `<button data-act="garOwn" data-v="${v}" class="${garOwn === v ? 'on' : ''}">${t}</button>`;
@@ -1332,7 +1336,9 @@ function renderGarageScreen() {
   $('garage').classList.toggle('tun', garView === 'tun');
   for (const b of document.querySelectorAll('#garage .garTabs button')) b.classList.toggle('on', b.dataset.v === garView);
   if (garView === 'vit') renderGarGrid();
-  if (state === 'garage') showPreview(garView !== 'vit');
+  const secret = secretCar(id), sEl = $('carSecret');
+  if (sEl) sEl.classList.toggle('show', state === 'garage' && garView !== 'vit' && secret);
+  if (state === 'garage') showPreview(garView !== 'vit' && !secret);
   if (previewOn) setPreviewCar();
 }
 const CUST_LABEL = { paint: 'Peinture', finish: 'Finition', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
