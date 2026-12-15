@@ -237,10 +237,21 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 .shopGrid button small{opacity:.85}.shopGrid button .pr{color:#ffd23f;font-weight:800}
 .shopGrid button.owned{opacity:.6}.shopGrid button.owned .pr{color:#6fe01c}
 #shop h2 small{font-size:16px;color:#ffd23f;margin-left:10px}
-#shop .card{width:min(520px,100%)}#shop .shopGrid{grid-template-columns:repeat(2,1fr)}
+#shop .card{width:min(520px,100%)}#shop .shopGrid{grid-template-columns:repeat(2,1fr);max-height:min(58vh,520px,calc(100vh - 340px))}
 .shopGrid button.sel{outline:2px solid #ff3c6e;background:rgba(255,60,110,.18)}.shopGrid button.poor .pr{color:#ff8a8a}
 #shopBuyBtn{width:100%;margin:0 0 6px}
 #shopTabs{display:flex;gap:8px}#shopTabs button{flex:1;margin:0}
+/* boutique : vignette de la voiture + stats de la voiture choisie (Adrien 15/12) */
+.shopGrid.cars button{display:grid;grid-template-columns:74px 1fr;column-gap:10px;row-gap:1px;align-items:center;padding:8px 10px 8px 6px}
+.shopGrid.cars button>*{grid-column:2}.shopGrid.cars button img{grid-column:1;grid-row:1/4;width:74px;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .2s}.shopGrid.cars button img.ok{opacity:1}
+.shopGrid.cars button small{font-size:12px;line-height:1.25}.shopGrid button .pr{white-space:nowrap}
+.shopGrid button.sel .pr{color:#7a1d00}
+/* stats de la voiture choisie : à droite, sous l'aperçu 3D (sans cadre, comme les autres menus) */
+#shopStats{position:absolute;right:max(4vw,24px);bottom:7vh;width:min(440px,36vw);grid-template-columns:100px 1fr 40px;row-gap:5px;margin:0;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.8)}#shopStats[hidden]{display:none}
+#shopStats h3{grid-column:1/-1;margin:0 0 2px;font-size:20px}#shopStats h3 small{font-size:13px;opacity:.75;font-weight:400;margin-left:8px}
+#shopStats .perf{margin-bottom:4px}#shopStats .perf>div{background:rgba(10,0,25,.55)}
+@media (max-width:900px),(max-aspect-ratio:1/1){#shopStats{position:static;width:min(520px,100%);order:2}}
+#shopStats .sn{font-size:12px;opacity:.8;text-align:right}#shopStats .sn b{font-size:15px;color:var(--sun,#ffc93c);opacity:1}#shopStats .bar{height:9px;align-self:center}
 .sTag{color:#ff4fb8;font-weight:900;margin-left:1px;text-shadow:0 0 8px rgba(255,79,184,.6)}
 .clabel.padSel{outline:3px solid #ff4fb8;outline-offset:2px;transform:translate(-50%,-100%) scale(1.12);z-index:2}
 .clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:auto;margin:0;padding:6px 12px;font-size:14px;white-space:nowrap;border-radius:20px;background:rgba(42,20,51,.82);color:#fff3e0;border:2px solid #ff7a45;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .2s}
@@ -1121,7 +1132,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <button class="backBtn" data-act="crBack">Retour</button>
 </div></div>
 
-<div class="panel side" id="shop"><div class="card">
+<div class="panel side" id="shop"><div class="carstat" id="shopStats" hidden></div><div class="card">
   <h2>Boutique <small id="shopCr"></small></h2>
   <div class="tabs" id="shopTabs"><button data-act="shopTab" data-k="car">Voitures</button><button data-act="shopTab" data-k="paint">Peintures</button><button data-act="shopTab" data-k="finish">Finitions</button><button data-act="shopTab" data-k="rim">Jantes</button><button data-act="shopTab" data-k="sticker">Stickers</button><button data-act="shopTab" data-k="engine">Sons moteur</button></div>
   <div class="shopGrid" id="shopGrid"></div>

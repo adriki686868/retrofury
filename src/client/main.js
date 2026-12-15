@@ -433,6 +433,7 @@ function setState(s) {
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); globeSel = Math.max(0, REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked').indexOf(cur)); }
   if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
   if (s === 'selCar') { $('selCar').classList.add('show'); renderGarage(); showPreview(true); } else if (s === 'garage') showPreview(true); else showPreview(false);
+  if (s !== 'shop' && shopParsed.size) dropShopParsed();
   if (s === 'lobby') showLobbyStep();
   if (s === 'menu') $('menu').classList.add('show');
   if (s === 'paused') { renderCtrl(); $('pause').classList.add('show'); }
@@ -807,6 +808,7 @@ for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz
 for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx'], ['oEng', 'engine']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx, settings.engine); syncOpts(); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
+const shopParsed = new Set(); // voitures de la boutique décodées au survol (voir shopHover)
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null, previewShown = null;
 const levelSkill = () => (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
 let endurN = 15, onlineChamp = null, onlineTour = null, onlineRankMode = 'race';
@@ -1312,6 +1314,10 @@ function lockUI(kind, id, lockEl, buyEl, goEl) {
   $(buyEl).textContent = `Débloquer (${u.price.toLocaleString('fr-FR')} crédits)`;
   $(buyEl).disabled = prof.profile.credits < u.price;
 }
+// Jauges notées sur 5 + chiffres (garage Détails, boutique). open = false : valeurs masquées (?)
+function carStatsHTML(id, open) {
+  return perfLine(id, !open) + Object.entries(CARS[id].stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span><span class="sn">${open ? `<b>${v}</b> / 5` : '?'}</span>`).join('');
+}
 // Vitesse max et 0-100 km/h mesurés avec la vraie physique du jeu
 function perfLine(id, locked) {
   const p = perfOf(id), f = (v) => String(v).replace('.', ',');
@@ -1326,7 +1332,7 @@ function renderGarageScreen() {
   $('garCount').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length} · voiture ${CAR_IDS.indexOf(id) + 1} / ${CAR_IDS.length}`;
   $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
   // Détails = jauges + chiffres (Adrien 15/12) : chaque jauge a sa note sur 5
-  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span><span class="sn">${open ? `<b>${v}</b> / 5` : '?'}</span>`).join('');
+  $('garStats').innerHTML = carStatsHTML(id, open);
   lockUI('car', id, 'garLock', 'garBuy', 'garPick');
   if (garReturn === 'lobby' && arcadeCars() && !prof.unlocked('car', id)) { $('garPick').style.display = ''; $('garLock').textContent = 'Salon en mode Arcade : toutes les voitures sont permises pour ces courses.'; }
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
@@ -4123,18 +4129,47 @@ function renderShop() {
   const cr = prof.profile.credits;
   $('shopCr').textContent = `💰 ${cr.toLocaleString('fr-FR')} crédits`;
   for (const t of document.querySelectorAll('#shopTabs button')) t.classList.toggle('on', t.dataset.k === shopKind);
-  $('shopGrid').innerHTML = shopItems(shopKind).map((it) => `<button data-act="shopPick" data-k="${shopKind}" data-id="${it.id}" class="${it.owned ? 'owned' : ''}${shopSel?.k === shopKind && shopSel.id === it.id ? ' sel' : ''}${!it.owned && cr < it.price ? ' poor' : ''}"><b>${it.name}</b><small>${it.sub}</small><span class="pr">${it.owned ? '✓ Possédé' : `${it.price.toLocaleString('fr-FR')} crédits`}</span></button>`).join('');
+  // voitures : vignette toute faite (couleurs d'origine) pour reconnaître la voiture sans attendre l'aperçu 3D
+  const pic = (id) => { const url = requestThumb(id, true); return `<img data-thumb="${id}:d" decoding="async" ${url ? `src="${url}" class="ok"` : ''} alt="">`; };
+  $('shopGrid').classList.toggle('cars', shopKind === 'car');
+  $('shopGrid').innerHTML = shopItems(shopKind).map((it) => `<button data-act="shopPick" data-k="${shopKind}" data-id="${it.id}" class="${it.owned ? 'owned' : ''}${!it.owned && cr < it.price ? ' poor' : ''}">${shopKind === 'car' ? pic(it.id) : ''}<b>${it.name}</b><small>${it.sub}</small><span class="pr">${it.owned ? '✓ Possédé' : `${it.price.toLocaleString('fr-FR')} crédits`}</span></button>`).join('');
+  $('shopMsg').textContent = shopKind === 'car' ? 'Les voitures du Tour du monde et des modes se gagnent en jouant, pas en boutique.' : 'Ce que tu achètes s’applique dans le garage, sur toutes tes voitures.';
+  shopSelUI();
+  // fichiers des voitures en vente téléchargés d'avance (≈ 1,5 Mo chacune) : l'aperçu n'attend plus le réseau au clic
+  if (shopKind === 'car') import('./assets.js').then((A) => { for (const it of shopItems('car')) A.prefetchCar(carFileUrl(it.id)); });
+}
+// Sélection seule (clic, achat) : classes, bouton d'achat et stats mis à jour sans reconstruire la grille
+function shopSelUI() {
+  const cr = prof.profile.credits;
+  for (const el of document.querySelectorAll('#shopGrid button')) el.classList.toggle('sel', shopSel?.k === shopKind && shopSel.id === el.dataset.id);
   const sel = shopSel && shopItems(shopSel.k).find((x) => x.id === shopSel.id), bb = $('shopBuyBtn');
   bb.hidden = !sel; if (sel) { bb.disabled = sel.owned || cr < sel.price; bb.innerHTML = sel.owned ? `✓ ${sel.name} possédé` : cr < sel.price ? `Il manque ${(sel.price - cr).toLocaleString('fr-FR')} crédits` : `Acheter ${sel.name} · ${sel.price.toLocaleString('fr-FR')} crédits`; }
-  $('shopMsg').textContent = shopKind === 'car' ? 'Les voitures du Tour du monde et des modes se gagnent en jouant, pas en boutique.' : 'Ce que tu achètes s’applique dans le garage, sur toutes tes voitures.';
+  // stats de la voiture choisie (Adrien 15/12) : vraies valeurs même si elle n'est pas encore à toi, pour savoir ce qu'on achète
+  const car = sel && shopSel.k === 'car' ? shopSel.id : null, st = $('shopStats');
+  st.hidden = !car;
+  if (car) st.innerHTML = `<h3>${carNameHTML(car)} <small>${CARS[car].style.split(' · ')[0]}</small></h3>` + carStatsHTML(car, true);
+}
+// Survol (souris) ou focus (manette) d'une voiture en vente : fichier décodé d'avance, le clic l'affiche presque tout de suite.
+// Décodées mais jamais affichées : libérées en quittant la boutique (celles affichées passent par SD_KEEP comme au garage).
+function shopHover(e) {
+  if (state !== 'shop' || MOBILE) return;
+  const b = e.target.closest && e.target.closest('#shopGrid button[data-k="car"]'), u = b && carFileUrl(b.dataset.id);
+  if (!u || shopParsed.has(u)) return;
+  shopParsed.add(u); import('./assets.js').then((A) => A.loadGLB(u));
+}
+document.addEventListener('pointerover', shopHover); document.addEventListener('focusin', shopHover);
+function dropShopParsed() {
+  const keep = new Set([...SD_KEEP, carFileUrl(garageCar), carFileUrl(settings.car)]);
+  for (const u of shopParsed) if (!keep.has(u)) releaseIfUnused(u, null);
+  shopParsed.clear();
 }
 // Clic sur un article : aperçu 3D qui tourne à droite (voiture, ou ta voiture avec la jante / le sticker), son moteur joué
 let shopSel = null;
+function shopPreview() { if (previewOn) setPreviewCar(); else showPreview(true); } // même article : rien n'est rechargé
 function shopPick(kind, id) {
   shopSel = { k: kind, id };
   if (kind === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car || prof.profile.car, id); audio.previewEngine(e.id, e.pitch); }
-  showPreview(true); renderShop();
-  const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
+  shopPreview(); shopSelUI();
 }
 function shopBuy(kind, id) {
   const it = shopItems(kind).find((x) => x.id === id);
@@ -4142,7 +4177,7 @@ function shopBuy(kind, id) {
   const ok = kind === 'car' ? prof.buy('car', id) : prof.buyPart(kind, id, it.price);
   if (ok) { audio.sfx('best'); notify(`🛒 Acheté : <b>${it.name}</b>`, 'ok'); renderProfile(); }
   else toast('Pas assez de crédits');
-  showPreview(true); renderShop();
+  shopPreview(); renderShop();
   const again = document.querySelector(`#shopGrid [data-id="${id}"]`); if (again) padFocus(again);
 }
 
