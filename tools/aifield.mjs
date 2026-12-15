@@ -1,4 +1,4 @@
-// Banc des IA en peloton : 9 IA (comme hors ligne) + 1 « joueur » simulé (piloté par une IA, mais compté comme humain).
+// Banc des IA en peloton : 19 IA (course hors ligne, 20 voitures ; NAI=9 pour l'ancien plateau) + 1 « joueur » simulé (piloté par une IA, mais compté comme humain).
 // Mesure le temps du vainqueur IA, l'écart entre la 1re et la dernière IA, et l'écart du joueur.
 // Usage : node tools/aifield.mjs [circuit] [habileté du joueur]   (ex. node tools/aifield.mjs oktoberfest 1.0)
 import { TRACKS, buildTrack } from '../src/shared/track.js';
@@ -12,9 +12,9 @@ const T = buildTrack(TRACKS[trackId]);
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 export function run(lvl, sd) {
   seed = sd * 7919;
-  const base = AI_LEVELS[lvl].skill, ent = [], sk = process.env.OLD ? AI_NAMES.map((_, i) => base + i * 0.006) : aiSkills(base, AI_NAMES.length);
+  const base = AI_LEVELS[lvl].skill, ent = [], sk = process.env.OLD ? AI_NAMES.map((_, i) => base + i * 0.006) : aiSkills(base, +process.env.NAI || 19);
   const looks0 = aiLooks(lvl, sk), looks = process.env.OLD || process.env.NOLOOK ? [] : looks0;
-  AI_NAMES.forEach((n, i) => ent.push({ id: 'ai' + i, name: n, cfg: aiCfgLook(AI_CAR_IDS[(i + 1) % 3], looks[i], AI_LIVERIES[i]), ai: true, skill: sk[i] }));
+  AI_NAMES.slice(0, +process.env.NAI || 19).forEach((n, i) => ent.push({ id: 'ai' + i, name: n, cfg: aiCfgLook(AI_CAR_IDS[(i + 1) % 3], looks[i], AI_LIVERIES[i]), ai: true, skill: sk[i] }));
   if (pSkill) ent.push({ id: 'p1', name: 'Joueur', cfg: carCfg('solstice'), ai: false });
   const R = createRace(T, 'race', ent); R.laps = laps;
   const pb = pSkill ? createBrain(pSkill, 0) : null, me = R.cars.find((c) => c.id === 'p1');

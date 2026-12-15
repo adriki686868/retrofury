@@ -14,10 +14,11 @@ export const COUNTDOWN = 3;
 export function createRace(T, mode, entrants, opts = {}) {
   // entrants : [{ id, name, cfg, ai: bool, skill }]
   const real = entrants.length > 1; // vraie course (plusieurs voitures) : IA avec caractère et petites erreurs
+  const gap = entrants.length > 10 ? 7.5 : 10; // grille de 20 (Adrien 15/12) : rangées plus serrées, le dernier ne part pas 100 m derrière
   const cars = entrants.map((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
     // Heure de pointe : les joueurs partent côte à côte, un par voie (6 voies, puis une 2e rangée)
-    const p = mode === 'rush' ? pointAt(T, -6 - Math.floor(i / 6) * 12, (2.5 - [2, 3, 1, 4, 0, 5][i % 6]) * 3.6) : pointAt(T, -8 - row * 10 - (i % 2) * 4, side * 3.6);
+    const p = mode === 'rush' ? pointAt(T, -6 - Math.floor(i / 6) * 12, (2.5 - [2, 3, 1, 4, 0, 5][i % 6]) * 3.6) : pointAt(T, -8 - row * gap - (i % 2) * 4, side * 3.6);
     // Sur neige et glace, l'IA trace des trajectoires parfaites alors que le joueur glisse : on la ralentit un peu
     // pour garder le même écart qu'ailleurs (équilibre voulu par Adrien)
     const slick = T.def.theme === 'snow' || (T.def.ice || []).length > 0;
@@ -37,9 +38,9 @@ export function createRace(T, mode, entrants, opts = {}) {
   });
   const R = {
     T, mode, cars, t: -COUNTDOWN, frame: 0, events: [],
-    // Élimination : le dernier de chaque tour sort, jusqu'à ce qu'il n'en reste qu'un.
-    laps: mode === 'race' || mode === 'fracas' ? T.def.laps : mode === 'elim' ? Math.max(1, cars.length - 1) : 3, // contre-la-montre : 3 tours
-    elimLap: 1,
+    // Élimination : le dernier de chaque tour sort (ou les elimPer derniers, Tour du monde : 2), jusqu'au duel final.
+    laps: mode === 'race' || mode === 'fracas' ? T.def.laps : mode === 'elim' ? elimLaps(cars.length, opts.elimPer) : 3, // contre-la-montre : 3 tours
+    elimLap: 1, elimPer: Math.max(1, opts.elimPer || 1),
     pickups: T.def.pickups.map(([f, lat], i) => {
       const p = pointAt(T, f * T.length, lat);
       return { i, x: p.x, z: p.z };
@@ -143,20 +144,31 @@ export function stepRace(R, inputs) {
   [...R.cars].sort((a, b) => key(b) - key(a)).forEach((c, i) => { c.place = i + 1; });
 }
 
-// Mode élimination : quand tous les pilotes encore en course sauf un ont bouclé le tour en cours,
-// le dernier est éliminé. Le dernier survivant gagne.
+/** Nombre de tours d'une élimination : n voitures, per éliminées par tour, et toujours un duel (1 contre 1) à la fin. */
+export function elimLaps(n, per = 1) {
+  per = Math.max(1, per || 1);
+  return per === 1 ? Math.max(1, n - 1) : Math.max(1, Math.ceil(Math.max(0, n - 2) / per) + 1);
+}
+
+// Mode élimination : quand tous les pilotes encore en course sauf k ont bouclé le tour en cours,
+// les k derniers sont éliminés (k = 1, ou R.elimPer, sans jamais descendre sous 2 avant le duel). Le dernier survivant gagne.
 function stepElimination(R) {
   const active = R.cars.filter((c) => !c.out);
   if (active.length <= 1) return;
+  const k = active.length === 2 ? 1 : Math.min(R.elimPer || 1, active.length - 2);
   const done = active.filter((c) => c.lap > R.elimLap);
-  if (done.length < active.length - 1) return;
-  const loser = active.find((c) => c.lap <= R.elimLap);
-  if (!loser) { R.elimLap++; return; }
-  loser.out = true; loser.finished = true; loser.outAt = R.t; loser.finishTime = R.t;
-  R.events.push({ type: 'elim', car: loser.id, lap: R.elimLap, left: active.length - 1 });
+  if (done.length < active.length - k) return;
+  const prog = (c) => c.lap * R.T.length + c.s;
+  const losers = active.filter((c) => c.lap <= R.elimLap).sort((a, b) => prog(b) - prog(a)); // le moins mal placé d'abord
+  if (!losers.length) { R.elimLap++; return; }
+  // ordre de sortie : le plus en retard sort « en premier » (outAt plus petit = classé derrière)
+  losers.forEach((c, i) => {
+    c.out = true; c.finished = true; c.outAt = R.t - i * 1e-3; c.finishTime = R.t;
+    R.events.push({ type: 'elim', car: c.id, lap: R.elimLap, left: active.length - losers.length, place: active.length - losers.length + 1 + i });
+  });
   R.elimLap++;
-  if (active.length - 1 === 1) {
-    const w = active.find((c) => c !== loser);
+  if (active.length - losers.length === 1) {
+    const w = active.find((c) => !c.out);
     w.finished = true; w.finishTime = R.t;
     R.over = true;
     R.events.push({ type: 'finish', car: w.id, time: R.t, winner: true });

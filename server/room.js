@@ -243,7 +243,7 @@ export class Room {
     const T = getTrack(trackId);
     const humans = [...this.players.values()];
     const entrants = [];
-    const nAI = Math.max(0, Math.min(MAX_CARS - humans.length, M === 'tt' || drift || M === 'rush' ? 0 : ev ? Math.min(9 - humans.length, Math.max(S.ai, ev.mode === 'elim' ? ev.cars - humans.length : 3)) : S.ai));
+    const nAI = Math.max(0, Math.min(MAX_CARS - humans.length, M === 'tt' || drift || M === 'rush' ? 0 : ev ? (ev.cars ? ev.cars - humans.length : Math.min(9 - humans.length, Math.max(S.ai, 3))) : S.ai)); // Tour (Adrien 15/12) : course 20 voitures, élimination 8
     const off = 0; // même force d'IA dans tous les modes
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
@@ -252,7 +252,7 @@ export class Room {
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.owed = 0; h.gap = 0; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     const rushL = RUSH_LIDS.includes(S.aiLevel) ? S.aiLevel : 'expert'; // Heure de pointe : niveau = niveau choisi (All Star = Expert)
-    this.race = createRace(T, M === 'rush' ? 'rush' : drift ? 'drift' : elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants, { rushL });
+    this.race = createRace(T, M === 'rush' ? 'rush' : drift ? 'drift' : elim ? 'elim' : tt ? 'tt' : M === 'fracas' && !this.champ ? 'fracas' : 'race', entrants, { rushL, elimPer: ev && ev.elimPer });
     if (drift) setupDrift(this.race, S.rounds);
     else if (!elim && M !== 'rush') this.race.laps = ev ? (tt ? 3 : ev.laps) : this.champ ? (this.champ.endur ? 2 : Math.min(S.laps, 3)) : tt ? 3 : S.laps;
     this.race.tourEv = ev ? ev.id : null;
@@ -298,7 +298,7 @@ export class Room {
 
   startMsg() {
     const ch = this.champ ? { idx: this.champ.idx, total: this.champ.tracks.length, endur: this.champ.endur, L: this.champ.L || null } : null;
-    return { t: 'start', ib: this.race.ib || 2, rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, ...(this.race.drift ? { dr: driftView(this.race) } : {}), aiLevel: this.race.aiLvl || this.settings.aiLevel };
+    return { t: 'start', ib: this.race.ib || 2, rushL: this.race.rushL || null, wait: !!this.race.wait, track: this.race.trackId, mode: this.race.mode, champ: ch, laps: this.race.laps, entrants: this.race.entrants, f: this.race.frame, tourEv: this.race.tourEv || null, elimPer: this.race.elimPer || 1, ...(this.race.drift ? { dr: driftView(this.race) } : {}), aiLevel: this.race.aiLvl || this.settings.aiLevel };
   }
 
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
