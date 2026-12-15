@@ -12,6 +12,7 @@ import { cleanCustom, stickerId } from '../src/shared/custom.js';
 import { TRACKS } from '../src/shared/track.js';
 import { dailyChallenge } from '../src/shared/daily.js';
 import { Ranks, RANK_MODES, checkRecord } from './ranks.js';
+import { guardProfile, CAP } from './profileGuard.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -150,7 +151,7 @@ export class Accounts {
       if (await this.store.get('name:' + name.toLowerCase())) return { status: 409, body: { err: 'Ce pseudo est déjà pris.' } };
       if (email && await this.store.get('email:' + email)) return { status: 409, body: { err: 'Cette adresse e-mail a déjà un compte.' } };
       this.fail(ip); // compte aussi les créations, pour limiter les créations en masse
-      const salt = rand(16), u = { id: rand(8), name, email, salt, hash: await hashPassword(pw, salt), created: Date.now(), profile: sanitizeProfile(b.profile), friends: [] };
+      const salt = rand(16), u = { id: rand(8), name, email, salt, hash: await hashPassword(pw, salt), created: Date.now(), ...((g) => ({ profile: g?.profile || null, pmeta: g?.meta }))(newProfile(b.profile)), friends: [] };
       const recovery = recoveryCode(); u.recov = await sha(normCode(recovery));
       await this.store.put('name:' + name.toLowerCase(), u.id);
       if (email) await this.store.put('email:' + email, u.id);
@@ -186,7 +187,7 @@ export class Accounts {
       let uid = await this.store.get('google:' + g.sub), u = uid && (await this.store.get('user:' + uid));
       if (!u) {
         const name = await this.uniqueName(g.name);
-        u = { id: rand(8), name, email: '', google: g.sub, created: Date.now(), profile: sanitizeProfile(b.profile), friends: [] };
+        u = { id: rand(8), name, email: '', google: g.sub, created: Date.now(), ...((g) => ({ profile: g?.profile || null, pmeta: g?.meta }))(newProfile(b.profile)), friends: [] };
         await this.store.put('google:' + g.sub, u.id);
         await this.store.put('name:' + name.toLowerCase(), u.id);
       }
@@ -256,7 +257,7 @@ export class Accounts {
     if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
     if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
     if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
-    if (method === 'PUT' && path === '/api/profile') { u.profile = mergeProfile(u.profile, sanitizeProfile(b.profile)); await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: u.profile }; }
+    if (method === 'PUT' && path === '/api/profile') { const g = guardProfile(u.profile, mergeProfile(u.profile, sanitizeProfile(b.profile)), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: u.profile }; }
 
     // Stickers importés par le joueur (choix d'Adrien 14/12 : visibles par lui et ses amis seulement)
     // stk:<uid> -> [{ id, data }] (4 au plus, image 256 px au plus, envoyée déjà réduite par le jeu)
@@ -487,6 +488,9 @@ function cleanStats(st) {
   return out;
 }
 // Garde le meilleur des deux (pas de perte de progression entre deux appareils).
+// Nouveau compte : le profil du navigateur (partie en invité) est repris, mais vérifié comme une synchro
+// avec une réserve pleine (3 h de jeu) : pas de compte créé avec des millions de crédits tapés dans la console.
+function newProfile(raw) { const p = sanitizeProfile(raw); if (!p) return null; return guardProfile(sanitizeProfile({ xp: 0 }), p, { ...CAP, t: Date.now() }); }
 function mergeProfile(a, b) {
   if (!a) return b; if (!b) return a;
   const tour = { ...a.tour };
