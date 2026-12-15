@@ -57,25 +57,35 @@ export class RoomDO {
     const pair = new WebSocketPair();
     const [client, ws] = Object.values(pair);
     ws.accept();
-    const id = 'p' + (this.nextId++).toString(36);
+    let id = 'p' + (this.nextId++).toString(36);
     this.sockets.set(id, { ws, ip });
     if (!this.room && mode === 'create') this.room = new Room(code, this.transport(), { saves: this.savesApi() });
     let joined = false;
 
     ws.addEventListener('message', (e) => {
       if (typeof e.data !== 'string') return;
-      if (joined) { this.room.onMessage(id, e.data); return; }
+      if (joined) { if (this.room) this.room.onMessage(id, e.data); return; }
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m?.t !== 'hello') return;
       if (!this.room) { ws.send(JSON.stringify({ t: 'err', msg: 'Salon introuvable. Vérifie le code.' })); return; }
-      const out = this.room.join(id, m.name, m.v);
-      if (out.err) { ws.send(JSON.stringify({ t: 'err', msg: out.err })); return; }
+      // reconnexion après une coupure : le joueur reprend sa place (même id) au lieu d'arriver en nouveau
+      const old = m.rj ? this.room.rejoin(m.rj, m.v, (oid) => {
+        const prev = this.sockets.get(oid); if (prev && prev.ws !== ws) try { prev.ws.close(4003, 'Reconnecté ailleurs'); } catch {}
+        this.sockets.delete(id); id = oid; this.sockets.set(id, { ws, ip });
+      }) : null;
+      if (!old) {
+        const out = this.room.join(id, m.name, m.v);
+        if (out.err) { ws.send(JSON.stringify({ t: 'err', msg: out.err })); return; }
+      }
       joined = true;
       this.ensureLoop();
     });
-    const bye = () => {
+    const bye = (e) => {
+      const cur = this.sockets.get(id);
+      if (cur && cur.ws !== ws) return; // ancienne connexion déjà remplacée par une reconnexion
       this.sockets.delete(id);
-      if (joined && this.room) { this.room.leave(id); if (this.room.isEmpty()) { this.room = null; this.stopLoop(); } }
+      // fermeture voulue (Quitter : 1000, onglet fermé : 1001) = départ ; coupure = place gardée quelques secondes
+      if (joined && this.room) { if (e && (e.code === 1000 || e.code === 1001)) this.room.leave(id); else this.room.detach(id); if (this.room.isEmpty()) { this.room = null; this.stopLoop(); } }
     };
     ws.addEventListener('close', bye);
     ws.addEventListener('error', bye);
@@ -106,6 +116,7 @@ export class RoomDO {
       if (!this.room) return;
       const now = performance.now();
       acc = Math.min(acc + (now - last) / 1000, 0.25); last = now;
+      if (this.room.isEmpty()) { this.room = null; this.stopLoop(); return; } // derniers joueurs coupés jamais revenus
       if (!this.room.isRacing()) { acc = 0; return; }
       while (acc >= DT) { this.room.tick(); acc -= DT; }
     }, 8);

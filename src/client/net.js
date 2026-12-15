@@ -13,8 +13,8 @@ export function serverURL() {
 }
 
 export class NetClient {
-  constructor({ onMessage, onClose }) {
-    this.onMessage = onMessage; this.onClose = onClose;
+  constructor({ onMessage, onClose, onStatus }) {
+    this.onMessage = onMessage; this.onClose = onClose; this.onStatus = onStatus; // onStatus : reconnexion en cours / réussie
     this.ws = null; this.id = null; this.code = null;
     this.rtt = 0.1; this.tick = 0; this.lastSent = null; this.lastSentAt = 0;
     this.history = [];           // [{ tick, input }] commandes locales non confirmées
@@ -35,34 +35,66 @@ export class NetClient {
   connect(name, code) {
     const url = serverURL();
     if (!url) { this.onClose('Le multijoueur fonctionne depuis la version en ligne du jeu.'); return; }
+    this.name = name; this.wantCode = code || '';
+    this.open(url);
+  }
+  open(url) {
     let ws;
-    try { ws = new WebSocket(url + '?code=' + encodeURIComponent(code || '')); } catch { this.onClose('Connexion impossible au serveur.'); return; }
+    const code = this.code || this.wantCode; // reconnexion : le salon déjà rejoint
+    try { ws = new WebSocket(url + '?code=' + encodeURIComponent(code)); } catch { this.lost('Connexion impossible au serveur.'); return; }
     this.ws = ws;
-    ws.onopen = () => { this.opened = true; this.raw({ t: 'hello', name, code: code || '', v: PROTOCOL_VERSION }); this.pingTimer = setInterval(() => this.raw({ t: 'ping', c: performance.now() }), 2000); };
+    ws.onopen = () => {
+      this.opened = true; this.lastMsg = performance.now();
+      this.raw({ t: 'hello', name: this.name, code, v: PROTOCOL_VERSION, ...(this.rj ? { rj: this.rj } : {}) });
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        // connexion morte sans fermeture (Wi-Fi coupé, box qui redémarre) : plus rien depuis 3 s en course, 7 s au salon
+        const now = performance.now(), racing = now - (this.snapAt || -1e9) < 5000;
+        if (now - this.lastMsg > (racing ? 3000 : 7000)) { try { ws.close(4100); } catch {} ws.onclose({ code: 4100, reason: '' }); return; }
+        if ((this.beat = (this.beat || 0) + 1) % 2 === 0) this.raw({ t: 'ping', c: now }); // un ping toutes les 2 s (chaque message compte dans le quota)
+      }, 1000);
+    };
     ws.onmessage = (e) => {
+      this.lastMsg = performance.now();
       const deliver = () => { let m; try { m = JSON.parse(e.data); } catch { return; } this.handle(m); };
       this.fakeLag ? setTimeout(deliver, this.fakeLag * 500) : deliver();
     };
     ws.onclose = (e) => {
-      clearInterval(this.pingTimer); this.ws = null;
-      this.onClose(this.opened ? e.reason || 'Connexion perdue.' : 'Serveur injoignable. Le multijoueur fonctionne depuis l’adresse en ligne du jeu, pas depuis l’aperçu.');
+      if (this.ws !== ws) return;
+      clearInterval(this.pingTimer); this.ws = null; ws.onclose = null;
+      // coupure réseau (pas un renvoi du serveur : codes 4000-4003) : on se reconnecte tout seul, la place est gardée 20 s
+      const kicked = e.code >= 4000 && e.code < 4100;
+      if (this.opened && this.rj && !kicked && (this.tries || 0) < 8) {
+        this.tries = (this.tries || 0) + 1;
+        if (this.onStatus) this.onStatus('reconnecting', this.tries);
+        setTimeout(() => { if (!this.closed) this.open(url); }, Math.min(4000, 400 * this.tries));
+        return;
+      }
+      this.lost(this.opened ? e.reason || 'Connexion perdue.' : 'Serveur injoignable. Le multijoueur fonctionne depuis l’adresse en ligne du jeu, pas depuis l’aperçu.');
     };
     ws.onerror = () => {};
   }
-  close() { if (this.ws) { this.ws.onclose = null; this.ws.close(); this.ws = null; clearInterval(this.pingTimer); } }
+  lost(msg) { clearInterval(this.pingTimer); this.closed = true; this.onClose(msg); }
+  close() { this.closed = true; clearInterval(this.pingTimer); if (this.ws) { this.ws.onclose = null; this.ws.close(1000); this.ws = null; } }
   raw(m) {
     if (!this.ws || this.ws.readyState !== 1) return;
     const s = JSON.stringify(m);
     this.fakeLag ? setTimeout(() => this.ws && this.ws.send(s), this.fakeLag * 500) : this.ws.send(s);
   }
-  send(m) { this.raw(m); }
+  send(m) { if (m.t === 'loaded') this.loadedSent = true; this.raw(m); }
 
   handle(m) {
-    if (m.t === 'welcome') { this.id = m.id; this.code = m.code; }
+    if (m.t === 'welcome') {
+      if (this.rj && this.onStatus) this.onStatus(m.re ? 'back' : 'rejoined');
+      this.id = m.id; this.code = m.code; this.rj = m.rj; this.tries = 0;
+      // retour en pleine course : on garde la course affichée, on repart de l'état du serveur (la voiture a roulé sans nous)
+      if (m.re && this.loadedSent) this.raw({ t: 'loaded' }); // coupé pendant le chargement : le serveur n'a peut-être pas reçu « prêt »
+      if (m.re) { this.history = []; this.latest = null; this.pend = []; this.hits = []; this.correction = { x: 0, z: 0, h: 0 }; this.leadS = null; }
+    }
     if (m.t === 'pong') this.rtt = this.rtt * 0.7 + ((performance.now() - m.c) / 1000) * 0.3;
     if (m.t === 'start') {
       this.history = []; this.buffers.clear(); this.latest = null; this.tick = 0; this.lastSent = null;
-      this.pend = []; this.hits = []; this.vis.clear(); this.correction = { x: 0, z: 0, h: 0 };
+      this.pend = []; this.loadedSent = false; this.hits = []; this.vis.clear(); this.correction = { x: 0, z: 0, h: 0 };
       this.leadS = null; this.clockOff = null; // les trames repartent de 0 à chaque course (sinon les autres voitures saccadaient dès la 2e course)
       this.waiting = !!m.wait;
       this.batch = Math.max(1, Math.min(8, m.ib || INPUT_BATCH)); // taille des paquets de commandes fixée par le serveur
@@ -70,6 +102,7 @@ export class NetClient {
     if (m.t === 'go') this.waiting = false;
     if (m.t === 'snap') {
       const now = performance.now() / 1000;
+      this.snapAt = now * 1000;
       this.latest = m;
       // Horodatage par la trame serveur (régulière), pas par l'heure d'arrivée (irrégulière) :
       // c'est ce qui supprime les petites saccades des autres voitures.

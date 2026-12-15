@@ -15,6 +15,9 @@ import { emptyInput } from '../src/shared/physics.js';
 const COAST_AFTER = 8, COAST_MAX = 30;
 // Au-delà de cette distance (m) de ma voiture, une autre voiture n'est envoyée qu'à 15 Hz (elle fait quelques pixels)
 const FAR_M = 180;
+// Coupure réseau en pleine course : la place du joueur est gardée REJOIN_MS (l'IA conduit sa voiture en attendant)
+export const REJOIN_MS = 20000;
+const token = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };
 import { MAX_PLAYERS, MAX_CARS, inputBatch, SNAPSHOT_EVERY, PROTOCOL_VERSION, LOAD_TIMEOUT, unpackInput, cleanName, r2, r3 } from '../src/shared/protocol.js';
 import { cleanLook } from '../src/shared/custom.js';
 import { rushGain, RUSH_LIDS } from '../src/shared/rush.js';
@@ -56,11 +59,46 @@ export class Room {
       input: emptyInput(), seq: 0, q: [], ack: 0, owed: 0, gap: 0, minQ: Infinity, win: 0, bucket: 240, lastRefill: Date.now(), spectator: this.state !== 'lobby',
     };
     this.players.set(id, p);
-    this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers });
+    p.rj = token(); // jeton de reconnexion (connu de ce seul joueur)
+    this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers, rj: p.rj });
     this.broadcastLobby();
     if (this.race) this.sendTo(id, this.startMsg()); // arrive en cours : spectateur
     if (this.view && !this.race) this.sendTo(id, { t: 'view', ...this.view });
     return { ok: true };
+  }
+
+  /** Connexion coupée (pas un départ volontaire) : en pleine course, la place est gardée REJOIN_MS et l'IA conduit ;
+   *  sinon, départ normal. */
+  detach(id) {
+    const p = this.players.get(id);
+    if (!p) return;
+    const c = this.race && this.state === 'racing' && !this.race.drift && this.race.cars.find((c) => c.id === id);
+    if (!c || c.finished || c.out) { this.leave(id); return; }
+    p.away = Date.now();
+    if (!c.isAI) { c.isAI = true; c.awayAI = true; c.brain = createBrain(0.92, c.lat); }
+  }
+
+  /** Reconnexion avec le jeton reçu à l'arrivée : rend au joueur sa place (et sa voiture). Renvoie son id, ou null. */
+  rejoin(rj, version, attach = () => {}) {
+    if (typeof rj !== 'string' || version !== PROTOCOL_VERSION) return null;
+    const p = [...this.players.values()].find((x) => x.rj === rj);
+    if (!p) return null;
+    attach(p.id); // l'hébergeur relie d'abord la nouvelle connexion à cet id (sinon l'accueil partirait sur l'ancienne)
+    p.away = 0; p.q = []; p.seq = 0; p.ack = 0; p.owed = 0; p.gap = 0; p.minQ = Infinity; p.win = 0; p.input = emptyInput(); p.resync = true;
+    const c = this.race && this.race.cars.find((c) => c.id === p.id);
+    if (c && c.awayAI) { c.isAI = false; c.awayAI = false; c.brain = null; }
+    p.rj = token();
+    this.sendTo(p.id, { t: 'welcome', id: p.id, code: this.code, max: this.maxPlayers, rj: p.rj, re: !!(this.race && this.state === 'racing' && c) });
+    if (this.race && this.state === 'racing' && !c) this.sendTo(p.id, this.startMsg());
+    else if (this.race && this.state === 'racing') { if (this.race.wait) this.sendWait(); else this.sendTo(p.id, { t: 'go', f: this.race.frame }); } // départ donné pendant la coupure
+    this.broadcastLobby();
+    return p.id;
+  }
+
+  /** Joueurs partis depuis trop longtemps : départ définitif. */
+  dropAway(force = false) {
+    const now = Date.now();
+    for (const p of [...this.players.values()]) if (p.away && (force || now - p.away > REJOIN_MS)) this.leave(p.id);
   }
 
   leave(id) {
@@ -72,7 +110,7 @@ export class Room {
     if (this.race) {
       const c = this.race.cars.find((c) => c.id === id);
       if (c && this.race.drift) c.left = true; // concours de drift : il passe ses tours, on ne l'attend plus pour voter
-      else if (c && !c.finished) { c.isAI = true; c.brain = createBrain(0.92, c.lat); c.name += ' (IA)'; }
+      else if (c && !c.finished) { c.isAI = true; c.awayAI = false; c.brain = c.brain || createBrain(0.92, c.lat); c.name += ' (IA)'; }
     }
     this.broadcastLobby();
   }
@@ -101,6 +139,7 @@ export class Room {
         // Chaque pas de simulation du PC a sa commande, numérotée : le serveur les applique une par une,
         // dans l'ordre, et rejoue donc exactement la prédiction du joueur (fini les recalages dus au réseau).
         if (!this.race || this.race.wait || !Number.isInteger(m.s) || !Array.isArray(m.i) || !m.i.length || m.i.length > 8) break;
+        if (p.resync) { p.seq = m.s - m.i.length; p.resync = false; } // reconnexion : le PC a continué de compter ses pas
         if (m.s <= p.seq || m.s > p.seq + 600) break;
         const n = m.i.length;
         for (let k = 0; k < n; k++) { const tick = m.s - n + 1 + k; if (tick > p.seq && tick > p.ack) p.q.push({ k: tick, i: unpackInput(m.i[k]) }); }
@@ -263,7 +302,8 @@ export class Room {
   /** Un pas de simulation (60 Hz). Appelé par l'hébergeur uniquement pendant une course. */
   tick() {
     if (this.state !== 'racing' || !this.race) return;
-    if (++this.raceFrames % 3600 === 0) this.pushPresence(); // course longue : présence rafraîchie chaque minute
+    if (++this.raceFrames % 3600 === 0) this.pushPresence();
+    if (this.raceFrames % 30 === 0) this.dropAway(); // course longue : présence rafraîchie chaque minute
     const R = this.race;
     if (R.wait) { // chargement : tout le monde prêt, ou délai dépassé (les retardataires partent en retard)
       const W = R.wait, now = Date.now();
@@ -372,6 +412,7 @@ export class Room {
     }
     const group = this.saveResult(res, champ);
     this.broadcast({ t: 'results', res, champ, group });
+    this.dropAway(true); // course finie sans eux : ceux qui n'ont pas pu revenir quittent le salon
     this.broadcastLobby();
   }
 
