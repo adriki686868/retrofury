@@ -224,7 +224,7 @@ let bsLast = -1, bsFlash = -1;
 function boostScreen(k, kick) {
   const el = $('boostFx'); if (!el) return;
   const v = Math.round(k * 50) / 50, f = Math.round(kick * 20) / 20;
-  if (v !== bsLast) { bsLast = v; el.style.opacity = v; }
+  if (v !== bsLast) { bsLast = v; el.style.opacity = v; el.style.display = v > 0 ? 'block' : 'none'; } // calque retiré hors boost (pas de couche plein écran permanente)
   if (f !== bsFlash) { bsFlash = f; el.style.setProperty('--flash', f); }
 }
 function drawSpeedLines(k, dt, boost = 0) {

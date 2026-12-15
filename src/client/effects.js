@@ -141,11 +141,11 @@ export function createBoostTrails(scene, max = 1600) {
     vertexShader: `attribute vec2 tr; varying vec2 vT; void main(){ vT = tr; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uTime, uLife; varying vec2 vT;
       void main(){ float u = clamp((uTime - vT.x) / uLife, 0.0, 1.0); if (u >= 1.0) discard;
-        float edge = 1.0 - abs(vT.y * 2.0 - 1.0); edge = edge * edge * (3.0 - 2.0 * edge);
+        float edge = clamp(1.0 - abs(vT.y * 2.0 - 1.0), 0.0, 1.0); // jamais négatif : pow() d'un nombre négatif = NaN = carrés noirs dans la lueur edge = edge * edge * (3.0 - 2.0 * edge);
         vec3 c = mix(vec3(0.3, 0.95, 1.0), vec3(1.0, 0.15, 0.8), smoothstep(0.05, 0.4, u));
         c = mix(c, vec3(0.4, 0.1, 1.0), smoothstep(0.4, 1.0, u));
         c += vec3(0.6) * pow(edge, 6.0) * (1.0 - smoothstep(0.0, 0.2, u)); // fil blanc au cœur, juste derrière la voiture
-        gl_FragColor = vec4(c * edge * pow(1.0 - u, 1.8) * 0.75, 1.0); }`,
+        gl_FragColor = vec4(clamp(c * edge * pow(1.0 - u, 1.8) * 0.75, 0.0, 4.0), 1.0); }`,
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 2;
