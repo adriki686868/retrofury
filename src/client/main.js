@@ -340,7 +340,13 @@ function setupRace() {
   setupFracasView();
   camYaw = me.h; finishShownAt = 0; acc = 0; specIdx = 0;
   $('lap').textContent = `0/${R.laps}`;
-  if (m === 'tt') { // chronos de référence bronze / argent / or
+  const dOpts = lastOpts, isDefi = !!(m === 'tt' && dOpts?.daily);
+  $('ttRef').classList.toggle('defi', isDefi);
+  if (isDefi) { // Défi de la semaine (Adrien 15/12) : pas d'étoiles, un seul chrono à battre = le record de la semaine
+    ttGain = { xp: 0, cr: 0, laps: 0 }; setDefiTarget();
+    Acc.defiTop().then((r) => { if (r && !r.err) { defiTopCache = r; defiTopAt = Date.now(); } if (lastOpts === dOpts && !me.finished) setDefiTarget(); });
+  } else if (m === 'tt') { // chronos de référence bronze / argent / or
+    $('ttLbl').textContent = 'Chronos de référence · meilleur tour';
     ttT = ((tourEv && tourEv.targets) || ttTargets(track.def.id)).map((t) => +(t * TT_LEVEL_K[settings.aiLevel || 'intermediaire']).toFixed(2)); ttGain = { xp: 0, cr: 0, laps: 0 };
     for (const row of document.querySelectorAll('#ttRef .tr')) row.querySelector('.t').textContent = fmt(ttT[+row.dataset.k]);
     ['b', 's', 'g'].forEach((c, k) => { document.querySelector(`#ttRef .mk.${c}`).style.left = (ttBar(ttT[k]) * 100).toFixed(1) + '%'; });
@@ -825,11 +831,20 @@ let endurN = 15, onlineChamp = null, onlineTour = null, onlineRankMode = 'race';
 let ttT = [0, 0, 0], ttGain = { xp: 0, cr: 0, laps: 0 }; // gains du contre-la-montre, versés à la fin
 // Barre zoomée sur la fin du tour : les trois repères sont bien séparés
 const ttBar = (t) => { const lo = ttT[2] - (ttT[0] - ttT[2]) * 2, hi = ttT[0] + (ttT[0] - ttT[2]) * 0.25; return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); };
+// Défi de la semaine : chrono à battre = meilleur tour de la semaine (le tien si tu es devant ou hors ligne), 0 = personne n'a encore de temps
+function setDefiTarget() {
+  const L = defiTopCache?.leader, mine = dailyBest(), lt = L && L.t > 0 ? L.t : 0;
+  const t = lt && (!mine || lt <= mine) ? lt : mine, who = t && t === lt ? L.name : t ? 'toi' : '';
+  ttT = [0, 0, 0, t];
+  $('ttLbl').innerHTML = t ? `Record de la semaine · <b>${escapeHtml(who)}</b>` : 'Défi · personne n’a encore de temps';
+  $('ttRef').querySelector('.tr.defi .t').textContent = t ? fmt(t) : '—';
+}
 function updateTTRef() {
   const cur = me.lap >= 1 && !me.finished ? R.t - me.lapStart : 0; // tour en cours
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : Infinity;
   for (const row of document.querySelectorAll('#ttRef .tr')) {
-    const t = ttT[+row.dataset.k], got = best <= t, lost = !got && cur > t;
+    const t = ttT[+row.dataset.k]; if (!t) { row.querySelector('.d').textContent = ''; continue; }
+    const got = best <= t, lost = !got && cur > t;
     row.classList.toggle('got', got); row.classList.toggle('lost', lost);
     row.querySelector('.d').textContent = cur > 0 && !lost ? `−${(t - cur).toFixed(1)}` : '';
   }
@@ -2134,8 +2149,9 @@ function handleEvent(ev) {
     } else { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); }
     if (mode === 'tt') {
       const g = lapRewards(isBest); ttGain.xp += g.xp; ttGain.cr += g.cr; ttGain.laps++;
-      // Temps or réussi : le contre-la-montre se termine tout de suite
-      if (!me.finished && ev.time <= ttT[2]) { me.finished = true; me.finishTime = R.t; finishShownAt = R.t; audio.sfx('finish'); showBanner('Terminé', '#ffd23f'); }
+      // Temps or réussi (défi de la semaine : record de la semaine battu) : le contre-la-montre se termine tout de suite
+      if (lastOpts.daily) { if (!me.finished && ttT[3] && ev.time < ttT[3]) { me.finished = true; me.finishTime = R.t; finishShownAt = R.t; audio.sfx('finish'); showBanner('Record battu !', '#ffd23f'); } }
+      else if (!me.finished && ev.time <= ttT[2]) { me.finished = true; me.finishTime = R.t; finishShownAt = R.t; audio.sfx('finish'); showBanner('Terminé', '#ffd23f'); }
     }
     ghostRec = [];
     if ((mode === 'race' || mode === 'fracas') && ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400);
@@ -3166,7 +3182,7 @@ function showResults() {
   resCelebrate(champ ? (last ? starsPlace : 0) : (mode === 'tt' || (R.drift && !local) ? 0 : me.place));
   if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
   else if (!champ && (mode === 'race' || mode === 'elim' || mode === 'fracas')) prof.recordResult(mode === 'fracas' ? 'race' : mode, me.place, R.cars.length);
-  if (mode === 'tt' && !tourEv && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
+  if (mode === 'tt' && !tourEv && !lastOpts?.daily && best) stars = { n: ttT.filter((t) => best <= t).length, note: '' };
   if (tourEv && (tourEv.mode !== 'champ' || last)) {
     const n = eventStars(tourEv, { place: starsPlace, bestLap: best }, R.lvl);
     const r = prof.recordStars(tourEv.id, n, R.lvl);
@@ -4139,7 +4155,7 @@ function leftTxt(ms) {
 async function renderDaily() {
   const ch = weeklyChallenge(), b = dailyBest();
   $('dailyInfo').innerHTML = `<div class="dcard"><small>Circuit</small><b>${TRACKS[ch.track].name}</b></div><div class="dcard"><small>Voiture imposée</small><b>${carNameHTML(ch.car)}</b></div><div class="dcard"><small>Météo</small><b>${WX_LABEL[ch.weather] || ch.weather}</b></div><div class="dcard"><small>Ton meilleur tour</small><b>${b ? fmt(b) : '—'}</b></div>`;
-  $('dailyDate').innerHTML = `${weekLabel(ch.week)[0].toUpperCase() + weekLabel(ch.week).slice(1)} · tentatives illimitées, ton meilleur tour compte · fin dans ${leftTxt(weekEnd() - Date.now())}<br><span class="defiPrize">${DEFI_ICO}Le meilleur de la semaine gagne le trophée unique <b>S${+ch.week.split('-')[1]}</b> (sticker) et ${WEEK_CREDITS.toLocaleString('fr-FR')} crédits</span>`;
+  $('dailyDate').innerHTML = `${weekLabel(ch.week)[0].toUpperCase() + weekLabel(ch.week).slice(1)} · 3 tours, pas d’étoiles : bats le record de la semaine et la course s’arrête aussitôt · tentatives illimitées · fin dans ${leftTxt(weekEnd() - Date.now())}<br><span class="defiPrize">${DEFI_ICO}Le meilleur de la semaine gagne le trophée unique <b>S${+ch.week.split('-')[1]}</b> (sticker) et ${WEEK_CREDITS.toLocaleString('fr-FR')} crédits</span>`;
   const el = $('dailyBoard');
   if (!Acc.account.user) { el.innerHTML = '<p class="sub">Connecte-toi pour entrer au classement, voir les temps de tes amis et gagner le trophée.</p>'; return; }
   el.innerHTML = '<p class="sub">Chargement du classement…</p>';
