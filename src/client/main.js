@@ -2141,11 +2141,12 @@ function frame() {
       if (me.boosting && !lastBoosting) audio.sfx('boostStart');
       lastBoosting = me.boosting;
       const info = engineInfo(me);
+      oppAudio(dt);
       audio.updateCarAudio({ rpm: R.t < 0 ? 0.25 + inp.throttle * 0.6 : info.rpm, throttle: inp.throttle, slip: Math.atan2(me.slip || 0, Math.max(Math.abs(info.speed) || 0, 0.1)) > 0.19 ? me.slip : 0 /* crissement seulement en vrai drift */, offroad: me.offroad, boosting: me.boosting, speed: info.speed, active: state === 'race' });
       if (finishShownAt && R.t - finishShownAt > 2.5 && state === 'race' && (mode === 'race' || mode === 'elim' || mode === 'fracas' || mode === 'drift' || mode === 'rush' || (mode === 'tt' && R.laps < Infinity))) showResults();
       if (R.drift && state === 'race') driftVoteNav(consumePress('left'), consumePress('right'), consumePress('drift'));
       else if (spectating && state === 'race') { if (consumePress('left')) specIdx--; if (consumePress('right')) specIdx++; }
-    } else audio.updateCarAudio({ rpm: 0, throttle: 0, slip: 0, offroad: false, boosting: false, speed: 0, active: false });
+    } else { audio.updateCarAudio({ rpm: 0, throttle: 0, slip: 0, offroad: false, boosting: false, speed: 0, active: false }); audio.updateOpponents([], 0, 1, dt, false); }
     renderRace(dt);
   } else {
     readInput(false);
@@ -2518,6 +2519,20 @@ function impactFx(c, md, dt) {
     if (sp > 8 && Math.random() < 0.6) sparks.burst(px, y - 0.1, pz, -Math.sin(c.h), -Math.cos(c.h), c.vx, c.vz, 2, 0.7);
     if (c === me && sp > 8 && (scrapeT -= dt) <= 0) { scrapeT = 0.11; audio.sfx('scrape'); }
   }
+}
+// Moteurs des adversaires proches : position et vitesse relatives à la voiture qu'on écoute (Doppler, gauche/droite)
+const oppList = [];
+function oppAudio(dt) {
+  const L = spectating ? view0() : me; oppList.length = 0;
+  if (!L) return;
+  for (const c of R.cars) {
+    if (c === L || c.out || c.crashed) continue;
+    const dx = c.x - L.x, dz = c.z - L.z; if (dx * dx + dz * dz > 85 * 85) continue;
+    if (!c._eng) c._eng = engineFor(c.cfg.id);
+    const ei = engineInfo(c);
+    oppList.push({ key: c.id, eng: c._eng, rpm: ei.rpm, dx, dz, rvx: c.vx - L.vx, rvz: c.vz - L.vz, speed: ei.speed, boosting: !!c.boosting });
+  }
+  audio.updateOpponents(oppList, Math.sin(L.h), Math.cos(L.h), dt, state === 'race');
 }
 const view0 = () => { const alive = R.cars.filter((c) => !c.out); return alive.length ? alive[((specIdx % alive.length) + alive.length) % alive.length] : me; };
 

@@ -222,6 +222,55 @@ export function updateCarAudio({ rpm, throttle, slip, offroad, boosting, speed, 
   }
 }
 
+// ---------- Moteurs des adversaires proches (3 au plus) : distance, côté gauche/droite, effet Doppler ----------
+const OPP_MAX = 3, OPP_RANGE = 85, SOUND_SPEED = 343, DOPPLER = 1.5; // effet un peu exagéré, plus lisible en jeu
+const opp = [];
+function oppVoice() {
+  if (!eng?.node || opp.length >= OPP_MAX) return null;
+  const n = new AudioWorkletNode(ctx, 'rf-engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cfg, reset: true } });
+  const g = ctx.createGain(), lp = ctx.createBiquadFilter(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 6000;
+  n.connect(lp).connect(g); if (pan) g.connect(pan).connect(engBus); else g.connect(engBus);
+  const v = { n, g, lp, pan, key: null, dop: 1, load: 0, lastSp: 0, lastD: 1e9, closing: false };
+  opp.push(v); return v;
+}
+/**
+ * Appelé à chaque image. list : [{ key, eng: { id, pitch }, rpm (régime du jeu), dx, dz (position relative),
+ * rvx, rvz (vitesse relative), speed, boosting }], hx/hz = direction de l'auditeur, dt en secondes.
+ */
+export function updateOpponents(list, hx, hz, dt, active) {
+  if (!ctx || !eng?.node) return;
+  const t = ctx.currentTime;
+  const near = active ? list.map((o) => ({ ...o, d: Math.hypot(o.dx, o.dz) })).filter((o) => o.d < OPP_RANGE).sort((a, b) => a.d - b.d).slice(0, OPP_MAX) : [];
+  // on garde la même voix pour la même voiture (pas de saut de son)
+  for (const v of opp) if (!near.some((o) => o.key === v.key)) { v.key = null; v.g.gain.setTargetAtTime(0, t, 0.15); v.n.port.postMessage({ gain: 0 }); }
+  for (const o of near) {
+    let v = opp.find((x) => x.key === o.key);
+    if (!v) {
+      v = opp.find((x) => x.key == null) || oppVoice(); if (!v) continue;
+      v.key = o.key; v.c = engineCfg(o.eng.id, o.eng.pitch); v.lastSp = o.speed; v.lastD = o.d; v.dop = 1;
+      v.n.port.postMessage({ cfg: v.c, reset: true });
+    }
+    const d = Math.max(0.5, o.d), ux = o.dx / d, uz = o.dz / d;
+    // Doppler : la voiture qui arrive sonne plus aigu, celle qui s'éloigne plus grave
+    const vr = o.rvx * ux + o.rvz * uz; // > 0 : elle s'éloigne
+    const dop = clamp(SOUND_SPEED / (SOUND_SPEED + vr * DOPPLER), 0.78, 1.28);
+    v.dop += (dop - v.dop) * Math.min(1, dt * 12);
+    // charge estimée : elle accélère ou elle boost
+    const acc = (o.speed - v.lastSp) / Math.max(dt, 1e-3); v.lastSp = o.speed;
+    v.load += ((o.boosting || acc > 1.5 ? 1 : acc > -1 ? 0.55 : 0.05) - v.load) * Math.min(1, dt * 6);
+    const rpmR = o.speed < 1.2 ? v.c.idle * 1.15 : realRpm(v.c, o.rpm);
+    const vol = 1 / (1 + (d / 7) ** 1.6);
+    v.n.port.postMessage({ rpm: rpmR * v.dop, load: v.load, gain: 0.8 });
+    v.g.gain.setTargetAtTime(vol * 0.85, t, 0.05);
+    v.lp.frequency.setTargetAtTime(Math.max(900, 16000 / (1 + d / 10)), t, 0.08);
+    if (v.pan) v.pan.pan.setTargetAtTime(clamp(ux * -hz + uz * hx, -1, 1) * 0.8 * Math.min(1, d / 4), t, 0.05); // droite = (-cos h, sin h) (braquer + = à gauche)
+    // souffle du dépassement : la voiture passe tout près puis s'éloigne
+    if (v.closing && o.d > v.lastD && v.lastD < 7 && Math.hypot(o.rvx, o.rvz) > 6) noiseHit(t, 0.5, 900, 0.1 * Math.min(1, Math.hypot(o.rvx, o.rvz) / 25), sfxBus, 'bandpass', 280);
+    v.closing = o.d < v.lastD; v.lastD = o.d;
+  }
+}
+
 function tone(freq, start, dur, type = 'square', vol = 0.2, bus = sfxBus, slide = 0) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, start);
