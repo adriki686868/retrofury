@@ -4,7 +4,7 @@
 // aux mêmes événements : 'lap', 'finish', 'pickup', 'go'.
 import { createCar, stepCar, collideCars, DT, emptyInput } from './physics.js';
 import { pointAt, queryTrack } from './track.js';
-import { createBrain, think, rubberBand } from './ai.js';
+import { createBrain, think, rubberBand, guardBrain } from './ai.js';
 import { setupFracas, fracasBefore, fracasAfter } from './fracas.js';
 import { setupRush, rushBefore, rushAfter, rushPlaces } from './rush.js';
 import { stepDrift } from './drift.js';
@@ -32,6 +32,7 @@ export function createRace(T, mode, entrants, opts = {}) {
       name: e.name, isAI: !!e.ai, brain: e.ai ? createBrain(e.skill, side * 2.5, real) : null,
       lap: 0, lapStart: 0, lapTimes: [], half: false, finished: false, finishTime: 0, prevS: c.s, place: i + 1, out: false, outAt: 0,
     });
+    if (e.ai && e.guard) guardBrain(c.brain, e.guard);
     return c;
   });
   const R = {

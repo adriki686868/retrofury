@@ -103,6 +103,7 @@ export const tourComplete = (tour) => totalStars(tour) >= TOUR_MAX;
 export const TT_LEVEL_K = { debutant: 0.92, intermediaire: 0.85, expert: 0.77, allstar: 0.7 }; // resserré le 13/12 (Adrien : débutant fini avec 13 s d'avance en faisant des erreurs)
 export function eventStars(ev, { place, bestLap }, level = 'expert') {
   if (ev.mode === 'tt') { const k = TT_LEVEL_K[level] || 1; return bestLap ? ev.targets.filter((t) => bestLap <= +(t * k).toFixed(2)).length : 0; }
+  if (ev.duel) return place === 1 ? 3 : 0; // duel (gardien, Reflet) : il faut gagner
   return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
 }
 

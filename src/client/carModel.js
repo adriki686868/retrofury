@@ -465,7 +465,11 @@ function antimatterMats() {
  *  dorées et halo, puis retour aux matériaux d'origine. */
 export function setAntimatter(m, on, time = 0) {
   if (on) ANTI_T.value = time;
-  if (!!m._antiOn === on) return;
+  if (!!m._antiOn === on) {
+    // modèle chargé après coup (le GLB remplace la silhouette provisoire) : on habille aussi les nouvelles pièces, 2 fois par seconde
+    if (on && (m._antiChk = (m._antiChk || 0) + 1) % 30 === 0) { const A = antimatterMats(); m.root.traverse((n) => { if (n.isMesh && n.material && n !== m._antiHalo && n.material !== A.hull && n.material !== A.light && !Array.isArray(n.material)) { m._antiSave.push([n, n.material]); n.material = /light/i.test(n.material.name || '') ? A.light : A.hull; } }); }
+    return;
+  }
   m._antiOn = on;
   const A = antimatterMats();
   if (on) {
