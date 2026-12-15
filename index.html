@@ -433,6 +433,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #offline .btns{grid-template-columns:1fr 1fr;gap:12px 16px}
 #offline .btns>button.primary{grid-column:1/-1}
 #offline .btns>button{font-size:23px;padding:12px 26px 10px}
+#offline .btns>button.hidden{display:none} /* Ère spatiale : cachée tant que les 4 Tours ne sont pas à 100 % */
 /* Fenêtres plus grandes sur les grands écrans (demande d'Adrien 13/12) */
 @media (min-width:1400px) and (min-height:860px){
   .panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#space):not(#lobby):not(#career)>.card{zoom:1.18}
