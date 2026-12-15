@@ -107,13 +107,19 @@ export const TUNING = {
     T('cyan', 'Cyan', 0x22e6ff, 6, 1000), T('rose', 'Rose', 0xff2bd6, 6, 1000)],
   smoke: [T('aucun', 'Blanche', null, 0, 0), T('noir', 'Noire', 0x3a3a40, 4, 900), T('rouge', 'Rouge', 0xff3040, 8, 1600), T('bleu', 'Bleue', 0x3a7bff, 8, 1600),
     T('vert', 'Verte', 0x57ff3a, 12, 2000), T('rose', 'Rose', 0xff4fd8, 12, 2000), T('jaune', 'Jaune', 0xffd21a, 16, 2400), T('violet', 'Violette', 0x9a5bff, 16, 2400)],
+  // Couleur du boost (Adrien 15/12) : flammes, traînées et halo. a = cœur chaud (début de traînée), v = couleur principale, c = fin.
+  boost: [T('aucun', 'Néon d’origine', null, 0, 0, { a: 0x4cf2ff, b: 0xff26cc, c: 0x661aff }),
+    T('cyan', 'Cyan', 0x22e6ff, 3, 1200, { a: 0x40f0ff, c: 0x2a50ff }), T('bleu', 'Bleu', 0x3a6bff, 3, 1200, { a: 0x4aa8ff, c: 0x6a1aff }),
+    T('vert', 'Vert', 0x40ff4a, 6, 1600, { a: 0x7aff40, c: 0x00a890 }), T('violet', 'Violet', 0x9a4dff, 6, 1600, { a: 0xc070ff, c: 0x3a10d0 }),
+    T('or', 'Or', 0xffc21a, 10, 2000, { a: 0xffd23a, c: 0xff5a10 }), T('orange', 'Orange', 0xff7a1a, 10, 2000, { a: 0xffa030, c: 0xff1a30 }),
+    T('rouge', 'Rouge', 0xff2238, 14, 2400, { a: 0xff4a3a, c: 0x8a0a40 }), T('blanc', 'Blanc', 0xdceeff, 18, 2800, { a: 0xffffff, c: 0x7aa0ff })],
 };
-export const TUNING_LABEL = { skirt: 'Bas de caisse', front: 'Pare-choc avant', rear: 'Pare-choc arrière', wing: 'Aileron', hood: 'Capot', flare: 'Ailes', tmat: 'Matière', neon: 'Néons', drop: 'Hauteur', camber: 'Carrossage', stripe: 'Liseré des pneus', smoke: 'Fumée des pneus' };
+export const TUNING_LABEL = { skirt: 'Bas de caisse', front: 'Pare-choc avant', rear: 'Pare-choc arrière', wing: 'Aileron', hood: 'Capot', flare: 'Ailes', tmat: 'Matière', neon: 'Néons', drop: 'Hauteur', camber: 'Carrossage', stripe: 'Liseré des pneus', smoke: 'Fumée des pneus', boost: 'Couleur du boost' };
 export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES, ...TUNING };
 /** Personnalisation affichée dans l'onglet Détails (le reste = onglet Tuning). */
 export const PERSO_KINDS = ['paint', 'finish', 'rim', 'sticker', 'engine'];
 export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto',
-  skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine', camber: 'aucun', stripe: 'aucun', smoke: 'aucun' };
+  skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine', camber: 'aucun', stripe: 'aucun', smoke: 'aucun', boost: 'aucun' };
 // Options retirées sur certaines voitures (Adrien 14/12 : la monoplace garde ses jantes et pneus d'origine)
 export const LOCKED_PARTS = { fulgur: ['rim', 'stripe'] };
 /** Personnalisation sans les options retirées pour cette voiture. */
@@ -125,8 +131,8 @@ export function unlockedOnly(carId, c) {
 export function tuneOf(cu) {
   if (!cu) return null;
   const v = (k) => TUNING[k].find((x) => x.id === cu[k])?.v ?? TUNING[k][0].v;
-  const t = { skirt: v('skirt'), front: v('front'), rear: v('rear'), wing: v('wing'), hood: v('hood'), flare: v('flare'), mat: v('tmat'), neon: v('neon'), drop: v('drop'), camber: v('camber'), stripe: v('stripe'), smoke: v('smoke') };
-  return t.skirt || t.front || t.rear || t.wing || t.hood || t.flare || t.neon != null || t.drop || t.camber || t.stripe != null || t.smoke != null ? t : null;
+  const t = { skirt: v('skirt'), front: v('front'), rear: v('rear'), wing: v('wing'), hood: v('hood'), flare: v('flare'), mat: v('tmat'), neon: v('neon'), drop: v('drop'), camber: v('camber'), stripe: v('stripe'), smoke: v('smoke'), boost: Math.max(0, TUNING.boost.findIndex((x) => x.id === cu.boost)) };
+  return t.skirt || t.front || t.rear || t.wing || t.hood || t.flare || t.neon != null || t.drop || t.camber || t.stripe != null || t.smoke != null || t.boost ? t : null;
 }
 // 2e couleur des finitions à deux tons (dégradés, grille, camo) : une des peintures unies
 export const PAINT2 = PAINTS.filter((p) => p.color != null);

@@ -21,7 +21,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost } from './carModel.js';
 import { THUMB_FILES } from './thumbFiles.js';
 import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
@@ -212,7 +212,7 @@ function seat(root, x, z, h) {
 liftPickups(); skids.heightAt = hAt;
 const smoke = createSmoke(scene);
 const sparks = createSparks(scene);
-const trails = createBoostTrails(scene);
+const trails = createBoostTrails(scene, 1600, BOOST_PAL);
 const _ex = new THREE.Vector3();
 
 // ---------- État du jeu ----------
@@ -702,6 +702,7 @@ document.addEventListener('click', (e) => {
   if (a === 'paint2Pick') pickPaint2(b.dataset.id);
   if (a.startsWith('pstk')) { persoAct(a, b); return; }
   if (a === 'tunPick') { tunPick(b.dataset.k, b.dataset.id); return; }
+  if (a === 'tunCat') { tunCat = b.dataset.c; renderCustom(true); $('garCustom').scrollTop = 0; return; }
   if (a === 'tunBuy') { tunBuy(b.dataset.k); return; }
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
@@ -1323,7 +1324,8 @@ function renderGarageScreen() {
   const owned = CAR_IDS.filter((c) => prof.unlocked('car', c)).length;
   $('garCount').textContent = `${owned} voiture${owned > 1 ? 's' : ''} sur ${CAR_IDS.length} · voiture ${CAR_IDS.indexOf(id) + 1} / ${CAR_IDS.length}`;
   $('garName').innerHTML = `<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small>`;
-  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span>`).join('');
+  // Détails = jauges + chiffres (Adrien 15/12) : chaque jauge a sa note sur 5
+  $('garStats').innerHTML = perfLine(id, !open) + Object.entries(car.stats).map(([k, v]) => `<span>${{ vitesse: 'Vitesse', acceleration: 'Accélération', maniabilite: 'Maniabilité', drift: 'Drift', nitro: 'Nitro' }[k] || k}</span><span class="bar">${open ? `<i style="width:${v * 20}%"></i>` : '<em style="font-size:12px;opacity:.6;padding-left:6px">?</em>'}</span><span class="sn">${open ? `<b>${v}</b> / 5` : '?'}</span>`).join('');
   lockUI('car', id, 'garLock', 'garBuy', 'garPick');
   if (garReturn === 'lobby' && arcadeCars() && !prof.unlocked('car', id)) { $('garPick').style.display = ''; $('garLock').textContent = 'Salon en mode Arcade : toutes les voitures sont permises pour ces courses.'; }
   $('garPick').textContent = id === settings.car ? 'Voiture actuelle ✓' : 'Choisir cette voiture';
@@ -1344,49 +1346,70 @@ function renderGarageScreen() {
 const CUST_LABEL = { paint: 'Peinture', finish: 'Finition', rim: 'Jantes', sticker: 'Sticker', engine: 'Moteur' };
 function renderCustom(open) {
   const el = $('garCustom');
-  if (!open) { el.innerHTML = ''; return; }
-  if (garView === 'tun') return renderTuning(el);
-  const lockTxt = partHow;
-  const w = totalWins(prof.profile);
-  const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
-  const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
-    const ok = partOpen(prof.profile, 'paint', p.id), bg = p.id === 'origine' ? hexCss(CARS[garCust.car].color) : p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
-    return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${lockTxt(p)})`}" aria-label="${p.name}">${ok ? '' : '🔒'}</button>`;
-  }).join('');
-  const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), curOk = partOpen(prof.profile, 'paint', cur.id);
-  const hsl = new THREE.Color(garCust.hex).getHSL({});
-  const perso = garCust.paint === 'perso' && curOk ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
-  // la ligne est redessinée à chaque choix : on garde le focus manette sur le même bouton (sinon il sautait ailleurs dans le menu)
-  const fa = el.contains(document.activeElement) ? document.activeElement : null;
-  const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k) && !LOCKED_PARTS[garCust.car]?.includes(k)).map(([k, list]) => {
-    const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
-    if (k === 'sticker') return stickerRow(list, p, ok, lockTxt);
-    return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
-  }).join('') + `<div class="wins">${w} victoire${w > 1 ? 's' : ''} · gagne des courses pour débloquer plus d'options</div>`;
-  if (fKey) { const nb = el.querySelector(fKey); if (nb) { if (fPad) padFocus(nb); else nb.focus({ preventScroll: true }); } }
+  // Vue Détails = seulement les jauges et les chiffres (Adrien 15/12) ; toute la personnalisation est dans l'onglet Tuning
+  if (!open || garView !== 'tun') { el.innerHTML = ''; return; }
+  return renderTuning(el);
 }
-// Onglet Tuning : une ligne ◀ ▶ par pièce, pastilles de couleur pour les néons, achat direct des pièces verrouillées
-function renderTuning(el) {
+// Onglet Tuning (mise en page refaite 15/12, Adrien : « propre visuellement ») : 6 rubriques, une seule à la fois.
+// Chaque ligne a la même forme : nom à gauche, choix au centre (◀ ▶ ou pastilles), état et achat en dessous.
+const TUN_CATS = [
+  ['peinture', 'Peinture', ['paint', 'finish', 'tmat']],
+  ['roues', 'Roues', ['rim', 'stripe', 'camber', 'drop']],
+  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'wing', 'hood', 'flare']],
+  ['effets', 'Néons et boost', ['neon', 'boost', 'smoke']],
+  ['stickers', 'Stickers', ['sticker', 'perso']],
+  ['moteur', 'Moteur', ['engine']],
+];
+let tunCat = 'peinture';
+const SWATCH_KINDS = ['neon', 'stripe', 'smoke', 'boost'];
+function tunRow(k) {
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
-  const fa = el.contains(document.activeElement) ? document.activeElement : null;
-  const fKey = fa && fa.dataset.act ? `[data-act="${fa.dataset.act}"]` + ['k', 'id', 'd'].map((q) => (fa.dataset[q] ? `[data-${q}="${fa.dataset[q]}"]` : '')).join('') : null, fPad = fa?.classList.contains('padf');
   const cr = prof.profile.credits;
-  const buy = (k, p) => (p.price > 0 && !p.noShop ? `<button class="tunBuy" data-act="tunBuy" data-k="${k}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
-  let html = '';
-  for (const [k, list] of Object.entries(TUNING)) {
-    if (LOCKED_PARTS[garCust.car]?.includes(k)) continue;
-    const p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
-    if (k === 'neon' || k === 'stripe' || k === 'smoke') {
-      const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" data-k2="${k}" style="background:${q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${TUNING_LABEL[k]} ${q.name}">${q.v == null ? (k === 'smoke' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
-      html += `<div class="paintRow"><span>${TUNING_LABEL[k]}</span><div class="sws">${sws}</div><small class="${ok ? '' : 'lk'}">${p.name}${ok ? '' : ` · 🔒 ${partHow(p)}`}</small>${ok ? '' : buy(k, p)}</div>`;
-      continue;
-    }
-    html += `<div class="crow"><span>${TUNING_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${TUNING_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${partHow(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${TUNING_LABEL[k]} suivant">▶</button></div>` + (ok ? '' : buy(k, p));
+  const buy = (kk, p) => (p.price > 0 && !p.noShop && TUNING[kk] ? `<button class="tunBuy" data-act="tunBuy" data-k="${kk}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
+  const state = (p, ok, extra = '') => `<small class="tunSt ${ok ? '' : 'lk'}"><b>${p.name}</b>${ok ? extra : ` · 🔒 ${partHow(p)}`}</small>`;
+  if (k === 'perso') return persoRow();
+  if (LOCKED_PARTS[garCust.car]?.includes(k)) return '';
+  const label = TUNING_LABEL[k] || CUST_LABEL[k];
+  if (k === 'paint') {
+    const sw = CUSTOM_PARTS.paint.filter((p) => p.id !== 'origine').map((p) => {
+      const ok = partOpen(prof.profile, 'paint', p.id), bg = p.id === 'perso' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : hexCss(p.color);
+      return `<button class="sw ${garCust.paint === p.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="paintPick" data-id="${p.id}" style="background:${bg}" title="${p.name}${ok ? '' : ` (${partHow(p)})`}" aria-label="${p.name}">${ok ? '' : '🔒'}</button>`;
+    }).join('');
+    const cur = CUSTOM_PARTS.paint.find((x) => x.id === garCust.paint), ok = partOpen(prof.profile, 'paint', cur.id);
+    const hsl = new THREE.Color(garCust.hex).getHSL({});
+    const perso = garCust.paint === 'perso' && ok ? `<div class="persoRow"><label>Teinte<input type="range" id="pHue" min="0" max="359" value="${Math.round(hsl.h * 360)}"></label><label>Clarté<input type="range" id="pLum" min="8" max="85" value="${Math.round(hsl.l * 100)}"></label></div>` : '';
+    return `<div class="tRow pk"><span class="tL">${label}</span><div class="sws">${sw}</div>${state(cur, ok, garCust.paint !== 'origine' ? ' · re-clique pour la couleur d’origine' : '')}${perso}</div>`;
   }
-  html += persoRow();
-  const w = totalWins(prof.profile);
-  el.innerHTML = html + `<div class="wins">💰 ${cr.toLocaleString('fr-FR')} crédits · ${w} victoire${w > 1 ? 's' : ''} · les pièces s’ajustent à chaque voiture</div>`;
+  if (k === 'sticker') {
+    const list = CUSTOM_PARTS.sticker.filter((x) => !x.week || partOpen(prof.profile, 'sticker', x.id)); // trophées de la semaine : visibles seulement une fois gagnés
+    const n = list.filter((x) => partOpen(prof.profile, 'sticker', x.id)).length;
+    const cur = list.find((x) => x.id === garCust.sticker) || list[0], ok = partOpen(prof.profile, 'sticker', cur.id);
+    const chips = list.map((x) => {
+      const o = partOpen(prof.profile, 'sticker', x.id), img = x.id === 'aucun' ? '' : `background-image:url(${stickerThumb(x.id)})`;
+      return `<button class="sw stk ${garCust.sticker === x.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="stickerPick" data-id="${x.id}" style="${img}" title="${x.name}${o ? '' : ` (${partHow(x)})`}" aria-label="Sticker ${x.name}">${x.id === 'aucun' ? '∅' : o ? '' : '🔒'}</button>`;
+    }).join('');
+    return `<div class="tRow pk"><span class="tL">Sticker <i>${n - 1} sur ${list.length - 1}</i></span><div class="sws">${chips}</div>${state(cur, ok)}</div>`;
+  }
+  const list = CUSTOM_PARTS[k], p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
+  if (SWATCH_KINDS.includes(k)) {
+    // boost : pastille en dégradé (début → couleur → fin de la traînée)
+    const bg = (q) => (k === 'boost' ? `linear-gradient(135deg,${hexCss(q.a)},${hexCss(q.b ?? q.v)} 55%,${hexCss(q.c)})` : q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v));
+    const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" style="background:${bg(q)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${label} ${q.name}">${q.v == null ? (k === 'smoke' || k === 'boost' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
+    return `<div class="tRow pk"><span class="tL">${label}</span><div class="sws">${sws}</div>${state(p, ok, k === 'boost' ? ' · flammes, traînées et halo, visibles en ligne' : '')}${ok ? '' : buy(k, p)}</div>`;
+  }
+  const two = k === 'finish' && p.two ? `<div class="sws two"><span>2e couleur</span>${PAINT2.map((q) => { const o2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${o2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${o2 ? '' : ` (${partHow(q)})`}" aria-label="2e couleur ${q.name}">${o2 ? '' : '🔒'}</button>`; }).join('')}</div>` : '';
+  const i = list.indexOf(p);
+  return `<div class="tRow st"><span class="tL">${label}</span><div class="tSel"><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${label} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${label} suivant">▶</button></div>`
+    + `<div class="tDots">${list.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>${ok ? '' : `<small class="tunSt lk">🔒 ${partHow(p)}</small>` + buy(k, p)}${two}</div>`;
+}
+function renderTuning(el) {
+  const fa = el.contains(document.activeElement) ? document.activeElement : null;
+  const fKey = fa && fa.dataset.act ? `[data-act="${fa.dataset.act}"]` + ['k', 'id', 'd', 'c'].map((q) => (fa.dataset[q] ? `[data-${q}="${fa.dataset[q]}"]` : '')).join('') : fa?.id ? '#' + fa.id : null, fPad = fa?.classList.contains('padf');
+  const cat = TUN_CATS.find((c) => c[0] === tunCat) || TUN_CATS[0];
+  const tabs = TUN_CATS.map(([id, name]) => `<button class="${id === cat[0] ? 'on' : ''}" data-act="tunCat" data-c="${id}">${name}</button>`).join('');
+  const w = totalWins(prof.profile), cr = prof.profile.credits;
+  el.innerHTML = `<div class="tunCats">${tabs}</div><div class="tunBody">${cat[2].map(tunRow).join('')}</div>`
+    + `<div class="wins">💰 ${cr.toLocaleString('fr-FR')} crédits · ${w} victoire${w > 1 ? 's' : ''} · les pièces s’ajustent à chaque voiture</div>`;
   if (fKey) { const nb = el.querySelector(fKey); if (nb) { if (fPad) padFocus(nb); else nb.focus({ preventScroll: true }); } }
 }
 // Stickers perso : mes images (4 au plus), zone et taille sur cette voiture
@@ -1397,11 +1420,11 @@ function persoRow() {
   const chips = list.map((x) => `<button class="sw stk ${garCust.pstk === x.id ? 'on' : ''}" data-act="pstkPick" data-id="${x.id}" style="background-image:url(${x.data})" aria-label="Mon sticker"></button>`).join('');
   const zone = PERSO_ZONES.find(([z]) => z === garCust.pzone)?.[1] || 'Flancs', size = ['Petit', 'Moyen', 'Grand'][(garCust.psize || 2) - 1];
   const sel = garCust.pstk && list.some((x) => x.id === garCust.pstk);
-  return `<div class="paintRow"><span>Mes stickers · ${list.length} sur 4</span><div class="sws"><button class="sw stk" data-act="pstkPick" data-id="" aria-label="Aucun sticker perso">∅</button>${chips}${list.length < 4 ? '<button class="sw stk" data-act="pstkAdd" aria-label="Importer une image">＋</button>' : ''}</div>`
-    + `<small>${list.length ? 'Visibles par toi et tes amis seulement' : 'Importe ton image (PNG, JPEG ou WebP) : visible par toi et tes amis seulement'}${Acc.account.user ? '' : ' · connecte-toi pour que tes amis la voient'}</small>`
+  return `<div class="tRow pk"><span class="tL">Mes stickers <i>${list.length} sur 4</i></span><div class="sws"><button class="sw stk" data-act="pstkPick" data-id="" aria-label="Aucun sticker perso">∅</button>${chips}${list.length < 4 ? '<button class="sw stk" data-act="pstkAdd" aria-label="Importer une image">＋</button>' : ''}</div>`
+    + `<small class="tunSt">${list.length ? 'Visibles par toi et tes amis seulement' : 'Importe ton image (PNG, JPEG ou WebP) : visible par toi et tes amis seulement'}${Acc.account.user ? '' : ' · connecte-toi pour que tes amis la voient'}</small>`
     + (sel ? `<button class="tunBuy" data-act="pstkDel">Supprimer cette image</button>` : '') + '</div>'
-    + (sel ? `<div class="crow"><span>Position</span><button data-act="pstkZone" data-d="-1" aria-label="Position précédente">◀</button><b>${zone}</b><button data-act="pstkZone" data-d="1" aria-label="Position suivante">▶</button></div>`
-      + `<div class="crow"><span>Taille</span><button data-act="pstkSize" data-d="-1" aria-label="Plus petit">◀</button><b>${size}</b><button data-act="pstkSize" data-d="1" aria-label="Plus grand">▶</button></div>` : '');
+    + (sel ? `<div class="tRow st"><span class="tL">Position</span><div class="tSel"><button data-act="pstkZone" data-d="-1" aria-label="Position précédente">◀</button><b>${zone}</b><button data-act="pstkZone" data-d="1" aria-label="Position suivante">▶</button></div></div>`
+      + `<div class="tRow st"><span class="tL">Taille</span><div class="tSel"><button data-act="pstkSize" data-d="-1" aria-label="Plus petit">◀</button><b>${size}</b><button data-act="pstkSize" data-d="1" aria-label="Plus grand">▶</button></div></div>` : '');
 }
 let myStkMod = null;
 const myStk = () => (myStkMod ? myStkMod.myStickers() : (import('./myStickers.js').then((S) => { myStkMod = S; if (state === 'garage' && garView === 'tun') renderCustom(true); }), []));
@@ -1421,30 +1444,24 @@ function persoAct(a, b) {
     inp.click();
   }
 }
+// Choix de la couleur du boost : l'aperçu montre les flammes 2 s
+const boostDemo = { until: 0 };
+function previewBoost() { boostDemo.until = time + 2; }
 async function tuneChanged() {
   { const M = await import('./carModel.js'); for (const pm of previewCars()) M.setTune(pm, tuneOf(garCust)); }
 }
 function tunPick(k, id) {
-  if ((k === 'neon' || k === 'stripe' || k === 'smoke') && id === garCust[k]) id = 'aucun';
+  if ((k === 'neon' || k === 'stripe' || k === 'smoke' || k === 'boost') && id === garCust[k]) id = 'aucun';
   garCust[k] = id;
   if (partOpen(prof.profile, k, id)) prof.setCustom(garCust.car, k, id); // l'aperçu montre aussi les pièces verrouillées
   renderCustom(true); tuneChanged();
+  if (k === 'boost') previewBoost();
 }
 function tunBuy(k) {
   const p = TUNING[k].find((x) => x.id === garCust[k]); if (!p || partOpen(prof.profile, k, p.id)) return;
   if (prof.buyPart(k, p.id, p.price)) { audio.sfx('best'); notify(`🛒 Acheté : <b>${p.name}</b>`, 'ok'); prof.setCustom(garCust.car, k, p.id); renderProfile(); }
   else toast('Pas assez de crédits');
   renderCustom(true);
-}
-// Stickers : une vignette par dessin (comme les pastilles de peinture), plus lisible que ◀ ▶ avec 20 choix
-function stickerRow(list, cur, curOk, lockTxt) {
-  list = list.filter((x) => !x.week || partOpen(prof.profile, 'sticker', x.id)); // trophées de la semaine : visibles seulement une fois gagnés
-  const n = list.filter((x) => partOpen(prof.profile, 'sticker', x.id)).length;
-  const chips = list.map((x) => {
-    const ok = partOpen(prof.profile, 'sticker', x.id), img = x.id === 'aucun' ? '' : `background-image:url(${stickerThumb(x.id)})`;
-    return `<button class="sw stk ${garCust.sticker === x.id ? 'on' : ''} ${ok ? '' : 'lk'}" data-act="stickerPick" data-id="${x.id}" style="${img}" title="${x.name}${ok ? '' : ` (${lockTxt(x)})`}" aria-label="Sticker ${x.name}">${x.id === 'aucun' ? '∅' : ok ? '' : '🔒'}</button>`;
-  }).join('');
-  return `<div class="paintRow"><span>Sticker · ${n - 1} sur ${list.length - 1} débloqués</span><div class="sws">${chips}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}</small></div>`;
 }
 async function pickSticker(id) {
   if (id === garCust.sticker && id !== 'aucun') id = 'aucun'; // re-cliquer le sticker choisi le retire
@@ -2247,6 +2264,7 @@ function frame() {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6; if (previewShown) previewShown.root.rotation.y = time * 0.6;
+      if (boostDemo.until > 0) { const on = time < boostDemo.until; for (const pm of previewCars()) demoBoost(pm, on, dt, time); if (!on && time > boostDemo.until + 0.5) boostDemo.until = 0; }
       const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
       camera.position.set(P.x + fx * 11.5 + rx * 3.2, P.y + 3.0, P.z + fz * 11.5 + rz * 3.2);
       camera.lookAt(P.x + rx * 3.0, P.y + 0.6, P.z + rz * 3.0);
@@ -2666,7 +2684,7 @@ function renderRace(dt) {
     md.flames.forEach((f, k) => {
       const on = c.boosting && md.bk > 0.3 && !c.out && md.root.visible;
       if (on) { f.updateWorldMatrix(true, false); _ex.setFromMatrixPosition(f.matrixWorld); }
-      trails.add(c.id + ':' + k, _ex.x, _ex.y, _ex.z, on, time);
+      trails.add(c.id + ':' + k, _ex.x, _ex.y, _ex.z, on, time, md.boostI || 0);
     });
     // Traces et fumée quand ça glisse
     // Glace / neige : la voiture glisse en permanence ; sans ce filtre, la fumée de pneus formait un brouillard
@@ -3195,7 +3213,7 @@ if (location.hash === '#debug') window.__rf = { makeThumb: async (id, locked) =>
   await Promise.resolve(m.ready).catch(() => {}); if (locked) toSilhouette(m.root);
   const blob = await new Promise((done) => thumbReady.push({ key: '__gen', m, gen: true, done }));
   return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
-}, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; }, get pickupFx() { return pickupFx; }, get time() { return time; } };
+}, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, startRace, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; }, get pickupFx() { return pickupFx; }, get time() { return time; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {

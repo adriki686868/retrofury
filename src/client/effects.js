@@ -128,22 +128,29 @@ export function createSparks(scene, max = 220) {
 /** Traînées néon du boost (refonte 15/12) : deux rubans lumineux derrière les sorties d'échappement, qui passent
  *  du blanc-cyan au magenta puis s'éteignent en 0,5 s. Tampon circulaire partagé par toutes les voitures :
  *  1 seul appel de dessin, rien n'est recalculé sur le processeur pour l'effacement (âge calculé dans le shader). */
-export function createBoostTrails(scene, max = 1600) {
+export function createBoostTrails(scene, max = 1600, pal = null) {
   const LIFE = 0.5, V = 12; // 2 quads par segment (un debout, un à plat) : visible de derrière comme de haut
-  const pos = new Float32Array(max * V * 3), tr = new Float32Array(max * V * 2).fill(-99);
+  // pal = couleurs du boost [{ a, b, c }] (onglet Tuning) : 3e valeur de tr = n° de couleur de la voiture
+  const PAL = (pal && pal.length ? pal : [{ a: new THREE.Color(0.3, 0.95, 1.0), b: new THREE.Color(1.0, 0.15, 0.8), c: new THREE.Color(0.4, 0.1, 1.0) }]);
+  const NP = PAL.length, uPal = { value: PAL.flatMap((p) => [p.a, p.b, p.c].map((x) => new THREE.Vector3(x.r, x.g, x.b))) };
+  const pos = new Float32Array(max * V * 3), tr = new Float32Array(max * V * 3).fill(-99);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('tr', new THREE.BufferAttribute(tr, 2).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('tr', new THREE.BufferAttribute(tr, 3).setUsage(THREE.DynamicDrawUsage));
   const uTime = { value: 0 };
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { uTime, uLife: { value: LIFE } },
-    vertexShader: `attribute vec2 tr; varying vec2 vT; void main(){ vT = tr; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uTime, uLife; varying vec2 vT;
+    uniforms: { uTime, uLife: { value: LIFE }, uPal },
+    vertexShader: `attribute vec3 tr; uniform vec3 uPal[${NP * 3}]; varying vec2 vT; varying vec3 vA, vB, vC;
+      void main(){ vT = tr.xy; int i = int(clamp(tr.z, 0.0, ${NP - 1}.0) + 0.5) * 3; // n° borné : jamais hors du tableau
+        vA = uPal[0]; vB = uPal[1]; vC = uPal[2];
+        for (int k = 1; k < ${NP}; k++) if (k * 3 == i) { vA = uPal[k * 3]; vB = uPal[k * 3 + 1]; vC = uPal[k * 3 + 2]; }
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime, uLife; varying vec2 vT; varying vec3 vA, vB, vC;
       void main(){ float u = clamp((uTime - vT.x) / uLife, 0.0, 1.0); if (u >= 1.0) discard;
         float edge = clamp(1.0 - abs(vT.y * 2.0 - 1.0), 0.0, 1.0); // jamais négatif : pow() d'un nombre négatif = NaN = carrés noirs dans la lueur edge = edge * edge * (3.0 - 2.0 * edge);
-        vec3 c = mix(vec3(0.3, 0.95, 1.0), vec3(1.0, 0.15, 0.8), smoothstep(0.05, 0.4, u));
-        c = mix(c, vec3(0.4, 0.1, 1.0), smoothstep(0.4, 1.0, u));
+        vec3 c = mix(clamp(vA, 0.0, 1.0), clamp(vB, 0.0, 1.0), smoothstep(0.05, 0.4, u));
+        c = mix(c, clamp(vC, 0.0, 1.0), smoothstep(0.4, 1.0, u));
         c += vec3(0.6) * pow(edge, 6.0) * (1.0 - smoothstep(0.0, 0.2, u)); // fil blanc au cœur, juste derrière la voiture
         gl_FragColor = vec4(clamp(c * edge * pow(1.0 - u, 1.8) * 0.75, 0.0, 4.0), 1.0); }`,
   });
@@ -152,10 +159,11 @@ export function createBoostTrails(scene, max = 1600) {
   scene.add(mesh);
   let head = 0, dirty = 0, from = 0, lastAdd = -99;
   const last = new Map();
-  const vert = (o, x, y, z, t, v) => { pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; tr[o * 2] = t; tr[o * 2 + 1] = v; };
+  let pi = 0; // couleur du segment en cours
+  const vert = (o, x, y, z, t, v) => { pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; tr[o * 3] = t; tr[o * 3 + 1] = v; tr[o * 3 + 2] = pi; };
   return {
     /** Point courant de la traînée `key` (sortie d'échappement en (x, y, z)) ; on = boost actif. */
-    add(key, x, y, z, on, time) {
+    add(key, x, y, z, on, time, col = 0) {
       const p = last.get(key);
       if (!on) { last.delete(key); return; }
       if (!p) { last.set(key, [x, y, z, time]); return; }
@@ -164,7 +172,7 @@ export function createBoostTrails(scene, max = 1600) {
       last.set(key, [x, y, z, time]);
       if (d2 > 100) return; // téléportation (remise en piste) : pas de ruban géant
       const d = Math.sqrt(d2), sx = -(z - p[2]) / d * 0.17, sz = (x - p[0]) / d * 0.13, h = 0.12, o = head * V;
-      const t0 = p[3], t1 = time;
+      const t0 = p[3], t1 = time; pi = Number.isInteger(col) && col > 0 && col < NP ? col : 0;
       // ruban debout
       vert(o, p[0], p[1] - h, p[2], t0, 0); vert(o + 1, p[0], p[1] + h, p[2], t0, 1); vert(o + 2, x, y + h, z, t1, 1);
       vert(o + 3, p[0], p[1] - h, p[2], t0, 0); vert(o + 4, x, y + h, z, t1, 1); vert(o + 5, x, y - h, z, t1, 0);
@@ -180,8 +188,8 @@ export function createBoostTrails(scene, max = 1600) {
       if (dirty) { // n'envoie à la carte graphique que les segments ajoutés depuis l'image précédente
         const P = g.attributes.position, A = g.attributes.tr, n1 = Math.min(dirty, max - from), n2 = dirty - n1;
         P.clearUpdateRanges(); A.clearUpdateRanges();
-        P.addUpdateRange(from * V * 3, n1 * V * 3); A.addUpdateRange(from * V * 2, n1 * V * 2);
-        if (n2 > 0) { P.addUpdateRange(0, n2 * V * 3); A.addUpdateRange(0, n2 * V * 2); }
+        P.addUpdateRange(from * V * 3, n1 * V * 3); A.addUpdateRange(from * V * 3, n1 * V * 3);
+        if (n2 > 0) { P.addUpdateRange(0, n2 * V * 3); A.addUpdateRange(0, n2 * V * 3); }
         P.needsUpdate = true; A.needsUpdate = true; dirty = 0;
       }
     },

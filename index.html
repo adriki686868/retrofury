@@ -383,9 +383,34 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garage .pick div{min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #garage #garCustom{flex:1 1 auto;min-height:0;overflow-y:auto}
 #garage.tun #garStats{display:none}
+#garStats{grid-template-columns:110px 1fr 44px;row-gap:10px;font-size:14px}#garStats .sn{font-size:12px;opacity:.75;text-align:right}#garStats .sn b{font-size:15px;color:var(--sun,#ffc93c);opacity:1}#garStats .bar{height:10px}
 #garCustom .tunBuy{margin:-4px 0 2px;min-height:30px;height:auto;width:auto;padding:7px 14px;font-size:13px;line-height:1.2;justify-self:end;transform:none;clip-path:none;border-radius:10px;background:var(--cor,#ff5a3c);color:#fff;font-style:normal;text-transform:none;letter-spacing:0}
 #garCustom .tunBuy:disabled{opacity:.45}
 #garCustom .paintRow .tunBuy{margin:4px 0 0;justify-self:start}
+/* Onglet Tuning, mise en page 15/12 : rubriques en pastilles, lignes de même forme */
+#garCustom .tunCats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 0 4px}
+#garCustom .tunCats button{display:grid;place-items:center;text-align:center;min-height:0;height:32px;width:100%;margin:0;padding:0 14px;border-radius:16px;font-size:13px;font-style:normal;text-transform:none;letter-spacing:0;transform:none;clip-path:none;background:rgba(255,255,255,.07);color:#f3e9ff;border:1px solid rgba(255,255,255,.14);box-shadow:none}
+#garCustom .tunCats button.on{background:linear-gradient(90deg,#ff3fa4,#8f4dff);border-color:transparent;color:#fff;box-shadow:0 0 12px rgba(255,63,164,.45)}
+#garCustom .tunBody{display:grid;gap:8px}
+#garCustom .tRow{display:grid;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px}
+#garCustom .tRow.st{grid-template-columns:118px 1fr;align-items:center;row-gap:6px}
+#garCustom .tRow .tL{font-size:13px;font-weight:600;color:#f3e9ff;opacity:.85;display:flex;gap:8px;align-items:baseline}
+#garCustom .tRow .tL i{font-style:normal;font-weight:400;font-size:12px;opacity:.6}
+#garCustom .tSel{display:grid;grid-template-columns:30px 1fr 30px;align-items:center;gap:8px}
+#garCustom .tSel button{padding:0;min-width:0;min-height:0;width:30px;height:30px;margin:0;border-radius:50%;display:grid;place-items:center;font-size:11px;line-height:1}
+#garCustom .tSel b{text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#garCustom .tSel b.lk{opacity:.55;font-weight:500}
+#garCustom .tDots{grid-column:2;display:flex;justify-content:center;gap:4px}
+#garCustom .tDots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2)}
+#garCustom .tDots i.on{background:#ff3fa4;box-shadow:0 0 6px #ff3fa4}
+#garCustom .tRow.st>.tunSt,#garCustom .tRow.st>.tunBuy,#garCustom .tRow.st>.sws.two{grid-column:1/-1}
+#garCustom .tunSt{font-size:12px;opacity:.8}#garCustom .tunSt b{font-weight:600}
+#garCustom .tunSt.lk{opacity:.6}
+#garCustom .tRow .tunBuy{margin:0;justify-self:start}
+#garCustom .sws.two{align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+#garCustom .sws.two>span{font-size:12px;opacity:.7;margin-right:4px}
+#garCustom .tRow .sw{width:28px;height:28px;flex-basis:28px}
+#garCustom .tRow .sw.stk{width:40px;flex-basis:40px;height:28px}
 #garage #garLock{min-height:1.3em;margin:4px 0}
 #garage .btns{margin-top:auto}
 .garTabs{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:999px;background:rgba(255,243,224,.08);border:1px solid rgba(255,243,224,.14);margin:2px 0 14px}
