@@ -1,6 +1,7 @@
 import { WORLD_TRACKS } from './worldTracks.js';
 import { CAREER_TRACKS } from './careerTracks.js';
 import { EXTRA_TRACKS } from './extraTracks.js';
+import { SPACE_TRACKS } from './spaceTracks.js';
 import { RUSH_PERIOD, LANES, LANE_W } from './rush.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
@@ -188,6 +189,17 @@ Object.assign(TRACKS, WORLD_TRACKS);
 Object.assign(TRACKS, EXTRA_TRACKS);
 // Circuits de carrière hors ligne (6 par mode et par niveau, tools/gencareer.mjs)
 Object.assign(TRACKS, CAREER_TRACKS);
+// Étape spatiale après le Tour du monde (tools/genspace.mjs) : Lune, Mars, Saturne, Jupiter, Soleil
+Object.assign(TRACKS, SPACE_TRACKS);
+// Couleurs néon de chaque astre (palette de la piste) ; night = phares allumés, ciel noir
+const SPACE_DA = {
+  lune: { neon: 0xbfe8ff, neon2: 0x5aa8ff, lamp: 0xdff4ff, wet: 0.3, night: true },
+  mars: { neon: 0xff7a1f, neon2: 0xffc04a, lamp: 0xffd0a0, wet: 0.15 },
+  saturne: { neon: 0xffe08a, neon2: 0xc8a8ff, lamp: 0xfff0c8, wet: 0.25, night: true },
+  jupiter: { neon: 0xff3fb4, neon2: 0xff7a6a, lamp: 0xffc8e8, wet: 0.25, night: true },
+  soleil: { neon: 0xfff0c0, neon2: 0xffa030, lamp: 0xfff4d0, wet: 0.2 },
+};
+for (const d of Object.values(SPACE_TRACKS)) d.da = SPACE_DA[d.astre];
 // Circuits propres aux modes : chacun reçoit un pays de décor (maisons, végétation, ville, météo cohérentes)
 const MODE_BIOME = {
   m_baie_des_mouettes: 'ambre', m_corso_neon: 'lumiere', m_circuit_du_grand_phare: 'royaumeuni', m_route_des_sommets: 'boreal', m_petit_port: 'italie',
@@ -343,11 +355,35 @@ export function buildTrack(def, step = 2) {
     for (let k = -n; k <= n; k++) surf[(best + k + N) % N] = 1;
   }
   const { py, slope } = elevation(def, N, ds);
+  const jumpAt = def.jumps ? addJumps(def, N, ds, curv, py, slope) : null;
   return {
-    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope,
+    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope, jumpAt,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };
+}
+
+// Lune (gravité basse) : tremplins posés seulement sur des lignes droites, avec une longue droite
+// après la réception (pas de virage après un saut, demande d'Adrien 14/12). Bosse de 18 m, lèvre en jumpAt.
+function addJumps(def, N, ds, curv, py, slope) {
+  const jumpAt = new Uint8Array(N);
+  const before = Math.round(90 / ds), after = Math.round(150 / ds), gap = Math.round(260 / ds), ramp = Math.round(18 / ds), drop = Math.round(8 / ds);
+  const straight = (i) => { for (let k = -before; k <= after; k++) if (Math.abs(curv[(i + k + N) % N]) > (k < 0 ? 0.008 : 0.005)) return false; return true; };
+  const lips = [];
+  for (let i = Math.round(160 / ds); i < N - Math.round(120 / ds) && lips.length < def.jumps; i++) {
+    if (lips.length && i - lips[lips.length - 1] < gap) continue;
+    if (straight(i)) lips.push(i);
+  }
+  for (const L of lips) {
+    for (let k = -ramp; k <= drop; k++) {
+      const j = (L + k + N) % N, t = k <= 0 ? 1 - (-k / ramp) : 1 - k / drop;
+      py[j] += 1.6 * Math.sin(Math.PI / 2 * Math.max(0, t)) ** 2;
+    }
+    jumpAt[L] = jumpAt[(L + 1) % N] = jumpAt[(L + 2) % N] = 1;
+  }
+  for (let i = 0; i < N; i++) slope[i] = (py[(i + 1) % N] - py[(i - 1 + N) % N]) / (2 * ds);
+  def._jumps = lips.length;
+  return jumpAt;
 }
 
 /** Projette (x, z) sur la piste. hint = dernier index connu (-1 = recherche globale). */

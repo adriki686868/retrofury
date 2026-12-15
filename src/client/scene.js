@@ -12,6 +12,7 @@ import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
 import { buildSnow } from './sceneSnow.js';
 import { buildRoof } from './sceneRoof.js';
+import { buildSpace } from './sceneSpace.js';
 import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
 import { weatherFor } from '../shared/weather.js';
 import { procLandmarksFor } from './landmarks.js';
@@ -57,7 +58,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
 export function buildWorld(scene, T, quality) {
   const root = new THREE.Group();
   scene.add(root);
-  const w = ({ city: buildCity, snow: buildSnow, roof: buildRoof }[T.def.theme] || buildCoast)(scene, root, T, quality);
+  const w = ({ city: buildCity, snow: buildSnow, roof: buildRoof, space: buildSpace }[T.def.theme] || buildCoast)(scene, root, T, quality);
   w.root = root;
   const arena = !!T.def.arena; // parking du concours de drift : décor entièrement fait par sceneRoof.js
   w.features = arena ? null : addFeatures(root, T, quality);
@@ -70,7 +71,7 @@ export function buildWorld(scene, T, quality) {
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
-  if (!arena) import('./assets.js').then(async (A) => {
+  if (!arena && T.def.theme !== 'space') import('./assets.js').then(async (A) => { // espace : pas de gradins ni de pneus (pistes suspendues)
     // tous les fichiers du circuit demandés en même temps (avant : monuments et habillage chargés l'un après l'autre)
     import('./models.js').then(({ LANDMARKS }) => { if (!root.parent) return; const urls = (LANDMARKS[T.def.id] || []).map((l) => l.url); root.traverse((o) => { if (o.userData.single) urls.push(o.userData.single.url); });
       A.preload([...urls, 'assets/props/gradins.glb', 'assets/props/pneus.glb', 'assets/props/panneau.glb']); }).catch(() => {});
@@ -655,11 +656,11 @@ export function buildRoad(T, theme = {}) {
   };
   const h = T.half, pal = paletteOf(T.def);
   const parts = [
-    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xa6d4f2).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xaab6cc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
-    strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
-    strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? 0xfff3e0 : 0xe8402a), 2),
-    strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(0xf3ede0)),
-    strip(h - 0.85, h - 0.5, 0.05, (c) => c.setHex(0xf3ede0)),
+    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xa6d4f2).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xaab6cc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(theme.road ?? 0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
+    strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? (theme.kerbA ?? 0xfff3e0) : (theme.kerbB ?? 0xe8402a)), 2),
+    strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? (theme.kerbA ?? 0xfff3e0) : (theme.kerbB ?? 0xe8402a)), 2),
+    strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(theme.line ?? 0xf3ede0)),
+    strip(h - 0.85, h - 0.5, 0.05, (c) => c.setHex(theme.line ?? 0xf3ede0)),
   ];
   // Pointillés centraux
   const dashes = [];
