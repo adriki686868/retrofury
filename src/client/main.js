@@ -2256,7 +2256,7 @@ function frame() {
     world.sun.target.position.set(world.center[0], 0, world.center[1]);
     }
   }
-  menuPad(dt);
+  if (bootOn) { for (let b = 0; b < 17; b++) if (padJustPressed(b)) { bootEnd(); break; } } else menuPad(dt);
   smoke.update(dt); sparks.update(dt); trails.update(time);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
@@ -3140,12 +3140,19 @@ function autoQuality(dt) {
 applyQuality();
 setupPost();
 setState('menu');
+let bootOn = true, bootEnd = () => {}; // tant que l'ouverture est là, la manette ne pilote pas le menu caché dessous
 frame();
-// Ouverture : le jeu est prêt dessous ; l'animation va au bout (1,6 s depuis l'ouverture de la page au plus, rien si
-// le chargement a été plus long) puis s'efface en fondu. Une touche ou un clic la passent.
-{ const boot = $('loading'); let gone = false;
-  const end = () => { if (gone) return; gone = true; boot.classList.add('out'); setTimeout(() => boot.remove(), 650); removeEventListener('keydown', end, true); removeEventListener('pointerdown', end, true); };
-  setTimeout(end, Math.max(0, 1600 - performance.now()));
+// Ouverture : le jeu se prépare dessous pendant l'animation. Une fois chargé (et l'animation jouée, 1,6 s au moins
+// depuis l'ouverture de la page), « Appuie sur une touche » : touche, clic ou bouton de manette pour aller au menu (Adrien 15/12).
+{ const boot = $('loading'); let ready = false, gone = false;
+  const end = (e) => {
+    if (!ready || gone) return; gone = true;
+    if (e && e.cancelable) { e.preventDefault(); e.stopPropagation(); }
+    clearPresses(); boot.classList.add('out'); bootOn = false; setTimeout(() => boot.remove(), 650);
+    removeEventListener('keydown', end, true); removeEventListener('pointerdown', end, true);
+  };
+  bootEnd = () => end(null);
+  setTimeout(() => { ready = true; boot.classList.add('ready'); $('loadMsg').textContent = MOBILE ? 'Touche l’écran' : 'Appuie sur une touche'; }, Math.max(0, 1600 - performance.now()));
   addEventListener('keydown', end, true); addEventListener('pointerdown', end, true); }
 // Session gardée : connexion automatique ; sinon écran d'accueil (connexion, compte, invité).
 Acc.restore().then((ok) => {
