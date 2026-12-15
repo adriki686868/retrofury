@@ -2709,7 +2709,7 @@ function onlineStep(inp, frameDt = 1 / 60) {
   for (const c of R.cars) {
     if (c === me && !spectating) {
       const s = net.latest && net.latest.c.find((x) => x[0] === myId);
-      if (s) { c.lap = s[9]; c.place = s[10]; c.finished = !!(s[8] & 8); c.lapStart = s[14]; c.pickupList = s[15]; if (s[8] & 64 && !R.drift) { c.out = true; spectating = true; } }
+      if (s) { c.lap = s[9]; c.place = s[10]; c.finished = !!(s[8] & 8); c.lapStart = s[14]; c.pickupList = s[15]; c.antiT = s[28] || 0; c.annT = s[29] || 0; if (s[8] & 64 && !R.drift) { c.out = true; spectating = true; } }
       continue;
     }
     const s = net.sampleRemote(c.id, frameDt);
@@ -2859,7 +2859,7 @@ function renderRace(dt) {
   if (R.mode === 'rush') renderRush(dt); else if (R.traffic) renderFracas(dt);
   // Pickups visibles selon MON cooldown
   R.pickups.forEach((p, i) => pickupFx.setVisible(i, mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t), time));
-  if (dimFx && R.antis) R.antis.forEach((p, i) => dimFx.setVisible(i, !((me.pickupCd['a' + p.i] || 0) > R.t), time));
+  if (dimFx && R.antis) R.antis.forEach((p, i) => dimFx.setVisible(i, mode === 'online' ? !(me.pickupList || []).includes('a' + p.i) : !((me.pickupCd['a' + p.i] || 0) > R.t), time));
 
   // Fantôme (contre-la-montre)
   if (mode === 'tt' && settings.ghost !== false && ghostBest && me.lap >= 1 && ghostBest.pts.length) {

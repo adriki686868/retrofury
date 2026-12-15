@@ -2,7 +2,7 @@
 // Règle de sécurité : le client n'envoie QUE des intentions (commandes, prêt, lancement).
 // Toute position, tout temps, tout classement vient du serveur.
 
-export const PROTOCOL_VERSION = 12; // 12 : salons de 20, commandes par paquets selon la taille du salon, voitures lointaines à 15 Hz ; 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs) ; 11 : circulation à contresens + rebonds
+export const PROTOCOL_VERSION = 13; // 13 : antimatière et annihilation dans l'état des voitures (Ère dimensionnelle en ligne) ; 12 : salons de 20, commandes par paquets selon la taille du salon, voitures lointaines à 15 Hz ; 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs) ; 11 : circulation à contresens + rebonds
 export const MAX_PLAYERS = 20;          // joueurs humains par salon
 export const MAX_CARS = 20;             // voitures en course (joueurs + IA)
 export const SNAPSHOT_EVERY = 2;        // un état envoyé tous les 2 pas (30 Hz)
