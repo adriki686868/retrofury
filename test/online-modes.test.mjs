@@ -165,3 +165,16 @@ test('endurance de groupe : sauvegarde après chaque circuit, reprise', async ()
   msg(room, 'p1', { t: 'settings', mode: 'endur', endurL: 'debutant', endurFresh: false, ai: 1 }); msg(room, 'p1', { t: 'start' });
   assert.equal(room.champ.idx, 1); assert.ok(room.champ.pts.p1 > 0);
 });
+
+test('salon : réglage Voitures (réalistes par défaut, arcade choisi par l’hôte seulement)', () => {
+  const { room, sent } = setup({});
+  assert.equal(room.settings.cars, 'real');
+  room.join('p2', 'Pote', PROTOCOL_VERSION);
+  msg(room, 'p2', { t: 'settings', cars: 'arcade' }); // pas l'hôte : ignoré
+  assert.equal(room.settings.cars, 'real');
+  msg(room, 'p1', { t: 'settings', cars: 'nimporte' });
+  assert.equal(room.settings.cars, 'real');
+  msg(room, 'p1', { t: 'settings', cars: 'arcade' });
+  assert.equal(room.settings.cars, 'arcade');
+  assert.equal([...sent].reverse().find((m) => m.t === 'lobby').settings.cars, 'arcade');
+});
