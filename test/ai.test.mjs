@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiSkills, AI_SPREAD, rubberBand, createBrain } from '../src/shared/ai.js';
 
-test('peloton éparpillé : la plus forte IA garde la force d\'avant, les autres s\'étalent dessous', () => {
+test('peloton éparpillé : la plus forte IA est en haut de l\'étalement, les autres s\'étalent dessous', () => {
   const s = aiSkills(1, 9).sort((a, b) => b - a);
   assert.equal(s[0], 1 + AI_SPREAD.top);
   assert.ok(Math.abs(s[8] - (1 + AI_SPREAD.bottom)) < 1e-9);

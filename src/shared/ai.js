@@ -105,7 +105,7 @@ export function think(brain, car, T, cars, t) {
 
 /** Forces des n IA d'une grille (Adrien 15/12 : peloton plus éparpillé, ordre mélangé sur la grille).
  *  La plus forte garde la force d'avant (base + 0,048, chronos cibles inchangés), les autres s'étalent en dessous. */
-export const AI_SPREAD = { top: 0.048, bottom: -0.06 };
+export const AI_SPREAD = { top: 0.035, bottom: -0.065 };
 export function aiSkills(base, n) {
   const out = [];
   for (let i = 0; i < n; i++) out.push(base + (n < 2 ? AI_SPREAD.top : AI_SPREAD.top + (AI_SPREAD.bottom - AI_SPREAD.top) * i / (n - 1)));
