@@ -73,7 +73,9 @@ export function think(brain, car, T, cars, t) {
   }
   // Vitesse cible selon la courbure à venir
   let bend = 0;
-  const span = Math.round((25 + vf * 1.4) / T.ds);
+  // Ère dimensionnelle (×1,45 à ×1,8) : on regarde plus loin pour freiner à temps
+  const dimK = T.def.dim ? Math.max(1, (k.speedMul || 1) / 1.3) : 1;
+  const span = Math.round((25 + vf * 1.4 * dimK) / T.ds);
   let ice = false;
   for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
   const err = real && t > 0 ? mistake(brain, t, bend) : null;
@@ -94,12 +96,13 @@ export function think(brain, car, T, cars, t) {
   const boostOn = car.boost > 0.08 && near < (real ? brain.boostEdge : 0.02);
   const cornerSkill = skill * (real ? brain.corner : 1) * (err && err.kind === 'wide' ? 1.12 : 1);
   const vTarget = Math.min(k.maxSpeed * Math.min(1, skill) * (boostOn ? k.boostMax : 1), base * Math.min(cornerSkill, 1.3) * (boostOn ? k.boostMax : 1) / (1 + bend * 10 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / (k.aiPace || 1) / base) ** 0.3);
-  const vT = vTarget * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
+  const vCap = T.def.dim && bend > 0.002 ? Math.sqrt(DIM_ALAT * cornerSkill / bend) : Infinity; // adhérence latérale réelle à très haute vitesse
+  const vT = Math.min(vTarget, vCap) * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
   const vT2 = Math.min(vT, capV);
   if (err && err.kind === 'lift') inp.throttle = 0;
   else if (vf < vT2) inp.throttle = 1;
   else if (capV < vT && vf > capV + 1.5) inp.brake = Math.min(1, (vf - capV) / 8);
-  else if (vf > vT + 5 && capV === Infinity) inp.brake = Math.min(1, (vf - vT) / 12);
+  else if (vf > vT + 5 && capV === Infinity) inp.brake = Math.min(1, (vf - vT) / (T.def.dim ? 6 : 12));
   // Les IA ne dérapent pas comme un joueur : on leur donne l'équivalent de la recharge de boost d'un drift
   // dans les virages (plus le niveau est haut, plus elles « driftent » bien), et elles l'utilisent en sortie de virage.
   const q = Math.min(1.6, Math.max(0.15, (skill - 0.8) * 2.4)) * (1 + Math.max(0, brain.rb) * 6); // à la traîne : elle se donne à fond (plus de boost)
@@ -115,6 +118,7 @@ export function think(brain, car, T, cars, t) {
 
 /** Forces des n IA d'une grille (Adrien 15/12 : peloton plus éparpillé, ordre mélangé sur la grille).
  *  Tête un peu sous l'ancienne (base + 0,035) : avec le caractère en plus, le vainqueur garde le même chrono ; les autres s'étalent en dessous. */
+const DIM_ALAT = +(globalThis.process?.env?.DIM_ALAT || 110);
 export const AI_SPREAD = { top: 0.035, bottom: -0.065 };
 export function aiSkills(base, n) {
   const out = [];
@@ -135,7 +139,7 @@ export function rubberBand(R) {
     let target = 0;
     if (best > -Infinity && !c.finished && R.t > 0) {
       const gap = best - prog(c), G = RUBBER;
-      if (gap > G.behindFrom) target = G.behindMax * Math.min(1, (gap - G.behindFrom) / (G.behindFull - G.behindFrom));
+      if (gap > G.behindFrom) target = (R.T?.def?.dim ? 0.04 : G.behindMax) * Math.min(1, (gap - G.behindFrom) / (G.behindFull - G.behindFrom)); // Ère dimensionnelle : rattrapage plafonné à +4 %
       else if (-gap > G.aheadFrom) target = -G.aheadMax * Math.min(1, (-gap - G.aheadFrom) / (G.aheadFull - G.aheadFrom));
     }
     c.brain.rb += (target - c.brain.rb) * 0.15; // changement en douceur (appelé 2 fois par seconde)

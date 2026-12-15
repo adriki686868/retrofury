@@ -58,3 +58,44 @@ test('course d\'IA sur le circuit d\'essai : tout le monde finit, failles et ant
   assert.ok(R.cars.some((c) => c.warp > 0), 'failles prises');
   assert.ok(anti > 0, 'antimatière déclenchée');
 });
+
+// ---- Les 15 circuits des 5 destinations ----
+import { DESTS, DIM_EVENTS, DIM_MAX, dimOpen, destOpen } from '../src/shared/dim.js';
+import { SPACE_EVENTS } from '../src/shared/space.js';
+
+test('5 destinations × 3 épreuves, circuits existants, vitesses ×1,45 → ×1,8', () => {
+  assert.equal(DESTS.length, 5); assert.equal(Object.keys(DIM_EVENTS).length, 15); assert.equal(DIM_MAX, 45);
+  const speeds = DESTS.map((d) => d.speed);
+  assert.deepEqual(speeds, [1.45, 1.5, 1.6, 1.7, 1.8]);
+  for (const d of DESTS) {
+    assert.deepEqual(d.events.map((e) => e.mode), ['race', 'tt', 'elim']);
+    for (const e of d.events) {
+      const def = TRACKS[e.track]; assert.ok(def, e.id);
+      assert.equal(def.speedMul, d.speed); assert.ok(def.dim && def.hover && def.edge === 'wall');
+      const T2 = buildTrack(def); assert.ok(T2.roll && T2.portals && T2.portals.length >= 1, e.track + ' vrilles et failles');
+    }
+  }
+  assert.equal(DESTS[4].events[0].aiOff > DESTS[0].events[0].aiOff, true); // IA plus fortes à chaque destination
+});
+
+test('ouverture : ère spatiale à 100 % dans un niveau, puis 5 étoiles par destination', () => {
+  assert.equal(dimOpen({ tourL: {} }), false);
+  const full = Object.fromEntries(Object.keys(SPACE_EVENTS).map((id) => [id, 3]));
+  assert.equal(dimOpen({ tourL: { debutant: full } }), true);
+  assert.equal(destOpen({}, DESTS[0]), true); assert.equal(destOpen({}, DESTS[1]), false);
+  assert.equal(destOpen({ 'oort.0': 3, 'oort.1': 2 }, DESTS[1]), true);
+});
+
+test('Pulsar : le faisceau remplit le boost au battement ; Proxima : la face jour recharge', () => {
+  const pul = buildTrack(TRACKS[DESTS[3].events[0].track]);
+  assert.ok(pul.def.pulse && pul.surf.includes(4));
+  const R = createRace(pul, 'tt', [{ id: 'p', name: 'P', cfg: carCfg('solstice') }]);
+  const c = R.cars[0], [f0, f1] = pul.def.beam[0], at = pointAt(pul, ((f0 + f1) / 2) * pul.length, 0);
+  // voiture posée sur le faisceau, juste avant un battement
+  while (R.t < pul.def.pulse * 2 - 0.05) stepRace(R, new Map([['p', emptyInput()]]));
+  Object.assign(c, { x: at.x, z: at.z, h: Math.atan2(pul.tx[Math.round((f0 + f1) / 2 * pul.N)], pul.tz[Math.round((f0 + f1) / 2 * pul.N)]), vx: 0, vz: 0, boost: 0 });
+  for (let f = 0; f < 30; f++) { Object.assign(c, { x: at.x, z: at.z, vx: 0, vz: 0 }); stepRace(R, new Map([['p', emptyInput()]])); }
+  assert.ok(c.boost > 0.3, 'boost ' + c.boost);
+  const pro = buildTrack(TRACKS[DESTS[1].events[0].track]);
+  assert.ok(pro.surf.includes(3) && pro.surf.includes(1)); // face jour + verglas de la face nuit
+});

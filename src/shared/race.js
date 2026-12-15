@@ -61,6 +61,7 @@ export function stepRace(R, inputs) {
   R.t += DT; R.frame++;
   const started = R.t >= 0;
   if (started && R.t - DT < 0) R.events.push({ type: 'go' });
+  if (T.def.pulse && started && (R.t % T.def.pulse) < DT) R.events.push({ type: 'pulse' });
 
   const fracas = R.mode === 'fracas', rush = R.mode === 'rush';
   const others = fracas ? R.cars.concat(R.traffic) : R.cars;
@@ -104,6 +105,8 @@ export function stepRace(R, inputs) {
         R.events.push({ type: 'anti', car: c.id, i: p.i });
       }
     }
+    // Pulsar : à chaque battement (def.pulse secondes), le faisceau remplit le boost de ceux qui sont dessus
+    if (T.def.pulse && started && c.beam && !c.finished && (R.t % T.def.pulse) < 0.5) c.boost = Math.min(1, c.boost + 1.1 * DT);
     if (c.annT > 0 && !c._annEv) { c._annEv = true; R.events.push({ type: 'annihil', car: c.id, x: c.annX, z: c.annZ }); }
     else if (!(c.annT > 0)) c._annEv = false;
     // Ligne d'arrivée : passage de la fin du tour au début

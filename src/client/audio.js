@@ -325,6 +325,8 @@ export function sfx(name, k) {
   if (name === 'go') tone(880, t, 0.6, 'square', 0.2);
   if (name === 'pickup') [72, 76, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.045, 0.14, 'triangle', 0.2));
   // Ère dimensionnelle : cristal d'antimatière (arpège descendant cristallin), allumage, annihilation, faille
+  if (name === 'pulse') { tone(50, t, 0.3, 'sine', 0.3); tone(mtof(93), t, 0.08, 'sine', 0.05); } // battement du pulsar
+  if (name === 'pulseOn') { tone(50, t, 0.35, 'sine', 0.36); [79, 86, 91].forEach((m, i) => tone(mtof(m), t + i * 0.04, 0.18, 'triangle', 0.12)); } // sur le faisceau : plein de boost
   if (name === 'anti') [88, 83, 79, 76].forEach((m, i) => tone(mtof(m), t + i * 0.05, 0.22, 'sine', 0.18));
   if (name === 'antiOn') { tone(55, t, 0.7, 'sawtooth', 0.22, sfxBus, 0.3); [48, 55, 60, 67, 72].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.5, 'triangle', 0.14)); }
   if (name === 'annihil') { noiseHit(t, 0.9, 200, 0.7, sfxBus, 'lowpass', 900); tone(40, t, 1.2, 'sine', 0.5, sfxBus, 0.6); [84, 77, 70, 63, 56].forEach((m, i) => tone(mtof(m), t + i * 0.07, 0.3, 'square', 0.08)); }

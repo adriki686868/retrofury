@@ -1,6 +1,7 @@
 // Ère dimensionnelle (Adrien 15/12) : circuit d'essai des nouvelles mécaniques (vrille, murs, plafond, failles, antimatière).
 // Caché : visible dans le choix des circuits seulement avec #debug ou localStorage retrofury.dim = 1.
 import { roundedPoly } from './track.js';
+import { DIM_GEN_TRACKS } from './dimGen.js';
 
 export const DIM_TEST_ID = 'x_faille_essai';
 export const DIM_TRACKS = {
@@ -17,4 +18,6 @@ export const DIM_TRACKS = {
     anti: [[0.215, -5], [0.24, 0], [0.265, 5], [0.635, -4], [0.66, 4], [0.93, -5], [0.95, 0], [0.97, 5]],
     da: { neon: 0xc47bff, neon2: 0x45f0ff, lamp: 0xe8d0ff, wet: 0.3, night: true },
   },
+  ...DIM_GEN_TRACKS,
 };
+export { DIM_REF, DIM_MAPS } from './dimGen.js';
