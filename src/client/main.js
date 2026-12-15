@@ -212,6 +212,7 @@ const _ex = new THREE.Vector3();
 let friendsFrom = 'menu', notif = { requests: [], online: 0 }, inviteToastEl = null;
 let fx = null; // { traffic: [models], barrels: [meshes], booms: [] }
 let state = 'menu', mode = 'race', R = null, me = null, models = [], prev = new Map();
+let howtoReady = false; // pas pendant le démarrage (l'écran de connexion peut encore s'afficher)
 let ghostBest = loadJSON(ghostKey(), null), ghostRec = [], ghostModel = null;
 let wasLookBack = false;
 let camAcc = 0, camLastSpeed = 0, camPrevCar = null, camPrevKey = '';
@@ -339,6 +340,7 @@ function sendMyCar() {
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
+  if (s === 'menu' && howtoReady && !howtoSeen()) s = 'howto'; // 1re arrivée au menu (après connexion ou invité) : « Comment jouer »
   if (s === 'lobby' && state !== 'lobby') sendMyCar(); // retour au salon (garage, fin de course) : apparence à jour
   $('results').classList.remove('underLb'); $('lb').classList.remove('show');
   if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; boostScreen(0, 0); }
@@ -355,9 +357,10 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'ranks', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space']) $(id).classList.remove('show');
-  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
+  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'ranks', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space', 'howto']) $(id).classList.remove('show');
+  if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves' || s === 'howto') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
+  if (s === 'howto') { renderHowto(); try { localStorage.setItem('retrofury.howto', '1'); } catch {} }
   if (s === 'career') { $('career').classList.add('show'); renderCareer(); }
   if (s === 'shop') { $('shop').classList.add('show'); renderShop(); }
   if (s === 'daily') { $('daily').classList.add('show'); renderDaily(); }
@@ -394,7 +397,7 @@ function setState(s) {
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
   document.body.classList.toggle('rushMode', hud && R?.mode === 'rush');
-  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'ranks' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') audio.menuMusic();
+  if (s === 'menu' || s === 'howto' || s === 'welcome' || s === 'friends' || s === 'ranks' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') audio.menuMusic();
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
   if (s !== 'results') stopMiniCar();
@@ -683,6 +686,9 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'opts') { optsFrom = state; for (const id of ['menu', 'pause', 'lobby']) $(id).classList.remove('show'); $('opts').classList.add('show'); syncOpts(); }
   if (a === 'binds') { setState('opts'); showOptTab('ctl'); }
+  if (a === 'howto') setState('howto');
+  if (a === 'howDone') setState('menu');
+  if (a === 'howOpts') { setState('menu'); optsFrom = 'menu'; $('menu').classList.remove('show'); $('opts').classList.add('show'); syncOpts(); showOptTab('ctl'); }
   if (a === 'bindReset') { cancelCapture(); resetBindings(); renderBinds(); renderCtrl(); }
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
@@ -1440,6 +1446,18 @@ renderGarage();
 // Commandes affichées en pause : version allégée (Adrien 13/12 20h40 : « moins rempli »).
 // Une seule colonne, celle de l'appareil utilisé (manette ou clavier), et seulement l'essentiel.
 // Le tableau complet reste dans Réglages > Commandes.
+// « Comment jouer » : affiché tout seul la 1re fois qu'on arrive au menu (après l'écran de connexion), puis via le bouton du menu
+function howtoSeen() { try { return localStorage.getItem('retrofury.howto') === '1'; } catch { return true; } }
+function renderHowto() {
+  const B = inputMod.bindings;
+  const both = (list, f) => list.filter((v) => v != null).map(f).join(' / ') || '—';
+  const rows = [['up', 'Accélérer'], ['down', 'Freiner'], ['left', 'Tourner', 'right'], ['drift', 'Drift'], ['boost', 'Boost'], ['camera', 'Caméra'], ['reset', 'Se replacer'], ['pause', 'Pause']];
+  const pair = (dev, f, a, b) => [0, 1].map((i) => (B[dev][a][i] != null && B[dev][b][i] != null ? f(B[dev][a][i]) + ' ' + f(B[dev][b][i]) : null)).filter(Boolean).join(' / ') || '—';
+  const col = (dev, f) => rows.map(([a, t, b]) => `<kbd>${b ? pair(dev, f, a, b) : both(B[dev][a], f)}</kbd><span>${t}</span>`).join('');
+  $('howKeys').innerHTML = MOBILE
+    ? '<span class="howDev">Sur téléphone</span><kbd>◀ ▶</kbd><span>Tourner (ou incliner le téléphone)</span><kbd>GAZ</kbd><span>Accélérer</span><kbd>FREIN</kbd><span>Freiner</span><kbd>DRIFT</kbd><span>Drift</span><kbd>BOOST</kbd><span>Boost</span>'
+    : `<span class="howDev">Clavier</span>${col('kb', keyName)}<span class="howDev">Manette (stick gauche pour tourner)</span><kbd>${both(B.pad.up, padName)}</kbd><span>Accélérer</span><kbd>${both(B.pad.down, padName)}</kbd><span>Freiner</span><kbd>${both(B.pad.drift, padName)}</kbd><span>Drift</span><kbd>${both(B.pad.boost, padName)}</kbd><span>Boost</span>`;
+}
 function renderCtrl() {
   const B = inputMod.bindings;
   const pad = inputMod.usingPad && [...(navigator.getGamepads?.() || [])].some(Boolean);
@@ -2293,7 +2311,7 @@ function stepValue(el, d) {
 }
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'ranks', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['howto', 'welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'ranks', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
@@ -3075,6 +3093,8 @@ frame();
 Acc.restore().then((ok) => {
   renderProfile(); renderGarage(); renderAcct();
   if (!ok && state === 'menu') { welcomeView('choice'); setState('welcome'); }
+  howtoReady = true;
+  if (ok && state === 'menu' && !howtoSeen()) setState('howto');
 });
 setupGoogle();
 
