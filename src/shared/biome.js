@@ -4,7 +4,8 @@ import { REGIONS } from './tour.js';
 import { TREE_MODELS, COUNTRY_TREES } from './credits.js';
 
 export const REGION_OF = {};
-for (const r of REGIONS) for (const e of r.events) for (const t of [e.track, ...(e.tracks || [])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
+// tous les circuits du pays (le 4e n'était relié au pays que par l'ancienne épreuve Championnat du Tour)
+for (const r of REGIONS) for (const t of [...r.maps.map((m) => m.track), ...r.events.flatMap((e) => [e.track, ...(e.tracks || [])])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
 
 // grass : 4 teintes du sol ; tuft : touffes ; hill : collines ; tree : arbre de bord de route (modèle 3D) ; bush : arbre/cactus intérieur
 const G = {

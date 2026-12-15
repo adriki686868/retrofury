@@ -74,11 +74,16 @@ test('Tour du monde en ligne : l’épreuve fixe mode, circuits et IA', async ()
   ({ room, sent } = setup({ mode: 'tour', tourEv: R0.events[1].id, ai: 3 }));
   msg(room, 'p1', { t: 'start' });
   assert.equal(room.race.mode, 'tt'); assert.equal(room.race.cars.length, 1); assert.equal(room.race.laps, 3);
-  // Championnat : les 4 circuits du pays, dans l'ordre
-  ({ room, sent } = setup({ mode: 'tour', tourEv: R0.events[3].id, ai: 1 }));
+  // Plus d'épreuve Championnat dans le Tour (Adrien 15/12) : la course longue garde son identifiant .4
+  assert.ok(REGIONS.every((r) => r.events.every((e) => e.mode !== 'champ')));
+  const long = R0.events.find((e) => e.long);
+  assert.equal(long.id, `${R0.id}.4`);
+  ({ room, sent } = setup({ mode: 'tour', tourEv: long.id, ai: 1 }));
   msg(room, 'p1', { t: 'start' });
-  assert.deepEqual(room.champ.tracks, R0.events[3].tracks);
-  assert.equal(room.race.laps, 2);
+  assert.equal(room.race.mode, 'race'); assert.equal(room.race.trackId, long.track); assert.equal(room.race.laps, 2); assert.equal(room.champ, null);
+  // Ancienne épreuve Championnat (.3) : refusée, retour à la 1re épreuve
+  ({ room, sent } = setup({ mode: 'tour', tourEv: `${R0.id}.3` }));
+  assert.equal(room.settings.tourEv, REGIONS[0].events[0].id);
   // Épreuve inconnue refusée
   msg(room, 'p1', { t: 'lobby' });
   ({ room, sent } = setup({ mode: 'tour', tourEv: 'zzz.9' }));

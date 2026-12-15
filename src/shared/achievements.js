@@ -25,7 +25,7 @@ const LIST = [
   ['tt', 'Chrono d’or', 'Décroche l’or en contre-la-montre', (p) => +anyDone(p, 'tt:'), 1, 300, 250],
   ['exp', 'Pilote expert', 'Réussis 3 modes en Expert', (p) => doneAt(p, 'expert'), 3, 1200, 1000],
   ['star', 'All Star', 'Réussis 3 modes en All Star', (p) => doneAt(p, 'allstar'), 3, 2500, 2000],
-  ['c1', 'Premier tampon', 'Prends 12 étoiles sur 15 dans un pays du Tour', countries, 1, 300, 250],
+  ['c1', 'Premier tampon', 'Prends 10 étoiles sur 12 dans un pays du Tour', countries, 1, 300, 250],
   ['c5', 'Globe-trotteur', 'Termine 5 pays', countries, 5, 900, 700],
   ['c10', 'Grand voyageur', 'Termine 10 pays', countries, 10, 1800, 1400],
   ['c20', 'Tour du monde bouclé', 'Termine les 20 pays', countries, 20, 5000, 4000],

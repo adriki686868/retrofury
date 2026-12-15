@@ -1,4 +1,4 @@
-import { REGIONS, COUNTRY_LIST, bestTour, EVENTS, TOUR_LEVELS } from './tour.js';
+import { REGIONS, COUNTRY_LIST, bestTour, EVENTS, TOUR_LEVELS, OLD_CHAMP_ID } from './tour.js';
 import { COUNTRY_CARS } from './cars.js';
 import { ASTRES, SPACE_CAR_OF, astreStars } from './space.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
@@ -59,23 +59,25 @@ export const SPACE_STARS_NEEDED = [6];
 for (const [a, ids] of Object.entries(SPACE_CAR_OF)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { astre: a, k }; });
 const astreBest = (profile, a) => { const A = ASTRES.find((x) => x.id === a), B = bestTour(profile); return A ? astreStars(B, A) : 0; };
 
-// Tour du monde (Adrien 13/12) : la voiture d'un pays se gagne avec au moins 12 étoiles sur 15 dans ce pays
-// (le Championnat est donc optionnel) ; 15/15 = pays à 100 %.
+// Tour du monde : la voiture d'un pays se gagne avec au moins 10 étoiles sur 12 dans ce pays ; 12/12 = pays à 100 %.
+// (15/12 : l'épreuve Championnat est retirée du Tour ; avant, 12 sur 15. Les étoiles déjà prises dans l'ancien Championnat
+// comptent encore pour ces seuils, pour que personne ne perde une voiture de pays déjà gagnée.)
 // La flèche (Adrien 14/12 : la gagner en finissant le Tour Débutant était un bug) = le Tour à 100 % dans les 4 niveaux.
-export const COUNTRY_STARS_NEEDED = 12;
+export const COUNTRY_STARS_NEEDED = 10;
 const countryStars = (r, get) => r.events.reduce((s, e) => s + Math.min(3, get(e.id) || 0), 0);
+const countryStarsOld = (r, get) => countryStars(r, get) + Math.min(3, get(OLD_CHAMP_ID(r.id)) || 0); // seuils seulement
 export const countryStarsOf = (profile, countryId) => { const r = REGIONS.find((x) => x.id === countryId), B = bestTour(profile); return r ? countryStars(r, (id) => B[id]) : 0; };
-export const countryDone = (profile, countryId) => countryStarsOf(profile, countryId) >= COUNTRY_STARS_NEEDED;
+export const countryDone = (profile, countryId) => { const r = REGIONS.find((x) => x.id === countryId), B = bestTour(profile); return !!r && countryStarsOld(r, (id) => B[id]) >= COUNTRY_STARS_NEEDED; };
 export const countryFull = (profile, countryId) => { const r = REGIONS.find((x) => x.id === countryId); return !!r && countryStarsOf(profile, countryId) >= r.events.length * 3; };
-// Version SX : 12 étoiles sur 15 dans le pays en All Star.
+// Version SX : 10 étoiles sur 12 dans le pays en All Star.
 export const countryDoneAllstar = (profile, countryId) => {
   const r = REGIONS.find((x) => x.id === countryId), L = (profile.tourL || {}).allstar || {};
-  return !!r && countryStars(r, (id) => L[id]) >= COUNTRY_STARS_NEEDED;
+  return !!r && countryStarsOld(r, (id) => L[id]) >= COUNTRY_STARS_NEEDED;
 };
-// Version S : 12 étoiles sur 15 dans le pays en Expert ou All Star (meilleur des deux par épreuve).
+// Version S : 10 étoiles sur 12 dans le pays en Expert ou All Star (meilleur des deux par épreuve).
 export const countryDoneExpert = (profile, countryId) => {
   const r = REGIONS.find((x) => x.id === countryId), L = profile.tourL || {};
-  return !!r && countryStars(r, (id) => Math.max((L.expert || {})[id] || 0, (L.allstar || {})[id] || 0)) >= COUNTRY_STARS_NEEDED;
+  return !!r && countryStarsOld(r, (id) => Math.max((L.expert || {})[id] || 0, (L.allstar || {})[id] || 0)) >= COUNTRY_STARS_NEEDED;
 };
 /** Niveau du Tour fini à 100 % : 3 étoiles sur chaque épreuve, à CE niveau. */
 export const tourLevelFull = (profile, L) => Object.keys(EVENTS).every((id) => (((profile.tourL || {})[L] || {})[id] || 0) >= 3);
@@ -105,9 +107,9 @@ export function unlockHint(kind, id) {
   if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]} (3 étoiles sur chaque épreuve).` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
   // Harmonisation 15/12 : même tournure pour la voiture du pays et ses versions S / SX (S = Expert OU All Star, cf. countryDoneExpert)
   const pays = (id) => COUNTRY_LIST.find((c) => c[0] === id)[2];
-  if (u.countryS) return `Tour du monde, ${pays(u.countryS)} : 12 étoiles sur 15 en Expert ou All Star.`;
-  if (u.countrySX) return `Tour du monde, ${pays(u.countrySX)} : 12 étoiles sur 15 en All Star.`;
-  if (u.country) return `Tour du monde, ${pays(u.country)} : 12 étoiles sur 15 (tous niveaux confondus).`;
+  if (u.countryS) return `Tour du monde, ${pays(u.countryS)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 en Expert ou All Star.`;
+  if (u.countrySX) return `Tour du monde, ${pays(u.countrySX)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 en All Star.`;
+  if (u.country) return `Tour du monde, ${pays(u.country)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 (tous niveaux confondus).`;
   if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 9 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
   if (u.level == null) return `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits.`;

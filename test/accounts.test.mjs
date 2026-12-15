@@ -137,7 +137,7 @@ test('classements permanents par mode et par carte (général à points, amis, s
   assert.equal((await call(A, 'POST', '/api/score', { mode: 'drift', sub: 'toit_drift', v: 1e9 }, a)).status, 400);
   assert.equal((await call(A, 'POST', '/api/score', { mode: 'race', sub: 'corniche', v: 10 }, a)).status, 400);
   // Tour du monde : étoiles du profil
-  await call(A, 'PUT', '/api/profile', { profile: { xp: 0, credits: 0, owned: { car: [], track: [] }, tourL: { debutant: { fr: 0, 'fr.0': 3, 'fr.1': 2 } } } }, b);
+  await call(A, 'PUT', '/api/profile', { profile: { xp: 0, credits: 0, owned: { car: [], track: [] }, tourL: { debutant: { ambre: 0, 'ambre.0': 3, 'ambre.1': 2, 'ambre.3': 3 } } } }, b);
   const tour = (await call(A, 'GET', '/api/ranks', { mode: 'tour' }, a)).body;
   assert.deepEqual(tour.top.map((e) => [e.name, e.v]), [['Bob', 5]]);
   assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'tour', sub: 'debutant' }, a)).body.top[0].v, 5);
