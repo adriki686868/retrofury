@@ -42,7 +42,7 @@ function cleanRoomInfo(r) {
 // Activité visible par les amis (envoyée avec /api/notify) : écran du menu ou course en cours (mode, carte, cadre)
 const ACT_MODES = [...MODES_OK, 'rush'];
 const ACT_K = ['local', 'online', 'tour', 'space', 'dim', 'champ', 'defi', 'career'];
-const ACT_W = ['menu', 'garage', 'shop', 'tour', 'space', 'dim', 'lobby', 'career', 'ranks', 'opts', 'friends', 'stats'];
+const ACT_W = ['watch', 'menu', 'garage', 'shop', 'tour', 'space', 'dim', 'lobby', 'career', 'ranks', 'opts', 'friends', 'stats'];
 const ACT_L = ['debutant', 'intermediaire', 'expert', 'allstar'];
 function cleanAct(raw) {
   let a; try { a = JSON.parse(String(raw || '').slice(0, 300)); } catch { return null; }
@@ -372,6 +372,22 @@ export class Accounts {
       return res;
     }
     // Invitation dans mon salon (seulement entre amis), reçue en notification par l'ami.
+    // Regarder un ami en course : s'il est dans un salon, on renvoie le code ; en solo, une clé de diffusion
+    // (secrète, renouvelée après 10 min sans usage) que son PC reçoit aussi, avec mon nom : « X te regarde ! »
+    if (method === 'POST' && path === '/api/watch') {
+      const fid = await this.store.get('name:' + String(b.name || '').trim().toLowerCase());
+      const f = fid && await this.store.get('user:' + fid);
+      if (!f || !(u.friends || []).includes(f.id) || !(f.friends || []).includes(u.id)) return { status: 403, body: { err: 'Tu ne peux regarder que tes amis.' } };
+      const now = Date.now(), rm = await this.store.get('room:' + f.id);
+      if (rm && rm.code && now - rm.at < PRESENCE_MS) return { room: rm.code, name: f.name };
+      const a = f.act;
+      if (!a || now - (a.at || 0) > ONLINE_MS || (a.s !== 'race' && a.s !== 'res')) return { status: 409, body: { err: `${f.name} n’est pas en course en ce moment.` } };
+      if (!f.watch || now - f.watch.at > 600_000) f.watch = { key: rand(10), at: now };
+      f.watch.at = now;
+      if (!(f.notes || []).some((n) => n.k === 'watch' && n.name === u.name && now - n.t < 20000)) note(f, { k: 'watch', name: u.name, key: f.watch.key });
+      await this.store.put('user:' + f.id, f);
+      return { key: f.watch.key, name: f.name };
+    }
     if (method === 'POST' && path === '/api/invite') {
       const code = String(b.code || '').toUpperCase();
       if (!/^[A-Z]{5}$/.test(code)) return { status: 400, body: { err: 'Salon invalide.' } };

@@ -193,3 +193,21 @@ test('amis : activité en cours (mode et carte) visible seulement des amis réci
   f = (await call(A, 'GET', '/api/friends', {}, a)).body.friends[0];
   assert.deepEqual(JSON.parse(JSON.stringify(f.act)), { s: 'race', m: 'race', t: null, k: null, l: null });
 });
+
+test('regarder un ami en course : clé de diffusion, notification « te regarde », refus hors course', async () => {
+  const A = mk();
+  const a = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' })).body.token;
+  const b = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123' })).body.token;
+  const c = (await call(A, 'POST', '/api/register', { name: 'Cleo', password: 'secret123' })).body.token;
+  await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a);
+  await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b);
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'menu', w: 'garage' }) }, b);
+  assert.equal((await call(A, 'POST', '/api/watch', { name: 'bob' }, a)).status, 409); // au garage : rien à regarder
+  assert.equal((await call(A, 'POST', '/api/watch', { name: 'bob' }, c)).status, 403); // pas ami
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'race', m: 'race', t: 'corniche' }) }, b);
+  const w = (await call(A, 'POST', '/api/watch', { name: 'bob' }, a)).body;
+  assert.match(w.key, /^[a-z0-9]{20}$/);
+  assert.equal((await call(A, 'POST', '/api/watch', { name: 'bob' }, a)).body.key, w.key); // même clé, pas de 2e notification
+  const nb = (await call(A, 'GET', '/api/notify', {}, b)).body;
+  assert.deepEqual(nb.notes.filter((n) => n.k === 'watch').map((n) => [n.name, n.key]), [['Adri', w.key]]);
+});
