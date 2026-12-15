@@ -74,6 +74,12 @@ body.rushMode #rushTL,body.rushMode #rushTR{display:block}body.rushMode #hudTL,b
 #boostG.on i{background:repeating-linear-gradient(115deg,#ffffff 0 6px,#7ff8ff 6px 14px,#ff4fd8 14px 22px);background-size:44px 100%;animation:boostRun .25s linear infinite}
 #boostG.full:not(.on){animation:boostFull 1s ease-in-out infinite}
 #boostG.gain{animation:boostGain .35s ease-out}
+#antiG{position:relative;height:12px;margin-top:8px;border-radius:3px;transform:skewX(-18deg);background:rgba(16,4,30,.75);border:2px solid #b44bff;box-shadow:0 0 8px rgba(180,75,255,.6)}
+#antiG i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3a0a6a,#b44bff 60%,#ffc45a);box-shadow:0 0 10px rgba(180,75,255,.9)}
+#antiG.full{animation:boostFull .7s ease-in-out infinite;border-color:#ffc45a}
+#antiG.on{border-color:#ffc45a;box-shadow:0 0 16px rgba(255,196,90,.9),0 0 30px rgba(180,75,255,.7)}
+#antiG.on i{background:repeating-linear-gradient(115deg,#05020a 0 6px,#b44bff 6px 12px,#ffc45a 12px 16px);background-size:34px 100%;animation:boostRun .3s linear infinite}
+#antiG.gain{animation:boostGain .35s ease-out}
 @keyframes boostRun{to{background-position:44px 0}}
 @keyframes boostFull{50%{box-shadow:0 0 16px rgba(255,60,210,1),0 0 30px rgba(110,245,255,.6)}}
 @keyframes boostGain{0%{border-color:#fff;box-shadow:0 0 24px #fff,0 0 40px rgba(110,245,255,.9)}}
@@ -908,6 +914,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <div><span class="num" id="speed">0</span><span class="num" id="gear">1</span></div>
   <div class="lbl">km/h</div>
   <div class="gauge" id="boostG"><i></i></div><div class="lbl" style="margin-top:4px">Boost</div>
+  <div id="antiW" hidden><div class="gauge" id="antiG"><i></i></div><div class="lbl" style="margin-top:4px">Antimatière</div></div>
 </div>
 <div class="hud" id="hudBL"><canvas id="mini" width="340" height="340"></canvas></div>
 <div class="hud" id="rushTL"><div class="lbl">Score</div><div class="big num" id="rScore">0</div><div class="rCombo num" id="rCombo"><b>×1</b><i><u></u></i></div><div class="lbl" id="rRec"></div></div>

@@ -66,6 +66,11 @@ export function think(brain, car, T, cars, t) {
       brain.laneTarget = car.lat + (dl > 0 ? -1 : 1) * (2.8 - Math.abs(dl)) * 1.6;
     }
   }
+  // Failles (Ère dimensionnelle) : l'IA vise l'anneau d'entrée quand il approche
+  if (T.portals) for (const p of T.portals) {
+    const d = ((p.a - car.idx + N) % N) * T.ds;
+    if (d > 4 && d < 60 + vf * 2.2) { brain.laneTarget = p.lat; break; }
+  }
   // Vitesse cible selon la courbure à venir
   let bend = 0;
   const span = Math.round((25 + vf * 1.4) / T.ds);
@@ -100,6 +105,11 @@ export function think(brain, car, T, cars, t) {
   const q = Math.min(1.6, Math.max(0.15, (skill - 0.8) * 2.4)) * (1 + Math.max(0, brain.rb) * 6); // à la traîne : elle se donne à fond (plus de boost)
   if (vf > 12 && !car.offroad && bend > 0.003) car.boost = Math.min(1, car.boost + (k.driftCharge || 0.5) * 1.2 * q * (1 / 60));
   inp.boost = boostOn && vf > k.maxSpeed * 0.5;
+  // Antimatière : gardée pour une longue ligne droite (un mur touché pendant le mode = annihilation)
+  if (car.anti >= 1 && !(car.antiT > 0)) {
+    let far = 0; for (let i = 0, n = Math.round(260 / T.ds); i < n; i++) far = Math.max(far, Math.abs(T.curv[(car.idx + i) % N]));
+    inp.boost = far < 0.006 && vf > k.maxSpeed * 0.4 && Math.abs(car.lat) < T.half - 2;
+  }
   return inp;
 }
 
