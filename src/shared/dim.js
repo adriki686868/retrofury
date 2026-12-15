@@ -44,3 +44,14 @@ export const destStars = (tour, d) => d.events.reduce((s, e) => s + Math.min(3, 
 export const destOpen = (tour, d) => dimStars(tour) >= d.need;
 /** Ouverte quand l'ère spatiale est finie à 100 % dans au moins un niveau (choix d'Adrien 15/12). */
 export const dimOpen = (profile) => TOUR_LEVELS.some((L) => spaceStars(profile?.tourL?.[L]) >= SPACE_MAX);
+
+// Univers miroir (Adrien 15/12) : dernier secteur de chaque tour à l'Horizon Noir. Couleurs en négatif, ciel à l'envers,
+// musique à rebours. Rendu et son seulement : la physique, les commandes et les IA ne changent pas.
+export const MIRROR = { from: 0.8, ramp: 0.03, out: 0.012 };
+/** Intensité du miroir (0 à 1) à la distance s sur la piste T : montée sur 3 % du tour, retour net juste avant la ligne. */
+export function mirrorK(T, s) {
+  if (!T?.def || T.def.dest !== 'horizon' || !(T.length > 0)) return 0;
+  const f = (((s % T.length) + T.length) % T.length) / T.length;
+  if (f < MIRROR.from) return 0;
+  return Math.max(0, Math.min(1, (f - MIRROR.from) / MIRROR.ramp, (1 - f) / MIRROR.out));
+}

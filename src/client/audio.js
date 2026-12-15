@@ -325,6 +325,7 @@ export function sfx(name, k) {
   if (name === 'go') tone(880, t, 0.6, 'square', 0.2);
   if (name === 'pickup') [72, 76, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.045, 0.14, 'triangle', 0.2));
   // Ère dimensionnelle : cristal d'antimatière (arpège descendant cristallin), allumage, annihilation, faille
+  if (name === 'mirror') { noiseHit(t, 0.9, 600, 0.18, sfxBus, 'bandpass', 5000); [91, 86, 79, 74].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.3, 'sine', 0.07)); } // bascule dans l'univers miroir
   if (name === 'pulse') { tone(50, t, 0.3, 'sine', 0.3); tone(mtof(93), t, 0.08, 'sine', 0.05); } // battement du pulsar
   if (name === 'pulseOn') { tone(50, t, 0.35, 'sine', 0.36); [79, 86, 91].forEach((m, i) => tone(mtof(m), t + i * 0.04, 0.18, 'triangle', 0.12)); } // sur le faisceau : plein de boost
   if (name === 'anti') [88, 83, 79, 76].forEach((m, i) => tone(mtof(m), t + i * 0.05, 0.22, 'sine', 0.18));
@@ -402,7 +403,7 @@ const SONGS = {
       [79, 0, 82, 0, 87, 0, 82, 0, 79, 0, 75, 0, 79, 0, 82, 0], [82, 0, 0, 0, 77, 0, 0, 0, 74, 0, 77, 0, 82, 0, 0, 0]] },
 };
 let song = SONGS.menu, pendingSong = null, STEP = 60 / song.bpm / 4;
-let seq = null, step = 0, nextT = 0, intensity = 0;
+let seq = null, step = 0, nextT = 0, intensity = 0, stepDir = 1; // stepDir -1 : univers miroir, le synthé joue à rebours
 let delay;
 
 /** Morceau à jouer : 'menu', 'rivage', 'soleil', 'nuit', 'givre', 'mirage' (changé à la mesure suivante). */
@@ -426,7 +427,7 @@ export function stopMusic() { if (seq) { clearInterval(seq); seq = null; } }
 function schedule() {
   while (nextT < ctx.currentTime + 0.12) {
     if (pendingSong && step % 16 === 0) { song = pendingSong; pendingSong = null; STEP = 60 / song.bpm / 4; delay.delayTime.setValueAtTime(STEP * 3, nextT); step = 0; }
-    const S = song, bar = Math.floor(step / 16) % 4, s = step % 16, t = nextT;
+    const S = song, st = ((step % 64) + 64) % 64, bar = Math.floor(st / 16), s = st % 16, t = nextT;
     const chord = S.chords[bar], hot = intensity > 2;
     // Basse
     const bassHit = S.bass === '16th' ? true : S.bass === 'half' ? s % 8 === 0 : s % 2 === 0;
@@ -467,7 +468,7 @@ function schedule() {
       if (hot ? true : s % 2 === 1) noiseHit(t, 0.04, 8000, soft ? 0.04 : hot && s % 2 === 0 ? 0.05 : 0.07, synBus, 'highpass');
       if (hot && bar === 3 && s >= 12) noiseHit(t, 0.08, 1700, 0.12 + (s - 12) * 0.04, synBus); // roulement avant la boucle
     }
-    nextT += STEP; step++;
+    nextT += STEP; step += stepDir;
   }
 }
 
@@ -507,6 +508,8 @@ function playFile(id, loop, fadeIn, onFail) {
 function fadeAll(sec, next) {
   clearTimeout(fadeTimer);
   const t = ctx.currentTime;
+  if (mirSrc) { const m = mirSrc; mirSrc = null; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.linearRampToValueAtTime(0, t + Math.min(sec, 0.4)); try { m.src.stop(t + 0.5); } catch { /* ignoré */ } }
+  mirOn = false; stepDir = 1;
   if (fileCur) { const v = fileCur; fileCur = null; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + sec); setTimeout(() => killVoice(v), sec * 1000 + 150); }
   if (seq) { synBus.gain.cancelScheduledValues(t); synBus.gain.setValueAtTime(synBus.gain.value, t); synBus.gain.linearRampToValueAtTime(0, t + sec); }
   fading = true;
@@ -535,5 +538,50 @@ export function raceMusic(trackId, onlyIfIdle = false) {
   const go = () => { if (where !== 'race') return; if (pick.id) playFile(pick.id, true, 0.4, () => synthNow('nuit', 2)); else synthNow(pick.syn, 2); };
   if (fileCur || seq) fadeAll(FADE_OUT, go); else go();
 }
+// ---------- Univers miroir (Ère dimensionnelle, Horizon Noir) : la musique joue à rebours ----------
+// Le morceau en cours est décodé une fois (seulement sur ces circuits) ; à l'entrée du miroir on joue à l'envers
+// les 40 dernières secondes entendues, à la sortie le morceau reprend là où le rebours l'a ramené.
+let mirBuf = null, mirId = null, mirLoading = false, mirOn = false, mirSrc = null;
+/** Prépare le décodage du morceau en cours (sans effet s'il est déjà prêt). */
+export function mirrorPrep() {
+  if (!ctx || !fileCur || mirLoading || (mirId === fileCur.id && mirBuf)) return;
+  const id = fileCur.id; mirId = id; mirBuf = null; mirLoading = true;
+  fetch(MUSIC_FILES[id].file).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a))
+    .then((b) => { if (mirId === id) mirBuf = b; }).catch(() => {}).finally(() => { mirLoading = false; });
+}
+/** Libère le morceau décodé (fin des circuits miroir). */
+export function mirrorDrop() { mirrorMusic(false); mirBuf = null; mirId = null; }
+export function mirrorMusic(on) {
+  if (!ctx || on === mirOn) return;
+  mirOn = on; stepDir = on ? -1 : 1; // synthé : les pas défilent à l'envers
+  const t = ctx.currentTime;
+  if (on) {
+    const v = fileCur;
+    if (!v || !mirBuf || mirId !== v.id) return;
+    const t0 = v.el.currentTime, len = Math.min(t0, 40);
+    if (len < 2) return;
+    const sr = mirBuf.sampleRate, n = Math.floor(len * sr), end = Math.min(mirBuf.length, Math.floor(t0 * sr));
+    const rb = ctx.createBuffer(mirBuf.numberOfChannels, n, sr);
+    for (let ch = 0; ch < mirBuf.numberOfChannels; ch++) {
+      const a = mirBuf.getChannelData(ch), b = rb.getChannelData(ch);
+      for (let i = 0; i < n; i++) b[i] = a[Math.max(0, end - 1 - i)];
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = rb; src.connect(g).connect(musicBus);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v.vol, t + 0.15); src.start(t);
+    v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + 0.15);
+    setTimeout(() => { if (mirSrc?.v === v) v.el.pause(); }, 200);
+    mirSrc = { src, g, v, t0, start: t, len };
+  } else if (mirSrc) {
+    const { src, g, v, t0, start, len } = mirSrc; mirSrc = null;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.2);
+    try { src.stop(t + 0.25); } catch { /* déjà arrêtée */ }
+    if (fileCur === v) {
+      v.el.currentTime = Math.max(0, t0 - Math.min(len, t - start));
+      v.el.play().then(() => { const t2 = ctx.currentTime; v.g.gain.cancelScheduledValues(t2); v.g.gain.setValueAtTime(0, t2); v.g.gain.linearRampToValueAtTime(v.vol, t2 + 0.4); }).catch(() => {});
+    }
+  }
+}
+
 /** Relance la musique si rien ne joue (premier clic : le navigateur n'autorise le son qu'après une action). */
 export function ensureMusic() { if (ctx && !fileCur && !seq && !fading) { if (where === 'race') synthNow(lastRace && SONGS[lastRace] ? lastRace : 'nuit', 2); else { where = null; menuMusic(); } } }
