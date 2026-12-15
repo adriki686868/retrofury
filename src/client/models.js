@@ -43,6 +43,11 @@ export const CAR_MODELS = {
   // compacte Sketchfab (avant vers +Z) : matériaux séparés, seule la carrosserie (Body_Paint) prend la peinture
   vivace: meshy('vivace', { rims: false, rotY: 0, paintMat: 'Body_Paint' }),
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
+  // Ère spatiale (Adrien 15/12 : modèles Sketchfab n° 1, 6, 10, 14) : une voiture par planète
+  vespera: meshy('vespera', { rims: false, rotY: Math.PI, tint: false, bakedWheels: true }), // roues dessinées dans la caisse
+  monolithe: meshy('monolithe', { rims: false, rotY: Math.PI, paintMat: 'body_color_supra.001' }),
+  aerolys: meshy('aerolys', { rims: false, rotY: 0, paintMat: 'cdp_body', darkPaint: true, bakedWheels: true }), // volante : train d'atterrissage retiré
+  prisme: meshy('prisme', { rims: false, rotY: Math.PI / 2, paintMat: 'Material', bakedWheels: true }), // volante
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
 // Jantes (Meshy) : roue complète, axe le long de Z dans le fichier. Interchangeables au garage.

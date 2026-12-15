@@ -81,7 +81,13 @@ export const CAR_CREDITS = [
   { car: 'navette', name: 'Simple european Compact van', author: 'MaG80', uid: '794dd0d59d7d4eae9a15a87802546619' },
   { car: 'vivace', name: '1997 Peugeot 205', author: 'tonielpro520', uid: 'b0dbc2e209d545f9a2becdf9a7ab43ef' }, // Vivace 85 (logos et marque retirés)
   { car: 'stampede', name: 'Ford Mustang Shelby 2012', author: 'David_Holiday', uid: 'b60b3a520c024fd69416d56a71900626' },
-].map((c) => ({ ...c, lic: 'CC-BY 4.0', link: SF + c.uid })));
+].map((c) => ({ ...c, lic: 'CC-BY 4.0', link: SF + c.uid })), [
+  // Ère spatiale (15/12) : logos retirés, allégés pour le jeu
+  { car: 'vespera', name: 'Cyberpunk car', author: '3d_Bob', uid: 'b4301ff99d214d16a7a43708a5866bf0', lic: 'CC-BY 4.0' },
+  { car: 'monolithe', name: 'Concept Car 037', author: 'unityfan777', uid: '646a3a31b0224379b6e767abc34d58dd', lic: 'CC0 (domaine public)' },
+  { car: 'aerolys', name: 'Cyberpunk Hovercar', author: 'Lionsharp Studios', uid: '3205b1075bb44ffc826bce0c2a04d74c', lic: 'CC-BY-SA 4.0 (version modifiée sous la même licence)' },
+  { car: 'prisme', name: 'blnk-100 concept hovering car', author: 'DEDROX (Raghavprasanna)', uid: '2a61db68f0b14185ba690d2e22dd037c', lic: 'CC-BY 4.0' },
+].map((c) => ({ ...c, link: SF + c.uid })));
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },
   { what: 'Taj Mahal', who: 'Fait pour Retrofury (Blender, style maison)', lic: 'Propriété du projet' },
