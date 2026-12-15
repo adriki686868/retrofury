@@ -38,7 +38,7 @@ export class Room {
     this.view = null;               // vue du globe partagée par le chef : { c: pays ouvert ou null }
     this.players = new Map();     // id -> joueur
     this.state = 'lobby';
-    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, rounds: 2, endurL: 'debutant', tourEv: REGIONS[0].events[0].id };
+    this.settings = { track: 'corniche', mode: 'race', ai: 3, laps: 3, aiLevel: 'intermediaire', races: 4, rounds: 2, endurL: 'debutant', tourEv: REGIONS[0].events[0].id, cars: 'real' }; // cars : 'real' = voitures débloquées de chacun, 'arcade' = toutes
     this.endurRes = null; // reprise d'endurance envoyée par l'hôte (sa sauvegarde perso)
     this.champ = null; // championnat / endurance en cours
     this.race = null;
@@ -169,6 +169,7 @@ export class Room {
         if (!p.host || this.state === 'racing' || this.champ?.waiting) return; // réglages figés pendant un championnat
         if (typeof m.track === 'string' && TRACKS[m.track]) this.settings.track = m.track;
         if ((this.save ? ['tour', 'endur'] : ['race', 'elim', 'tt', 'champ', 'endur', 'fracas', 'drift', 'tour', 'rush']).includes(m.mode)) this.settings.mode = m.mode;
+        if (m.cars === 'real' || m.cars === 'arcade') this.settings.cars = m.cars;
         if (ENDUR_LEVELS.includes(m.endurL)) this.settings.endurL = m.endurL;
         if (typeof m.endurFresh === 'boolean') this.endurFresh = m.endurFresh;
         if ('endurRes' in m) this.endurRes = cleanEndur(m.endurRes, this.settings.endurL);
