@@ -4,7 +4,7 @@
 // boost, vent, roulement, ambiances et musique synthétisés ; morceaux libres en fichiers (src/shared/music.js).
 import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE } from '../shared/music.js';
 import { ENGINE_SOUNDS, engineCfg, realRpm } from './engineSounds.js';
-let ctx = null, master, musicBus, sfxBus, synBus, engBus;
+let ctx = null, master, mainBus, musicBus, sfxBus, synBus, engBus;
 let eng = null, skidG, grassG, boostG, boostBus, windG, rollG;
 let noiseBuf;
 
@@ -36,11 +36,12 @@ export function initAudio(vol) {
   master = ctx.createDynamicsCompressor();
   master.threshold.value = -14; master.ratio.value = 4;
   master.connect(ctx.destination);
+  mainBus = ctx.createGain(); mainBus.connect(master); // volume global (Réglages > Son), avant le compresseur
   musicBus = ctx.createGain(); sfxBus = ctx.createGain();
   engBus = ctx.createGain(); // bruit du moteur : réglage à part (Réglages > Son)
-  musicBus.connect(master); sfxBus.connect(master); engBus.connect(master);
+  musicBus.connect(mainBus); sfxBus.connect(mainBus); engBus.connect(mainBus);
   synBus = ctx.createGain(); synBus.connect(musicBus); // morceaux synthétisés (fondu séparé des fichiers)
-  setVolumes(vol.music, vol.sfx, vol.engine);
+  setVolumes(vol.music, vol.sfx, vol.engine, vol.volume);
 
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -177,8 +178,9 @@ export function previewEngine(id, pitch = 1) {
   }, 16);
 }
 
-export function setVolumes(music, sfx, engine = 0.15) {
+export function setVolumes(music, sfx, engine = 0.15, volume = 1) {
   if (!ctx) return;
+  mainBus.gain.value = volume; // multiplie tous les autres volumes
   musicBus.gain.value = music * 0.55;
   sfxBus.gain.value = sfx;
   engBus.gain.value = engine;
