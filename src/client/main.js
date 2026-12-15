@@ -2404,6 +2404,14 @@ function spatialNext(items, from, dx, dy) {
   }
   return best;
 }
+// Haut/bas « par rangée » : la rangée la plus proche dans la direction, puis le bouton le plus proche en x
+function rowNext(items, from, dy) {
+  const r0 = from.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  const c = items.filter((el) => el !== from).map((el) => { const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; }).filter((o) => (o.y - cy) * dy > 4);
+  if (!c.length) return null;
+  const near = c.reduce((b, o) => (Math.abs(o.y - cy) < Math.abs(b.y - cy) ? o : b));
+  return c.filter((o) => Math.abs(o.y - near.y) < Math.max(near.h, 10) * 0.5).reduce((b, o) => (Math.abs(o.x - cx) < Math.abs(b.x - cx) ? o : b)).el;
+}
 function stepValue(el, d) {
   if (el.tagName === 'SELECT') { const n = el.options.length; el.selectedIndex = (el.selectedIndex + d + n) % n; el.dispatchEvent(new Event('change', { bubbles: true })); return true; }
   if (el.tagName === 'INPUT' && el.type === 'range') {
@@ -2546,6 +2554,12 @@ function menuPad(dt) {
         const g = bs.filter((e) => Math.abs(top(e) - lines[li]) < 6).reduce((b, e) => (!b || Math.abs(cx(e) - x0) < Math.abs(cx(b) - x0) ? e : b), null);
         if (g) { padFocus(g); g.scrollIntoView({ block: 'nearest' }); cur = g; continue; }
       }
+    }
+    // Menu principal : haut/bas = rangée voisine d'abord (avant, depuis « Jouer », bas sautait les boutons
+    // Garage / Boutique, décalés sur les côtés, et allait directement sur « Comment jouer ? » — Adrien 15/12)
+    if (dy && panel.id === 'menu' && inPanel.includes(cur)) {
+      const g = rowNext(inPanel, cur, dy);
+      if (g) { padFocus(g); cur = g; continue; }
     }
     // d'abord les boutons du panneau ; les boutons fixes des coins seulement au-delà
     let nxt = (inPanel.includes(cur) && spatialNext(inPanel, cur, dx, dy)) || spatialNext(items, cur, dx, dy);
