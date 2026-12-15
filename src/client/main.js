@@ -3,7 +3,10 @@
 import { weatherFor } from '../shared/weather.js';
 import { createBrain, aiSkills } from '../shared/ai.js';
 import * as THREE from 'three';
-import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
+import { TRACKS, TRACK_IDS, tracksFor as tracksForAll, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry, DIM_TEST_ID } from '../shared/track.js';
+// Ère dimensionnelle : circuit d'essai caché, proposé en course / CLM / élimination avec #debug ou localStorage retrofury.dim = 1
+const dimTest = () => location.hash === '#debug' || localStorage.getItem('retrofury.dim') === '1';
+const tracksFor = (m) => [...tracksForAll(m), ...(dimTest() && ['race', 'tt', 'elim', undefined].includes(m) ? [DIM_TEST_ID] : [])];
 import { CAR_PERF, perfRank, PERF_COUNT } from '../shared/carPerf.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook, aiLooks, aiCfgLook, levelOfSkill } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
@@ -21,7 +24,9 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, setAntimatter } from './carModel.js';
+import { rollFrame, rollObject } from './roll.js';
+import { buildDimFx } from './dimFx.js';
 import { THUMB_FILES } from './thumbFiles.js';
 import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
@@ -180,7 +185,8 @@ function setupPost() {
 }
 addEventListener('resize', resize);
 
-let pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups);
+let pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups), dimFx = null;
+const rollF = { c: new THREE.Vector3(), q: new THREE.Quaternion(), r: 0 }, camFlat = new THREE.Vector3(); let camRolled = false;
 // Changement de circuit : on remplace le décor, les bonus, la mini-carte et le fantôme
 function loadTrack(id, weather) {
   if (!TRACKS[id]) id = 'corniche';
@@ -192,6 +198,9 @@ function loadTrack(id, weather) {
   world = track.def.straight ? buildHighway(scene, track, qualityName()) : buildWorld(scene, track, qualityName()); applySun();
   setEnv();
   pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups);
+  if (dimFx) { dimFx.dispose(); dimFx = null; }
+  if (track.def.dim) dimFx = buildDimFx(scene, track, createRace(track, 'tt', []).antis);
+  camRolled = false;
   liftPickups();
   skids.heightAt = hAt;
   ghostBest = loadJSON(ghostKey(), null);
@@ -2084,6 +2093,12 @@ function handleEvent(ev) {
     return;
   }
   if (ev.type === 'boom') boom(ev.x, ev.z, true);
+  if (ev.type === 'annihil') { // Ère dimensionnelle : éclair violet et doré là où la voiture a disparu
+    const y = 0.8 + hAt(ev.x, ev.z);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047; sparks.burst(ev.x, y, ev.z, Math.cos(a), Math.sin(a), 0, 0, 14, 1.6); }
+    if (ev.car === myId) { audio.sfx('annihil'); shake = Math.max(shake, 0.6); toast('Annihilé ! Mur touché en antimatière', 'bad'); }
+    else if (me && Math.hypot(me.x - ev.x, me.z - ev.z) < 120) audio.sfx('annihil');
+  }
   if (ev.type === 'takedown') {
     boom(ev.x, ev.z, ev.cause === 'baril');
     const v = R.cars.find((x) => x.id === ev.car), by = ev.by && R.cars.find((x) => x.id === ev.by);
@@ -2100,6 +2115,7 @@ function handleEvent(ev) {
   if (ev.type === 'finish' && ev.winner && ev.car !== myId) { const c = R.cars.find((x) => x.id === ev.car); toast(`${c ? c.name : '?'} gagne l’élimination !`); if (mode !== 'online') finishShownAt = R.t; return; }
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); const g = $('boostG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
+  if (ev.type === 'anti') { audio.sfx('anti'); const g = $('antiG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
   if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
   else if (ev.type === 'lap' && !local) Acc.submitLap(R.T.def.id, ev.time, rankModeNow());
   if (ev.type === 'lap' && ev.lap + 1 === R.laps && mode !== 'tt') audio.setMusicIntensity(3); // dernier tour : la musique s'emballe
@@ -2236,7 +2252,7 @@ function frame() {
   if (world.features) world.features.update(time);
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
-  pickupFx.update(time);
+  pickupFx.update(time); if (dimFx) dimFx.update(time);
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -2708,6 +2724,14 @@ function cullProps(cam) {
     o.visible = Math.hypot(cx - cp.x, cz - cp.z) - sp.radius < 720;
   }
 }
+/** Ère dimensionnelle : peau d'antimatière pendant le mode, sons d'allumage et de faille pour ma voiture. */
+function dimCarFx(c, md, dt) {
+  const on = c.antiT > 0;
+  setAntimatter(md, on, time);
+  if (on && !md._antiWas && c === me) audio.sfx('antiOn');
+  md._antiWas = on;
+  if ((c.warp || 0) !== (md._warp || 0)) { md._warp = c.warp || 0; prev.set(c.id, [c.x, c.z, c.h]); if (c === me) { audio.sfx('warp'); boostKick = 1; } }
+}
 function renderRace(dt) {
   const alpha = acc / DT;
   // feux arrière des voitures : traînées rouges sur la route mouillée
@@ -2719,9 +2743,14 @@ function renderRace(dt) {
     let dh = c.h - p[2]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     let rxp = p[0] + (c.x - p[0]) * alpha, rzp = p[1] + (c.z - p[1]) * alpha, ryaw = p[2] + dh * alpha;
     if (mode === 'online' && c === me && net) { const k = net.smooth(dt); rxp += k.x; rzp += k.z; ryaw += k.h; }
+    if (track.roll) md.root.rotation.set(0, 0, 0); // la vrille de l'image précédente ne doit pas rester dans l'orientation
     md.root.rotation.y = ryaw; seat(md.root, rxp, rzp, ryaw);
     md.airY = 0;
     if (c.air > 0 && c.airMax) { const u = 1 - c.air / c.airMax; md.airY = 4 * (2.4 * c.airMax) * u * (1 - u); md.root.position.y += md.airY; md.root.rotation.x = -0.12 * (1 - 2 * u); }
+    // Ère dimensionnelle : pose « à plat » gardée pour la caméra, puis la voiture tourne avec la piste (mur, plafond)
+    (md.flat ||= new THREE.Vector3()).copy(md.root.position); md.flat.yaw = ryaw; md.rolled = false;
+    if (track.roll) { const F = rollFrame(track, c.s, rollF); if (F) { rollObject(md.root, F); md.rolled = true; } }
+    if (track.def.dim) dimCarFx(c, md, dt);
     if (md.tag) { const dx = md.root.position.x - camera.position.x, dz = md.root.position.z - camera.position.z; md.tag.visible = dx * dx + dz * dz < 220 * 220; }
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     impactFx(c, md, dt);
@@ -2747,13 +2776,14 @@ function renderRace(dt) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     for (const s of [-1, 1]) {
       const wx = c.x - fx * 1.38 + fz * -0.86 * s, wz = c.z - fz * 1.38 - fx * -0.86 * s;
-      skids.add(c.id + s, wx, wz, fx, fz, drifting || brakeMark);
+      skids.add(c.id + s, wx, wz, fx, fz, (drifting || brakeMark) && !md.rolled); // pas de traces au sol dans une vrille (elles resteraient à plat)
       if ((drifting || (c.offroad && vf > 12)) && Math.random() < (lowGrip ? 0.08 : c === me ? 0.6 : 0.25)) smoke.emit(wx, 0.4 + hAt(wx, wz), wz, c.vx, c.vz, lowGrip ? 1.1 : c.offroad ? 1.6 : 2.2, 0, drifting ? md.tune?.smoke ?? null : null);
     }
   });
   if (R.mode === 'rush') renderRush(dt); else if (R.traffic) renderFracas(dt);
   // Pickups visibles selon MON cooldown
   R.pickups.forEach((p, i) => pickupFx.setVisible(i, mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t), time));
+  if (dimFx && R.antis) R.antis.forEach((p, i) => dimFx.setVisible(i, !((me.pickupCd['a' + p.i] || 0) > R.t), time));
 
   // Fantôme (contre-la-montre)
   if (mode === 'tt' && settings.ghost !== false && ghostBest && me.lap >= 1 && ghostBest.pts.length) {
@@ -2774,9 +2804,10 @@ function renderRace(dt) {
     const alive = R.cars.filter((c) => !c.out);
     if (alive.length) view = alive[((specIdx % alive.length) + alive.length) % alive.length];
   }
-  R.cars.forEach((c, i) => { models[i].root.visible = !c.out; });
+  R.cars.forEach((c, i) => { models[i].root.visible = !c.out && !(c.annT > 0); }); // annihilée : invisible jusqu'à la réapparition
   const md = models[R.cars.indexOf(view)];
-  const pos = md.root.position, h = md.root.rotation.y;
+  const pos = md.flat || md.root.position, h = md.flat ? md.flat.yaw : md.root.rotation.y; // pose à plat (la vrille est appliquée à la fin)
+  if (camRolled) { camera.position.copy(camFlat); camRolled = false; } // la caméra suit sa position à plat, pas celle tournée
   const info = engineInfo(view);
   const vAng = Math.atan2(view.vx, view.vz);
   let target = h;
@@ -2807,6 +2838,8 @@ function renderRace(dt) {
   if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, hAt(pos.x - Math.sin(h) * 30, pos.z - Math.cos(h) * 30) + 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
   else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, hAt(pos.x + Math.sin(h) * 30, pos.z + Math.cos(h) * 30) + 0.75, pos.z + Math.cos(h) * 30);
   else camera.lookAt(pos.x + fx * ahead, gy + lookH, pos.z + fz * ahead);
+  // Ère dimensionnelle : la caméra tourne avec la piste autour de la voiture suivie (on voit le décor basculer)
+  if (track.roll) { camFlat.copy(camera.position); const F = rollFrame(track, view.s, rollF); if (F) { rollObject(camera, F); camRolled = true; } }
   // Écran de fin : caméra qui tourne lentement autour du vainqueur
   // Boost (refonte 15/12) : coup de zoom au déclenchement qui retombe, champ de vision élargi tant que ça pousse,
   // lignes de vitesse néon et lueur sur les bords de l'écran dans toutes les caméras.
@@ -2861,6 +2894,8 @@ function renderRace(dt) {
       (v, who) => { if (mode === 'online') { if (net) net.send({ t: 'vote', v }); } else castVote(R, who, v); });
   }
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
+  { const aw = $('antiW'), has = !!R.antis?.length; if (aw.hidden === has) aw.hidden = !has; }
+  if (R.antis?.length) { const g = $('antiG'), on = me.antiT > 0; g.firstElementChild.style.width = ((on ? me.antiT / 4 : me.anti) * 100).toFixed(1) + '%'; g.classList.toggle('on', on); g.classList.toggle('full', !on && me.anti >= 1); }
   $('boostG').classList.toggle('on', me.boosting); $('boostG').classList.toggle('full', me.boost > 0.985);
   if (R.mode === 'rush') rushHud(view); else drawMini();
   liveRank(view);

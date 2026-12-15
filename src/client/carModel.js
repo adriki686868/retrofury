@@ -461,6 +461,29 @@ function antimatterMats() {
   for (const x of [hull, light, halo]) x.userData.shared = true;
   return (ANTI = { hull, light, halo });
 }
+/** Ère dimensionnelle : mode antimatière temporaire (4 s) sur n'importe quelle voiture — peau noire irisée à veines
+ *  dorées et halo, puis retour aux matériaux d'origine. */
+export function setAntimatter(m, on, time = 0) {
+  if (on) ANTI_T.value = time;
+  if (!!m._antiOn === on) return;
+  m._antiOn = on;
+  const A = antimatterMats();
+  if (on) {
+    m._antiSave = [];
+    m.root.traverse((n) => {
+      if (!n.isMesh || !n.material || n === m._antiHalo) return;
+      m._antiSave.push([n, n.material]);
+      const pick = (x) => (/light/i.test(x?.name || '') ? A.light : A.hull);
+      n.material = Array.isArray(n.material) ? n.material.map(pick) : pick(n.material);
+    });
+    if (!m._antiHalo) { const h = new THREE.Sprite(A.halo); h.scale.set(8, 4, 1); h.position.y = 0.7; h.renderOrder = 2; m.root.add(h); m._antiHalo = h; }
+    m._antiHalo.visible = true;
+  } else {
+    for (const [n, mat] of m._antiSave || []) n.material = mat;
+    m._antiSave = null;
+    if (m._antiHalo) m._antiHalo.visible = false;
+  }
+}
 function antimatterize(m, o) {
   const A = antimatterMats();
   o.traverse((n) => { if (n.isMesh) n.material = /light/i.test(n.material?.name || '') ? A.light : A.hull; });
@@ -694,6 +717,7 @@ export function carLod(list, cam) {
 const KEEP = new Set([INVISIBLE, SLICK_MAT]);
 export function disposeCarModel(m) {
   if (!m || m.disposed) return; m.disposed = true;
+  if (m._antiOn) setAntimatter(m, false); // rendre ses matériaux d'origine pour qu'ils soient libérés
   const free = () => m.root.traverse((o) => {
     if (o.geometry?.userData.own) o.geometry.dispose();
     for (const mt of [].concat(o.material || [])) {

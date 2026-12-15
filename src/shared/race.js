@@ -43,6 +43,8 @@ export function createRace(T, mode, entrants, opts = {}) {
       const p = pointAt(T, f * T.length, lat);
       return { i, x: p.x, z: p.z };
     }),
+    // Ère dimensionnelle : bonus d'antimatière (un tiers de jauge chacun)
+    antis: (T.def.anti || []).map(([f, lat], i) => { const p = pointAt(T, f * T.length, lat); return { i, x: p.x, z: p.z }; }),
     over: false,
   };
   // pas de simulation où le départ est donné (même calcul que stepRace, arrondis compris) : sert à la prédiction en ligne
@@ -93,6 +95,17 @@ export function stepRace(R, inputs) {
         R.events.push({ type: 'pickup', car: c.id, i: p.i });
       }
     }
+    for (const p of R.antis) {
+      const key = 'a' + p.i, cd = c.pickupCd[key] || 0;
+      if (cd > R.t || c.annT > 0) continue;
+      if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 3.4 * 3.4) {
+        c.anti = Math.min(1, (c.anti || 0) + 0.34);
+        c.pickupCd[key] = R.t + 5;
+        R.events.push({ type: 'anti', car: c.id, i: p.i });
+      }
+    }
+    if (c.annT > 0 && !c._annEv) { c._annEv = true; R.events.push({ type: 'annihil', car: c.id, x: c.annX, z: c.annZ }); }
+    else if (!(c.annT > 0)) c._annEv = false;
     // Ligne d'arrivée : passage de la fin du tour au début
     const L = T.length;
     if (c.s > L * 0.45 && c.s < L * 0.55) c.half = true;
