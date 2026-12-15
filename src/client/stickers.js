@@ -37,6 +37,11 @@ export const STICKER_LOOK = {
   livree: [{ at: 'long', tex: 'livree', dir: true, glow: 0.6, h: 0.3 }, { at: 'top', tex: 'filets', glow: 1.1 }],
 };
 
+// Trophées du défi de la semaine (sem2026_51…) : un dessin par semaine, couleurs tirées de la semaine
+const isTrophy = (id) => /^sem\d{4}_\d{2}$/.test(id || '');
+const lookOf = (id) => STICKER_LOOK[id] || (isTrophy(id) ? [{ at: 'side', tex: id, w: 0.44, glow: 0.9 }] : null);
+const drawOf = (id) => DRAW[id] || (isTrophy(id) ? (g, W, H) => trophy(g, W, H, id) : () => {});
+
 // taille du canvas de chaque dessin (512 × 256 par défaut)
 const TEX_SIZE = { bandes: [256, 512], filets: [256, 512], capot: [256, 256], vague: [1024, 96], circuit: [1024, 96], eclats: [1024, 96], etoiles: [1024, 96], livree: [1024, 128] };
 const cache = new Map();
@@ -48,11 +53,11 @@ export function stickerTexture(id) {
   const [W, H] = TEX_SIZE[id] || [512, 256];
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  (DRAW[id] || (() => {}))(g, W, H);
+  drawOf(id)(g, W, H);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   cache.set(id, t);
   // texte : si la police du jeu n'est pas encore là, on redessine dès qu'elle arrive (sinon police par défaut figée)
-  if (needsFont(id) && document.fonts && !document.fonts.check(FONT)) document.fonts.load(FONT).then(() => { g.clearRect(0, 0, W, H); DRAW[id](g, W, H); t.needsUpdate = true; thumbs.delete(id); }, () => {});
+  if (needsFont(id) && document.fonts && !document.fonts.check(FONT)) document.fonts.load(FONT).then(() => { g.clearRect(0, 0, W, H); drawOf(id)(g, W, H); t.needsUpdate = true; thumbs.delete(id); }, () => {});
   return t;
 }
 
@@ -60,7 +65,7 @@ export function stickerTexture(id) {
 const thumbs = new Map();
 export function stickerThumb(id) {
   if (thumbs.has(id)) return thumbs.get(id);
-  const look = STICKER_LOOK[id]; if (!look) return '';
+  const look = lookOf(id); if (!look) return '';
   const src = stickerTexture(look[0].tex).image, c = document.createElement('canvas');
   c.width = 96; c.height = 64;
   // bandes très longues : on montre l'avant du dessin (sinon un simple trait)
@@ -383,9 +388,41 @@ function keepFacing(dg, rot) {
   out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   return out;
 }
+// Trophée de la semaine : coupe néon entre deux lauriers, numéro de semaine et année ; teinte propre à chaque semaine
+const TROPHY_HUES = [[NEON.jaune, NEON.rose], [NEON.cyan, NEON.violet], ['#ffd36a', NEON.corail], [NEON.rose, NEON.cyan], ['#7dff6a', NEON.cyan], [NEON.violet, NEON.jaune]];
+function trophy(g, W, H, id) {
+  const y = +id.slice(3, 7), n = +id.slice(8), [c1, c2] = TROPHY_HUES[(n * 7 + y) % TROPHY_HUES.length];
+  const cx = 150, cy = H / 2;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // médaillon
+  g.fillStyle = 'rgba(18,6,31,.8)'; g.beginPath(); g.arc(cx, cy, 112, 0, Math.PI * 2); g.fill();
+  glow(g, c2, 18); g.strokeStyle = c2; g.lineWidth = 7; g.stroke();
+  // lauriers
+  g.strokeStyle = c1; g.fillStyle = c1; glow(g, c1, 10); g.lineWidth = 4;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.arc(cx, cy + 6, 84, Math.PI / 2 + s * 0.35, Math.PI / 2 + s * 2.3, s < 0); g.stroke();
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + s * (0.55 + k * 0.3), x = cx + Math.cos(a) * 84, yy = cy + 6 + Math.sin(a) * 84;
+      g.save(); g.translate(x, yy); g.rotate(a + s * 0.9); g.beginPath(); g.ellipse(0, 0, 13, 5, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+  }
+  // coupe
+  const gr = g.createLinearGradient(0, cy - 60, 0, cy + 60); gr.addColorStop(0, '#fff7c2'); gr.addColorStop(0.5, c1); gr.addColorStop(1, c2);
+  glow(g, c1, 14); g.fillStyle = gr;
+  g.beginPath(); g.moveTo(cx - 46, cy - 58); g.lineTo(cx + 46, cy - 58); g.bezierCurveTo(cx + 46, cy - 4, cx + 22, cy + 8, cx + 8, cy + 12); g.lineTo(cx + 8, cy + 34);
+  g.lineTo(cx + 30, cy + 50); g.lineTo(cx - 30, cy + 50); g.lineTo(cx - 8, cy + 34); g.lineTo(cx - 8, cy + 12); g.bezierCurveTo(cx - 22, cy + 8, cx - 46, cy - 4, cx - 46, cy - 58); g.fill();
+  g.strokeStyle = gr; g.lineWidth = 8; noGlow(g);
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 48, cy - 34, 18, -Math.PI / 2, Math.PI / 2, s < 0); g.stroke(); }
+  g.fillStyle = NEON.nuit; star(g, cx, cy - 28, 18, 8); g.fill();
+  // texte : S51 / 2026
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.font = 'italic 900 104px "Retro Sport", "Russo One", sans-serif';
+  glow(g, c2, 20); g.lineWidth = 10; g.strokeStyle = NEON.nuit; g.strokeText('S' + n, 280, cy - 26);
+  noGlow(g); g.fillStyle = c1; g.fillText('S' + n, 280, cy - 26);
+  g.font = 'italic 900 52px "Retro Sport", "Russo One", sans-serif';
+  glow(g, c1, 12); g.fillStyle = '#ffffff'; g.fillText(String(y), 286, cy + 52); noGlow(g);
+}
 // Les polices du jeu doivent être chargées avant de dessiner un texte (sinon police par défaut, figée dans la texture)
 let fontsReady = null;
-const needsFont = (id) => id === 'logo' || id === 'num88' || id === 'idole';
+const needsFont = (id) => id === 'logo' || id === 'num88' || id === 'idole' || isTrophy(id);
 const FONT = '900 80px "Retro Sport"';
 
 /**
@@ -395,7 +432,7 @@ const FONT = '900 80px "Retro Sport"';
 export async function placeSticker(m, id, key) {
   for (const d of m.decals || []) d.parent?.remove(d);
   m.decals = [];
-  const look = STICKER_LOOK[id];
+  const look = lookOf(id);
   if (!m.model || !look) return;
   if (!DecalGeometry) DecalGeometry = (await import('three/addons/geometries/DecalGeometry.js')).DecalGeometry;
   if (look.some((p) => needsFont(p.tex)) && document.fonts) { fontsReady ||= Promise.race([document.fonts.load(FONT), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); await fontsReady; }
