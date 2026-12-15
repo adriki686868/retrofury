@@ -23,8 +23,15 @@ function inRing(lon, lat, ring) {
   }
   return inside;
 }
+// Rectangle englobant de chaque contour : la plupart des points sont écartés sans parcourir le contour
+// (fabrication du globe ~10× plus rapide : elle figeait le menu ~0,5 s)
+const RING_BOX = Object.entries(COUNTRIES).map(([code, c]) => [code, c.rings.map((r) => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of r) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, x1, y0, y1, r];
+})]);
 const countryAt = (lon, lat) => {
-  for (const [code, c] of Object.entries(COUNTRIES)) if (c.rings.some((r) => inRing(lon, lat, r))) return code;
+  for (const [code, rs] of RING_BOX) for (const [x0, x1, y0, y1, r] of rs) if (lon >= x0 && lon <= x1 && lat >= y0 && lat <= y1 && inRing(lon, lat, r)) return code;
   return null;
 };
 

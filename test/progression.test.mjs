@@ -84,3 +84,18 @@ test('boutique : chaque voiture plus chère est plus rapide (indice du garage), 
   assert.ok(CAR_PERF.apex > Math.max(...Object.entries(CAR_PERF).filter(([id]) => id !== 'apex' && !/^(vespera|monolithe|aerolys|prisme|selene|orbiteur|rubis|fournaise|halo|cassini|orage|io|nova)$/.test(id)).map(([, v]) => v)));
   assert.equal(AI_CFG.lynx.boostAccel, 26.5); // IA inchangées
 });
+
+test('Tour sans Championnat (15/12) : 12 étoiles par pays, voiture de pays à 10, anciennes étoiles gardées', async () => {
+  const { REGIONS, TOUR_MAX, totalStars } = await import('../src/shared/tour.js');
+  const { countryDone, countryFull, COUNTRY_STARS_NEEDED } = await import('../src/shared/progression.js');
+  assert.equal(TOUR_MAX, REGIONS.length * 12);
+  assert.equal(COUNTRY_STARS_NEEDED, 10);
+  const L = (o) => ({ tour: {}, tourL: { debutant: o }, owned: { car: [] }, done: {} });
+  assert.equal(countryDone(L({ 'ambre.0': 3, 'ambre.1': 3, 'ambre.2': 3 }), 'ambre'), false);
+  assert.equal(countryDone(L({ 'ambre.0': 3, 'ambre.1': 3, 'ambre.2': 3, 'ambre.4': 1 }), 'ambre'), true);
+  // ancienne règle remplie avec le Championnat (3 + 3 + 3 + 3 sur 15) : la voiture reste gagnée
+  assert.equal(countryDone(L({ 'ambre.0': 3, 'ambre.1': 3, 'ambre.2': 2, 'ambre.3': 3, 'ambre.4': 1 }), 'ambre'), true);
+  // mais l'ancien Championnat ne compte ni dans le total ni pour le 100 %
+  assert.equal(totalStars({ 'ambre.3': 3, 'ambre.0': 2 }), 2);
+  assert.equal(countryFull(L({ 'ambre.0': 3, 'ambre.1': 3, 'ambre.2': 3, 'ambre.3': 3, 'ambre.4': 2 }), 'ambre'), false);
+});

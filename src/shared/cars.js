@@ -1,5 +1,6 @@
 // Toutes les constantes de conduite, une entrée par voiture.
 // Unités : mètres, secondes, radians. Régler ici, jamais ailleurs.
+import { CAR_PERF } from './carPerf.js';
 
 export const CARS = {
   solstice: {
@@ -301,3 +302,32 @@ for (const [id, t] of Object.entries(PLAYER_TUNE)) {
   const bar = (v, lo, hi) => Math.max(1, Math.min(5, Math.round(1 + 4 * (v - lo) / (hi - lo))));
   c.stats = { ...c.stats, vitesse: bar(c.maxSpeed, 56, 68), acceleration: bar(c.accel, 18, 29), maniabilite: bar(c.turnRate, 1.9, 2.6) };
 }
+
+// Carrosseries des IA (Adrien 15/12 : « des voitures différentes, pas toujours les mêmes, qui s'adaptent au niveau »).
+// Seule l'apparence change (modèle, gabarit de choc) : la conduite reste celle des 3 voitures d'IA (AI_CFG),
+// pour garder les chronos cibles de chaque niveau. Plus le niveau est haut, plus les voitures sont rapides au garage (CAR_PERF).
+const LOOK_BANDS = { debutant: [0, 0.4], intermediaire: [0.25, 0.65], expert: [0.55, 0.9], allstar: [0.75, 1] };
+export const AI_LOOK_MAX = 6; // modèles différents au plus par course (mémoire graphique), les autres IA en reprennent un avec une autre couleur
+let lookPool = null;
+export function aiLookPool(level) {
+  lookPool = lookPool || CAR_IDS.filter((id) => !CARS[id].space && !CARS[id].hover && !CARS[id].sVer && !CARS[id].aiOnly && CAR_PERF[id] != null).sort((a, b) => CAR_PERF[a] - CAR_PERF[b]);
+  const [lo, hi] = LOOK_BANDS[level] || LOOK_BANDS.intermediaire, n = lookPool.length;
+  return lookPool.slice(Math.floor(lo * n), Math.ceil(hi * n));
+}
+/** Une carrosserie par IA, tirée au hasard dans celles du niveau ; la plus forte IA a la voiture la plus rapide du tirage. */
+export function aiLooks(level, skills) {
+  const pool = aiLookPool(level).slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const pick = pool.slice(0, Math.min(AI_LOOK_MAX, skills.length)).sort((a, b) => CAR_PERF[a] - CAR_PERF[b]);
+  const order = skills.map((s, i) => i).sort((a, b) => skills[a] - skills[b]), out = new Array(skills.length);
+  order.forEach((ai, r) => { out[ai] = pick[Math.min(pick.length - 1, Math.floor(r * pick.length / skills.length))]; });
+  return out;
+}
+/** Réglage d'une IA : conduite de la voiture d'IA phys, apparence de la voiture look. */
+export function aiCfgLook(phys, look, color) {
+  const c = { ...aiCarCfg(phys, color) }; c.aiBase = c.id;
+  if (!look || !CARS[look] || look === c.id) return c;
+  return { ...c, id: look, aiBase: c.id, hw: CARS[look].hw ?? c.hw, hl: CARS[look].hl ?? c.hl };
+}
+/** Niveau des IA le plus proche d'une habileté (Tour du monde, championnat : on reçoit une habileté, pas un niveau). */
+export const levelOfSkill = (s) => Object.keys(AI_LEVELS).reduce((a, k) => (Math.abs(AI_LEVELS[k].skill - s) < Math.abs(AI_LEVELS[a].skill - s) ? k : a), 'intermediaire');

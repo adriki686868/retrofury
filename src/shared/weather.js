@@ -7,7 +7,8 @@ const COLD = new Set(['boreal', 'canada', 'islande']);
 const RAINY = new Set(['royaumeuni', 'nz', 'inde', 'bresil']);
 const DRY = new Set(['egypte', 'australie', 'mexique', 'espagne']);
 const REGION_OF = {};
-for (const r of REGIONS) for (const e of r.events) for (const t of [e.track, ...(e.tracks || [])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
+// tous les circuits du pays (le 4e n'était relié au pays que par l'ancienne épreuve Championnat du Tour)
+for (const r of REGIONS) for (const t of [...r.maps.map((m) => m.track), ...r.events.flatMap((e) => [e.track, ...(e.tracks || [])])]) if (t && !REGION_OF[t]) REGION_OF[t] = r.id;
 
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
 

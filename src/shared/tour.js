@@ -57,29 +57,34 @@ export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) =>
   const laps = i < 6 ? 2 : 3;
   return {
     id, country, countryName, name: countryName, maps,
-    need: i * 5,                       // étoiles nécessaires pour ouvrir le pays
+    need: i * 4,                       // étoiles nécessaires pour ouvrir le pays (15/12 : 12 étoiles par pays au lieu de 15, sans Championnat)
     aiOff: +(-0.03 + i * 0.003).toFixed(3), // ajouté à la force du niveau choisi : un peu plus forts à chaque pays
     events: [
       { mode: 'race', track: maps[0].track, name: maps[0].name, laps },
       { ...tt(maps[1].track), name: maps[1].name },
       { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: Math.min(6, 4 + Math.floor(i / 5)) },
-      { mode: 'champ', tracks: maps.slice(0, 4).map((m) => m.track), names: maps.slice(0, 4).map((m) => m.name), laps: 2 },
-      ...(maps[4] ? [{ mode: 'race', track: maps[4].track, name: maps[4].name, laps: 2, long: true }] : []),
+      // Adrien 15/12 : plus d'épreuve Championnat dans le Tour (le mode Championnat hors ligne reste). Son numéro (.3) n'est
+      // pas réattribué : la course longue garde l'identifiant .4, donc les étoiles déjà gagnées restent à leur place.
+      ...(maps[4] ? [{ mode: 'race', track: maps[4].track, name: maps[4].name, laps: 2, long: true, slot: 4 }] : []),
     ],
   };
 });
 
-REGIONS.forEach((r) => r.events.forEach((e, i) => { e.id = `${r.id}.${i}`; e.region = r.id; e.aiOff = r.aiOff; }));
+REGIONS.forEach((r) => r.events.forEach((e, i) => { e.id = `${r.id}.${e.slot ?? i}`; delete e.slot; e.region = r.id; e.aiOff = r.aiOff; }));
+/** Ancienne épreuve Championnat d'un pays (retirée le 15/12) : ses étoiles enregistrées ne comptent plus, sauf pour ne retirer aucune voiture déjà gagnée. */
+export const OLD_CHAMP_ID = (regionId) => `${regionId}.3`;
 export const EVENTS = Object.fromEntries(REGIONS.flatMap((r) => r.events.map((e) => [e.id, e])));
 
 // Voiture exclusive gagnée avec les étoiles d'un mode (12 étoiles possibles par mode).
+// (anciennes règles : ces voitures se gagnent maintenant dans les carrières ; la Comète 77 dans le Championnat hors ligne, niveau Expert)
 export const TOUR_CARS = { race: { car: 'mistral', stars: 6 }, elim: { car: 'kodiak', stars: 6 }, tt: { car: 'phenix', stars: 6 }, champ: { car: 'comete', stars: 6 } };
 
 export const starsOf = (tour, id) => (tour && tour[id]) || 0;
 export const TOUR_MAX = REGIONS.reduce((s, r) => s + r.events.length * 3, 0);
 // seules les épreuves du Tour comptent (les étoiles de l'étape spatiale sont rangées au même endroit)
 const SPACE_IDS = new Set(['lune', 'mars', 'saturne', 'jupiter', 'soleil']); // étoiles de l'espace rangées à part (space.js)
-export const totalStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (SPACE_IDS.has(id.split('.')[0]) ? 0 : v || 0), 0);
+// (seules les épreuves actuelles comptent : les étoiles des anciennes épreuves Championnat restent enregistrées mais sont ignorées)
+export const totalStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id] && !SPACE_IDS.has(id.split('.')[0]) ? Math.min(3, v || 0) : 0), 0);
 export const modeStars = (tour, mode) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id]?.mode === mode ? v : 0), 0);
 export const regionOpen = (tour, r) => totalStars(tour) >= r.need;
 /** Tour terminé = au moins 1 étoile sur chacune des épreuves du dernier pays (la Grande Finale). */
@@ -92,7 +97,7 @@ export const tourLevelOpen = (tourL, l) => TOUR_LEVELS.includes(l);
 export const tourLevelFullOf = (p, L) => Object.keys(EVENTS).every((id) => ((((p && p.tourL) || {})[L] || {})[id] || 0) >= 3);
 export const tourComplete = (tour) => totalStars(tour) >= TOUR_MAX;
 
-// Étoiles d'un résultat : place (course, élimination, championnat) ou meilleur des 3 tours (contre-la-montre).
+// Étoiles d'un résultat : place (course, élimination, championnat hors ligne) ou meilleur des 3 tours (contre-la-montre).
 // Chronos du contre-la-montre selon le niveau (Expert = chronos de référence)
 export const TT_LEVEL_K = { debutant: 0.92, intermediaire: 0.85, expert: 0.77, allstar: 0.7 }; // resserré le 13/12 (Adrien : débutant fini avec 13 s d'avance en faisant des erreurs)
 export function eventStars(ev, { place, bestLap }, level = 'expert') {

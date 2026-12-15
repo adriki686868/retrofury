@@ -4,11 +4,11 @@ import { rewardsForRace, champBonus, CREDIT_RATE } from '../src/shared/progressi
 // donc on monte en charge en ajoutant des salons, pas en compliquant celui-ci.
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack } from '../src/shared/track.js';
 import { CHAMP_POINTS, champTracks, EVENTS, REGIONS, eventStars, regionOpen } from '../src/shared/tour.js';
-import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../src/shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook, aiLooks, aiCfgLook } from '../src/shared/cars.js';
 import { createRace, stepRace } from '../src/shared/race.js';
 import { DRIFT_TRACK, setupDrift, castVote, driftView, bestOf } from '../src/shared/drift.js';
 import { ENDUR_LEVELS, endurTracks, endurAiLevel, endurAiBase, endurAiSkill } from '../src/shared/endurance.js';
-import { createBrain } from '../src/shared/ai.js';
+import { createBrain, aiSkills } from '../src/shared/ai.js';
 import { emptyInput } from '../src/shared/physics.js';
 // Trou dans les commandes d'un joueur (PC figé) : au-delà de COAST_AFTER pas sans rien recevoir,
 // jusqu'à COAST_MAX pas joués avec sa dernière commande
@@ -247,7 +247,8 @@ export class Room {
     const off = 0; // même force d'IA dans tous les modes
     const tier = this.champ && this.champ.endur && this.champ.L ? endurAiLevel(this.champ.L, this.champ.idx, this.champ.tracks.length) : null;
     const lvl = tier ? endurAiBase(tier) : this.settings.aiLevel, skill0 = tier ? endurAiSkill(tier) : AI_LEVELS[lvl].skill;
-    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: { ...aiCarCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i % AI_LIVERIES.length]), ...spaceAiLook(T.def, i) }, ai: true, skill: skill0 + off + i * 0.012 });
+    const sk = aiSkills(skill0 + off, nAI), looks = aiLooks(lvl, sk); // peloton éparpillé, voitures variées selon le niveau (même chose que hors ligne)
+    for (let i = 0; i < nAI; i++) entrants.push({ id: 'ai' + i, name: AI_NAMES[i % AI_NAMES.length], cfg: { ...aiCfgLook(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], looks[i], AI_LIVERIES[i % AI_LIVERIES.length]), ...spaceAiLook(T.def, i) }, ai: true, skill: sk[i] });
     for (const h of humans) { entrants.push({ id: h.id, name: h.name, cfg: carCfg(h.car, h.color), look: h.look || null, ai: false }); h.spectator = false; h.ready = false; h.seq = 0; h.ack = 0; h.q = []; h.owed = 0; h.gap = 0; h.minQ = Infinity; h.win = 0; h.input = emptyInput(); }
     const elim = M === 'elim', tt = M === 'tt';
     const rushL = RUSH_LIDS.includes(S.aiLevel) ? S.aiLevel : 'expert'; // Heure de pointe : niveau = niveau choisi (All Star = Expert)
@@ -259,7 +260,7 @@ export class Room {
     this.race.trackId = trackId;
     if (nAI) this.race.aiLevel = AI_LEVELS[lvl];
     this.race.aiLvl = lvl; this.race.nAI = nAI;
-    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.look ? { look: e.look } : {}) }));
+    this.race.entrants = entrants.map((e) => ({ id: e.id, name: e.name, color: e.cfg.color, car: e.cfg.id, ai: e.ai, ...(e.ai ? { base: e.cfg.aiBase || 'solstice' } : {}), ...(e.look ? { look: e.look } : {}) }));
     this.state = 'racing'; this.raceFrames = 0; this.pushPresence();
     this.finishDeadline = 0;
     // Attente des joueurs : la course (et son décompte 3, 2, 1) ne démarre qu'une fois tout le monde chargé

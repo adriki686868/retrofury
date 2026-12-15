@@ -274,6 +274,8 @@ function attachSpaceCar(m, id, color) {
 
 // Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
 const modelSpec = (id) => CAR_MODELS[id] || CAR_MODELS[CARS[id]?.base] || CAR_MODELS[CARS[id]?.shape];
+/** Fichier GLB d'une voiture (version 1024, ou 2048 si hd), null si elle est dessinée en code. */
+export function carFileUrl(id, hd = false) { const u = modelSpec(id)?.url; return u ? (hd ? u.replace('assets/cars/', 'assets/cars/hd/') : u) : null; }
 async function attachModel(m, id) {
   const spec = modelSpec(id);
   const A = await import('./assets.js');
