@@ -126,3 +126,18 @@ test('univers miroir : dernier secteur de chaque tour, seulement à l\'Horizon N
   assert.equal(mirrorK(H, 0), 0);
   assert.equal(mirrorK(O, L * 0.9), 0);
 });
+
+import { warpAt, WARP_DEPTH } from '../src/shared/track.js';
+test('temps tordu : la voiture ralentit dans le puits (même règle pour tous), puis repart d\'un coup', () => {
+  const H = buildTrack(TRACKS[DESTS[4].events[0].track]), L = H.length, [a, b] = H.def.warp[0];
+  assert.equal(warpAt(H, L * (a - 0.01)), 1);
+  assert.ok(warpAt(H, L * (a + (b - a) * 0.3)) < 1 && warpAt(H, L * (a + (b - a) * 0.3)) > 1 - WARP_DEPTH);
+  assert.ok(Math.abs(warpAt(H, L * (b - 0.001)) - (1 - WARP_DEPTH)) < 1e-6);
+  assert.equal(warpAt(H, L * (b + 0.001)), 1);
+  for (const ev of DESTS[4].events) assert.ok(TRACKS[ev.track].warp, ev.track); // les 3 cartes de l'Horizon Noir
+  assert.equal(warpAt(buildTrack(TRACKS[DESTS[0].events[0].track]), 100), 1);
+  // même vitesse, mais moins de chemin parcouru par pas dans le puits
+  const run = (f) => { const i = Math.floor(f * H.N), p = pointAt(H, L * f, 0), c = createCar('w', carCfg('solstice'), p.x, p.z, Math.atan2(H.tx[i], H.tz[i]));
+    stepCar(c, emptyInput(), H); const x0 = c.x, z0 = c.z; c.vx = Math.sin(c.h) * 60; c.vz = Math.cos(c.h) * 60; stepCar(c, emptyInput(), H); return Math.hypot(c.x - x0, c.z - z0); };
+  assert.ok(run(b - 0.005) < run(a - 0.03) * 0.7);
+});

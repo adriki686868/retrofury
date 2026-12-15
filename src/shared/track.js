@@ -398,6 +398,18 @@ function dimFields(def, N, ds) {
   return { roll, portals };
 }
 /** Rotation de la piste (rad) à la distance s : interpolée entre deux points. */
+// Temps tordu (Horizon Noir, Adrien 15/12) : près du trou noir, le temps ralentit de plus en plus pour toute voiture
+// qui traverse le puits (joueurs et IA, mêmes règles), puis tout repart d'un coup à la sortie.
+// def.warp = [[début, fin]] en fraction du tour. Renvoie l'échelle de temps (1 = normal, 1 − WARP_DEPTH au plus profond).
+export const WARP_DEPTH = 0.5;
+export function warpAt(T, s) {
+  const W = T.def?.warp;
+  if (!W || !(T.length > 0)) return 1;
+  const f = (((s % T.length) + T.length) % T.length) / T.length;
+  for (const [a, b] of W) if (f >= a && f < b) { const u = Math.min(1, (f - a) / ((b - a) * 0.8)); return 1 - WARP_DEPTH * u * u * (3 - 2 * u); }
+  return 1;
+}
+
 export function rollAt(T, s) {
   if (!T.roll) return 0;
   const f = (((s % T.length) + T.length) % T.length) / T.ds, i = Math.floor(f) % T.N;

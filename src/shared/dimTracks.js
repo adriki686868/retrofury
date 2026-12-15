@@ -20,4 +20,9 @@ export const DIM_TRACKS = {
   },
   ...DIM_GEN_TRACKS,
 };
+// Temps tordu : un puits par tour sur chaque circuit de l'Horizon Noir, placé hors vrilles et failles, avant l'univers miroir.
+// Le puits allonge le tour d'environ 4,5 % : DIM_REF (dimGen.js) et TT_FLOOR (ttRef.js) de ces 3 cartes relevés d'autant (×1,044 / ×1,049 / ×1,049)
+// — à refaire si gendim.mjs ou genttref.mjs sont relancés.
+const WARP = { d_disque_d_accretion: [[0.55, 0.64]], d_lentille: [[0.68, 0.76]], d_singularite: [[0.67, 0.755]] };
+for (const [id, w] of Object.entries(WARP)) if (DIM_TRACKS[id]) DIM_TRACKS[id] = { ...DIM_TRACKS[id], warp: w };
 export { DIM_REF, DIM_MAPS } from './dimGen.js';

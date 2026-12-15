@@ -3,7 +3,7 @@
 import { weatherFor } from '../shared/weather.js';
 import { createBrain, aiSkills } from '../shared/ai.js';
 import * as THREE from 'three';
-import { TRACKS, TRACK_IDS, tracksFor as tracksForAll, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry, DIM_TEST_ID } from '../shared/track.js';
+import { TRACKS, TRACK_IDS, tracksFor as tracksForAll, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry, DIM_TEST_ID, warpAt, WARP_DEPTH } from '../shared/track.js';
 // Ère dimensionnelle : circuit d'essai caché, proposé en course / CLM / élimination avec #debug ou localStorage retrofury.dim = 1
 const dimTest = () => location.hash === '#debug' || localStorage.getItem('retrofury.dim') === '1';
 const tracksFor = (m) => [...tracksForAll(m), ...(dimTest() && ['race', 'tt', 'elim', undefined].includes(m) ? [DIM_TEST_ID] : [])];
@@ -2238,6 +2238,17 @@ function updateMirror(dt) {
   const inside = mirK > 0.5;
   if (inside !== mirWas) { mirWas = inside; audio.mirrorMusic(inside); if (state === 'race') { audio.sfx('mirror'); if (inside) toast('Univers miroir'); } }
 }
+// Temps tordu (Horizon Noir) : la voiture suivie traverse le puits → bords de l'écran qui s'assombrissent en violet,
+// champ de vision resserré, son étouffé et musique ralentie ; à la sortie, tout repart d'un coup (coup de zoom + souffle).
+let warpW = 0;
+function updateWarp() {
+  const on = (state === 'race' || state === 'paused') && !local && mirView && track.def.warp && R && R.T === track;
+  const w = on ? (1 - warpAt(track, mirView.s)) / WARP_DEPTH : 0;
+  if (warpW > 0.6 && w < 0.05 && state === 'race') { audio.sfx('warpOut'); boostKick = 1; }
+  warpW = w;
+  audio.setWarp(state === 'paused' ? 0 : w);
+  const el = $('warpFx'); if (el) el.style.opacity = (w * (settings.fxLow ? 0.35 : 0.9)).toFixed(3);
+}
 const panelEls = [...document.querySelectorAll('.panel')];
 // Contournement d'affichage (cartes NVIDIA + superpositions Windows) : dans les menus, l'image 3D est recopiée
 // dans un canvas 2D et le canvas WebGL est masqué. Test : #c1 = copie à chaque image, #c2 = copie 4 fois par seconde
@@ -2313,7 +2324,7 @@ function frame() {
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
   pickupFx.update(time); if (dimFx) dimFx.update(time, R && R.T === track ? R.t : null);
-  updateMirror(dt);
+  updateMirror(dt); updateWarp();
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -2910,7 +2921,7 @@ function renderRace(dt) {
   if (view.boosting && !boostCamOn) boostKick = 1;
   boostCamOn = !!view.boosting; boostKick = Math.max(0, boostKick - dt * 3.2);
   const kickF = boostKick * boostKick * (hood ? 7 : 9);
-  let fovT = (settings.camera === 4 ? settings.camFov + speedK * 10 + bkV * 6 : immersive ? 58 + speedK * 24 + bkV * 14 : 60 + speedK * 14 + bkV * 8) + kickF;
+  let fovT = (settings.camera === 4 ? settings.camFov + speedK * 10 + bkV * 6 : immersive ? 58 + speedK * 24 + bkV * 14 : 60 + speedK * 14 + bkV * 8) + kickF - (settings.fxLow ? 0 : warpW * 14);
   const slOn = state === 'race' && !lookBack;
   drawSpeedLines(slOn ? Math.max(immersive ? Math.max(0, speedK - 0.35) / 0.65 : 0, 0) + bkV * (immersive ? 0.5 : 0.8) : 0, dt, bkV);
   boostScreen(slOn ? bkV : 0, boostKick);

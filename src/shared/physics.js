@@ -1,7 +1,7 @@
 // Physique arcade déterministe, pas fixe (1/60 s). Aucun accès au DOM ni à Three.js :
 // ce module tournera tel quel sur le serveur autoritaire du multijoueur.
 import { weatherFor, WEATHER_FX, windDir } from './weather.js';
-import { queryTrack } from './track.js';
+import { queryTrack, warpAt } from './track.js';
 import { rushVmin } from './rush.js';
 
 export const DT = 1 / 60;
@@ -28,6 +28,7 @@ export const ANTI = { dur: 4, speed: 1.2, accel: 1.3, annihil: 2, wallVn: 2.5, r
 
 export function stepCar(c, inp, T, dt = DT) {
   const k = c.cfg;
+  if (T.def?.warp && c.s != null) dt *= warpAt(T, c.s); // temps tordu : la voiture vit plus lentement dans le puits
   if (c.annT > 0) { // annihilée : immobile et invisible, puis réapparition au centre de la piste
     c.annT -= dt; c.vx = c.vz = 0; c.drifting = false; c.boosting = false;
     if (c.annT <= 0) {
