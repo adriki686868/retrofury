@@ -194,13 +194,14 @@ export const AI_LEVELS = {
 // 9 adversaires par défaut hors ligne (voulu par Adrien) ; en ligne, l'hôte en ajoute jusqu'à 5
 export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco'];
 
-export const BOOST_COMP = { max: 0.04, accel: 2.5 };
+// top : vitesse max de référence figée (15/12), pour que recaler une voiture rapide ne change pas le boost de toutes les autres (IA comprises)
+export const BOOST_COMP = { max: 0.04, accel: 2.5, top: 71.73 };
 // Réglage fin (Adrien 13/12) : écart de « tier » par voiture, calé en simulation pour que, dans chaque mode,
 // chaque voiture gagnée soit un peu plus rapide que la précédente.
 // Équilibrage 15/12 : recalculé par tools/calibrate.mjs (banc tools/balance.mjs, 12 circuits) pour TOUTES les suites :
 // carrières, Heure de pointe, Tour/Championnat/Endurance, voitures de niveau et voitures de pays (France → États-Unis).
 // Solstice, Tempête et Lynx (voitures des IA) ne sont jamais recalées.
-export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0, orbite: 0.38, saphir: 1.09, vortex: -0.4, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74 };
+export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0.31, orbite: 0.87, saphir: 1.59, vortex: 0, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74, fulgur: -0.18, apex: 1.12 };
 export function tierShift(c, t) {
   c.maxSpeed = +(c.maxSpeed + 3.5 * t).toFixed(2); c.accel = +(c.accel + 2.5 * t).toFixed(2); c.boostAccel = +(c.boostAccel + 1.5 * t).toFixed(2);
   c.turnRate = +(c.turnRate + 0.12 * t).toFixed(3); c.grip = +(c.grip + 0.5 * t).toFixed(3);
@@ -219,9 +220,9 @@ for (const [id, t] of Object.entries(TUNE)) if (CARS[id]) {
 // Compensation (Adrien 13/12) : plus une voiture est lente, plus son boost est puissant (vitesse max en boost
 // et poussée), sans rattraper les voitures rapides : les voitures de départ ne suffisent pas pour Expert et All Star.
 {
-  const vs = Object.values(CARS).map((c) => c.maxSpeed), top = Math.max(...vs), low = Math.min(...vs);
+  const vs = Object.values(CARS).map((c) => c.maxSpeed), top = BOOST_COMP.top, low = Math.min(...vs);
   for (const c of Object.values(CARS)) {
-    const k = (top - c.maxSpeed) / (top - low || 1); // 0 = la plus rapide, 1 = la plus lente
+    const k = Math.max(0, (top - c.maxSpeed) / (top - low || 1)); // 0 = la plus rapide, 1 = la plus lente
     c.boostMax = +((c.boostMax ?? 1.3) + BOOST_COMP.max * k).toFixed(3);
     c.boostAccel = +((c.boostAccel ?? 22) + BOOST_COMP.accel * k).toFixed(2);
   }
@@ -257,4 +258,16 @@ for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (
     const st = String(c.style || ''), d = (DENS.find(([re]) => re.test(st)) || [0, 1])[1];
     c.mass = Math.round(1350 * d * ((c.hw || 1) * (c.hl || 2.25)) / (0.97 * 2.28));
   }
+}
+
+// Voitures des IA figées (équilibrage 15/12, Adrien : « chaque voiture déverrouillée dans l'ordre est meilleure ») :
+// les IA gardent ces réglages (chronos des IA et du contre-la-montre inchangés), tandis que la Lynx S et la Tempête GT
+// du JOUEUR sont relevées pour être meilleures que la voiture de départ, puis l'une que l'autre (PLAYER_TUNE).
+export const AI_CFG = Object.fromEntries(AI_CAR_IDS.map((id) => [id, { ...CARS[id], stats: { ...CARS[id].stats } }]));
+export const aiCarCfg = (id, color) => ({ ...(AI_CFG[id] || AI_CFG.solstice), ...(color != null ? { color } : {}) });
+export const PLAYER_TUNE = { lynx: 0.16, tempete: 0.81 }; // recalculé par tools/calibrate.mjs
+for (const [id, t] of Object.entries(PLAYER_TUNE)) {
+  const c = CARS[id]; tierShift(c, t);
+  const bar = (v, lo, hi) => Math.max(1, Math.min(5, Math.round(1 + 4 * (v - lo) / (hi - lo))));
+  c.stats = { ...c.stats, vitesse: bar(c.maxSpeed, 56, 68), acceleration: bar(c.accel, 18, 29), maniabilite: bar(c.turnRate, 1.9, 2.6) };
 }

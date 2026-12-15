@@ -26,10 +26,11 @@ export const MODE_DONE_TEXT = {
 // Voitures : niveau / achat, ou condition (done = mode:niveau, country = pays du Tour, final = toutes les autres).
 export const UNLOCKS = {
   car: {
-    solstice: { level: 1, price: 0 }, lynx: { level: 3, price: 2500 }, tempete: { level: 5, price: 4500 },
-    orbite: { level: 8, price: 7000 }, saphir: { level: 12, price: 11000 }, vortex: { level: 16, price: 16000 },
-    vivace: { level: 6, price: 5000 },
-    fulgur: { level: 20, price: 30000 },
+    // Adrien 15/12 : 3 voitures de niveau seulement (gagnées au niveau, pas achetables) ; les autres = boutique uniquement,
+    // et plus fortes. oldLevel = ancien niveau de déblocage : ceux qui l'avaient déjà atteint gardent la voiture (profile.js).
+    solstice: { level: 1, price: 0 }, lynx: { level: 3 }, tempete: { level: 5 }, vivace: { level: 6 },
+    orbite: { price: 7000, oldLevel: 8 }, saphir: { price: 11000, oldLevel: 12 }, vortex: { price: 16000, oldLevel: 16 },
+    fulgur: { price: 30000, oldLevel: 20 },
   },
   track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 }, oktoberfest: { level: 3, price: 2000 }, pyramides: { level: 5, price: 3500 }, carnaval: { level: 7, price: 5000 }, fjord: { level: 9, price: 6500 } },
 };
@@ -83,6 +84,7 @@ export function isUnlocked(profile, kind, id) {
   if (u.countryS) return countryDoneExpert(profile, u.countryS);
   if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
   if (u.final) return tourFull(profile);
+  if (u.level == null) return false; // boutique uniquement
   return levelOf(profile.xp) >= u.level;
 }
 // Texte affiché à côté d'une voiture verrouillée.
@@ -100,7 +102,8 @@ export function unlockHint(kind, id) {
   if (u.countrySX) return `Tour du monde, ${pays(u.countrySX)} : 12 étoiles sur 15 en All Star.`;
   if (u.country) return `Tour du monde, ${pays(u.country)} : 12 étoiles sur 15 (tous niveaux confondus).`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
-  return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
+  if (u.level == null) return `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits.`;
+  return u.price > 0 ? `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.` : `Atteins le niveau ${u.level}.`;
 }
 
 // Crédits gagnés en course divisés par ~3 (Adrien, 13/12 : « on gagne beaucoup trop de crédits »).
@@ -128,6 +131,15 @@ export function raceRewards(mode, e) {
 // Équilibrage 15/12 : les crédits suivent CREDIT_RATE comme tous les autres gains (le bonus avait été oublié lors du ÷3).
 const CHAMP_BONUS = [[400, 300], [250, 180], [150, 100]];
 export function champBonus(place) { const b = CHAMP_BONUS[place - 1]; return b ? { xp: b[0], cr: Math.round(b[1] * CREDIT_RATE) } : null; }
+
+/** Voitures passées en boutique uniquement le 15/12 : rendues à ceux qui avaient déjà atteint leur ancien niveau (une seule fois). */
+export function grandfatherShopCars(p) {
+  if (!p || (p.done || {})['mig:shop1']) return [];
+  p.done = p.done || {}; p.owned = p.owned || { car: [], track: [] }; p.owned.car = p.owned.car || [];
+  const got = Object.entries(UNLOCKS.car).filter(([id, u]) => u.oldLevel && levelOf(p.xp || 0) >= u.oldLevel && !p.owned.car.includes(id)).map(([id]) => id);
+  p.owned.car.push(...got); p.done['mig:shop1'] = 1;
+  return got;
+}
 
 // Gains d'un tour en contre-la-montre (donnés à chaque tour terminé).
 export function lapRewards(isPersonalBest) {

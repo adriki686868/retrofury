@@ -1,9 +1,9 @@
 // Calibrage des voitures à gagner (équilibrage 15/12) : pour chaque voiture qui a une cible, cherche le décalage de « tier »
 // (même formule que TUNE dans cars.js) qui donne l'indice de performance visé (tools/balance.mjs : 1 = Solstice, plus petit = plus rapide).
 // Les cibles suivent l'ordre où l'on gagne les voitures : chaque voiture d'une suite est un peu plus rapide que la précédente.
-// Les trois voitures des IA (Solstice, Tempête, Lynx) ne sont jamais touchées : les chronos des IA et du contre-la-montre en dépendent.
+// Les IA gardent leurs réglages figés (AI_CFG) ; Lynx et Tempête du joueur passent par PLAYER_TUNE, la Solstice ne bouge jamais.
 // Usage : node tools/calibrate.mjs  -> affiche les nouvelles valeurs de TUNE (à recopier dans cars.js)
-import { CARS, TUNE, tierShift, COUNTRY_CARS } from '../src/shared/cars.js';
+import { CARS, TUNE, PLAYER_TUNE, tierShift, COUNTRY_CARS } from '../src/shared/cars.js';
 import { STEP_CARS, RUSH_CARS } from '../src/shared/progression.js';
 import { perf } from './balance.mjs';
 
@@ -17,21 +17,23 @@ Object.values(RUSH_CARS).forEach((id, i) => { TARGETS[id] = STEP9[3 * i + 2]; })
 const LVL4 = [0.99, 0.975, 0.961, 0.948];
 for (const ids of [['globetrotter', 'escale', 'meridien', 'equateur'], ['laurier', 'podium', 'comete', 'couronne'], ['marathon', 'relais', 'sentinelle', 'infini']])
   ids.forEach((id, i) => { TARGETS[id] = LVL4[i]; });
-// Par niveau d'XP : Solstice (1), Lynx (3) et Tempête (5) restent telles quelles (voitures des IA)
-Object.assign(TARGETS, { vivace: 0.991, orbite: 0.984, saphir: 0.974, vortex: 0.962 });
+// Adrien 15/12 : 3 voitures de niveau (Lynx 3, Tempête 5, Vivace 6), puis la boutique (plus fortes, par prix croissant),
+// La flèche (Apex) au-dessus de tout, versions SX comprises.
+Object.assign(TARGETS, { lynx: 0.993, tempete: 0.986, vivace: 0.98, orbite: 0.972, saphir: 0.962, vortex: 0.952, fulgur: 0.944, apex: 0.925 });
 // Voitures de pays : de plus en plus rapides de la France (1er pays) aux États-Unis (finale)
 COUNTRY_CARS.forEach((id, i) => { TARGETS[id] = +(0.99 - 0.038 * i / (COUNTRY_CARS.length - 1)).toFixed(4); });
 
 const only = process.argv.slice(2);
-const out = { ...TUNE };
+const out = { ...TUNE }, outP = { ...PLAYER_TUNE };
 for (const [id, goal] of Object.entries(TARGETS)) {
   if (only.length && !only.includes(id)) continue;
   const orig = CARS[id];
   const at = (d) => { const c = { ...orig }; tierShift(c, d); CARS[id] = c; const p = perf(id); CARS[id] = orig; return p; };
-  let lo = -2, hi = 2.5; // perf décroît quand d augmente
+  let lo = -2, hi = 4; // perf décroît quand d augmente
   for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (at(m) > goal) lo = m; else hi = m; }
   const d = (lo + hi) / 2;
-  out[id] = +((TUNE[id] || 0) + d).toFixed(2);
-  console.error(id.padEnd(14), 'cible', goal, 'Δtier', d.toFixed(2), '→ TUNE', out[id]);
+  const dst = id in PLAYER_TUNE ? outP : out;
+  dst[id] = +(((id in PLAYER_TUNE ? PLAYER_TUNE : TUNE)[id] || 0) + d).toFixed(2);
+  console.error(id.padEnd(14), 'cible', goal, 'Δtier', d.toFixed(2), '→', dst[id]);
 }
-console.log(JSON.stringify(out));
+console.log(JSON.stringify({ TUNE: out, PLAYER_TUNE: outP }));
