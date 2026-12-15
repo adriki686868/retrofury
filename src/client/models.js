@@ -48,6 +48,7 @@ export const CAR_MODELS = {
   monolithe: meshy('monolithe', { rims: false, rotY: Math.PI, paintMat: 'body_color_supra.001' }),
   aerolys: meshy('aerolys', { rims: false, rotY: 0, paintMat: 'cdp_body', darkPaint: true, bakedWheels: true }), // volante : train d'atterrissage retiré
   prisme: meshy('prisme', { rims: false, rotY: Math.PI / 2, paintMat: 'Material', bakedWheels: true }), // volante
+  seraphin: meshy('seraphin', { rims: false, rotY: 0, tint: false, bakedWheels: true, antimatter: true }), // Soleil : voiture d'antimatière (peau en shader)
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
 // Jantes (Meshy) : roue complète, axe le long de Z dans le fichier. Interchangeables au garage.
