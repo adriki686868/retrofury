@@ -44,7 +44,7 @@ import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endu
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
-import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
+import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS } from '../shared/credits.js';
 import { musicCredits } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
@@ -680,8 +680,9 @@ function renderCredits() {
   const lms = LANDMARK_MODELS.map((t) => `<li>${esc(t.what)} : « ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const cars = CAR_CREDITS.map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">Sketchfab</a>)</li>`).join('');
   const mus = musicCredits().map((t) => `<li>« ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">source</a>)</li>`).join('');
+  const sfxc = SFX_CREDITS.map((t) => `<li>${esc(t.what)} : « ${esc(t.name)} » par <b>${esc(t.author)}</b>, ${esc(t.lic)} (<a href="${esc(t.link)}" target="_blank" rel="noopener">source</a>)</li>`).join('');
   const other = OTHER_CREDITS.map((c) => `<li>${esc(c.what)} : ${esc(c.who)} (${esc(c.lic)})</li>`).join('');
-  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Voitures de la Course</h3><ul>${cars}</ul><h3>Arbres des pays</h3><ul>${trees}</ul>${mus ? `<h3>Musique</h3><ul>${mus}</ul>` : ''}<h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
+  $('credList').innerHTML = `<h3>Monuments</h3><ul>${lms}</ul><h3>Voitures de la Course</h3><ul>${cars}</ul><h3>Arbres des pays</h3><ul>${trees}</ul>${mus ? `<h3>Musique</h3><ul>${mus}</ul>` : ''}<h3>Sons</h3><ul>${sfxc}</ul><h3>Autres</h3><ul>${other}</ul><p class="lbl">CC-BY 4.0 : creativecommons.org/licenses/by/4.0. Modèles allégés pour le jeu.</p>`;
 }
 let optTab = 'drive';
 function showOptTab(k) {
@@ -2017,7 +2018,7 @@ function frame() {
       else if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
       if (mode === 'online') onlineStep(inp, dt);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
-      if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit'); shake = 0.25 + me.hit; }
+      if (me.hit > 0.25 && shake < 0.1) { audio.sfx('hit', (me.hit - 0.2) / 0.4); shake = 0.25 + me.hit; }
       if (me.boosting && !lastBoosting) audio.sfx('boostStart');
       lastBoosting = me.boosting;
       const info = engineInfo(me);
@@ -2386,7 +2387,7 @@ function impactFx(c, md, dt) {
     let ox = px - c.x, oz = pz - c.z; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
     sparks.burst(px, y, pz, ox, oz, c.vx, c.vz, Math.min(28, Math.round(4 + jk * 2)), Math.min(1.6, 0.6 + jk * 0.06));
     if (jk > 7) for (let i = 0; i < 3; i++) smoke.emit(px, y, pz, c.vx, c.vz, 1.2);
-    if (c === me || (spectating && c === view0())) { shake = Math.max(shake, Math.min(0.55, 0.06 + jk * 0.035)); if (jk > 3.5 && !(me.hit > 0.25)) audio.sfx('hit'); }
+    if (c === me || (spectating && c === view0())) { shake = Math.max(shake, Math.min(0.55, 0.06 + jk * 0.035)); if (jk > 3.5 && !(me.hit > 0.25)) audio.sfx('hit', (jk - 3) / 14); }
   }
   if (rub > 0) {
     md.rubT = 0.08;
@@ -3270,7 +3271,7 @@ function boom(x, z, big = true) {
   const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.9 }));
   m.position.set(x, 1 + hAt(x, z), z); scene.add(m); fx.booms.push({ m, t: 0, big });
   for (let i = 0; i < 14; i++) smoke.emit(x + (Math.random() - 0.5) * 2, 0.8 + hAt(x, z), z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 3.5);
-  audio.sfx('hit');
+  audio.sfx('hit', big ? 1 : 0.6);
 }
 
 // ---------- Heure de pointe : autoroute 6 voies, éviter la circulation (src/shared/rush.js) ----------
@@ -3332,10 +3333,10 @@ function rushEvent(ev) {
     const c = R.cars.find((x) => x.id === ev.car);
     if (c) { c.crashed = true; c.finished = true; c.finishTime = R.t; }
     if (mine) {
-      audio.sfx('hit'); shake = 0.9; showBanner('Accident !', '#ff5a3c');
+      audio.sfx('hit', 1); shake = 0.9; showBanner('Accident !', '#ff5a3c');
       if (mode !== 'online') finishShownAt = R.t;
       else { const alive = R.cars.filter((x) => !x.crashed && x !== me); if (alive.length) { spectating = true; specIdx = 0; toast('Accident ! Tu regardes les autres (← →)', 'bad'); } }
-    } else { audio.sfx('hit'); toast(`${c ? c.name : 'Un pilote'} s’est crashé · ${fmtN(ev.score || 0)} pts`); }
+    } else { audio.sfx('hit', 0.6); toast(`${c ? c.name : 'Un pilote'} s’est crashé · ${fmtN(ev.score || 0)} pts`); }
   }
 }
 function renderRush(dt) {

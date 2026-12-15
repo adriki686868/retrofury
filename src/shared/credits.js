@@ -95,9 +95,20 @@ export const CAR_CREDITS = [
   { car: 'seraphin', name: 'Aquaris', author: 'Arty Locksmith', uid: '536c520fbba247029cce4e1ee26891b6', lic: 'CC-BY 4.0' },
   { car: 'prisme', name: 'blnk-100 concept hovering car', author: 'DEDROX (Raghavprasanna)', uid: '2a61db68f0b14185ba690d2e22dd037c', lic: 'CC-BY 4.0' },
 ].map((c) => ({ ...c, link: SF + c.uid })));
+// Sons d'effets (assets/sfx, fabriqués par tools/sfx/build_sfx.py) : CC0 ou CC-BY seulement
+export const SFX_CREDITS = [
+  { what: 'Moteur 6 cylindres (boucles)', name: 'E-type Jaguar, car engine, rev, idle', author: 'Dan_AudioFile', lic: 'CC-BY 4.0', link: 'https://freesound.org/people/Dan_AudioFile/sounds/614700/' },
+  { what: 'Moteur V6 (boucles)', name: 'DeLorean DMC-12 (V6 PRV engine)', author: 'SkyernAklea', lic: 'CC-BY 4.0', link: 'https://freesound.org/people/SkyernAklea/sounds/623436/' },
+  { what: 'Moteur V8 (boucle en charge)', name: 'v8 engine rev', author: 'overmedium', lic: 'CC0', link: 'https://freesound.org/people/overmedium/sounds/651534/' },
+  { what: 'Moteur V8 (boucle au ralenti)', name: 'AC Cobra Engine', author: 'Joseph Sardin (BigSoundBank)', lic: 'CC0', link: 'https://bigsoundbank.com/ac-cobra-engine-s0534.html' },
+  { what: 'Crissements de pneus', name: 'Screeching tires #1 et #2', author: 'Joseph Sardin (BigSoundBank)', lic: 'CC0', link: 'https://bigsoundbank.com/sound-2368-screeching-tires-1.html' },
+  { what: 'Chocs', name: 'Impact Sounds', author: 'Kenney', lic: 'CC0', link: 'https://kenney.nl/assets/impact-sounds' },
+  { what: 'Chocs et tôle', name: '100 CC0 metal and wood SFX', author: 'rubberduck', lic: 'CC0', link: 'https://opengameart.org/content/100-cc0-metal-and-wood-sfx' },
+];
 export const OTHER_CREDITS = [
   { what: 'Voitures, jantes, maisons et décors', who: 'Modèles générés pour Retrofury (Meshy)', lic: 'Propriété du projet' },
   { what: 'Taj Mahal', who: 'Fait pour Retrofury (Blender, style maison)', lic: 'Propriété du projet' },
   { what: 'Carte du globe', who: 'Natural Earth (world-atlas)', lic: 'Domaine public' },
   { what: 'Moteur 3D', who: 'three.js', lic: 'MIT' },
+  { what: 'Moteurs synthétisés, boost, vent, ambiances', who: 'Faits pour Retrofury (synthèse en temps réel)', lic: 'Propriété du projet' },
 ];
