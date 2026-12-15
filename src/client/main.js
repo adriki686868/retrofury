@@ -387,6 +387,7 @@ function sendMyCar() {
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
+  if (camera.view?.enabled) { camera.clearViewOffset(); } // décalage de l’aperçu du salon : jamais en course
   if (s !== 'race' && s !== 'paused') hideRaceLoad();
   if (s !== 'garage') $('carSecret')?.classList.remove('show'); // on quitte la course pendant son chargement
   if (s === 'menu' && howtoReady && !howtoSeen()) s = 'howto'; // 1re arrivée au menu (après connexion ou invité) : « Comment jouer »
@@ -1762,7 +1763,16 @@ function renderLobbyGarage() {
   const meP = lobby.players.find((p) => p.id === myId), host = !!meP?.host, CW = lobby.champ, SV = lobby.save;
   const mine = CAR_IDS.filter(canDrive), i = mine.indexOf(settings.car);
   $('lCarHead').textContent = `Ta voiture · ${i + 1} / ${mine.length}${arcadeCars() ? ' · Arcade : toutes les voitures du jeu' : ''}`;
-  $('lOwn').innerHTML = mine.length > 1 ? mine.map((id) => { const own = prof.unlocked('car', id), url = requestThumb(id, !own); return `<button data-act="lPickCar" data-id="${id}" class="${id === settings.car ? 'sel' : ''}" tabindex="-1" title="${escapeHtml(CARS[id].name)}"><img data-thumb="${own ? thumbKey(id) : id + ':d'}" ${url ? `src="${url}" class="ok"` : ''} alt=""></button>`; }).join('') : '';
+  $('lOwnHead').textContent = arcadeCars() ? `Toutes les voitures · ${mine.length}` : `Tes voitures · ${mine.length}`;
+  // grandes vignettes à droite (Adrien 15/12) ; reconstruites seulement si elles changent (le salon se met à jour souvent : focus manette et défilement gardés)
+  const own = $('lOwn'), html = mine.length > 1 ? mine.map((id) => { const ok = prof.unlocked('car', id), url = requestThumb(id, !ok); return `<button data-act="lPickCar" data-id="${id}" class="${id === settings.car ? 'sel' : ''}" title="${escapeHtml(CARS[id].name)}"><img data-thumb="${ok ? thumbKey(id) : id + ':d'}" ${url ? `src="${url}" class="ok"` : ''} alt=""><span>${escapeHtml(CARS[id].name)}</span></button>`; }).join('') : '';
+  if (own.dataset.html !== html) {
+    const top = own.scrollTop, foc = own.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    own.innerHTML = html; own.dataset.html = html; own.scrollTop = top;
+    if (foc) { const f = own.querySelector(`[data-id="${foc}"]`), pf = document.querySelector('.padf'); if (f) { f.focus({ preventScroll: true }); if (!pf || !pf.isConnected) f.classList.add('padf'); } }
+  }
+  const selB = own.querySelector('.sel');
+  if (selB && own.dataset.selId !== settings.car && own.offsetParent) { own.dataset.selId = settings.car; selB.scrollIntoView({ block: 'nearest' }); }
   const guests = lobbyRacers().filter((p) => !p.host), late = guests.filter((p) => !p.ready);
   const forcing = lobbyForce && performance.now() - lobbyForce < 5000;
   if (host) {
@@ -2266,12 +2276,24 @@ function frame() {
       previewModel.root.rotation.y = time * 0.6; if (previewShown) previewShown.root.rotation.y = time * 0.6;
       if (boostDemo.until > 0) { const on = time < boostDemo.until; for (const pm of previewCars()) demoBoost(pm, on, dt, time); if (!on && time > boostDemo.until + 0.5) boostDemo.until = 0; }
       const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
-      camera.position.set(P.x + fx * 11.5 + rx * 3.2, P.y + 3.0, P.z + fz * 11.5 + rz * 3.2);
-      camera.lookAt(P.x + rx * 3.0, P.y + 0.6, P.z + rz * 3.0);
+      // salon en ligne (Adrien 15/12) : voiture au centre de la zone vide de gauche (.lgStage), à la taille de cette zone
+      // (décalage de la projection : la voiture reste vue de face, quel que soit le format d'écran)
+      const st = state === 'lobby' ? document.querySelector('#lobby .lgStage')?.getBoundingClientRect() : null;
+      if (st && st.width > 50 && st.height > 50) {
+        const W = innerWidth, H = innerHeight, d = Math.min(16, Math.max(6, (5.2 * H) / (0.653 * st.width), (2.3 * H) / (0.69 * st.height)));
+        camera.position.set(P.x + fx * d, P.y + 3.0 * d / 11.5, P.z + fz * d);
+        camera.lookAt(P.x, P.y + 0.6, P.z);
+        camera.setViewOffset(W, H, W / 2 - (st.left + st.width / 2), H / 2 - (st.top + st.height / 2), W, H);
+      } else {
+        if (camera.view?.enabled) camera.clearViewOffset();
+        camera.position.set(P.x + fx * 11.5 + rx * 3.2, P.y + 3.0, P.z + fz * 11.5 + rz * 3.2);
+        camera.lookAt(P.x + rx * 3.0, P.y + 0.6, P.z + rz * 3.0);
+      }
       setFov(42);
       world.sun.position.copy(SUN_DIR).multiplyScalar(200).add(P);
       world.sun.target.position.copy(P);
     } else {
+    if (camera.view?.enabled) camera.clearViewOffset();
     const a = time * 0.05;
     camera.position.set(world.center[0] + Math.cos(a) * 360, 110, world.center[1] + Math.sin(a) * 360);
     camera.lookAt(world.center[0], 0, world.center[1]);
@@ -2467,6 +2489,8 @@ function menuPad(dt) {
     if (!m[k] || !items.length) continue;
     if (!cur) { padFocus(first); cur = first; continue; }
     if (dx && (cur.tagName === 'SELECT' || cur.type === 'range') && stepValue(cur, dx)) continue;
+    // garage du salon : vers la droite depuis la colonne de gauche = directement sur la voiture choisie dans la grille
+    if (dx > 0 && cur.closest('#lobby .lgL') && (cur.matches('.lGoBtns button:last-of-type, [data-act=carNext]') || !cur.nextElementSibling)) { const sel = $('lOwn').querySelector('.sel') || $('lOwn').querySelector('button'); if (sel) { padFocus(sel); sel.scrollIntoView({ block: 'nearest' }); cur = sel; continue; } }
     if (dy && cur.closest('#lobby .lLeft')) { // colonne du mode : haut/bas = ligne précédente/suivante, dans l'ordre
       const col = inPanel.filter((e) => e.closest('#lobby .lLeft')), g = col[col.indexOf(cur) + dy];
       if (g) { padFocus(g); cur = g; continue; }
