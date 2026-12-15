@@ -731,8 +731,8 @@ export function buildRoad(T, theme = {}) {
 
 /** Bonus de boost « cellule néon » (Adrien 15/12 : refonte des visuels du boost) : hexagone magenta qui tourne
  *  sur lui-même, éclair cyan au centre, vitre violette, colonne de lumière (plus d'hexagone au sol : Adrien ne l'aimait pas, 15/12).
- *  Tout est instancié : 5 appels de dessin pour tous les bonus du circuit (avant : 2 par bonus).
- *  Ramassé : il se contracte et lâche une onde de choc au sol ; revenu : il réapparaît en rebondissant. */
+ *  Tout est instancié : 4 appels de dessin pour tous les bonus du circuit (avant : 2 par bonus).
+ *  Ramassé : il gonfle puis disparaît (aucune marque au sol, choix d'Adrien 15/12) ; revenu : il réapparaît en rebondissant. */
 const PK_MAG = new THREE.Color(1.0, 0.16, 0.78), PK_CYAN = new THREE.Color(0.35, 1.0, 1.0), PK_GLASS = new THREE.Color(0.32, 0.08, 0.5);
 let pkGeo = null;
 function pickupGeo() {
@@ -744,8 +744,7 @@ function pickupGeo() {
   const boltG = new THREE.ExtrudeGeometry(bolt, { depth: 0.14, bevelEnabled: false }); boltG.translate(0, 0, -0.07);
   const glass = new THREE.CircleGeometry(1.0, 6); glass.rotateZ(Math.PI / 6);
   const beam = new THREE.CylinderGeometry(0.7, 1.2, 5, 6, 1, true); beam.translate(0, 2.5, 0);
-  const wave = new THREE.RingGeometry(1.55, 1.8, 32, 1); wave.rotateX(-Math.PI / 2);
-  return (pkGeo = { frame: mergeGeometries([frame, rim]), bolt: boltG, glass, beam, wave });
+  return (pkGeo = { frame: mergeGeometries([frame, rim]), bolt: boltG, glass, beam });
 }
 export function buildPickups(scene, pickups) {
   const G = pickupGeo(), n = Math.max(1, pickups.length);
@@ -772,8 +771,7 @@ export function buildPickups(scene, pickups) {
         gl_FragColor = vec4(vC * a * 0.32, 1.0); }`,
   });
   const beam = mk(G.beam, beamMat, PK_MAG);
-  const shock = mk(G.wave, new THREE.MeshBasicMaterial({ color: 0xffffff, ...add, toneMapped: false }), new THREE.Color(0, 0, 0));
-  const meshes = [frame, bolt, glass, beam, shock];
+  const meshes = [frame, bolt, glass, beam];
   const items = pickups.map((p, i) => ({ x: p.x, z: p.z, y: 0, ph: i * 1.7, vis: true, at: -9 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   const put = (mesh, i, x, y, z, ry, s, sy = s) => { Q.setFromEuler(E.set(0, ry, 0)); mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q, S.set(s, sy, s))); };
@@ -796,12 +794,8 @@ export function buildPickups(scene, pickups) {
         const y = it.y + 1.75 + bob;
         put(frame, i, it.x, y, it.z, spin, k); put(bolt, i, it.x, y, it.z, spin, k); put(glass, i, it.x, y, it.z, spin, k);
         put(beam, i, it.x, it.y + 0.05, it.z, 0, k ? Math.min(1, k) : 0, k ? 1 : 0);
-        // onde de choc au sol après le ramassage : s'élargit et s'éteint en 0,45 s
-        if (!it.vis && age < 0.45) { const u = age / 0.45; put(shock, i, it.x, it.y + 0.15, it.z, 0, 1 + u * 3.2); shock.setColorAt(i, C.copy(PK_CYAN).lerp(PK_MAG, u).multiplyScalar(1.6 * (1 - u) ** 1.5)); }
-        else put(shock, i, it.x, it.y, it.z, 0, 0);
       });
       for (const m of meshes) { m.instanceMatrix.needsUpdate = true; }
-      shock.instanceColor.needsUpdate = true;
     },
     dispose() { for (const m of meshes) { scene.remove(m); m.material.dispose(); m.dispose(); } },
   };
