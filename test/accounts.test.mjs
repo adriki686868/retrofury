@@ -193,3 +193,26 @@ test('amis : activité en cours (mode et carte) visible seulement des amis réci
   f = (await call(A, 'GET', '/api/friends', {}, a)).body.friends[0];
   assert.deepEqual(JSON.parse(JSON.stringify(f.act)), { s: 'race', m: 'race', t: null, k: null, l: null });
 });
+
+test('défi de la semaine : le fantôme est le tour du meilleur, remplacé quand il est battu', async () => {
+  const { weeklyChallenge } = await import('../src/shared/daily.js');
+  const A = mk(), ch = weeklyChallenge(), lap = 120;
+  const pts = (n, x) => Array.from({ length: n * 3 }, (_, i) => x + i * 0.1234567);
+  const ra = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123', profile: { xp: 0 } })).body;
+  const rb = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123', profile: { xp: 0 } })).body;
+  assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.none, true, 'pas encore de fantôme');
+  await call(A, 'POST', '/api/defi', { time: lap, week: ch.week, pts: pts(lap * 20, 1) }, ra.token);
+  let g = (await call(A, 'GET', '/api/defi/ghost', {})).body; // sans compte
+  assert.equal(g.name, 'Adri'); assert.equal(g.t, lap); assert.equal(g.pts.length, lap * 60); assert.equal(g.pts[1], 1.123);
+  // Bob plus lent : le fantôme reste celui d'Adri ; trajectoire invalide refusée
+  await call(A, 'POST', '/api/defi', { time: lap + 1, week: ch.week, pts: pts(10, 5) }, rb.token);
+  assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.name, 'Adri');
+  const u = await A.store.get('user:' + rb.user.id); u.lastDefi = 0; await A.store.put('user:' + u.id, u);
+  await call(A, 'POST', '/api/defi', { time: lap - 2, week: ch.week, pts: pts(lap * 20, 2) }, rb.token);
+  g = (await call(A, 'GET', '/api/defi/ghost', {})).body;
+  assert.equal(g.name, 'Bob'); assert.equal(g.t, lap - 2);
+  // meilleur sans trajectoire (ancien client) : l'ancien fantôme n'est plus servi
+  const v = await A.store.get('user:' + ra.user.id); v.lastDefi = 0; await A.store.put('user:' + v.id, v);
+  await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week }, ra.token);
+  assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.none, true);
+});

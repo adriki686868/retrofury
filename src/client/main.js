@@ -353,6 +353,8 @@ function setupRace() {
   if (isDefi) { // Défi de la semaine (Adrien 15/12) : pas d'étoiles, un seul chrono à battre = le record de la semaine
     ttGain = { xp: 0, cr: 0, laps: 0 }; setDefiTarget();
     Acc.defiTop().then((r) => { if (r && !r.err) { defiTopCache = r; defiTopAt = Date.now(); } if (lastOpts === dOpts && !me.finished) setDefiTarget(); });
+    // Fantôme = le tour du meilleur de la semaine (Adrien 15/12), sinon ton propre meilleur tour
+    Acc.defiGhost().then((g) => { if (g && g.pts?.length && g.week === dOpts.daily && lastOpts === dOpts && !me.finished && (!ghostBest || g.t <= ghostBest.time)) { ghostBest = { time: g.t, pts: g.pts, name: g.name }; setHUD('best', fmt(g.t)); } });
   } else if (m === 'tt') { // chronos de référence bronze / argent / or
     $('ttLbl').textContent = 'Chronos de référence · meilleur tour';
     ttT = ((tourEv && tourEv.targets) || ttTargets(track.def.id)).map((t) => +(t * TT_LEVEL_K[settings.aiLevel || 'intermediaire']).toFixed(2)); ttGain = { xp: 0, cr: 0, laps: 0 };
@@ -2147,7 +2149,7 @@ function handleEvent(ev) {
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); const g = $('boostG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
   if (ev.type === 'anti') { audio.sfx('anti'); const g = $('antiG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
-  if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
+  if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time, ghostRec);
   else if (ev.type === 'lap' && !local) Acc.submitLap(R.T.def.id, ev.time, rankModeNow());
   if (ev.type === 'lap' && ev.lap + 1 === R.laps && mode !== 'tt') audio.setMusicIntensity(3); // dernier tour : la musique s'emballe
   if (ev.type === 'lap' && mode === 'online') { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); if (ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400); return; }
@@ -4269,11 +4271,12 @@ function raceInfoTop() { const el = $('raceInfo'); el.innerHTML = `<b>${el.datas
 // ---------- Défi du jour : même épreuve pour tous (circuit, voiture, météo), meilleur tour, classement entre potes ----------
 const WX_LABEL = { clear: 'Temps clair', snow: 'Neige', rain: 'Pluie · route glissante', storm: 'Orage · rafales de vent', blizzard: 'Tempête de neige' };
 const dailyBest = () => { const d = loadJSON('rf_defiw', null); return d && d.week === weekOf() ? d.best : 0; };
-function dailyLap(t) {
-  const week = lastOpts.daily, b = dailyBest();
+function dailyLap(t, pts) {
+  const week = lastOpts.daily, b = dailyBest(), pb = !b || t < b;
   if (week !== weekOf()) return;
-  if (!b || t < b) { localStorage.setItem('rf_defiw', JSON.stringify({ week, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
-  if (Acc.account.user) Acc.defiTime(t, week).then((r) => {
+  if (pb) { localStorage.setItem('rf_defiw', JSON.stringify({ week, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
+  // la trajectoire part avec un record perso : le serveur la garde comme fantôme si ce tour devient le meilleur de la semaine
+  if (Acc.account.user) Acc.defiTime(t, week, pb && pts?.length ? pts.slice() : null).then((r) => {
     if (!r || !r.rank) return;
     defiLast = r; if (state === 'results' && $('resDefi')) showDefiRank();
     if (!r.best) return;
