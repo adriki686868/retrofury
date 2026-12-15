@@ -28,9 +28,33 @@ export async function release(url) {
     for (const mt of [].concat(m.material || [])) for (const k of Object.keys(mt)) { const t = mt[k]; if (t && t.isTexture && !done.has(t)) { done.add(t); t.dispose(); } }
   });
 }
+// Octets des fichiers de voitures gardés en mémoire (pas en mémoire graphique) : revenir sur une voiture du garage,
+// ou passer à la voisine préchargée, ne refait plus de téléchargement (seulement le décodage). Plus anciens retirés d'abord.
+const bytes = new Map(); let bytesSize = 0;
+const BYTES_MAX = MOBILE ? 24e6 : 96e6;
+const isCar = (url) => url.includes('assets/cars/');
+function fetchBytes(url, low) {
+  let e = bytes.get(url);
+  if (e) { bytes.delete(url); bytes.set(url, e); return e.p; } // le plus récent en dernier
+  e = { size: 0, p: null };
+  e.p = fetch(url, low ? { priority: 'low' } : {}).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
+    if (!b) { bytes.delete(url); return null; }
+    e.size = b.byteLength; bytesSize += b.byteLength;
+    for (const [u, x] of bytes) { if (bytesSize <= BYTES_MAX) break; if (x === e || !x.size) continue; bytes.delete(u); bytesSize -= x.size; }
+    return b;
+  }).catch(() => { bytes.delete(url); return null; });
+  bytes.set(url, e);
+  return e.p;
+}
+/** Télécharge en tâche de fond (priorité basse) les fichiers de voitures qu'on va sans doute afficher. */
+export function prefetchCar(url) { if (url && !cache.has(url) && !bytes.has(url)) fetchBytes(url, true); }
+function loadRaw(url) {
+  if (!isCar(url)) return loader.loadAsync(url);
+  return fetchBytes(url, false).then((b) => (b ? loader.parseAsync(b.slice(0), url.slice(0, url.lastIndexOf('/') + 1)) : loader.loadAsync(url)));
+}
 /** Scène d'origine du fichier (partagée, ne pas modifier). null si le chargement échoue. */
 export function loadGLB(url) {
-  if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => {
+  if (!cache.has(url)) cache.set(url, loadRaw(url).then((g) => {
     // textures plus nettes vues de biais (filtrage anisotrope)
     g.scene.traverse((m) => {
       if (!m.isMesh) return;
