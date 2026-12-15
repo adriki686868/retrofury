@@ -4225,13 +4225,16 @@ function renderSplit(dt) {
   local.ids.forEach((id, i) => {
     const ci = R.cars.findIndex((x) => x.id === id), c = R.cars[ci], md = models[ci], L = localCams[i];
     if (!c || !md || !L) return;
-    const pos = md.root.position, h = md.root.rotation.y;
+    const pos = md.flat || md.root.position, h = md.flat ? md.flat.yaw : md.root.rotation.y; // pose à plat (Ère dimensionnelle : la vrille est appliquée ensuite)
     if (L.yaw == null) L.yaw = h;
     let d = h - L.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); L.yaw += d * Math.min(1, dt * 6);
     const sp = Math.min(1, engineInfo(c).speed / c.cfg.maxSpeed), back = 8.6 + sp * 1.4, fx = Math.sin(L.yaw), fz = Math.cos(L.yaw);
     const cx = pos.x - fx * back, cz = pos.z - fz * back;
-    L.cam.position.lerp(tmpV.set(cx, Math.max(pos.y + 3.4, hAt(cx, cz) + 1.6), cz), Math.min(1, dt * 12));
+    if (!L.flat) L.flat = L.cam.position.clone();
+    L.flat.lerp(tmpV.set(cx, Math.max(pos.y + 3.4, hAt(cx, cz) + 1.6), cz), Math.min(1, dt * 12));
+    L.cam.position.copy(L.flat); L.cam.quaternion.identity();
     L.cam.lookAt(pos.x + fx * 5, pos.y + 1.3, pos.z + fz * 5);
+    if (track.roll) { const F = rollFrame(track, c.s, rollF); if (F) rollObject(L.cam, F); } // vrille, mur, plafond : la vue tourne avec la piste
     const [x, y, w, hh] = rects[i];
     L.cam.aspect = w / hh; L.cam.fov = 60 + sp * 12 + (md.bk || 0) * 7; L.cam.updateProjectionMatrix();
     renderer.setViewport(x, y, w, hh); renderer.setScissor(x, y, w, hh);
