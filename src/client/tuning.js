@@ -335,27 +335,146 @@ function wheelsTune(m, S, t) {
       } else if (w.parent && w.parent !== m.root) { w.parent.rotation.z = side * camb; w.parent.userData.rfCamber = true; }
     }
     // liseré coloré sur le flanc extérieur du pneu
-    if (t.stripe != null) {
-      // tout est calculé dans le repère propre de la roue (sa boîte à elle) : ni l'orientation de la voiture
-      // (en course, au garage sur le plateau), ni l'échelle de la voiture ne peuvent décaler le liseré
-      w.updateMatrixWorld(true);
-      const lb = boxIn(w, new THREE.Matrix4().copy(w.matrixWorld).invert()), lc = lb.getCenter(new THREE.Vector3()), sz = lb.getSize(new THREE.Vector3());
-      const ax = sz.x <= sz.y && sz.x <= sz.z ? 'x' : sz.y <= sz.z ? 'y' : 'z'; // axe de la roue = côté le plus mince
-      const rr = (ax === 'x' ? Math.min(sz.y, sz.z) : ax === 'y' ? Math.min(sz.x, sz.z) : Math.min(sz.x, sz.y)) / 2;
-      // flanc extérieur : le côté de l'axe qui s'éloigne du centre de la voiture
-      const o = lc.clone(); o[ax] += 1; o.applyMatrix4(w.matrixWorld).applyMatrix4(inv);
-      const dir = Math.sign(o.x - c.x) === side ? 1 : -1;
-      const g = new THREE.TorusGeometry(rr * 0.8, rr * 0.035, 6, 40); g.userData.own = true;
-      if (ax === 'x') g.rotateY(Math.PI / 2); else if (ax === 'y') g.rotateX(Math.PI / 2);
-      const ring = new THREE.Mesh(g, stripeMat(t.stripe)); ring.name = 'rf-liseré';
-      ring.position.copy(lc); ring.position[ax] += dir * (sz[ax] / 2) * 0.92;
-      w.add(ring); (m.stripes || (m.stripes = [])).push(ring);
-    }
+    if (t.stripe != null) { const ring = stripeRing(w, inv, c, side, t.stripe); if (ring) (m.stripes || (m.stripes = [])).push(ring); }
   });
+}
+// Liseré : bande peinte qui épouse le flanc du pneu. On relève le profil réel de la roue (dans son repère propre,
+// essieu = axe X, celui autour duquel elle tourne) : rayon extérieur du pneu, bord de la jante, bombé du flanc,
+// puis on tourne ce profil (tour) pour obtenir une bande collée au caoutchouc, entre jante et bande de roulement.
+const PROF = new Map(); // profil mis en cache par roue (même géométrie, même pose, même côté)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3();
+// Pixels des textures (réduites) pour lire la couleur du caoutchouc et de la jante, gardés en cache
+const TEXPIX = new Map();
+function texPixels(tex) {
+  const img = tex?.image; if (!img || !img.width) return null;
+  if (TEXPIX.has(tex.uuid)) return TEXPIX.get(tex.uuid);
+  let out = null;
+  try {
+    const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, S, S);
+    out = { S, d: g.getImageData(0, 0, S, S).data, flip: tex.flipY };
+  } catch { out = null; }
+  TEXPIX.set(tex.uuid, out); return out;
+}
+function lumAt(mat, T, u, v) {
+  const c = mat?.color; let r = c ? c.r : 1, g = c ? c.g : 1, b = c ? c.b : 1;
+  if (T) {
+    u -= Math.floor(u); v -= Math.floor(v); if (T.flip) v = 1 - v;
+    const i = (Math.min(T.S - 1, (v * T.S) | 0) * T.S + Math.min(T.S - 1, (u * T.S) | 0)) * 4;
+    r *= T.d[i] / 255; g *= T.d[i + 1] / 255; b *= T.d[i + 2] / 255;
+  }
+  return 0.3 * r + 0.59 * g + 0.11 * b;
+}
+/** Profil du flanc extérieur d'une roue, dans son repère propre (essieu = X) : pour chaque rayon, la position la plus
+ *  à l'extérieur de la surface et la clarté de la matière à cet endroit (caoutchouc sombre, jante plus claire). */
+export function wheelProfile(w, outward) {
+  w.updateMatrixWorld(true);
+  const winv = new THREE.Matrix4().copy(w.matrixWorld).invert();
+  const meshes = [];
+  let key = outward > 0 ? '+' : '-';
+  w.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position || n.name === 'rf-liseré' || n.material?.visible === false) return;
+    const mw = new THREE.Matrix4().copy(winv).multiply(n.matrixWorld);
+    key += n.geometry.uuid + mw.elements.map((v) => v.toFixed(3)).join(','); meshes.push([n, mw]);
+  });
+  if (PROF.has(key)) return PROF.get(key);
+  // centre et rayon : extrêmes des sommets dans le plan de la roue
+  let y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [n, mw] of meshes) {
+    const pos = n.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { _p.fromBufferAttribute(pos, i).applyMatrix4(mw); if (_p.y < y0) y0 = _p.y; if (_p.y > y1) y1 = _p.y; if (_p.z < z0) z0 = _p.z; if (_p.z > z1) z1 = _p.z; }
+  }
+  if (!(y1 > y0)) return null;
+  const cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, R = Math.max(y1 - y0, z1 - z0) / 2;
+  // « tampon de profondeur » vu de côté : pour chaque tranche de rayon et chaque secteur d'angle, le point le plus à
+  // l'extérieur et sa clarté (ce qu'on voit vraiment, même si l'enjoliveur ou le pneu ne sont pas réguliers)
+  const N = 64, A = 32, bin = (0.7 * R) / N, zb = new Float32Array(N * A).fill(-Infinity), lb = new Float32Array(N * A).fill(-1);
+  for (const [n, mw] of meshes) {
+    const geo = n.geometry, pos = geo.attributes.position, uv = geo.attributes.uv, idx = geo.index;
+    // plusieurs matériaux sur un même maillage (caoutchouc + enjoliveur) : celui de chaque triangle
+    const mats = Array.isArray(n.material) ? n.material : [n.material], groups = Array.isArray(n.material) && geo.groups.length ? geo.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+    const texs = mats.map((mt) => (uv ? texPixels(mt?.map) : null));
+    const tri = (idx ? idx.count : pos.count) / 3, step = Math.max(1, Math.floor(tri / 15000));
+    const vi = (k) => (idx ? idx.getX(k) : k);
+    let gi = 0; const flip = mw.determinant() < 0 ? -1 : 1; // repère en miroir : l'ordre des sommets s'inverse
+    for (let t = 0; t < tri; t += step) {
+      while (gi < groups.length - 1 && t * 3 >= groups[gi].start + groups[gi].count) gi++;
+      const mat = mats[groups[gi].materialIndex] || mats[0], T = texs[groups[gi].materialIndex] || null, ds = mat?.side === THREE.DoubleSide;
+      const i0 = vi(t * 3), i1 = vi(t * 3 + 1), i2 = vi(t * 3 + 2);
+      _a.fromBufferAttribute(pos, i0).applyMatrix4(mw); _b.fromBufferAttribute(pos, i1).applyMatrix4(mw); _c.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+      // seules comptent les faces tournées vers l'extérieur (celles qu'on voit de côté) : pas l'intérieur du pneu
+      // caché derrière un enjoliveur, ni la bande de roulement
+      _n.subVectors(_b, _a).cross(_p.subVectors(_c, _a)); const nl = _n.length(); if (!nl) continue;
+      if ((ds ? Math.abs(_n.x / nl) : (_n.x / nl) * outward * flip) < 0.25) continue; // matière double face : vue des deux côtés
+      // flancs peu maillés (grands triangles) : on échantillonne une grille sur le triangle, assez fine pour chaque tranche de rayon
+      const len = Math.max(_a.distanceTo(_b), _b.distanceTo(_c), _c.distanceTo(_a)), q = Math.min(12, Math.max(1, Math.ceil(len / bin)));
+      for (let i = 0; i <= q; i++) for (let j = 0; i + j <= q; j++) {
+        const wb = i / q, wc = j / q, wa = 1 - wb - wc;
+        const x = _a.x * wa + _b.x * wb + _c.x * wc, y = _a.y * wa + _b.y * wb + _c.y * wc, z = _a.z * wa + _b.z * wb + _c.z * wc;
+        const r = Math.hypot(y - cy, z - cz); if (r < 0.3 * R) continue;
+        let L = -1;
+        if (uv || !T) L = uv ? lumAt(mat, T, uv.getX(i0) * wa + uv.getX(i1) * wb + uv.getX(i2) * wc, uv.getY(i0) * wa + uv.getY(i1) * wb + uv.getY(i2) * wc) : lumAt(mat, null, 0, 0);
+        const k = Math.min(N - 1, Math.floor((r - 0.3 * R) / bin)), xo = x * outward;
+        const a = Math.min(A - 1, Math.floor(((Math.atan2(z - cz, y - cy) + Math.PI) / (2 * Math.PI)) * A)), q2 = k * A + a;
+        if (xo > zb[q2]) { zb[q2] = xo; lb[q2] = L; }
+      }
+    }
+  }
+  // profil = surface vue presque partout (80e centile des secteurs) ; clarté = moyenne de ce qu'on voit
+  const prof = new Float32Array(N).fill(-Infinity), lum = new Array(N).fill(-1), col = [];
+  for (let k = 0; k < N; k++) {
+    col.length = 0; let ls = 0, ln = 0;
+    for (let a = 0; a < A; a++) { const v = zb[k * A + a]; if (v > -Infinity) col.push(v); if (lb[k * A + a] >= 0) { ls += lb[k * A + a]; ln++; } }
+    if (col.length) { col.sort((x, y) => x - y); prof[k] = col[Math.min(col.length - 1, Math.floor(col.length * 0.8))]; }
+    if (ln) lum[k] = ls / ln;
+  }
+  for (let k = 1; k < N; k++) if (prof[k] === -Infinity) prof[k] = prof[k - 1];
+  for (let k = N - 2; k >= 0; k--) if (prof[k] === -Infinity) prof[k] = prof[k + 1];
+  const out = { cy, cz, R, prof, lum, N };
+  PROF.set(key, out); return out;
+}
+const rOf = (P, k) => (0.3 + ((k + 0.5) / P.N) * 0.7) * P.R;
+const kOf = (P, r) => Math.max(0, Math.min(P.N - 1, Math.floor(((r / P.R - 0.3) / 0.7) * P.N)));
+/** Bord de la jante (rayon où le caoutchouc commence), en partant de la bande de roulement vers le centre :
+ *  1) la matière s'éclaircit nettement (jante claire, enjoliveur…) ; 2) sinon le profil fait une marche (lèvre de jante,
+ *  jante creuse) ; 3) sinon null (proportion moyenne). */
+export function rimEdge(P) {
+  const { prof, lum, R } = P;
+  const tyreL = []; for (let k = kOf(P, 0.86 * R); k <= kOf(P, 0.96 * R); k++) if (lum[k] >= 0) tyreL.push(lum[k]);
+  tyreL.sort((x, y) => x - y);
+  const t0 = tyreL.length ? tyreL[tyreL.length >> 1] : -1;
+  if (t0 >= 0 && t0 < 0.3) { // pneu sombre : on cherche la jante plus claire
+    for (let k = kOf(P, 0.86 * R); k >= kOf(P, 0.5 * R); k--) {
+      const a = lum[k], b = lum[k - 1] ?? a;
+      if (a >= 0 && b >= 0 && a > t0 + 0.12 && b > t0 + 0.12) return rOf(P, k) + 0.5 * (0.7 / P.N) * R;
+    }
+  }
+  const kb = kOf(P, 0.8 * R);
+  for (let k = kb; k > kOf(P, 0.5 * R); k--) if (Math.abs(prof[k] - prof[k - 1]) > 0.04 * R) return rOf(P, k) - 0.5 * (0.7 / P.N) * R;
+  return null;
+}
+function stripeRing(w, inv, c, side, color) {
+  // côté extérieur : l'axe X de la roue pointe-t-il vers l'extérieur de la voiture ?
+  const o = new THREE.Vector3(1, 0, 0).applyMatrix4(w.matrixWorld).applyMatrix4(inv), o0 = new THREE.Vector3().applyMatrix4(w.matrixWorld).applyMatrix4(inv);
+  const outward = Math.sign(o.x - o0.x) === side ? 1 : -1;
+  const P = wheelProfile(w, outward); if (!P) return null;
+  const R = P.R;
+  let rr = rimEdge(P); if (!rr || rr < 0.5 * R || rr > 0.9 * R) rr = 0.72 * R; // repli : proportion moyenne d'une roue
+  // bande un peu sous le milieu du flanc visible (côté jante), comme un liseré de pneu de course
+  const h = R - rr, mid = rr + h * 0.45, half = Math.max(0.018 * R, Math.min(0.035 * R, h * 0.09));
+  const at = (r) => { const k = kOf(P, r); let v = P.prof[k]; for (const d of [-1, 1]) { const j = k + d; if (j >= 0 && j < P.N && P.prof[j] > v) v = P.prof[j]; } return v; };
+  const pts = []; const S = 6;
+  for (let i = 0; i <= S; i++) { const r = mid - half + (2 * half * i) / S; pts.push(new THREE.Vector2(r, at(r) + 0.006 * R)); }
+  const g = new THREE.LatheGeometry(pts, 48); g.userData.own = true;
+  // le tour tourne autour de Y : Y devient l'essieu X (vers l'extérieur), puis centrage sur la roue
+  g.rotateZ(-Math.PI / 2 * outward); g.translate(0, P.cy, P.cz);
+  const mat = stripeMat(color);
+  const ring = new THREE.Mesh(g, mat); ring.name = 'rf-liseré';
+  w.add(ring); return ring;
 }
 const STRIPE_MATS = new Map();
 function stripeMat(color) {
-  if (!STRIPE_MATS.has(color)) { const mt = new THREE.MeshStandardMaterial({ color, roughness: 0.6 }); mt.userData.shared = true; STRIPE_MATS.set(color, mt); }
+  if (!STRIPE_MATS.has(color)) { const mt = new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide }); mt.userData.shared = true; STRIPE_MATS.set(color, mt); }
   return STRIPE_MATS.get(color);
 }
 export function setTuningPaint(m, color) { if (m.tunPaint) m.tunPaint.color.set(color); }
