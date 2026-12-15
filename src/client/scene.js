@@ -315,9 +315,11 @@ function buildCoast(scene, root, T, quality) {
     root.add(sea);
     // mer jusqu'à l'horizon : la mer animée s'arrête à 1 300 m du centre ; au-delà on voyait le ciel sous l'horizon
     // (bord de carte « transparent », décors lointains qui semblaient flotter, Adrien 15/12)
-    const rg = new THREE.RingGeometry(1240 * W, 9000, 64, 1); rg.rotateX(-Math.PI / 2);
+    // (rayon extérieur sous la distance d'affichage de la caméra, 4 000 m : au-delà, l'anneau serait coupé)
+    const rg = new THREE.RingGeometry(1240 * W, 3900, 64, 1); rg.rotateX(-Math.PI / 2);
     const far = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ color: 0x6a4fa0 }));
-    far.position.set(cx, -2.2, cz); far.userData.flat = true; // sous le creux des vagues (-2,15) root.add(far);
+    far.position.set(cx, -2.2, cz); far.userData.flat = true; // sous le creux des vagues (-2,15)
+    root.add(far);
   }
 
   // ---------- Piste ----------

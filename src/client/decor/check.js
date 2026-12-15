@@ -35,7 +35,7 @@ export function checkDecor(root, T, heightAt = () => 0, { margin = 0.4, keepOut 
   };
   root.traverse((o) => {
     if (o.userData.lodLow) return; // version lointaine d'un bloc déjà contrôlé (mêmes positions)
-    if (o.userData.groundStep) return; // le sol lui-même (sert de référence)
+    if (o.userData.groundStep || o.userData.skirt) return; // le sol lui-même (sert de référence)
     if (o.userData.flat || o.userData.onRoad || o.isPoints || o.isSprite || !o.geometry?.attributes?.position) return;
     if (o.material?.transparent && o.material.depthWrite === false && o.geometry.type === 'PlaneGeometry') return; // particules (pluie, feuilles)
     const c = o.material?.color ? '#' + o.material.color.getHexString() : '';
