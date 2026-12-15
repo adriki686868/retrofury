@@ -21,7 +21,8 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar, disposeCarModel, carLod } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl } from './carModel.js';
+import { THUMB_FILES } from './thumbFiles.js';
 import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
 import { createSkids, createSmoke, createSparks } from './effects.js';
@@ -99,14 +100,15 @@ const QUALITY = {
   mob: { ratio: 1.0, shadow: 1024, budget: 1.5 },
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
-let menuSharp = false; // aperçu de voiture affiché hors course (voir showPreview)
+let menuSharp = false; // menus sans décor 3D (fond néon, aperçu de voiture) : image ×1,5 (voir frame)
 const ratioCap = () => {
   const q = QUALITY[qualityName()], dpr = window.devicePixelRatio || 1;
   // Suréchantillonnage (au-delà de l'écran) seulement en qualité auto, et seulement si la machine a de la marge :
   // la résolution démarre à celle de l'écran et ne monte que si les images restent rapides.
   const top = settings.quality === 'auto' ? Math.max(dpr, q.ratio) : Math.min(dpr, q.ratio);
   // aperçu des voitures (garage, boutique, choix) : image suréchantillonnée ×1,5 pour une voiture bien nette (seule la voiture est dessinée)
-  if (menuSharp) return Math.min(2, dpr * 1.5);
+  // (plafond ~12 Mpx : écrans très larges)
+  if (menuSharp) return Math.max(Math.min(dpr, 1), Math.min(2, dpr * 1.5, Math.sqrt(12e6 / Math.max(1, innerWidth * innerHeight))));
   return Math.min(top, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
 };
 // Champ de vision : sur écran ultra-large, on limite l'angle horizontal (sinon image déformée
@@ -982,18 +984,69 @@ const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
 // plain : couleurs d'origine, jamais en silhouette (voitures des autres joueurs, salons)
+// Vignettes : gardées d'une session à l'autre dans le cache du navigateur (la vitrine s'affiche d'un coup), refaites
+// seulement si la voiture, sa peinture ou son fichier changent. Sinon : 3 voitures chargées à la fois au plus
+// (avant, ouvrir la vitrine lançait ~45 chargements d'un coup et bloquait l'aperçu et les menus).
+const THUMB_VER = 1; // à monter si le rendu des vignettes change
+const thumbQ = []; let thumbBusy = 0;
 function requestThumb(id, plain = false) {
   const key = plain ? id + ':d' : thumbKey(id);
   if (thumbs.has(key)) return thumbs.get(key);
   thumbs.set(key, null);
-  const locked = key.endsWith(':l'), cu = plain ? {} : customOf(prof.profile, id);
-  const m = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked || plain ? null : cu }); m.noLod = true;
+  // vignette déjà en cache : lue tout de suite (en parallèle) ; sinon, fabriquée dans la file
+  thumbLookup(id, key, plain).then((job) => { if (job) { thumbQ.push(job); pumpThumbs(); } }, () => {});
+  return thumbs.get(key); // vignette toute faite : déjà connue ici
+}
+async function thumbLookup(id, key, plain) {
+  const locked = key.endsWith(':l'), cu = plain || locked ? null : customOf(prof.profile, id);
+  // vignettes toutes faites du dépôt (assets/thumbs, tools/genthumbs.cjs) : voitures verrouillées et voitures non personnalisées.
+  // Avant, la 1re ouverture de la vitrine téléchargeait les 130 voitures (~150 Mo) pour dessiner les vignettes.
+  if (THUMB_FILES.has(id) && (locked || plain || JSON.stringify(cu) === JSON.stringify(customOf({}, id)))) { setThumb(key, `assets/thumbs/${id}${locked ? '-l' : ''}.webp`); return null; }
+  const h = hashStr(`${THUMB_VER}|${await fileTag(carFileUrl(id))}|${JSON.stringify(cu || {})}`);
+  const hit = await thumbGet(key, h).catch(() => null);
+  if (hit) { setThumb(key, hit); return null; }
+  return { id, key, locked, cu, h };
+}
+function setThumb(key, url) {
+  thumbs.set(key, url);
+  for (const img of document.querySelectorAll(`img[data-thumb="${key}"]`)) { img.src = url; img.classList.add('ok'); }
+}
+// aperçu de voiture en cours de chargement : priorité à lui (les vignettes attendent)
+const previewBusy = () => !!(previewModel && previewModel !== previewShown && previewModel.root.parent);
+let thumbWaitT = 0;
+function pumpThumbs() {
+  if (previewBusy()) { clearTimeout(thumbWaitT); thumbWaitT = setTimeout(pumpThumbs, 250); return; }
+  while (thumbBusy < 3 && thumbQ.length) {
+    const job = thumbQ.shift(); thumbBusy++;
+    thumbJob(job).catch(() => {}).finally(() => { thumbBusy--; pumpThumbs(); });
+  }
+}
+const fileTags = new Map();
+function fileTag(url) { // version du fichier de la voiture (ETag) : la vignette est refaite si le modèle est mis à jour
+  if (!url) return Promise.resolve('code');
+  if (!fileTags.has(url)) fileTags.set(url, fetch(url, { method: 'HEAD' }).then((r) => r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length') || '?').catch(() => '?'));
+  return fileTags.get(url);
+}
+const hashStr = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const thumbCache = (() => { try { return window.caches && isSecureContext ? caches.open('retrofury-vignettes') : null; } catch { return null; } })();
+const thumbReq = (key, h) => new Request(`${location.origin}/__vignette/${encodeURIComponent(key)}/${h}`);
+async function thumbGet(key, h) {
+  if (!thumbCache) return null;
+  const c = await thumbCache.catch(() => null), r = c && (await c.match(thumbReq(key, h)).catch(() => null));
+  return r ? URL.createObjectURL(await r.blob()) : null;
+}
+async function thumbPut(key, h, blob) {
+  const c = thumbCache && (await thumbCache.catch(() => null)); if (!c) return;
+  const pre = `${location.origin}/__vignette/${encodeURIComponent(key)}/`;
+  for (const q of await c.keys().catch(() => [])) if (q.url.startsWith(pre) && !q.url.endsWith('/' + h)) c.delete(q); // anciennes versions
+  c.put(thumbReq(key, h), new Response(blob, { headers: { 'Content-Type': blob.type } })).catch(() => {});
+}
+async function thumbJob({ id, key, locked, cu, h }) {
+  const m = createCarModel((cu && paintColor(cu.paint, cu)) ?? CARS[id].color, { id, custom: cu }); m.noLod = true;
   if (locked) m.root.userData.silhouette = silhouetteMat;
-  Promise.resolve(m.ready).then(() => {
-    if (locked) toSilhouette(m.root);
-    thumbReady.push({ key, m });
-  });
-  return null;
+  await Promise.resolve(m.ready).catch(() => {});
+  if (locked) toSilhouette(m.root);
+  await new Promise((done) => thumbReady.push({ key, m, h, done }));
 }
 const thumbCanvas = document.createElement('canvas'); thumbCanvas.width = 320; thumbCanvas.height = 190;
 function renderOneThumb() {
@@ -1016,15 +1069,19 @@ function renderOneThumb() {
   g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2 - c.height * 0.01, ww, hh, 0, 0, 320, 190);
   thumbScene.remove(job.m.root);
   releaseThumbCar(job.m);
-  const url = thumbCanvas.toDataURL('image/png');
-  thumbs.set(job.key, url);
-  for (const img of document.querySelectorAll(`img[data-thumb="${job.key}"]`)) { img.src = url; img.classList.add('ok'); }
+  // encodage hors de l'image en cours (avant : toDataURL PNG, synchrone)
+  thumbCanvas.toBlob((blob) => {
+    if (job.gen) return job.done(blob); // outil de fabrication des vignettes du dépôt
+    if (blob) { setThumb(job.key, URL.createObjectURL(blob)); thumbPut(job.key, job.h, blob); }
+    else setThumb(job.key, thumbCanvas.toDataURL('image/png'));
+    job.done();
+  }, 'image/webp', 0.92);
 }
 function renderGarGrid() {
   const NEW = newCars();
   const card = (id) => {
     const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
-    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" decoding="async" loading="lazy" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
   const owned = CAR_IDS.filter((id) => prof.unlocked('car', id)).length;
   const ob = (v, t) => `<button data-act="garOwn" data-v="${v}" class="${garOwn === v ? 'on' : ''}">${t}</button>`;
@@ -1037,51 +1094,111 @@ function renderGarGrid() {
   else body = CAR_GROUPS.map(([g, label]) => { const all = CAR_IDS.filter((id) => carGroup(id) === g), ids = all.filter(keep); if (!ids.length) return ''; const n = all.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${all.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
   $('garGrid').innerHTML = sortBtns + body;
 }
-function setPreviewCar() {
+// Aperçu de voiture (garage, boutique, choix, salon) en deux temps :
+// 1) version 1024 (légère, souvent déjà en mémoire) affichée tout de suite ; 2) version nette 2048 une fois
+// la sélection posée (~0,35 s sans changer), échangée sans saut. Avant (bug Adrien 15/12), l'ancienne voiture
+// restait affichée 2-3 s pendant le chargement de la 2048 : le nom ne correspondait plus à la voiture.
+// Si la nouvelle tarde quand même (1re visite, réseau lent), l'ancienne est masquée et « Chargement… » s'affiche.
+let previewHdT = 0, previewWaitT = 0;
+const SD_KEEP = []; // fichiers 1024 des dernières voitures vues : gardés (retour instantané), les plus anciens libérés
+const SD_KEEP_N = MOBILE ? 3 : 8;
+function previewKey() {
   const shopCar = state === 'shop' && shopSel?.k === 'car';
   const id = state === 'garage' ? garageCar : shopCar ? shopSel.id : settings.car;
-  const locked = !shopCar && !prof.unlocked('car', id), key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' + (garView === 'vit' ? 'v' : 'd') : '') + (state === 'shop' && shopSel ? ':s' + shopSel.k + shopSel.id : '');
+  const locked = !shopCar && !prof.unlocked('car', id);
+  const key = id + (locked ? ':l' : '') + (state === 'garage' ? ':g' + (garView === 'vit' ? 'v' : 'd') : '') + (state === 'shop' && shopSel ? ':s' + shopSel.k + shopSel.id : '');
+  return { id, locked, key };
+}
+/** Voitures d'aperçu de la sélection actuelle (affichée + en chargement) : les réglages du garage s'appliquent aux deux. */
+function previewCars() { return [...new Set([previewModel, previewShown])].filter((m) => m && !m.disposed && m.carKey === previewId); }
+function setPreviewLoading(on) { const el = $('carLoading'); if (el) el.classList.toggle('show', on); }
+function setPreviewCar() {
+  const { id, locked, key } = previewKey();
   if (previewModel && previewId === key) return;
-  // l'ancienne voiture reste affichée tant que la nouvelle n'est pas chargée (plus de « trou » ni de saut au changement)
-  if (previewModel && previewModel !== previewShown) scene.remove(previewModel.root);
-  previewId = key;
-  let cu = state === 'garage' && garCust ? garCust : customOf(prof.profile, id);
+  if (previewModel && previewModel !== previewShown) scene.remove(previewModel.root); // abandonnée : libérée à la fin de son chargement
+  previewId = key; clearTimeout(previewHdT); clearTimeout(previewWaitT);
+  makePreview(id, locked, key, false);
+  if (previewShown && previewModel !== previewShown) previewWaitT = setTimeout(() => {
+    if (previewShown && previewShown.carKey !== previewId) previewShown.root.visible = false; // jamais une autre voiture que celle indiquée
+    if (previewModel && previewModel !== previewShown) setPreviewLoading(true);
+  }, 100);
+}
+function makePreview(id, locked, key, hd) {
+  let cu = state === 'garage' && garCust && garCust.car === id ? garCust : customOf(prof.profile, id);
   if (state === 'shop' && shopSel && shopSel.k !== 'car') cu = { ...cu, [shopSel.k]: shopSel.id };
-  previewModel = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu, hd: !MOBILE }); // téléphone : pas de 2048 (mémoire)
-  if (locked) toSilhouette(previewModel.root);
-  previewModel.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
-  scene.add(previewModel.root);
-  const nm = previewModel;
-  const swap = () => {
-    if (previewModel !== nm) { scene.remove(nm.root); releaseHd(nm); return; }
-    if (previewShown && previewShown !== nm) { scene.remove(previewShown.root); releaseHd(previewShown); }
-    previewShown = nm;
-  };
-  if (nm.ready) { if (previewShown) nm.root.visible = false; nm.ready.then(() => { nm.root.visible = true; swap(); }, () => { nm.root.visible = true; swap(); }); } else swap();
+  const nm = createCarModel(paintColor(cu.paint, cu) ?? CARS[id].color, { id, custom: locked ? null : cu, hd });
+  nm.carId = id; nm.carKey = key;
+  if (locked) toSilhouette(nm.root);
+  nm.root.position.set(track.px[0], hAt(track.px[0], track.pz[0]), track.pz[0]);
+  nm.root.rotation.y = time * 0.6;
+  previewModel = nm;
+  scene.add(nm.root);
+  if (previewShown) nm.root.visible = false;
+  Promise.resolve(nm.ready).catch(() => {}).then(() => { if (locked) toSilhouette(nm.root); return previewModel === nm ? warmCar(nm) : null; }).then(() => {
+    if (previewModel !== nm) { scene.remove(nm.root); releasePreview(nm); return; }
+    nm.root.visible = true;
+    if (previewShown && previewShown !== nm) { scene.remove(previewShown.root); releasePreview(previewShown); }
+    previewShown = nm; clearTimeout(previewWaitT); setPreviewLoading(false);
+    if (!hd) {
+      // version nette seulement si la voiture a un fichier 2048 (pas sur téléphone : mémoire)
+      if (!MOBILE && nm.geoKey && carFileUrl(id)) previewHdT = setTimeout(() => { if (previewModel === nm && previewId === key) makePreview(id, locked, key, true); }, 350);
+      prefetchAround(id);
+    }
+  });
+}
+// Avant d'afficher : shaders compilés et textures envoyées à la carte graphique, une par image
+// (sinon l'image qui montre la voiture se fige le temps de tout envoyer : à-coups en parcourant le garage).
+async function warmCar(m) {
+  for (const t of texturesOf(m.root)) {
+    if (previewModel !== m) return;
+    if (texReady(t)) continue; // déjà sur la carte graphique
+    renderer.initTexture(t); await new Promise((r) => requestAnimationFrame(r));
+  }
+  if (!renderer.compileAsync || previewModel !== m) return;
+  const v = m.root.visible; m.root.visible = true;
+  const p = renderer.compileAsync(m.root, camera, scene).catch(() => {});
+  m.root.visible = v;
+  await Promise.race([p, new Promise((r) => setTimeout(r, 1500))]);
+}
+// Voitures voisines (◀ ▶ du garage, boutique) : fichiers téléchargés d'avance, sans rien envoyer à la carte graphique
+function prefetchAround(id) {
+  if (state !== 'garage' && state !== 'selCar') return;
+  const list = CAR_IDS, i = list.indexOf(id);
+  if (i < 0) return;
+  import('./assets.js').then((A) => { for (const d of [1, -1, 2, -2]) A.prefetchCar(carFileUrl(list[(i + d + list.length) % list.length])); });
+}
+function releasePreview(m) {
+  disposeCarModel(m);
+  if (m.modelUrl) return releaseHd(m);
+  const u = m.geoKey; if (!u) return;
+  const i = SD_KEEP.indexOf(u); if (i >= 0) SD_KEEP.splice(i, 1); SD_KEEP.push(u);
+  while (SD_KEEP.length > SD_KEEP_N) releaseIfUnused(SD_KEEP.shift(), null);
+}
+function releaseIfUnused(u, m) {
+  const live = [...models, ghostModel, previewModel, previewShown, camPrevCar, ...locCars.filter(Boolean).map((x) => x.md), ...(fx?.traffic || [])];
+  if (live.some((x) => x && x !== m && !x.disposed && (x.geoKey === u || x.modelUrl === u))) return;
+  import('./assets.js').then((A) => A.release(u));
+  import('./stickers.js').then((S) => S.dropStickers(u));
 }
 // Vignette dessinée : la voiture et son modèle (textures 1024) quittent la mémoire graphique, sauf s'ils servent ailleurs.
 // Sans ça, parcourir le garage gardait les ~45 voitures en mémoire graphique jusqu'à la fermeture du jeu.
 function releaseThumbCar(m) {
   disposeCarModel(m);
-  const u = m.geoKey; if (!u) return;
-  const live = [...models, ghostModel, previewModel, previewShown, camPrevCar, ...(fx?.traffic || [])];
-  if (live.some((x) => x && x !== m && x.geoKey === u)) return;
-  import('./assets.js').then((A) => A.release(u));
-  import('./stickers.js').then((S) => S.dropStickers(u));
+  const u = m.geoKey; if (!u || SD_KEEP.includes(u)) return;
+  releaseIfUnused(u, m);
 }
 // Version nette d'une voiture d'aperçu : libérée dès qu'aucun aperçu ne l'utilise plus
 function releaseHd(m) {
   disposeCarModel(m);
   const u = m && m.modelUrl; if (!u) return;
-  if ([previewModel, previewShown].some((x) => x && x !== m && x.modelUrl === u)) return;
+  if ([previewModel, previewShown].some((x) => x && x !== m && !x.disposed && x.modelUrl === u)) return;
   import('./assets.js').then((A) => A.release(u));
   import('./stickers.js').then((S) => S.dropStickers(u));
 }
 function showPreview(on) {
-  const was = menuSharp; previewOn = on; menuSharp = on;
-  if (was !== on) { pixelRatio = on ? ratioCap() : Math.min(ratioCap(), window.devicePixelRatio || 1); renderer.setPixelRatio(pixelRatio); resize(); }
+  previewOn = on;
   if (on) { previewId = null; setPreviewCar(); }
-  else { const old = [previewModel, previewShown]; if (previewModel) scene.remove(previewModel.root); if (previewShown) scene.remove(previewShown.root); previewModel = null; previewShown = null; previewId = null; for (const m of old) releaseHd(m); }
+  else { clearTimeout(previewHdT); clearTimeout(previewWaitT); setPreviewLoading(false); const old = [previewModel, previewShown]; if (previewModel) scene.remove(previewModel.root); if (previewShown) scene.remove(previewShown.root); previewModel = null; previewShown = null; previewId = null; for (const m of [...new Set(old)]) if (m) releasePreview(m); }
 }
 function renderGarage() {
   const car = CARS[settings.car], T = TRACKS[settings.track];
@@ -1217,7 +1334,7 @@ const myStk = () => (myStkMod ? myStkMod.myStickers() : (import('./myStickers.js
 async function persoChangedCar() {
   for (const k of ['pstk', 'pzone', 'psize']) prof.setCustom(garCust.car, k, garCust[k]);
   renderCustom(true);
-  if (previewModel) (await import('./carModel.js')).applyPerso(previewModel, garCust.pstk ? { id: garCust.pstk, zone: garCust.pzone, size: garCust.psize } : null);
+  { const M = await import('./carModel.js'); for (const pm of previewCars()) M.applyPerso(pm, garCust.pstk ? { id: garCust.pstk, zone: garCust.pzone, size: garCust.psize } : null); }
 }
 function persoAct(a, b) {
   if (a === 'pstkPick') { garCust.pstk = b.dataset.id === garCust.pstk ? '' : b.dataset.id; persoChangedCar(); }
@@ -1231,7 +1348,7 @@ function persoAct(a, b) {
   }
 }
 async function tuneChanged() {
-  if (previewModel) (await import('./carModel.js')).setTune(previewModel, tuneOf(garCust));
+  { const M = await import('./carModel.js'); for (const pm of previewCars()) M.setTune(pm, tuneOf(garCust)); }
 }
 function tunPick(k, id) {
   if ((k === 'neon' || k === 'stripe' || k === 'smoke') && id === garCust[k]) id = 'aucun';
@@ -1260,26 +1377,26 @@ async function pickSticker(id) {
   garCust.sticker = id;
   if (partOpen(prof.profile, 'sticker', id)) prof.setCustom(garCust.car, 'sticker', id); // l'aperçu montre aussi les stickers verrouillés
   renderCustom(true);
-  if (previewModel) (await import('./carModel.js')).applySticker(previewModel, id);
+  { const M = await import('./carModel.js'); for (const pm of previewCars()) M.applySticker(pm, id); }
 }
 function pickPaint(id) {
   if (id === garCust.paint) id = 'origine'; // re-cliquer la teinte choisie rend la couleur d'origine
   garCust.paint = id;
   if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint', id);
   renderCustom(true);
-  if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, paintColor(id, garCust) ?? CARS[garCust.car].color));
+  import('./carModel.js').then((M) => { for (const pm of previewCars()) M.setPaint(pm, paintColor(id, garCust) ?? CARS[garCust.car].color); });
 }
 function pickPaint2(id) {
   garCust.paint2 = id;
   if (partOpen(prof.profile, 'paint', id)) prof.setCustom(garCust.car, 'paint2', id);
   renderCustom(true);
-  if (previewModel) import('./carModel.js').then((M) => M.setFinish(previewModel, garCust.finish, paint2Color(garCust)));
+  import('./carModel.js').then((M) => { for (const pm of previewCars()) M.setFinish(pm, garCust.finish, paint2Color(garCust)); });
 }
 function persoChanged() {
   const h = +$('pHue').value / 360, l = +$('pLum').value / 100;
   garCust.hex = new THREE.Color().setHSL(h, 0.85, l).getHex();
   prof.setCustom(garCust.car, 'hex', garCust.hex);
-  if (previewModel) import('./carModel.js').then((M) => M.setPaint(previewModel, garCust.hex));
+  import('./carModel.js').then((M) => { for (const pm of previewCars()) M.setPaint(pm, garCust.hex); });
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'pHue' || e.target.id === 'pLum') persoChanged(); });
 async function stepCustom(k, d) {
@@ -1288,13 +1405,14 @@ async function stepCustom(k, d) {
   garCust[k] = p.id;
   if (partOpen(prof.profile, k, p.id)) prof.setCustom(garCust.car, k, p.id); // l'aperçu montre aussi les options verrouillées
   renderCustom(true);
-  const M = await import('./carModel.js'), m = previewModel;
-  if (!m) return;
-  if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
-  if (k === 'finish') M.setFinish(m, p.id, paint2Color(garCust));
-  if (k === 'rim') M.setRim(m, p.id);
-  if (k === 'sticker') M.applySticker(m, p.id);
-  if (TUNING[k]) M.setTune(m, tuneOf(garCust));
+  const M = await import('./carModel.js');
+  for (const m of previewCars()) {
+    if (k === 'paint') M.setPaint(m, paintColor(p.id) ?? CARS[garCust.car].color);
+    if (k === 'finish') M.setFinish(m, p.id, paint2Color(garCust));
+    if (k === 'rim') M.setRim(m, p.id);
+    if (k === 'sticker') M.applySticker(m, p.id);
+    if (TUNING[k]) M.setTune(m, tuneOf(garCust));
+  }
   if (k === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car, p.id); audio.previewEngine(e.id, e.pitch); }
 }
 function renderProfile() {
@@ -2066,12 +2184,16 @@ function frame() {
   if ($('opts').classList.contains('show')) for (const m of [previewModel, previewShown, ghostModel, ...models]) if (m && m.root.visible) { m.root.visible = false; hiddenCars.push(m); }
   if (optTab === 'cam' && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); disposeCarModel(camPrevCar); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
-  if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
+  if (thumbReady.length && !previewBusy()) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
   const carLive = !garVit && (!!(previewShown && previewShown.root.parent) || !!(previewModel && previewModel.root.parent && previewModel.root.visible) || !!camPrevCar);
   // Menus sans voiture affichée : fond = dégradé néon dessiné à chaque image (pas de 3D). Choix d'Adrien 13/12 14h17.
   menuFlat = state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
   const menuCar = !menuFlat && carLive && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && panelEls.some((e) => e.classList.contains('show'));
+  // Menus sans décor 3D (fond dessiné, voiture seule) : toujours la même résolution nette. Avant, elle changeait à chaque
+  // passage Vitrine ↔ Détails (réallocation de l'image ≈ 65 ms + écran vidé) : à-coup à chaque ouverture d'aperçu.
+  const sharp = menuFlat || menuCar;
+  if (sharp !== menuSharp) { menuSharp = sharp; pixelRatio = sharp ? ratioCap() : Math.min(ratioCap(), window.devicePixelRatio || 1); renderer.setPixelRatio(pixelRatio); resize(); }
   const wantStill = false && state !== 'tour' && state !== 'race' && state !== 'paused' && state !== 'results' && !carLive && panelEls.some((e) => e.classList.contains('show'));
   if (!wantStill) setStill(false);
   else {
@@ -2914,14 +3036,33 @@ Acc.restore().then((ok) => {
 });
 setupGoogle();
 
+// Scène préparée sans figer le menu : shaders compilés en parallèle (compileAsync), puis textures envoyées
+// à la carte graphique une par image (avant : renderer.compile synchrone, gel du menu ~2,5 s après le chargement)
+async function warmScene(sc, cam) {
+  try { await (renderer.compileAsync ? renderer.compileAsync(sc, cam) : Promise.resolve(renderer.compile(sc, cam))); } catch { /* rien */ }
+  for (const t of texturesOf(sc)) { if (texReady(t)) continue; renderer.initTexture(t); await new Promise((r) => requestAnimationFrame(r)); }
+}
+function texturesOf(root) {
+  const tex = new Set(), add = (t) => { if (t && t.isTexture && !t.isRenderTargetTexture) tex.add(t); };
+  root.traverse((o) => { for (const mt of [].concat(o.material || [])) if (mt) { for (const k in mt) add(mt[k]); if (mt.uniforms) for (const u of Object.values(mt.uniforms)) add(u && u.value); } });
+  return tex;
+}
+const texReady = (t) => { const pr = renderer.properties.get(t); return pr.__webglInit && pr.__version === t.version; };
 // Outils de test (seulement avec #debug dans l'adresse)
 // Préchargement discret du globe une fois le jeu prêt
 // Globe préparé en tâche de fond peu après le chargement (sinon gel à la 1re ouverture du Tour du monde)
+// (délai max : sur une machine chargée, le navigateur n'est jamais « au repos » et le globe n'était jamais préparé)
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => loadGlobe().then(() => {
   if (globe) return;
-  (window.requestIdleCallback || ((f) => setTimeout(f, 0)))(() => { if (globe) return; globe = createGlobe(); globe.resize(innerWidth, innerHeight); try { renderer.compile(globe.scene, globe.camera); } catch (e) { /* rien */ } });
-})), 2500);
-if (location.hash === '#debug') window.__rf = { THREE, revealResults, setState, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
+  (window.requestIdleCallback || ((f) => setTimeout(f, 0)))(() => { if (globe) return; globe = createGlobe(); globe.resize(innerWidth, innerHeight); warmScene(globe.scene, globe.camera); }, { timeout: 3000 });
+}), { timeout: 3000 }), 2500);
+if (location.hash === '#debug') window.__rf = { makeThumb: async (id, locked) => { // tools/genthumbs.cjs
+  const m = createCarModel(CARS[id].color, { id, custom: locked ? null : customOf({}, id) }); m.noLod = true;
+  if (locked) m.root.userData.silhouette = silhouetteMat;
+  await Promise.resolve(m.ready).catch(() => {}); if (locked) toSilhouette(m.root);
+  const blob = await new Promise((done) => thumbReady.push({ key: '__gen', m, gen: true, done }));
+  return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+}, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
