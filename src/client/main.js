@@ -1055,7 +1055,7 @@ function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
 // Vignettes : gardées d'une session à l'autre dans le cache du navigateur (la vitrine s'affiche d'un coup), refaites
 // seulement si la voiture, sa peinture ou son fichier changent. Sinon : 3 voitures chargées à la fois au plus
 // (avant, ouvrir la vitrine lançait ~45 chargements d'un coup et bloquait l'aperçu et les menus).
-const THUMB_VER = 1; // à monter si le rendu des vignettes change
+const THUMB_VER = 2; // à monter si le rendu des vignettes change
 const thumbQ = []; let thumbBusy = 0;
 function requestThumb(id, plain = false) {
   const key = plain ? id + ':d' : thumbKey(id);

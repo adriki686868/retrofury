@@ -328,10 +328,13 @@ async function attachModel(m, id) {
   m.body.visible = false;
   // carrosserie blanche teintée à la couleur de la voiture (matériau propre à chaque voiture)
   const inWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (glbWheels.includes(p)) return true; return false; };
-  if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n)) && (!spec.paintMat || n.material?.name === spec.paintMat)) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
+  // vitres, verres de feux, habitacle (vu à travers le pare-brise) et pneus : jamais à la couleur de la voiture
+  const pm = spec.paintMat;
+  const isPaint = (mat) => { const nm = mat?.name || ''; if (glassKind({ name: '', material: mat }) || /interior|tire|pneu|rubber|light|lamp/i.test(nm)) return false; return !pm || nm === pm; };
+  if (spec.tint) o.traverse((n) => { if (n.isMesh && !(spec.rims === false && inWheel(n)) && isPaint(n.material)) { n.material = paintMaterial(n.material, m.color, spec.darkPaint); } }); // roues d'origine : jamais peintes
   if (spec.tint) { setFinishFrame(o); if (m.finish) o.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, m.finish, m.color2); }); }
   // vitres des modèles Sketchfab : verre fumé lisse et un peu transparent (on voit l'habitacle), reflets du ciel
-  o.traverse((n) => { if (n.isMesh && /glass_transp/i.test(n.material?.name || '') && !/light|lamp|blink|revers|brake|indic/i.test(n.name)) n.material = windowGlass(); });
+  o.traverse((n) => { if (n.isMesh && glassKind(n) === 'window') n.material = windowGlass(); });
   if (spec.antimatter && !m.root.userData.silhouette) m.antimatter = true;
   if (spec.driver && !m.root.userData.silhouette) { const d = makeDriver(); d.position.set(...spec.driver.pos); if (spec.driver.scale) d.scale.setScalar(spec.driver.scale); m.driverMesh = d; }
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
@@ -391,6 +394,16 @@ async function attachRims(m, A, rimId) {
   m.rim = rimId;
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
+/** Verre d'un modèle à plusieurs matériaux : 'window' (vitre de l'habitacle), 'lens' (verre de feu), ou null.
+ * Le nom du nœud Sketchfab contient celui du matériau (« …_Windshield_UCB_Lights_and_Glass_Transperent_0 ») : on ne
+ * cherche le type de feu que dans la partie avant le matériau, sinon « Lights » fait passer chaque vitre pour un phare. */
+function glassKind(n) {
+  const mat = n.material, mn = mat?.name || '';
+  if (!/glass|vidro|vitre|verre/i.test(mn) || /interior/i.test(mn) || !(mat.transparent || /transp/i.test(mn))) return null;
+  const part = (n.name || '').split(mn.replace(/\s+/g, '_'))[0];
+  const LENS = /light|lamp|blink|revers|brake|indic|feux|phare|lens|lanterna|ligth/i;
+  return LENS.test(mn.replace(/lights_and_glass/i, '')) || LENS.test(part) ? 'lens' : 'window';
+}
 // Verre des vitres (partagé par toutes les voitures, jamais libéré)
 // Antimatière (Séraphin, voiture du Soleil) : coque noire irisée selon l'angle, veines d'énergie dorée qui pulsent,
 // lumières blanc-or, halo autour de la voiture. Matériaux partagés (une seule compilation), temps commun.
