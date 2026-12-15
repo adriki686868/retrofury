@@ -31,8 +31,8 @@ export const UNLOCKS = {
     // et plus fortes. oldLevel = ancien niveau de déblocage : ceux qui l'avaient déjà atteint gardent la voiture (profile.js).
     solstice: { level: 1, price: 0 }, lynx: { level: 3 }, tempete: { level: 5 }, vivace: { level: 6 },
     // Prix 15/12 (Adrien) : ≈ 120 crédits par course → de ≈ 15 à ≈ 125 courses ; chaque voiture plus chère est plus rapide.
-    orbite: { price: 2000, oldLevel: 8 }, cobalt: { price: 3000 }, saphir: { price: 4500, oldLevel: 12 }, mirage: { price: 6000 },
-    vortex: { price: 8000, oldLevel: 16 }, sirocco: { price: 10000 }, furet: { price: 12500 }, fulgur: { price: 15000, oldLevel: 20 },
+    orbite: { price: 2000, oldLevel: 8 }, tournee: { price: 3000 }, saphir: { price: 4500, oldLevel: 12 }, taxi90: { price: 6000 },
+    vortex: { price: 8000, oldLevel: 16 }, corbeau: { price: 9500 }, patrouille: { price: 11000 }, intercepteur: { price: 13000 }, fulgur: { price: 15000, oldLevel: 20 },
   },
   track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 }, oktoberfest: { level: 3, price: 2000 }, pyramides: { level: 5, price: 3500 }, carnaval: { level: 7, price: 5000 }, fjord: { level: 9, price: 6500 } },
 };
