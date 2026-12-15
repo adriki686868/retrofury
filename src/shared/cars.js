@@ -196,6 +196,12 @@ const SPACE = [
   ['vespera', 'Vespera', 'Coupé néon lunaire', 0x5fe0ff, 1.3, { hw: 1.0, hl: 2.3 }], ['monolithe', 'Monolithe', 'Bolide martien', 0xff6a2a, 1.4, { hw: 1.05, hl: 2.45 }],
   ['aerolys', 'Aérolys', 'Voiture volante', 0xffe08a, 1.5, { hw: 1.05, hl: 2.4, hover: true }], ['prisme', 'Prisme', 'Voiture volante', 0xc26bff, 1.6, { hw: 1.05, hl: 2.4, hover: true }],
   ['seraphin', 'Séraphin', "Voiture d'antimatière", 0xffd27a, 1.7, { hw: 0.95, hl: 2.7, hover: true }],
+  // Ère dimensionnelle (Adrien 15/12) : un glisseur par destination, gagné en battant son gardien ; chacun au-dessus du précédent
+  ['givrecoeur', 'Givrecœur', 'Glisseur de glace', 0x8fe4ff, 1.74, { hw: 1.05, hl: 2.5, hover: true }],
+  ['braise', 'Braise Zéro', 'Glisseur de feu', 0xff5a2a, 1.78, { hw: 1.1, hl: 2.4, hover: true }],
+  ['chromaflux', 'Chromaflux', 'Glisseur holographique', 0xff7ad8, 1.82, { hw: 1.1, hl: 2.5, hover: true }],
+  ['metronomex', 'Métronome X', 'Glisseur à plasma', 0x9ad0ff, 1.86, { hw: 1.1, hl: 2.5, hover: true }],
+  ['neant', 'Néant Absolu', 'Le glisseur ultime', 0xffb43a, 1.9, { hw: 1.0, hl: 2.7, hover: true }],
 ];
 // Les 9 carrosseries en code (selene … nova) ne servent plus qu'aux IA de l'espace : absentes du garage (aiOnly)
 const SPACE_AI_ONLY = ['selene', 'orbiteur', 'rubis', 'fournaise', 'halo', 'cassini', 'orage', 'io', 'nova'];
@@ -205,7 +211,7 @@ export const SPACE_CAR_IDS = SPACE.map(([id]) => id);
 export function spaceAiLook(def, i) {
   if (!def || !def.space) return null;
   // Adrien 15/12 : les IA roulent toujours en voitures de l'ère spatiale (en code + modèles des planètes), avec leur gabarit
-  const ids = def.dim ? ['seraphin', 'nova', 'prisme', 'aerolys', 'orage', 'halo'] : def.hover ? (def.astre === 'soleil' ? ['nova', 'halo', 'cassini', 'aerolys', 'orage', 'prisme'] : ['halo', 'aerolys', 'cassini', 'orage', 'prisme', 'io'])
+  const ids = def.dim ? ['givrecoeur', 'braise', 'chromaflux', 'metronomex', 'neant', 'seraphin'] : def.hover ? (def.astre === 'soleil' ? ['nova', 'halo', 'cassini', 'aerolys', 'orage', 'prisme'] : ['halo', 'aerolys', 'cassini', 'orage', 'prisme', 'io'])
     : ['selene', 'vespera', 'orbiteur', 'rubis', 'monolithe', 'fournaise'];
   const id = ids[i % ids.length], c = CARS[id];
   return { id, space: true, hover: !!c.hover, ...(c.hw != null ? { hw: c.hw } : {}), ...(c.hl != null ? { hl: c.hl } : {}) };
@@ -234,7 +240,7 @@ export const BOOST_COMP = { max: 0.04, accel: 2.5, top: 71.73 };
 // Équilibrage 15/12 : recalculé par tools/calibrate.mjs (banc tools/balance.mjs, 12 circuits) pour TOUTES les suites :
 // carrières, Heure de pointe, Tour/Championnat/Endurance, voitures de niveau et voitures de pays (France → États-Unis).
 // Solstice, Tempête et Lynx (voitures des IA) ne sont jamais recalées.
-export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0.31, orbite: 0.87, saphir: 1.62, vortex: -0.01, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74, fulgur: -0.19, apex: 1.12, tournee: 1.27, taxi90: 1.81, corbeau: 2.04, patrouille: 2.06, intercepteur: 2.15 };
+export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0.31, orbite: 0.87, saphir: 1.62, vortex: -0.01, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74, fulgur: -0.19, apex: 1.12, tournee: 1.27, taxi90: 1.81, corbeau: 2.04, patrouille: 2.06, intercepteur: 2.15, givrecoeur: 0.04, braise: 0.1, chromaflux: 0.12, metronomex: 0.16, neant: 0.2 };
 export function tierShift(c, t) {
   c.maxSpeed = +(c.maxSpeed + 3.5 * t).toFixed(2); c.accel = +(c.accel + 2.5 * t).toFixed(2); c.boostAccel = +(c.boostAccel + 1.5 * t).toFixed(2);
   c.turnRate = +(c.turnRate + 0.12 * t).toFixed(3); c.grip = +(c.grip + 0.5 * t).toFixed(3);

@@ -53,6 +53,12 @@ export const CAR_MODELS = {
   aerolys: meshy('aerolys', { rims: false, rotY: 0, paintMat: 'cdp_body', darkPaint: true, bakedWheels: true }), // volante : train d'atterrissage retiré
   prisme: meshy('prisme', { rims: false, rotY: Math.PI / 2, paintMat: 'Material', bakedWheels: true }), // volante
   seraphin: meshy('seraphin', { rims: false, rotY: 0, tint: false, bakedWheels: true, antimatter: true }), // Soleil : voiture d'antimatière (peau en shader)
+  // Ère dimensionnelle : glisseurs (Sketchfab, choisis par Adrien sur 2 planches)
+  givrecoeur: meshy('givrecoeur', { rims: false, rotY: Math.PI, tint: false, bakedWheels: true }),
+  braise: meshy('braise', { rims: false, rotY: 0, tint: false, bakedWheels: true }),
+  chromaflux: meshy('chromaflux', { rims: false, rotY: Math.PI / 2, tint: false, bakedWheels: true }),
+  metronomex: meshy('metronomex', { rims: false, rotY: -Math.PI / 2, tint: false, bakedWheels: true }),
+  neant: meshy('neant', { rims: false, rotY: -Math.PI / 2, tint: false, bakedWheels: true }),
   fulgur: meshy('fulgur', { darkPaint: true, slicks: true, wheels: { f: 1.61, r: -1.51, x: 0.98, R: 0.37, hub: 0.33 } }),
 };
 // Jantes (Meshy) : roue complète, axe le long de Z dans le fichier. Interchangeables au garage.

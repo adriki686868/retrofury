@@ -1089,11 +1089,11 @@ let garSort = 'mode';
 // Filtre de la vitrine (Adrien 14/12) : toutes / possédées / à débloquer, gardé d'une visite à l'autre
 let garOwn = (() => { try { const v = localStorage.getItem('retrofury.garOwn'); return v === 'own' || v === 'not' ? v : 'all'; } catch { return 'all'; } })();
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['rush', 'Heure de pointe'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale'], ['space', 'Étape spatiale']];
-function carGroup(id) { const u = UNLOCKS.car[id] || {}; if (u.astre) return 'space'; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
+function carGroup(id) { const u = UNLOCKS.car[id] || {}; if (u.astre || u.dest) return 'space'; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
 let thumbScene = null, thumbCam = null;
 // Adrien 15/12 : la forme des voitures de l'étape spatiale reste secrète tant que le Tour du monde Expert n'est pas fini à 100 %
-const secretCar = (id) => !!(UNLOCKS.car[id] || {}).astre && !prof.unlocked('car', id) && !tourLevelFull(prof.profile, 'expert') && location.hash !== '#debug';
+const secretCar = (id) => !!((UNLOCKS.car[id] || {}).astre || (UNLOCKS.car[id] || {}).dest) && !prof.unlocked('car', id) && !tourLevelFull(prof.profile, 'expert') && location.hash !== '#debug';
 function thumbKey(id) { return id + (prof.unlocked('car', id) ? '' : ':l'); }
 // plain : couleurs d'origine, jamais en silhouette (voitures des autres joueurs, salons)
 // Vignettes : gardées d'une session à l'autre dans le cache du navigateur (la vitrine s'affiche d'un coup), refaites

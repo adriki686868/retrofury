@@ -14,12 +14,14 @@ export const DIM_LIST = [
 ];
 // Gardiens (un par destination) : duel en 3 tours sur la carte du contre-la-montre. Victoire = 3 étoiles, défaite = 0.
 export const GUARDS = {
-  oort: { name: 'Sentinelle Givre', style: 'parfait', car: 'halo', desc: 'ne fait jamais d\'erreur' },
-  proxima: { name: 'Braise', style: 'agressif', car: 'orage', desc: 'freine tard, boost tôt' },
-  nebuleuse: { name: 'Prisma', style: 'anti', car: 'prisme', desc: 'folle d\'antimatière' },
-  pulsar: { name: 'Tempo', style: 'metronome', car: 'nova', desc: 'régulier comme un métronome' },
-  horizon: { name: 'Néant', style: 'agressif', car: 'seraphin', desc: 'le plus rapide de tous' },
+  oort: { name: 'Sentinelle Givre', style: 'parfait', car: 'givrecoeur', desc: 'ne fait jamais d\'erreur' },
+  proxima: { name: 'Braise', style: 'agressif', car: 'braise', desc: 'freine tard, boost tôt' },
+  nebuleuse: { name: 'Prisma', style: 'anti', car: 'chromaflux', desc: 'folle d\'antimatière' },
+  pulsar: { name: 'Tempo', style: 'metronome', car: 'metronomex', desc: 'régulier comme un métronome' },
+  horizon: { name: 'Néant', style: 'agressif', car: 'neant', desc: 'le plus rapide de tous' },
 };
+/** Glisseur gagné dans chaque destination, en battant son gardien (4e épreuve). */
+export const DIM_CAR_OF = { oort: 'givrecoeur', proxima: 'braise', nebuleuse: 'chromaflux', pulsar: 'metronomex', horizon: 'neant' };
 export const REFLET_GAP = 0.97; // le Reflet tourne 3 % plus vite que ton meilleur tour
 export const DIM_SPEED = { oort: 1.45, proxima: 1.5, nebuleuse: 1.6, pulsar: 1.7, horizon: 1.8 };
 

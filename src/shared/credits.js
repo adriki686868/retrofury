@@ -94,6 +94,12 @@ export const CAR_CREDITS = [
   { car: 'aerolys', name: 'Cyberpunk Hovercar', author: 'Lionsharp Studios', uid: '3205b1075bb44ffc826bce0c2a04d74c', lic: 'CC-BY-SA 4.0 (version modifiée sous la même licence)' },
   { car: 'seraphin', name: 'Aquaris', author: 'Arty Locksmith', uid: '536c520fbba247029cce4e1ee26891b6', lic: 'CC-BY 4.0' },
   { car: 'prisme', name: 'blnk-100 concept hovering car', author: 'DEDROX (Raghavprasanna)', uid: '2a61db68f0b14185ba690d2e22dd037c', lic: 'CC-BY 4.0' },
+  // Ère dimensionnelle (15/12) : glisseurs choisis par Adrien, réorientés et allégés pour le jeu
+  { car: 'givrecoeur', name: 'Futuristic Sci-Fi Car', author: 'dylanheyes', uid: '525bb5ad44d34ad1b74aca686ea836a4', lic: 'CC-BY 4.0' },
+  { car: 'braise', name: 'Airspeeder', author: 'dylanheyes', uid: 'b9750cb9f120484a9c0bd9e85e0af6e6', lic: 'CC-BY 4.0' },
+  { car: 'chromaflux', name: 'Speeder', author: 'Rasmus.Eist', uid: '0a2a571ccd4f48a6b78dd65e6e668890', lic: 'CC-BY 4.0' },
+  { car: 'metronomex', name: 'Christmas present: Sci-Fi Flyer', author: 'tryfield', uid: '82b176608d5f46be84e2674da9c33b8e', lic: 'CC-BY 4.0 (sol retiré)' },
+  { car: 'neant', name: 'AIRSCOUT (DRAFT)', author: 'Ilya Shevchuk', uid: 'c634bec3b7db4780a51ffeaa853aa04e', lic: 'CC-BY 4.0 (un seul des deux vaisseaux, allégé)' },
 ].map((c) => ({ ...c, link: SF + c.uid })));
 // Sons d'effets (assets/sfx, fabriqués par tools/sfx/build_sfx.py) : CC0 ou CC-BY seulement
 export const SFX_CREDITS = [

@@ -1,6 +1,7 @@
 import { REGIONS, COUNTRY_LIST, bestTour, EVENTS, TOUR_LEVELS, OLD_CHAMP_ID } from './tour.js';
 import { COUNTRY_CARS } from './cars.js';
 import { ASTRES, SPACE_CAR_OF, astreStars } from './space.js';
+import { DESTS, DIM_CAR_OF } from './dim.js';
 // Progression : XP, niveaux, crédits et déblocages. Logique pure, partagée client/serveur.
 // Les gains en ligne sont calculés par le serveur à partir de la course qu'il a simulée.
 
@@ -57,6 +58,9 @@ UNLOCKS.car.apex = { final: true };
 // Étape spatiale : 1re voiture de l'astre à 9 étoiles sur 15, 2e à 15 sur 15 (meilleur résultat tous niveaux)
 export const SPACE_STARS_NEEDED = [6];
 for (const [a, ids] of Object.entries(SPACE_CAR_OF)) ids.forEach((id, k) => { if (id) UNLOCKS.car[id] = { astre: a, k }; });
+// Ère dimensionnelle : le glisseur d'une destination se gagne en battant son gardien (tous niveaux confondus)
+for (const [d, id] of Object.entries(DIM_CAR_OF)) UNLOCKS.car[id] = { dest: d };
+const guardBeaten = (profile, d) => { const D = DESTS.find((x) => x.id === d), B = bestTour(profile), ev = D && D.events.find((e) => e.duel && !e.reflet); return !!ev && (B[ev.id] || 0) >= 3; };
 const astreBest = (profile, a) => { const A = ASTRES.find((x) => x.id === a), B = bestTour(profile); return A ? astreStars(B, A) : 0; };
 
 // Tour du monde : la voiture d'un pays se gagne avec au moins 10 étoiles sur 12 dans ce pays ; 12/12 = pays à 100 %.
@@ -93,6 +97,7 @@ export function isUnlocked(profile, kind, id) {
   if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
   if (u.final) return tourFull(profile);
   if (u.astre) return astreBest(profile, u.astre) >= SPACE_STARS_NEEDED[u.k];
+  if (u.dest) return guardBeaten(profile, u.dest);
   if (u.level == null) return false; // boutique uniquement
   return levelOf(profile.xp) >= u.level;
 }
@@ -110,6 +115,7 @@ export function unlockHint(kind, id) {
   if (u.countryS) return `Tour du monde, ${pays(u.countryS)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 en Expert ou All Star.`;
   if (u.countrySX) return `Tour du monde, ${pays(u.countrySX)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 en All Star.`;
   if (u.country) return `Tour du monde, ${pays(u.country)} : ${COUNTRY_STARS_NEEDED} étoiles sur 12 (tous niveaux confondus).`;
+  if (u.dest) { const D = DESTS.find((x) => x.id === u.dest), g = D.events.find((e) => e.duel && !e.reflet).guard; return `Ère dimensionnelle, ${D.name} : bats le gardien ${g.name} en duel.`; }
   if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 9 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
   if (u.level == null) return `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits.`;
