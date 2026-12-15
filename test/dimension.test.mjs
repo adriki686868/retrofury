@@ -113,3 +113,16 @@ test('duel : il faut gagner ; le Reflet tient le rythme imposé (meilleur tour �
   const laps = R.cars[0].lapTimes.slice(1);
   for (const t of laps) assert.ok(Math.abs(t - 58) < 1.5, 'tour ' + t);
 });
+
+import { mirrorK, MIRROR } from '../src/shared/dim.js';
+test('univers miroir : dernier secteur de chaque tour, seulement à l\'Horizon Noir', () => {
+  const H = buildTrack(TRACKS[DESTS[4].events[0].track]), O = buildTrack(TRACKS[DESTS[0].events[0].track]), L = H.length;
+  assert.equal(mirrorK(H, L * 0.5), 0);
+  assert.equal(mirrorK(H, L * (MIRROR.from - 0.01)), 0);
+  assert.equal(mirrorK(H, L * 0.9), 1);
+  assert.equal(mirrorK(H, L * 1.9), 1); // 2e tour aussi
+  assert.ok(mirrorK(H, L * (MIRROR.from + 0.01)) > 0 && mirrorK(H, L * (MIRROR.from + 0.01)) < 1); // montée progressive
+  assert.ok(mirrorK(H, L * 0.9995) < 0.1); // retour net à la ligne
+  assert.equal(mirrorK(H, 0), 0);
+  assert.equal(mirrorK(O, L * 0.9), 0);
+});

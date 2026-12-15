@@ -54,7 +54,7 @@ import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS }
 import { musicCredits } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
-import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP } from '../shared/dim.js';
+import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP, mirrorK } from '../shared/dim.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -200,6 +200,7 @@ function loadTrack(id, weather) {
   setEnv();
   pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups);
   if (dimFx) { dimFx.dispose(); dimFx = null; }
+  if (TRACKS[id]?.dest !== 'horizon') audio.mirrorDrop(); // morceau décodé pour le rebours : libéré hors Horizon Noir
   if (track.def.dim) dimFx = buildDimFx(scene, track, createRace(track, 'tt', []).antis);
   camRolled = false;
   liftPickups();
@@ -806,6 +807,7 @@ function syncOpts() {
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
   $('oRank').textContent = settings.liveRank ? 'Affiché' : 'Masqué'; $('oRank').classList.toggle('sel', !!settings.liveRank);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
+  $('oFxLow').textContent = settings.fxLow ? 'Réduits' : 'Normaux'; $('oFxLow').classList.toggle('sel', !settings.fxLow);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
@@ -827,6 +829,7 @@ $('oTInv').addEventListener('click', () => { settings.tiltInvert = !settings.til
 $('oTGas').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); touchUI.applyLayout(); syncOpts(); });
 $('oTilt').addEventListener('input', (e) => { settings.tiltSens = +e.target.value; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
+$('oFxLow').addEventListener('click', () => { settings.fxLow = !settings.fxLow; saveSettings(); syncOpts(); });
 $('oRank').addEventListener('click', () => { settings.liveRank = !settings.liveRank; saveSettings(); syncOpts(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
@@ -2207,6 +2210,34 @@ const veilMat = new THREE.ShaderMaterial({
 });
 const veilScene = new THREE.Scene(), veilCam = new THREE.Camera();
 { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat); q.frustumCulled = false; veilScene.add(q); }
+// Univers miroir (Horizon Noir) : négatif des couleurs par simple mélange d'un carré plein écran sur l'image finie,
+// sans rendu hors écran (souvenir du bug des rectangles noirs). Résultat = teinte × (1 − image) quand k = 1.
+const mirMat = new THREE.ShaderMaterial({
+  uniforms: { uK: { value: 0 }, uTint: { value: new THREE.Color(0.66, 0.6, 0.78) } },
+  vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: 'uniform float uK; uniform vec3 uTint; void main(){ gl_FragColor = vec4(uTint * uK, 1.); }',
+  depthTest: false, depthWrite: false, transparent: true,
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneMinusConstantColorFactor,
+});
+const mirScene = new THREE.Scene();
+{ const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mirMat); q.frustumCulled = false; mirScene.add(q); }
+let mirK = 0, mirView = null, mirWas = false;
+function drawMirror() {
+  mirMat.uniforms.uK.value = mirK; mirMat.blendColor.setScalar(mirK);
+  renderer.autoClear = false; renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.render(mirScene, veilCam); renderer.autoClear = true;
+}
+/** Intensité du miroir pour la voiture suivie, lissée ; ciel, musique et annonce suivent. */
+function updateMirror(dt) {
+  const on = (state === 'race' || state === 'paused') && !local && mirView && track.def.dest === 'horizon' && R && R.T === track;
+  const want = on ? mirrorK(track, mirView.s) : 0;
+  mirK += (want - mirK) * Math.min(1, dt * (want > mirK ? 6 : 14));
+  if (mirK < 0.002) mirK = 0;
+  if (world.mirror) world.mirror.k = mirK;
+  if (on) audio.mirrorPrep();
+  const inside = mirK > 0.5;
+  if (inside !== mirWas) { mirWas = inside; audio.mirrorMusic(inside); if (state === 'race') { audio.sfx('mirror'); if (inside) toast('Univers miroir'); } }
+}
 const panelEls = [...document.querySelectorAll('.panel')];
 // Contournement d'affichage (cartes NVIDIA + superpositions Windows) : dans les menus, l'image 3D est recopiée
 // dans un canvas 2D et le canvas WebGL est masqué. Test : #c1 = copie à chaque image, #c2 = copie 4 fois par seconde
@@ -2282,6 +2313,7 @@ function frame() {
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
   pickupFx.update(time); if (dimFx) dimFx.update(time, R && R.T === track ? R.t : null);
+  updateMirror(dt);
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -2417,6 +2449,7 @@ function frame() {
     }
     else if ((cullProps(camera), post)) post.render(scene, camera);
     else renderer.render(scene, camera);
+    if (mirK > 0 && !settings.fxLow && !menuFlat && !menuCar && (state === 'race' || state === 'paused')) drawMirror();
     if (!menuFlat && !menuCar) drawVeils();
     mainDraw = false;
     if (stillOn) stillN++; // après quelques images, le canvas garde la dernière : on arrête de dessiner (plus de canvas caché)
@@ -2833,6 +2866,7 @@ function renderRace(dt) {
     const alive = R.cars.filter((c) => !c.out);
     if (alive.length) view = alive[((specIdx % alive.length) + alive.length) % alive.length];
   }
+  mirView = view;
   R.cars.forEach((c, i) => { models[i].root.visible = !c.out && !(c.annT > 0); }); // annihilée : invisible jusqu'à la réapparition
   const md = models[R.cars.indexOf(view)];
   const pos = md.flat || md.root.position, h = md.flat ? md.flat.yaw : md.root.rotation.y; // pose à plat (la vrille est appliquée à la fin)

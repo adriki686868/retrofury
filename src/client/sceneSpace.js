@@ -184,12 +184,15 @@ function ribbon(T, pal, half) {
 }
 
 // Ciel des destinations de l'Ère dimensionnelle : tout suit la caméra (à l'infini) et ne tourne pas avec la vrille
+// Univers miroir : intensité partagée par le ciel du circuit en cours (0 = normal, 1 = ciel à l'envers)
+let curMir = { k: 0 };
+const MD = new THREE.Vector3();
 function skyMesh(root, mesh, dir, dist = 2300) {
-  const D = new THREE.Vector3(...dir).normalize().multiplyScalar(dist);
+  const D = new THREE.Vector3(...dir).normalize().multiplyScalar(dist), M = curMir;
   mesh.userData.flat = true; mesh.frustumCulled = false;
   mesh.traverse((o) => { o.frustumCulled = false; o.userData.flat = true; });
   const first = mesh.isMesh ? mesh : mesh.children[0];
-  first.onBeforeRender = (r, sc, cam) => { mesh.position.copy(cam.position).add(D); mesh.lookAt(cam.position); mesh.updateMatrixWorld(true); };
+  first.onBeforeRender = (r, sc, cam) => { MD.copy(D); MD.y *= 1 - 2 * M.k; mesh.position.copy(cam.position).add(MD); mesh.lookAt(cam.position); if (M.k) mesh.rotateZ(Math.PI * M.k); mesh.updateMatrixWorld(true); };
   root.add(mesh); return mesh;
 }
 const glowDisc = (r, col, k, soft = 0.0) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.ShaderMaterial({
@@ -243,7 +246,7 @@ function dimSky(root, def, uTime) {
 export function buildSpace(scene, root, T, quality) {
   const def = T.def, L = lookOf(def), rand = rng(def.id.length * 977 + def.name.charCodeAt(0)), hi = quality !== 'low';
   const pal = { neon: 0xffffff, neon2: 0xffffff, ...(def.da || {}) };
-  const uTime = { value: 0 };
+  const uTime = { value: 0 }, mirror = (curMir = { k: 0 });
   scene.fog = new THREE.Fog(L.fog, L.fogNear, L.fogFar);
   scene.background = new THREE.Color(L.fog);
   root.add(new THREE.HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]));
@@ -268,7 +271,7 @@ export function buildSpace(scene, root, T, quality) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const stars = new THREE.Points(g, new THREE.PointsMaterial({ size: hi ? 2.2 : 1.6, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
     stars.frustumCulled = false; stars.renderOrder = -4; stars.userData.flat = true;
-    stars.onBeforeRender = (r, s, cam) => { stars.position.copy(cam.position); stars.updateMatrixWorld(); };
+    stars.onBeforeRender = (r, s, cam) => { stars.position.copy(cam.position); stars.scale.y = 1 - 2 * mirror.k; stars.updateMatrixWorld(); };
     root.add(stars);
   }
   // Les autres astres du système solaire dans le ciel (Adrien 15/12 : tous sauf celui sur lequel on roule).
@@ -437,5 +440,5 @@ export function buildSpace(scene, root, T, quality) {
     dust.onBeforeRender = (r, s, cam) => { dust.position.set(Math.round(cam.position.x / 240) * 240 - 0, 0, Math.round(cam.position.z / 240) * 240); dust.position.x += Math.sin(uTime.value * 0.7) * 6; dust.updateMatrixWorld(); };
     root.add(dust);
   }
-  return { sun, seaUniforms: { uTime }, center: [cx, cz] };
+  return { sun, seaUniforms: { uTime }, center: [cx, cz], mirror };
 }
