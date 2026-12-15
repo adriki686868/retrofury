@@ -54,6 +54,7 @@ import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS }
 import { musicCredits } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
+import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen } from '../shared/dim.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -422,7 +423,7 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'ranks', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space', 'howto']) $(id).classList.remove('show');
+  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'ranks', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space', 'dim', 'howto']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves' || s === 'howto') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
   if (s === 'howto') { renderHowto(); try { localStorage.setItem('retrofury.howto', '1'); } catch {} }
@@ -438,12 +439,13 @@ function setState(s) {
   if (s === 'mp') pollFriendRooms(true); // salons des amis à droite
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
-  if (s === 'offline') { renderModeBars(); renderEreBtn(); }
+  if (s === 'offline') { renderModeBars(); renderEreBtn(); renderDimBtn(); }
   if (s === 'menu') { for (const a of prof.claimAchievements()) notify(`🏆 Succès : <b>${a.name}</b> · +${a.xp} XP · +${a.cr} crédits`, 'ok'); renderProfile(); }
   if (s === 'menu') { renderAcct(); renderDefiBanner(); }
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
   if (s === 'space') { $('space').classList.add('show'); renderSpace(); }
+  if (s === 'dim') { $('dim').classList.add('show'); renderDim(); }
   if (s !== 'tour') $('tour').classList.remove('leaving');
   if (s === 'tour') { $('tour').classList.add('show'); renderTour(); const cur = REGIONS.find((r) => regionState(tourStars(), r) === 'current') || REGIONS[0]; if (!tourCountry && globe) globe.focus(cur.country, false); globeSel = Math.max(0, REGIONS.filter((r) => regionState(tourStars(), r) !== 'locked').indexOf(cur)); }
   if (s === 'selTrack') { tourEv = null; if (!tracksFor(pendingMode).includes(settings.track)) { settings.track = tracksFor(pendingMode)[0]; saveSettings(); } loadTrack(settings.track); $('selTrack').classList.add('show'); renderGarage(); }
@@ -505,7 +507,7 @@ function hidePlace() { clearTimeout(placeTimer); const el = $('placeBanner'); el
 // ---------- Menus ----------
 let optsFrom = 'menu';
 // Modes hors ligne : on choisit d'abord le niveau (force des adversaires, sans le dire).
-const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur', 'fracas', 'rush', 'ere'];
+const MODE_ACTS = ['race', 'tt', 'elim', 'tour', 'champ', 'endur', 'fracas', 'rush', 'ere', 'dim'];
 let lvlFor = 'race';
 const MODE_CAR_OF = { race: 'race', elim: 'elim', tt: 'tt', champ: 'champ', tour: 'tour', endur: 'endur' };
 const LEVEL_DESC = {
@@ -520,7 +522,7 @@ function lvlBat(f) {
 function openLevel(a) {
   lvlFor = a;
   if (a === 'rush') { openRushLevel(); return; }
-  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas', ere: 'Ère spatiale' }[a];
+  $('lvlMode').textContent = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', tour: 'Tour du monde', endur: 'Endurance', fracas: 'Fracas', ere: 'Ère spatiale', dim: 'Ère dimensionnelle' }[a];
   $('lvlList').innerHTML = (CAREER_MODES.includes(a) ? careerLevels(a) : LEVEL_IDS).map((l) => {
     const car = Object.keys(UNLOCKS.car).find((id) => UNLOCKS.car[id].done === `${MODE_CAR_OF[a]}:${l}`);
     const got = car && prof.unlocked('car', car);
@@ -576,6 +578,7 @@ function startMode(a) {
   // Ère spatiale (Adrien 15/12) : bouton au-dessus du Tour, le globe recule puis on arrive sur le système solaire
   if (a === 'ere' && !spaceUnlocked()) return;
   if (a === 'ere') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); setTimeout(() => { if (state === 'tour') goToSpace(); }, 450); }
+  if (a === 'dim' && dimUnlocked()) { champ = null; tourEv = null; if (R) clearRaceModels(); setState('dim'); }
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'endur') { tourEv = null; champ = null; renderEndLen(); setState('endLen'); }
 }
@@ -602,13 +605,15 @@ document.addEventListener('click', (e) => {
   if (a === 'globeBack') closeCountry();
   if (a === 'spEv') { careerRun = null; const ev = SPACE_EVENTS[b.dataset.id]; if (ev && spaceUnlocked() && astreOpen(prof.profile.tour, ASTRES.find((x) => x.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
   if (a === 'toSpace') goToSpace();
+  if (a === 'dimEv') { careerRun = null; const ev = DIM_EVENTS[b.dataset.id]; if (ev && dimUnlocked() && destOpen(prof.profile.tour, DESTS.find((x) => x.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track); setState('selCar'); } }
+  if (a === 'dimBack') setState('offline');
   if (a === 'toGlobe') { spaceAstre = null; setState('tour'); }
   if (a === 'astre') openAstre(b.dataset.a);
   if (a === 'spaceBack') closeAstre();
   if (a === 'ev') { careerRun = null; const ev = EVENTS[b.dataset.id]; if (ev && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === ev.region))) { tourEv = ev; pendingMode = ev.mode; loadTrack(ev.track || ev.tracks[0]); setState('selCar'); } }
   if (a === 'nextRace' && champ && champ.idx + 1 < champ.tracks.length) { champ.idx++; startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi(), local: champ.def.local }); }
   if (a === 'toCar' && prof.unlocked('track', settings.track)) setState('selCar');
-  if (a === 'toTrack') { if (careerRun) setState('career'); else if (tourEv?.space) { setState('space'); openAstre(tourEv.region); } else if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ' || pendingMode === 'drift') setState('offline'); else setState('selTrack'); }
+  if (a === 'toTrack') { if (careerRun) setState('career'); else if (tourEv?.dim) setState('dim'); else if (tourEv?.space) { setState('space'); openAstre(tourEv.region); } else if (tourEv) setState('tour'); else if (pendingMode === 'endur') setState('endLen'); else if (pendingMode === 'champ' || pendingMode === 'drift') setState('offline'); else setState('selTrack'); }
   // aperçu ouvert depuis la vitrine : Retour ramène au même endroit de la vitrine, sur la même voiture (Adrien 13/12)
   if (a === 'toMenu' && state === 'garage' && garView === 'det' && garFromGrid) {
     const back = garFromGrid; garFromGrid = null; garView = 'vit'; renderGarageScreen();
@@ -669,7 +674,7 @@ document.addEventListener('click', (e) => {
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
   if (a === 'restart' && champ && (state === 'paused' || b.id === 'pRestart')) { startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi(), local: champ.def.local }); return; }
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
-  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv?.space) { setState('space'); openAstre(tourEv.region); } else if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
+  if (a === 'quit') { if (mode === 'online') leaveOnline(); else { clearRaceModels(); champ = null; if (tourEv?.dim) setState('dim'); else if (tourEv?.space) { setState('space'); openAstre(tourEv.region); } else if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); setState('tour'); if (r) openCountry(r.country); } else setState('menu'); } }
   if (a === 'mp') { setState('mp'); $('mpErr').textContent = ''; }
   if (a === 'mpBack') setState('play');
   if (a === 'lToCar') { lobbyStep = 3; showLobbyStep(); renderLobbyGarage(); }
@@ -738,9 +743,10 @@ document.addEventListener('click', (e) => {
   if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
   if (a === 'defiBoard') { clearRaceModels(); openDefi(); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
+  if (a === 'tourRegion' && tourEv?.dim) { clearRaceModels(); champ = null; setState('dim'); return; }
   if (a === 'tourRegion' && tourEv?.space) { const id = tourEv.region; clearRaceModels(); champ = null; setState('space'); openAstre(id); return; }
   if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
-  if (a === 'nextEv') { const ev = EVENTS[b.dataset.id] || SPACE_EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
+  if (a === 'nextEv') { const ev = EVENTS[b.dataset.id] || SPACE_EVENTS[b.dataset.id] || DIM_EVENTS[b.dataset.id]; if (ev) { tourEv = ev; pendingMode = ev.mode; champ = null; startEvent(ev); } }
   if (a === 'nextTrack' && TRACKS[b.dataset.id]) { settings.track = b.dataset.id; saveSettings(); startRace(mode); }
   if (a === 'careerMenu') { clearRaceModels(); champ = null; lvlFor = careerRun ? careerRun.mode : lvlFor; setState('career'); return; }
   if (a === 'cnext' && careerRun) { const id = b.dataset.id; careerRun = { ...careerRun, tracks: [id] }; pendingMode = careerEvMode(careerRun.mode, careerRun.L, id); settings.track = id; saveSettings(); clearRaceModels(); loadTrack(id); startRace(pendingMode); return; }
@@ -853,7 +859,7 @@ function updateTTRef() {
 let tourEv = null, champ = null; // épreuve du Tour du monde en cours, championnat en cours
 
 function startEvent(ev) {
-  const ai = levelSkill(); // même force d'IA que les autres modes pour un niveau donné
+  const ai = levelSkill() + (ev.dim ? ev.aiOff : 0); // même force d'IA que les autres modes ; Ère dimensionnelle : IA plus fortes
   if (ev.mode === 'champ') return startChamp({ tracks: ev.tracks, laps: ev.laps, ai }, ev);
   startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars });
 }
@@ -1314,7 +1320,7 @@ function renderGarage() {
   $('trkInfo').textContent = `${desc} · ${len.toFixed(1)} km`;
   const MODES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas', drift: 'Concours de drift' };
   $('stMode').textContent = MODES[pendingMode] || '';
-  $('scSum').textContent = tourEv ? `${tourEv.space ? 'Étape spatiale' : 'Tour du monde'} · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? tourEv.name || TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
+  $('scSum').textContent = tourEv ? `${tourEv.dim ? 'Ère dimensionnelle' : tourEv.space ? 'Étape spatiale' : 'Tour du monde'} · ${MODE_NAMES[tourEv.mode]} · ${tourEv.track ? tourEv.name || TRACKS[tourEv.track].name : tourEv.tracks.length + ' courses'}`
     : pendingMode === 'drift' ? `Concours de drift · ${TRACKS[DRIFT_TRACK].name} · 3 passages de 15 s`
     : pendingMode === 'endur' ? `Endurance · ${endurN || 'tous les'} ${endurN ? 'courses' : 'circuits'}` : pendingMode === 'champ' ? `Championnat · ${tracksFor('champ').filter((id) => prof.unlocked('track', id)).length} courses` : `${MODES[pendingMode] || ''} · ${T.name}`;
   if (pendingMode === 'rush') { const ev = careerRun && careerRun.n ? rushEvOf(careerRun.L, careerRun.n) : null; $('stMode').textContent = 'Heure de pointe'; $('scSum').textContent = `Heure de pointe · ${LEVEL_NAMES[careerRun?.L || settings.aiLevel] || ''} · ${ev ? `épreuve ${ev.n} : ${rushGoalText(ev)}` : 'partie libre'}`; }
@@ -2128,6 +2134,7 @@ function handleEvent(ev) {
     return;
   }
   if (ev.type === 'finish' && ev.winner && ev.car !== myId) { const c = R.cars.find((x) => x.id === ev.car); toast(`${c ? c.name : '?'} gagne l’élimination !`); if (mode !== 'online') finishShownAt = R.t; return; }
+  if (ev.type === 'pulse') { const me2 = R.cars.find((x) => x.id === myId); audio.sfx(me2 && me2.beam ? 'pulseOn' : 'pulse'); return; }
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); const g = $('boostG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
   if (ev.type === 'anti') { audio.sfx('anti'); const g = $('antiG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
@@ -2268,7 +2275,7 @@ function frame() {
   if (world.features) world.features.update(time);
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
-  pickupFx.update(time); if (dimFx) dimFx.update(time);
+  pickupFx.update(time); if (dimFx) dimFx.update(time, R && R.T === track ? R.t : null);
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -3094,6 +3101,7 @@ window.addEventListener('keydown', (e) => {
 
 // Épreuve suivante du Tour du monde (dans la région, puis la région d'après si elle est ouverte)
 function nextTourEvent(ev) {
+  if (ev.dim) { const all = DESTS.flatMap((d) => d.events), nx = all[all.indexOf(ev) + 1]; return nx && destOpen(prof.profile.tour, DESTS.find((d) => d.id === nx.region)) ? nx : null; }
   if (ev.space) { const all = ASTRES.flatMap((a) => a.events), nx = all[all.indexOf(ev) + 1]; return nx && astreOpen(prof.profile.tour, ASTRES.find((a) => a.id === nx.region)) ? nx : null; }
   const all = REGIONS.flatMap((r) => r.events), i = all.indexOf(ev), nx = all[i + 1];
   return nx && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === nx.region)) ? nx : null;
@@ -3114,7 +3122,7 @@ function resultButtons({ last = true } = {}) {
     if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
   }
   if (!(champ && !last)) B.push({ act: 'restart', label: champ ? (champ.endur ? 'Recommencer l’endurance' : 'Recommencer le championnat') : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
-  if (tourEv) B.push({ act: 'tourRegion', label: tourEv.space ? 'Système solaire' : 'Tour du monde' });
+  if (tourEv) B.push({ act: 'tourRegion', label: tourEv.dim ? 'Ère dimensionnelle' : tourEv.space ? 'Système solaire' : 'Tour du monde' });
   else if (careerRun) B.push({ act: 'careerMenu', label: `Cartes · ${MODE_NAME[careerRun.mode]} ${LEVEL_NAMES[careerRun.L]}` });
   else if (champ && champ.endur && !local) B.push({ act: 'endurMenu', label: 'Menu Endurance' }); // avant : « Menu Championnat », qui ouvrait le Championnat
   else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
@@ -3188,7 +3196,10 @@ function showResults() {
     const r = prof.recordStars(tourEv.id, n, R.lvl);
     stars = { n, note: n > r.prev ? (r.prev ? 'nouveau record' : '') : r.prev ? `ton record : ${r.prev}` : '' };
     for (const id of r.fresh) unlocks.push({ kind: 'Voiture gagnée', name: carNameHTML(id), carId: id });
-    if (tourEv.space) {
+    if (tourEv.dim) {
+      const before = DESTS.filter((d) => destOpen({ ...prof.profile.tour, [tourEv.id]: r.prev }, d)).length;
+      for (const d of DESTS.filter((d) => destOpen(prof.profile.tour, d)).slice(before)) unlocks.push({ kind: 'Destination ouverte', name: d.name });
+    } else if (tourEv.space) {
       const before = ASTRES.filter((a) => astreOpen({ ...prof.profile.tour, [tourEv.id]: r.prev }, a)).length;
       for (const a of ASTRES.filter((a) => astreOpen(prof.profile.tour, a)).slice(before)) unlocks.push({ kind: 'Astre ouvert', name: a.name });
     } else {
@@ -3608,9 +3619,33 @@ function renderEreBtn() {
   let bat = b.querySelector('.bat'); if (!bat) { bat = document.createElement('span'); bat.className = 'bat'; b.appendChild(bat); }
   bat.innerHTML = `<span class="cell"><i style="width:${Math.max(3, pc)}%;background:hsl(${Math.round(f * 120)},80%,52%)"></i></span><span>${pc} %</span>`;
 }
+// ---- Ère dimensionnelle (Adrien 15/12) : 5 destinations × 3 épreuves, ouverte quand l'ère spatiale est à 100 % dans un niveau ----
+const dimUnlocked = () => dimOpen(prof.profile) || location.hash === '#debug' || localStorage.getItem('retrofury.dim') === '1';
+const DEST_COL = { oort: '#8fe4ff', proxima: '#ff5a2a', nebuleuse: '#ff7ad8', pulsar: '#4aa8ff', horizon: '#ffb43a' };
+function renderDim() {
+  const T = prof.profile.tour;
+  $('dimSum').textContent = `${LEVEL_NAMES[settings.aiLevel || 'intermediaire']} · ★ ${dimStars(T)} étoiles sur ${DIM_MAX}`;
+  $('dimGrid').innerHTML = DESTS.map((d, i) => {
+    const open = destOpen(T, d), got = destStars(T, d);
+    const evs = d.events.map((e) => {
+      const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
+      return `<button data-act="dimEv" data-id="${e.id}" ${open ? '' : 'disabled'}>${trackSvg(e.track)}<span><b>${MODE_NAMES[e.mode]}</b>${e.name}<br><small>${extra}</small> <span class="st">${starTxt(starsOf(T, e.id))}</span></span></button>`;
+    }).join('');
+    return `<div class="dest ${open ? '' : 'locked'}" style="--dc:${DEST_COL[d.id]}"><div class="dn">${i + 1}. · vitesse ×${String(d.speed).replace('.', ',')} · ${open ? `★ ${got}/9` : `🔒 ${d.need} ★`}</div><h3>${d.name}</h3><p class="rule">${d.rule}</p>${evs}</div>`;
+  }).join('');
+  const b = $('dimGrid').querySelector('button:not([disabled])'); if (b) setTimeout(() => padFocus(b), 50);
+}
+function renderDimBtn() {
+  const ok = dimUnlocked(), b = $('bDim');
+  b.classList.toggle('hidden', !ok);
+  if (!ok) return;
+  const f = TOUR_LEVELS.reduce((s, l) => s + dimStars(prof.profile.tourL?.[l]), 0) / (DIM_MAX * TOUR_LEVELS.length), pc = Math.floor(f * 100);
+  let bat = b.querySelector('.bat'); if (!bat) { bat = document.createElement('span'); bat.className = 'bat'; b.appendChild(bat); }
+  bat.innerHTML = `<span class="cell"><i style="width:${Math.max(3, pc)}%;background:hsl(${Math.round(f * 120)},80%,52%)"></i></span><span>${pc} %</span>`;
+}
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
-    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'ere') continue; // Fracas a aussi sa carrière (20 × 3) : jauge comme les autres
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'ere' || m === 'dim') continue; // Fracas a aussi sa carrière (20 × 3) : jauge comme les autres
     const f = Math.max(0, Math.min(1, modeProgress(prof.profile, m))), pc = Math.floor(f * 100); // floor : 100 % seulement quand tout est fait
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');
@@ -4093,6 +4128,7 @@ function renderSplit(dt) {
 const MODE_LABEL = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', fracas: 'Fracas', endur: 'Endurance', champ: 'Championnat', rush: 'Heure de pointe' };
 function raceSteps() {
   if (R && R.drift) return [local ? 'Partie locale' : '', 'Concours de drift'].filter(Boolean);
+  if (tourEv?.dim) { const d = DESTS.find((x) => x.id === tourEv.region); return ['Ère dimensionnelle', d ? d.name : '', MODE_NAMES[tourEv.mode] || ''].filter(Boolean); }
   if (tourEv?.space) { const a = ASTRES.find((x) => x.id === tourEv.region); return ['Étape spatiale', a ? a.name : '', MODE_NAMES[tourEv.mode] || ''].filter(Boolean); }
   if (tourEv) { const r = REGIONS.find((x) => x.id === tourEv.region); return ['Tour du monde', r ? r.countryName : '', MODE_NAMES[tourEv.mode] || ''].filter(Boolean); }
   if (champ) return [champ.endur ? 'Endurance' : 'Championnat', `Course ${champ.idx + 1} / ${champ.tracks.length}`];

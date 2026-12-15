@@ -22,6 +22,12 @@ function lookOf(def) {
     // Ère dimensionnelle (essai) : vide violet, piste suspendue
     faille: { ground: null, fog: 0x0b0418, fogNear: 700, fogFar: 3000, sky: [[0.55, 0.16, 0.72], [0.22, 0.06, 0.4], [0.03, 0.01, 0.09], [0.12, 0.03, 0.2], [0.95, 0.7, 1.0]], // bande de nébuleuse à l'horizon : on voit le monde basculer dans les vrilles
       body: null, road: 0x1e1236, kerb: [0xf2e4ff, 0xb44bff], hemi: [0xd8c0ff, 0x160a28, 0.85], sun: [0xf0e4ff, 2.3], deck: [0x5a2a8a, 0x22103e, 0xc8a0ff] },
+    // Ère dimensionnelle : 5 destinations, pistes suspendues dans le vide
+    oort: { ground: null, fog: 0x040814, fogNear: 700, fogFar: 3200, sky: [[0.1, 0.16, 0.3], [0.04, 0.07, 0.16], [0.01, 0.015, 0.04], [0.05, 0.09, 0.18], [0.7, 0.85, 1.0]], body: null, road: 0x18223a, kerb: [0xe8f8ff, 0x5ac8ff], hemi: [0xc8e4ff, 0x0a1020, 0.8], sun: [0xe0f0ff, 1.6], deck: [0x3a5a7a, 0x16243a, 0xb8e0ff] },
+    proxima: { ground: null, fog: 0x1a0604, fogNear: 700, fogFar: 3000, sky: [[0.9, 0.28, 0.12], [0.45, 0.1, 0.06], [0.08, 0.02, 0.03], [0.5, 0.14, 0.06], [1.0, 0.6, 0.35]], body: null, road: 0x24121a, kerb: [0xffe8d0, 0xff4a1a], hemi: [0xffa880, 0x200808, 1.0], sun: [0xff9a6a, 2.4], deck: [0x7a2a1a, 0x2a0c0a, 0xffb08a] },
+    nebuleuse: { ground: null, fog: 0x140a22, fogNear: 600, fogFar: 2800, sky: [[0.95, 0.5, 0.85], [0.4, 0.3, 0.7], [0.1, 0.06, 0.2], [0.3, 0.75, 0.8], [1.0, 0.85, 0.95]], body: null, road: 0x221636, kerb: [0xfff0fa, 0xff6ad0], hemi: [0xffd0f0, 0x101a28, 0.95], sun: [0xffe8f8, 2.2], deck: [0x6a3a8a, 0x1a2a3a, 0xa0fff0] },
+    pulsar: { ground: null, fog: 0x02040e, fogNear: 800, fogFar: 3400, sky: null, body: null, road: 0x141a2e, kerb: [0xf0f6ff, 0x3a8aff], hemi: [0xc0d8ff, 0x080c18, 0.75], sun: [0xd8e8ff, 2.0], deck: [0x2a3a6a, 0x0c1224, 0xd0e4ff] },
+    horizon: { ground: null, fog: 0x080402, fogNear: 700, fogFar: 3200, sky: null, body: null, road: 0x1a1410, kerb: [0xfff0d0, 0xffa020], hemi: [0xffd8a0, 0x100804, 0.8], sun: [0xffc880, 2.0], deck: [0x6a3a14, 0x1a0c04, 0xffd090] },
     soleil: { ground: null, fog: 0x3a0e04, fogNear: 600, fogFar: 2800, sky: [[1.0, 0.45, 0.12], [0.55, 0.12, 0.04], [0.12, 0.02, 0.02], [1.0, 0.5, 0.1], [1.0, 0.8, 0.4]], body: null, road: 0x1a1210, kerb: [0xfff4d0, 0xff7a10], hemi: [0xffb070, 0x401008, 1.1], sun: [0xffd8a0, 2.6], plasma: true },
   }[def.astre] || {};
   const L = { ...base };
@@ -177,6 +183,63 @@ function ribbon(T, pal, half) {
   return m;
 }
 
+// Ciel des destinations de l'Ère dimensionnelle : tout suit la caméra (à l'infini) et ne tourne pas avec la vrille
+function skyMesh(root, mesh, dir, dist = 2300) {
+  const D = new THREE.Vector3(...dir).normalize().multiplyScalar(dist);
+  mesh.userData.flat = true; mesh.frustumCulled = false;
+  mesh.traverse((o) => { o.frustumCulled = false; o.userData.flat = true; });
+  const first = mesh.isMesh ? mesh : mesh.children[0];
+  first.onBeforeRender = (r, sc, cam) => { mesh.position.copy(cam.position).add(D); mesh.lookAt(cam.position); mesh.updateMatrixWorld(true); };
+  root.add(mesh); return mesh;
+}
+const glowDisc = (r, col, k, soft = 0.0) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uC: { value: new THREE.Color(col).multiplyScalar(k) } },
+  vertexShader: 'varying vec2 vU; void main(){ vU = position.xy / ' + r.toFixed(1) + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+  fragmentShader: `varying vec2 vU; uniform vec3 uC; void main(){ float d = length(vU); float a = smoothstep(1.0, ${soft.toFixed(2)}, d); gl_FragColor = vec4(uC * a * a, 1.0); }`,
+}));
+function dimSky(root, def, uTime) {
+  const d = def.astre;
+  if (d === 'oort') { // Soleil devenu une simple étoile brillante, et une comète qui file
+    skyMesh(root, glowDisc(60, 0xfff4e0, 2.2, 0.15), [0.6, 0.25, 0.75]);
+    const c = new THREE.Group(); c.add(glowDisc(26, 0xd8f4ff, 2.0, 0.3));
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(520, 40), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: 'varying vec2 vU; void main(){ float a = vU.x * (1.0 - abs(vU.y - 0.5) * 2.0 / max(0.15, vU.x)); gl_FragColor = vec4(vec3(0.55,0.85,1.0) * clamp(a,0.,1.) * 0.9, 1.0); }' }));
+    tail.position.x = -260; tail.rotation.z = 0.12; c.add(tail);
+    skyMesh(root, c, [-0.5, 0.42, -0.75]);
+  }
+  if (d === 'proxima') { // naine rouge énorme, à demi levée
+    const g = new THREE.Group(); g.add(glowDisc(520, 0xff5a20, 1.6, 0.6), glowDisc(380, 0xff8a40, 1.3, 0.85));
+    skyMesh(root, g, [0.75, 0.08, 0.66]);
+    skyMesh(root, glowDisc(30, 0xffd0a0, 1.4, 0.3), [-0.7, 0.45, 0.5]); // Proxima b, petite planète
+  }
+  if (d === 'nebuleuse') { // nuages colorés qui ondulent
+    [[0xff5ac8, [0.7, 0.3, 0.6], 900], [0x5affe0, [-0.6, 0.25, 0.75], 800], [0xb46aff, [0.1, 0.55, -0.85], 1000]].forEach(([col, dir, r]) => {
+      const m = glowDisc(r, col, 0.5, 0.0); m.material.uniforms.uC.value.multiplyScalar(1);
+      const g = new THREE.Group(); g.add(m); skyMesh(root, g, dir, 2400);
+    });
+  }
+  if (d === 'pulsar') { // étoile à neutrons : deux faisceaux qui tournent
+    const g = new THREE.Group(); g.add(glowDisc(40, 0xe0f0ff, 2.6, 0.2));
+    const beamGeo = new THREE.ConeGeometry(70, 1600, 24, 1, true); beamGeo.translate(0, 800, 0);
+    const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6aaeff).multiplyScalar(0.7), transparent: true, opacity: 0.35, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const spin = new THREE.Group(), b1 = new THREE.Mesh(beamGeo, bm), b2 = new THREE.Mesh(beamGeo, bm); b2.rotation.z = Math.PI; spin.add(b1, b2); g.add(spin);
+    spin.rotation.x = 0.5; g.children[0].onAfterRender = () => { spin.rotation.z = uTime.value * 1.57; }; // un tour toutes les 4 s
+    skyMesh(root, g, [0.3, 0.35, -0.9]);
+  }
+  if (d === 'horizon') { // trou noir : disque noir, anneau d'accrétion orange, lumière tordue autour
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(180, 560, 96, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: uTime },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: 'varying vec2 vP; uniform float uT; void main(){ float r = length(vP), a = atan(vP.y, vP.x); float b = smoothstep(560.,200.,r) * smoothstep(180.,230.,r); float sw = 0.6 + 0.4 * sin(a * 6.0 - uT * 1.5 + r * 0.03); gl_FragColor = vec4(mix(vec3(1.0,0.45,0.1), vec3(1.0,0.85,0.5), smoothstep(400.,220.,r)) * b * sw * 1.6, 1.0); }' }));
+    ring.rotation.x = 1.25; g.add(ring);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(150, 200, 96, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd090).multiplyScalar(2), transparent: true, opacity: 0.9, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    g.add(halo);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(152, 64), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, depthWrite: false })); hole.position.z = 2; hole.renderOrder = 1; g.add(hole);
+    skyMesh(root, g, [-0.4, 0.3, 0.86]);
+  }
+}
+
 export function buildSpace(scene, root, T, quality) {
   const def = T.def, L = lookOf(def), rand = rng(def.id.length * 977 + def.name.charCodeAt(0)), hi = quality !== 'low';
   const pal = { neon: 0xffffff, neon2: 0xffffff, ...(def.da || {}) };
@@ -232,7 +295,7 @@ export function buildSpace(scene, root, T, quality) {
     const N = hi ? 70 : 36, geo = new THREE.IcosahedronGeometry(1, 1), pa = geo.attributes.position;
     for (let i = 0; i < pa.count; i++) { const k = 0.75 + 0.5 * Math.abs(Math.sin(pa.getX(i) * 7.1 + pa.getY(i) * 3.3) * Math.cos(pa.getZ(i) * 5.7)); pa.setXYZ(i, pa.getX(i) * k * 1.3, pa.getY(i) * k * 0.9, pa.getZ(i) * k); }
     geo.computeVertexNormals();
-    const tint = { lune: 0x8a8a92, mars: 0x8a5a44, saturne: 0x9c9488, jupiter: 0x8a6a5a, soleil: 0x5a3a2a }[def.astre] || 0x888888;
+    const tint = { lune: 0x8a8a92, mars: 0x8a5a44, saturne: 0x9c9488, jupiter: 0x8a6a5a, soleil: 0x5a3a2a, oort: 0xb8d8f0, proxima: 0x6a3a30, nebuleuse: 0x8a7aa0, pulsar: 0x5a6a8a, horizon: 0x5a4030, faille: 0x6a5a8a }[def.astre] || 0x888888;
     const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95, flatShading: true }), N);
     const A = []; for (let i = 0; i < N; i++) {
       const a = rand() * Math.PI * 2, sp = 6 + rand() * 22;
@@ -251,7 +314,8 @@ export function buildSpace(scene, root, T, quality) {
     root.add(im);
   }
   // Soleil : disque éblouissant dans le ciel (sauf sur le Soleil lui-même et sur la face cachée de la Lune)
-  if (def.astre !== 'soleil' && def.name !== 'Face Cachée') {
+  if (def.dim && def.astre !== 'faille') dimSky(root, def, uTime);
+  else if (def.astre !== 'soleil' && def.name !== 'Face Cachée') {
     const s = new THREE.Mesh(new THREE.CircleGeometry(def.astre === 'lune' || def.astre === 'mars' ? 60 : 28, 32), new THREE.MeshBasicMaterial({ color: glow(0xfff4e0, 2.2), fog: false, toneMapped: false, depthWrite: false }));
     const dir = SUN_DIR.clone().multiplyScalar(2500);
     s.onBeforeRender = (r, sc, cam) => { s.position.copy(cam.position).add(dir); s.lookAt(cam.position); s.updateMatrixWorld(); };

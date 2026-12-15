@@ -205,7 +205,7 @@ export const SPACE_CAR_IDS = SPACE.map(([id]) => id);
 export function spaceAiLook(def, i) {
   if (!def || !def.space) return null;
   // Adrien 15/12 : les IA roulent toujours en voitures de l'ère spatiale (en code + modèles des planètes), avec leur gabarit
-  const ids = def.hover ? (def.astre === 'soleil' ? ['nova', 'halo', 'cassini', 'aerolys', 'orage', 'prisme'] : ['halo', 'aerolys', 'cassini', 'orage', 'prisme', 'io'])
+  const ids = def.dim ? ['seraphin', 'nova', 'prisme', 'aerolys', 'orage', 'halo'] : def.hover ? (def.astre === 'soleil' ? ['nova', 'halo', 'cassini', 'aerolys', 'orage', 'prisme'] : ['halo', 'aerolys', 'cassini', 'orage', 'prisme', 'io'])
     : ['selene', 'vespera', 'orbiteur', 'rubis', 'monolithe', 'fournaise'];
   const id = ids[i % ids.length], c = CARS[id];
   return { id, space: true, hover: !!c.hover, ...(c.hw != null ? { hw: c.hw } : {}), ...(c.hl != null ? { hl: c.hl } : {}) };

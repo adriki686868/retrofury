@@ -3,6 +3,7 @@ import { EXTRA_REF, LONG_MAPS } from './extraTracks.js';
 import { CAREER_REF } from './careerTracks.js';
 import { TT_FLOOR } from './ttRef.js';
 import { SPACE_REF } from './spaceTracks.js';
+import { DIM_REF } from './dimGen.js';
 // Tour du monde : régions, épreuves par mode, étoiles, et voitures exclusives gagnées par mode.
 // Meilleur résultat de chaque épreuve, tous niveaux confondus (déblocages « quel que soit le niveau »).
 export const bestTour = (p) => {
@@ -16,7 +17,7 @@ export const MODE_NAMES = { race: 'Course', elim: 'Élimination', tt: 'Contre-la
 export const CHAMP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 // Temps de référence (meilleur tour d'une IA rapide) par circuit, pour les étoiles en contre-la-montre.
-export const REF = { autobahn: 67.4, autobahn_inv: 67.5, corniche: 65.1, corniche_inv: 64.4, neon: 64.5, neon_inv: 63.7, givre: 70.1, givre_inv: 68.7, cristal: 66.2, cristal_inv: 65.4, oktoberfest: 52.3, oktoberfest_inv: 52.7, pyramides: 46.3, pyramides_inv: 46.0, carnaval: 53.9, carnaval_inv: 53.2, fjord: 83.6, fjord_inv: 82.8, ...WORLD_REF, ...EXTRA_REF, ...CAREER_REF, ...SPACE_REF };
+export const REF = { autobahn: 67.4, autobahn_inv: 67.5, corniche: 65.1, corniche_inv: 64.4, neon: 64.5, neon_inv: 63.7, givre: 70.1, givre_inv: 68.7, cristal: 66.2, cristal_inv: 65.4, oktoberfest: 52.3, oktoberfest_inv: 52.7, pyramides: 46.3, pyramides_inv: 46.0, carnaval: 53.9, carnaval_inv: 53.2, fjord: 83.6, fjord_inv: 82.8, ...WORLD_REF, ...EXTRA_REF, ...CAREER_REF, ...SPACE_REF, ...DIM_REF };
 // Chronos de référence [bronze, argent, or] d'un circuit (aussi affichés en contre-la-montre libre).
 // Contre-la-montre : 3 tours pour réussir UN tour sous le chrono de référence (bronze, argent, or).
 export const TT_LAPS = 3;

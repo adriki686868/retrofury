@@ -2,7 +2,7 @@
 // Tout suit la vrille de la piste (roll.js). Instancié : 3 appels de dessin pour les bonus, 2 par faille.
 import * as THREE from 'three';
 import { pointAt } from '../shared/track.js';
-import { rollFrame, rollObject } from './roll.js';
+import { rollFrame, rollObject, rollWorld } from './roll.js';
 
 const VIOLET = new THREE.Color(0xb44bff).multiplyScalar(2.2), GOLD = new THREE.Color(0xffc45a).multiplyScalar(2.4);
 const CYAN = new THREE.Color(0x45f0ff).multiplyScalar(2.4), ORANGE = new THREE.Color(0xff7a2a).multiplyScalar(2.6);
@@ -43,9 +43,24 @@ export function buildDimFx(scene, T, antis) {
       group.add(g); gates.push({ g, film });
     }
   }
+  // Pulsar : bandes du faisceau sur la chaussée, qui s'allument à chaque battement (temps de course, comme la physique)
+  let beam = null;
+  if (T.def.beam && T.def.pulse) {
+    const pos = [], idx = [], h = T.half - 0.6;
+    for (const [f0, f1] of T.def.beam) {
+      const a = Math.round(f0 * T.N), b = Math.round(f1 * T.N), base = pos.length / 3;
+      for (let i = a; i <= b; i++) { const j = (i + T.N) % T.N, y = (T.py[j] || 0) + 0.09; pos.push(T.px[j] - T.rx[j] * h, y, T.pz[j] - T.rz[j] * h, T.px[j] + T.rx[j] * h, y, T.pz[j] + T.rz[j] * h); }
+      for (let k = 0; k < b - a; k++) { const q = base + k * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ad0ff).multiplyScalar(2.2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+    beam.frustumCulled = false;
+    const bg = new THREE.Group(); bg.add(beam); if (T.roll) rollWorld(bg, T); group.add(bg);
+  }
   return {
     setVisible(i, v, time) { const it = items[i]; if (it && it.vis !== v) { it.vis = v; it.at = time; } },
-    update(time) {
+    update(time, raceT = null) {
+      if (beam) { const P = T.def.pulse, ph = raceT == null || raceT < 0 ? 9 : raceT % P; beam.material.opacity = ph < 0.5 ? 0.85 : Math.max(0.06, 0.6 * Math.exp(-(ph - 0.5) * 3)) * (ph > P - 0.6 ? 2.2 : 1); }
       items.forEach((it, i) => {
         const age = time - it.at;
         let k = it.vis ? (age < 0.4 ? Math.min(1, age / 0.4) : 1) : (age < 0.2 ? 1 + age * 3 : 0);

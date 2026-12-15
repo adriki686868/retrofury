@@ -671,7 +671,7 @@ export function buildRoad(T, theme = {}) {
   };
   const h = T.half, pal = paletteOf(T.def);
   const parts = [
-    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xa6d4f2).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xaab6cc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else c.setHex(theme.road ?? 0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
+    strip(-h, h, 0.03, (c, i) => { const v = T.surf ? T.surf[i % T.N] : 0; if (v === 1) c.setHex(0xa6d4f2).offsetHSL(0, 0, ((i * 7) % 5) * 0.012); else if (v === 2) c.setHex(0xaab6cc).offsetHSL(0, 0, ((i * 3) % 7) * 0.006); else if (v === 3) c.setHex(0x8a3a22).offsetHSL(0, 0, ((i * 5) % 7) * 0.01); else if (v === 4) c.setHex(0x2a4a8a).offsetHSL(0, 0, ((i * 3) % 5) * 0.01); else c.setHex(theme.road ?? 0x4d4a5e).offsetHSL(0, 0, (i % 7) * 0.003); }),
     strip(-h - 1.5, -h, 0.06, (c, i) => c.setHex(i % 2 ? (theme.kerbA ?? 0xfff3e0) : (theme.kerbB ?? 0xe8402a)), 2),
     strip(h, h + 1.5, 0.06, (c, i) => c.setHex(i % 2 ? (theme.kerbA ?? 0xfff3e0) : (theme.kerbB ?? 0xe8402a)), 2),
     strip(-h + 0.5, -h + 0.85, 0.05, (c) => c.setHex(theme.line ?? 0xf3ede0)),

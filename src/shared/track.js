@@ -357,6 +357,11 @@ export function buildTrack(def, step = 2) {
     const n = Math.round(half / ds);
     for (let k = -n; k <= n; k++) surf[(best + k + N) % N] = 1;
   }
+  // Ère dimensionnelle : 3 = côté jour (Proxima, recharge le boost), 4 = faisceau du pulsar (boost à chaque battement)
+  for (const [code, list] of [[3, def.solar], [4, def.beam]]) for (const [f0, f1] of list || []) {
+    const a = Math.round(f0 * N), b = Math.round(f1 * N);
+    for (let i = a; i <= b; i++) surf[(i + N) % N] = code;
+  }
   const { py, slope } = elevation(def, N, ds);
   const jumpAt = def.jumps ? addJumps(def, N, ds, curv, py, slope) : null;
   const { roll, portals } = dimFields(def, N, ds);
