@@ -39,6 +39,20 @@ function cleanRoomInfo(r) {
   return { code: /^[A-Z]{5}$/.test(r.code) ? r.code : '', host: str(r.host, 16) || '', mode: MODES_OK.includes(r.mode) ? r.mode : 'race', track: str(r.track, 32), tourEv: str(r.tourEv, 32), endurL: str(r.endurL, 16),
     n: int(r.n, 0, 99), max: int(r.max, 1, 99), state: r.state === 'racing' ? 'racing' : 'lobby', step: Array.isArray(r.step) ? [int(r.step[0], 0, 999), int(r.step[1], 0, 999)] : null, save: !!r.save };
 }
+// Activité visible par les amis (envoyée avec /api/notify) : écran du menu ou course en cours (mode, carte, cadre)
+const ACT_MODES = [...MODES_OK, 'rush'];
+const ACT_K = ['local', 'online', 'tour', 'space', 'dim', 'champ', 'defi', 'career'];
+const ACT_W = ['menu', 'garage', 'shop', 'tour', 'space', 'dim', 'lobby', 'career', 'ranks', 'opts', 'friends', 'stats'];
+const ACT_L = ['debutant', 'intermediaire', 'expert', 'allstar'];
+function cleanAct(raw) {
+  let a; try { a = JSON.parse(String(raw || '').slice(0, 300)); } catch { return null; }
+  if (!a || typeof a !== 'object') return null;
+  if (a.s === 'race' || a.s === 'res') {
+    if (!ACT_MODES.includes(a.m)) return null;
+    return { s: a.s, m: a.m, t: TRACKS[a.t] ? a.t : null, k: ACT_K.includes(a.k) ? a.k : null, l: ACT_L.includes(a.l) ? a.l : null };
+  }
+  return { s: 'menu', w: ACT_W.includes(a.w) ? a.w : 'menu' };
+}
 const today = () => new Date().toISOString().slice(0, 10); // jour UTC
 // Limite basse d'un tour crédible (anti-triche grossier : les tours solo sont envoyés par le client).
 // Tour le plus rapide plausible : 82 % du meilleur tour d'une IA rapide (les meilleures voitures vont ~13 % plus vite).
@@ -323,7 +337,9 @@ export class Accounts {
         if (!f) continue;
         const mutual = (f.friends || []).includes(u.id), rm = mutual ? await this.store.get('room:' + fid) : null; // salon visible seulement entre amis réciproques
         const room = rm && Date.now() - rm.at < PRESENCE_MS ? rm : null;
-        list.push({ name: f.name, online: !!room || Date.now() - (f.seen || 0) < ONLINE_MS, seen: f.seen || 0, mutual, room });
+        const online = !!room || Date.now() - (f.seen || 0) < ONLINE_MS;
+        const act = mutual && online && f.act && Date.now() - (f.act.at || 0) < ONLINE_MS ? { ...f.act, at: undefined } : null;
+        list.push({ name: f.name, online, seen: f.seen || 0, mutual, room, act });
       }
       list.sort((a, b2) => b2.online - a.online || a.name.localeCompare(b2.name));
       const requests = [];
@@ -374,8 +390,10 @@ export class Accounts {
       for (const rid of u.requests || []) { const r = await this.store.get('user:' + rid); if (r) requests.push(r.name); }
       let online = 0;
       for (const fid of u.friends || []) { const f = await this.store.get('user:' + fid); if (f && now - (f.seen || 0) < ONLINE_MS) online++; }
-      const changed = (u.notes || []).length > 0 || now - (u.seen || 0) > 30000;
+      const act = b.a ? cleanAct(b.a) : null, actNew = act && JSON.stringify(act) !== JSON.stringify({ ...(u.act || {}), at: undefined });
+      const changed = (u.notes || []).length > 0 || now - (u.seen || 0) > 30000 || actNew;
       u.notes = []; u.seen = now;
+      if (act && (actNew || changed)) u.act = { ...act, at: now };
       if (changed) await this.store.put('user:' + u.id, u);
       return { notes, requests, online };
     }

@@ -91,7 +91,15 @@ let hb = null;
 // Notifications : interrogées toutes les 5 s (sert aussi de signal « en ligne »).
 let onNotify = null;
 export const setNotifyHandler = (fn) => { onNotify = fn; };
-async function poll() { if (document.hidden || !account.user) return; const r = await api('GET', '/api/notify'); if (!r.err && onNotify) onNotify(r); }
+// Ce que je fais en ce moment (mode, carte…), montré à mes amis : fourni par main.js
+let actOf = null;
+export const setActivityProvider = (fn) => { actOf = fn; };
+async function poll() {
+  if (document.hidden || !account.user) return;
+  let a = null; try { a = actOf && actOf(); } catch {}
+  const r = await api('GET', '/api/notify', a ? { a: JSON.stringify(a) } : undefined);
+  if (!r.err && onNotify) onNotify(r);
+}
 function startHeartbeat() { stopHeartbeat(); poll(); hb = setInterval(poll, 5000); }
 function stopHeartbeat() { clearInterval(hb); hb = null; }
 
