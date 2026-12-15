@@ -45,3 +45,30 @@ test('Tour Débutant à 100 % : ni La flèche ni Constellation (bug 14/12) ; vic
   assert.equal(isUnlocked(p, 'car', 'apex'), true);
   assert.ok(newAchievements(p).some((a) => a.id === 's240'));
 });
+
+test('équilibrage : tous les crédits suivent CREDIT_RATE (Heure de pointe, bonus de championnat)', async () => {
+  const { CREDIT_RATE, champBonus } = await import('../src/shared/progression.js');
+  const { RUSH_CREDIT_RATE, rushGain } = await import('../src/shared/rush.js');
+  assert.ok(RUSH_CREDIT_RATE > CREDIT_RATE && RUSH_CREDIT_RATE < 1);
+  assert.deepEqual(champBonus(1), { xp: 400, cr: Math.round(300 * CREDIT_RATE) });
+  assert.equal(champBonus(4), null);
+  const g = rushGain({ dist: 9000, near: 10, nearPts: 6000, bestCombo: 4 }, true);
+  assert.equal(g.cr, 3 * Math.round(100 * RUSH_CREDIT_RATE));
+});
+
+test('voitures de niveau (3), boutique uniquement, voitures gardées par les anciens joueurs (Adrien 15/12)', async () => {
+  const { UNLOCKS, isUnlocked, xpForLevel, grandfatherShopCars } = await import('../src/shared/progression.js');
+  const { CARS, AI_CFG, aiCarCfg } = await import('../src/shared/cars.js');
+  const lv = Object.entries(UNLOCKS.car).filter(([, u]) => u.level > 1).map(([id]) => id);
+  assert.deepEqual(lv.sort(), ['lynx', 'tempete', 'vivace']);
+  const p = { xp: xpForLevel(30), credits: 0, owned: { car: [], track: [] }, done: { 'mig:shop1': 1 } };
+  assert.ok(isUnlocked(p, 'car', 'vivace')); assert.ok(!isUnlocked(p, 'car', 'orbite')); assert.ok(!isUnlocked(p, 'car', 'fulgur'));
+  const old = { xp: xpForLevel(13), owned: { car: [], track: [] }, done: {} };
+  assert.deepEqual(grandfatherShopCars(old).sort(), ['orbite', 'saphir']);
+  assert.deepEqual(grandfatherShopCars(old), []); // une seule fois
+  // les IA gardent leurs réglages ; la Tempête du joueur est plus rapide
+  assert.ok(CARS.tempete.maxSpeed > AI_CFG.tempete.maxSpeed);
+  assert.equal(aiCarCfg('tempete').maxSpeed, AI_CFG.tempete.maxSpeed);
+  // La flèche (Apex) : vitesse max au-dessus de la Fulgur
+  assert.ok(CARS.apex.maxSpeed > CARS.fulgur.maxSpeed);
+});

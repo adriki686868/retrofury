@@ -297,11 +297,16 @@ export const rushGoalText = (e) => e.goal === 'score' ? `Marque ${e.target.toLoc
 export const rushGoalMet = (e, c) => e.goal === 'score' ? c.score >= e.target : e.goal === 'dist' ? c.dist >= e.target * 1000 : e.goal === 'near' ? c.near >= e.target : c.bestCombo >= e.target;
 export const rushKey = (L, n) => `cev:rush:${L}:${n}`;
 export const rushCount = (profile, L) => (RUSH_CAREER[L] || []).filter((e) => (profile.done || {})[rushKey(L, e.n)]).length;
+/** Équilibrage 15/12 : sans réduction, l'Heure de pointe rapportait ≈ 60 crédits/min, deux fois la Course (≈ 30 cr/min
+ *  pour une course de 3 tours à 65 s) ; avec le ÷3 de la Course (0,3) elle tombait à ≈ 18 cr/min. 0,5 ≈ même rythme que la Course. */
+export const RUSH_CREDIT_RATE = 0.5;
 /** Gains d'une partie : XP et crédits selon le score (et un bonus si l'objectif d'épreuve est atteint). */
 export function rushGain(c, goalOk = false) {
-  const lines = [{ label: `Distance : ${(c.dist / 1000).toFixed(1).replace('.', ',')} km`, xp: Math.round(c.dist / 40), cr: Math.round(c.dist / 90) }];
-  if (c.near) lines.push({ label: `Frôlements : ${c.near} (combo max ×${c.bestCombo})`, xp: Math.round(c.nearPts / 25), cr: Math.round(c.nearPts / 60) });
-  if (goalOk) lines.push({ label: 'Objectif réussi', xp: 150, cr: 100 });
+  // Équilibrage 15/12 : crédits × RUSH_CREDIT_RATE (le mode est arrivé après le ÷3 des crédits de la Course)
+  const k = RUSH_CREDIT_RATE;
+  const lines = [{ label: `Distance : ${(c.dist / 1000).toFixed(1).replace('.', ',')} km`, xp: Math.round(c.dist / 40), cr: Math.round(c.dist / 90 * k) }];
+  if (c.near) lines.push({ label: `Frôlements : ${c.near} (combo max ×${c.bestCombo})`, xp: Math.round(c.nearPts / 25), cr: Math.round(c.nearPts / 60 * k) });
+  if (goalOk) lines.push({ label: 'Objectif réussi', xp: 150, cr: Math.round(100 * k) });
   return { lines, xp: lines.reduce((s, l) => s + l.xp, 0), cr: lines.reduce((s, l) => s + l.cr, 0) };
 }
 

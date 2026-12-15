@@ -22,15 +22,16 @@ const MODE_CARS = {
 const MODE_LABEL = { race: 'Course', elim: 'Élimination', tt: 'Contre-la-montre', champ: 'Championnat', endur: 'Endurance', fracas: 'Fracas' };
 export const MODE_DONE_TEXT = {
   race: 'Gagne une course', elim: 'Sois le dernier survivant d’une élimination', tt: 'Décroche l’or en contre-la-montre',
-  champ: 'Gagne un championnat', tour: 'Termine tout le Tour du monde', endur: 'Gagne une endurance',
+  champ: 'Gagne un championnat', tour: 'Finis le Tour du monde à 100 %', endur: 'Gagne une endurance',
 };
 // Voitures : niveau / achat, ou condition (done = mode:niveau, country = pays du Tour, final = toutes les autres).
 export const UNLOCKS = {
   car: {
-    solstice: { level: 1, price: 0 }, lynx: { level: 3, price: 2500 }, tempete: { level: 5, price: 4500 },
-    orbite: { level: 8, price: 7000 }, saphir: { level: 12, price: 11000 }, vortex: { level: 16, price: 16000 },
-    vivace: { level: 6, price: 5000 },
-    fulgur: { level: 20, price: 30000 },
+    // Adrien 15/12 : 3 voitures de niveau seulement (gagnées au niveau, pas achetables) ; les autres = boutique uniquement,
+    // et plus fortes. oldLevel = ancien niveau de déblocage : ceux qui l'avaient déjà atteint gardent la voiture (profile.js).
+    solstice: { level: 1, price: 0 }, lynx: { level: 3 }, tempete: { level: 5 }, vivace: { level: 6 },
+    orbite: { price: 7000, oldLevel: 8 }, saphir: { price: 11000, oldLevel: 12 }, vortex: { price: 16000, oldLevel: 16 },
+    fulgur: { price: 30000, oldLevel: 20 },
   },
   track: { corniche: { level: 1, price: 0 }, autobahn: { level: 1, price: 0 }, neon: { level: 2, price: 1200 }, givre: { level: 4, price: 2800 }, cristal: { level: 6, price: 4200 }, oktoberfest: { level: 3, price: 2000 }, pyramides: { level: 5, price: 3500 }, carnaval: { level: 7, price: 5000 }, fjord: { level: 9, price: 6500 } },
 };
@@ -89,6 +90,7 @@ export function isUnlocked(profile, kind, id) {
   if (u.countrySX) return countryDoneAllstar(profile, u.countrySX);
   if (u.final) return tourFull(profile);
   if (u.astre) return astreBest(profile, u.astre) >= SPACE_STARS_NEEDED[u.k];
+  if (u.level == null) return false; // boutique uniquement
   return levelOf(profile.xp) >= u.level;
 }
 // Texte affiché à côté d'une voiture verrouillée.
@@ -99,13 +101,16 @@ export function unlockHint(kind, id) {
   if (u.done && u.done.startsWith('rush:')) return `Réussis les 20 épreuves du niveau ${LEVEL_NAMES[u.done.split(':')[1]]} en Heure de pointe.`;
   if (u.done && u.done.startsWith('champ:')) return `Gagne les 2 coupes du niveau ${LEVEL_NAMES[u.done.split(':')[1]]} en Championnat.`;
   if (u.done && u.done.startsWith('endur:')) return `Gagne l’Endurance du niveau ${LEVEL_NAMES[u.done.split(':')[1]]}.`;
-  if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]}.` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
-  if (u.countryS) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countryS)[2]} en Expert : 12 étoiles sur 15.`;
-  if (u.countrySX) return `Prends le pays ${COUNTRY_LIST.find((c) => c[0] === u.countrySX)[2]} en All Star : 12 étoiles sur 15.`;
-  if (u.country) return `Prends 12 étoiles sur 15 dans le pays ${COUNTRY_LIST.find((c) => c[0] === u.country)[2]} (Tour du monde).`;
+  if (u.done) { const [m, l] = u.done.split(':'); return m === 'tour' ? `${MODE_DONE_TEXT[m]} en ${LEVEL_NAMES[l]} (3 étoiles sur chaque épreuve).` : `Réussis les 6 cartes du niveau ${LEVEL_NAMES[l]} en ${MODE_LABEL[m]}.`; }
+  // Harmonisation 15/12 : même tournure pour la voiture du pays et ses versions S / SX (S = Expert OU All Star, cf. countryDoneExpert)
+  const pays = (id) => COUNTRY_LIST.find((c) => c[0] === id)[2];
+  if (u.countryS) return `Tour du monde, ${pays(u.countryS)} : 12 étoiles sur 15 en Expert ou All Star.`;
+  if (u.countrySX) return `Tour du monde, ${pays(u.countrySX)} : 12 étoiles sur 15 en All Star.`;
+  if (u.country) return `Tour du monde, ${pays(u.country)} : 12 étoiles sur 15 (tous niveaux confondus).`;
   if (u.astre) return `Étape spatiale : prends ${SPACE_STARS_NEEDED[u.k]} étoiles sur 9 sur ${ASTRES.find((x) => x.id === u.astre).name}.`;
   if (u.final) return 'Finis le Tour du monde à 100 % dans les 4 niveaux (Débutant, Intermédiaire, Expert et All Star).';
-  return `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.`;
+  if (u.level == null) return `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits.`;
+  return u.price > 0 ? `Niveau ${u.level}, ou ${u.price.toLocaleString('fr-FR')} crédits.` : `Atteins le niveau ${u.level}.`;
 }
 
 // Crédits gagnés en course divisés par ~3 (Adrien, 13/12 : « on gagne beaucoup trop de crédits »).
@@ -127,6 +132,20 @@ export function raceRewards(mode, e) {
   const d = Math.min(60, e.driftTime || 0);
   if (d >= 2) add(`Drift : ${d.toFixed(0)} s`, d * 4, d * 3);
   return { lines, xp: lines.reduce((s, l) => s + l.xp, 0), cr: lines.reduce((s, l) => s + l.cr, 0) };
+}
+
+// Bonus de fin de Championnat / Endurance (podium), partagé hors ligne et en ligne.
+// Équilibrage 15/12 : les crédits suivent CREDIT_RATE comme tous les autres gains (le bonus avait été oublié lors du ÷3).
+const CHAMP_BONUS = [[400, 300], [250, 180], [150, 100]];
+export function champBonus(place) { const b = CHAMP_BONUS[place - 1]; return b ? { xp: b[0], cr: Math.round(b[1] * CREDIT_RATE) } : null; }
+
+/** Voitures passées en boutique uniquement le 15/12 : rendues à ceux qui avaient déjà atteint leur ancien niveau (une seule fois). */
+export function grandfatherShopCars(p) {
+  if (!p || (p.done || {})['mig:shop1']) return [];
+  p.done = p.done || {}; p.owned = p.owned || { car: [], track: [] }; p.owned.car = p.owned.car || [];
+  const got = Object.entries(UNLOCKS.car).filter(([id, u]) => u.oldLevel && levelOf(p.xp || 0) >= u.oldLevel && !p.owned.car.includes(id)).map(([id]) => id);
+  p.owned.car.push(...got); p.done['mig:shop1'] = 1;
+  return got;
 }
 
 // Gains d'un tour en contre-la-montre (donnés à chaque tour terminé).

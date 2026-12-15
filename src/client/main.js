@@ -4,7 +4,7 @@ import { weatherFor } from '../shared/weather.js';
 import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
-import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
@@ -37,7 +37,7 @@ import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engin
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
-import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS, tourLevelFull } from '../shared/progression.js';
+import { UNLOCKS, isUnlocked, rewardsForRace, lapRewards, champBonus, unlockHint, LEVEL_IDS, LEVEL_NAMES, RUSH_CARS, tourLevelFull } from '../shared/progression.js';
 import { ENDUR_ORDER } from '../shared/courseCareer.js';
 import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endurLevelOpen } from '../shared/endurance.js';
 // Niveau du Tour terminé (Adrien 13/12) = toutes les étoiles de toutes les épreuves à ce niveau
@@ -248,7 +248,7 @@ function startRace(m, opts = {}) {
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...carCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: base + i * 0.006 }));
+    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCarCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: base + i * 0.006 }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: local.names?.[i + 1] || 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
@@ -654,6 +654,7 @@ document.addEventListener('click', (e) => {
   if (a === 'careerMenu') { clearRaceModels(); champ = null; lvlFor = careerRun ? careerRun.mode : lvlFor; setState('career'); return; }
   if (a === 'cnext' && careerRun) { const id = b.dataset.id; careerRun = { ...careerRun, tracks: [id] }; pendingMode = careerEvMode(careerRun.mode, careerRun.L, id); settings.track = id; saveSettings(); clearRaceModels(); loadTrack(id); startRace(pendingMode); return; }
   if (a === 'modeMenu') { clearRaceModels(); pendingMode = mode; setState('selTrack'); }
+  if (a === 'endurMenu') { clearRaceModels(); champ = null; openLevel('endur'); return; }
   if (a === 'champMenu') { clearRaceModels(); champ = null; pendingMode = 'champ'; setState('selCar'); }
   if (a === 'offlineMenu') { clearRaceModels(); champ = null; tourEv = null; setState('offline'); }
   if (a === 'mpCopy' && net) {
@@ -1109,7 +1110,7 @@ function lockUI(kind, id, lockEl, buyEl, goEl) {
   }
   $(goEl).style.display = open ? '' : 'none';
   $(buyEl).style.display = open ? 'none' : '';
-  $(lockEl).textContent = open ? '' : `À débloquer au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
+  $(lockEl).textContent = open ? '' : u.level == null ? `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits (tu en as ${prof.profile.credits.toLocaleString('fr-FR')}).` : `À débloquer au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
   $(buyEl).textContent = `Débloquer (${u.price} crédits)`;
   $(buyEl).disabled = prof.profile.credits < u.price;
 }
@@ -1287,7 +1288,7 @@ async function stepCustom(k, d) {
 function renderProfile() {
   const p = prof.levelProgress();
   $('prof').innerHTML = `<span class="lv">Niv. ${p.level}</span><span><span class="xpb" style="display:block"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><small>${prof.profile.xp.toLocaleString('fr-FR')} XP · niveau suivant dans ${p.toNext.toLocaleString('fr-FR')}</small></span><span>💰 ${prof.profile.credits.toLocaleString('fr-FR')}</span>`;
-  const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} · XP et crédits à gagner`;
+  const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} succès · XP et crédits à gagner`;
   // Salon : l'hôte ne peut choisir que ses circuits débloqués
   for (const o of $('lTrack').options) o.disabled = !prof.unlocked('track', o.value);
 }
@@ -1654,7 +1655,7 @@ $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline
 function startOnlineRace(m) {
   mode = 'online';
   loadTrack(m.track);
-  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...carCfg(e.car, e.color), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
+  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCarCfg(e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
   R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant' });
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
   else if (m.mode !== 'elim' && m.mode !== 'rush') R.laps = m.laps;
@@ -2741,11 +2742,12 @@ function resultButtons({ last = true } = {}) {
     const ids = tracksFor(mode).filter((id) => prof.unlocked('track', id)), nx = ids[(ids.indexOf(track.def.id) + 1) % ids.length];
     if (ids.length > 1 && nx !== track.def.id) B.push({ act: 'nextTrack', id: nx, label: `Circuit suivant : ${TRACKS[nx].name}` });
   }
-  if (!(champ && !last)) B.push({ act: 'restart', label: champ ? 'Recommencer le championnat' : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
+  if (!(champ && !last)) B.push({ act: 'restart', label: champ ? (champ.endur ? 'Recommencer l’endurance' : 'Recommencer le championnat') : tourEv ? 'Recommencer l’épreuve' : 'Recommencer' });
   if (tourEv) B.push({ act: 'tourRegion', label: tourEv.space ? 'Système solaire' : 'Tour du monde' });
   else if (careerRun) B.push({ act: 'careerMenu', label: `Cartes · ${MODE_NAME[careerRun.mode]} ${LEVEL_NAMES[careerRun.L]}` });
+  else if (champ && champ.endur && !local) B.push({ act: 'endurMenu', label: 'Menu Endurance' }); // avant : « Menu Championnat », qui ouvrait le Championnat
   else if (champ) B.push({ act: 'champMenu', label: 'Menu Championnat' });
-  else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAMES[mode] || 'du mode'}` });
+  else B.push({ act: 'modeMenu', label: `Menu ${MODE_NAME[mode] || MODE_NAMES[mode] || 'du mode'}` }); // MODE_NAME connaît aussi Fracas
   B.push({ act: 'quitMenu', label: 'Menu principal' });
   return B;
 }
@@ -2793,18 +2795,18 @@ function showResults() {
     if (champ.endur && champ.L && !local) prof.saveEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names }); // sauvegarde auto après chaque circuit
     if (champ.endur && champ.L && local) saveLocalEndur(champ.L, last ? null : { idx: champ.idx + 1, pts: champ.pts, names: champ.names, n: local.n, cars: champ.def.local.cars }); // écran scindé : sauvegarde à part
     starsPlace = order.indexOf('p1') + 1;
-    champHtml = `<table><tr><td class="lbl" colspan="2">Championnat · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
+    champHtml = `<table><tr><td class="lbl" colspan="2">${champ.endur ? 'Endurance' : 'Championnat'} · course ${champ.idx + 1} sur ${champ.tracks.length}</td><td class="lbl num">Points</td></tr>` +
       order.map((id, i) => `<tr class="${id === 'p1' ? 'me' : ''}"><td class="num">${i + 1}</td><td>${champ.names[id]}</td><td class="num">${champ.pts[id]}</td></tr>`).join('') + '</table>';
     if (last && gain) {
-      const bonus = [[400, 300], [250, 180], [150, 100]][starsPlace - 1];
-      if (bonus) gain = { lines: [...gain.lines, { label: `Championnat : ${starsPlace}${starsPlace === 1 ? 'er' : 'e'}`, xp: bonus[0], cr: bonus[1] }], xp: gain.xp + bonus[0], cr: gain.cr + bonus[1] };
+      const bonus = champBonus(starsPlace);
+      if (bonus) gain = { lines: [...gain.lines, { label: `${champ.endur ? 'Endurance' : 'Championnat'} : ${starsPlace}${starsPlace === 1 ? 'er' : 'e'}`, xp: bonus.xp, cr: bonus.cr }], xp: gain.xp + bonus.xp, cr: gain.cr + bonus.cr };
     }
   }
   $('champTable').innerHTML = champHtml;
   // Remise des trophées en fin de championnat
   $('resTrophy').innerHTML = champ && last ? (() => {
-    const T = [['🏆', 'Champion !', 'gold'], ['🥈', 'Vice-champion', 'silver'], ['🥉', '3e du championnat', 'bronze']][starsPlace - 1];
-    return T ? `<div class="trophy ${T[2]}"><div class="cup">${T[0]}</div><b class="neo">${T[1]}</b><small>${champ.endur ? 'Endurance' : 'Championnat'} · ${champ.pts.p1 || 0} points</small></div>` : `<div class="trophy"><b class="neo">${starsPlace}e du championnat</b><small>${champ.pts.p1 || 0} points · le podium sera pour la prochaine fois</small></div>`;
+    const du = champ.endur ? 'de l’endurance' : 'du championnat', T = [['🏆', 'Champion !', 'gold'], ['🥈', 'Vice-champion', 'silver'], ['🥉', `3e ${du}`, 'bronze']][starsPlace - 1];
+    return T ? `<div class="trophy ${T[2]}"><div class="cup">${T[0]}</div><b class="neo">${T[1]}</b><small>${champ.endur ? 'Endurance' : 'Championnat'} · ${champ.pts.p1 || 0} points</small></div>` : `<div class="trophy"><b class="neo">${starsPlace}e ${du}</b><small>${champ.pts.p1 || 0} points · le podium sera pour la prochaine fois</small></div>`;
   })() : '';
   resCelebrate(champ ? (last ? starsPlace : 0) : (mode === 'tt' || (R.drift && !local) ? 0 : me.place));
   if (champ && last) prof.recordResult('champ', starsPlace, R.cars.length);
@@ -2854,7 +2856,7 @@ function showResults() {
   if (R.drift && !local && dBest) { const rec = loadJSON('retrofury.driftBest', null); if (!rec || dBest.total > rec.total) { saveJSON('retrofury.driftBest', { total: dBest.total, pts: dBest.pts }); unlocks.push({ kind: 'Record perso', name: `${dBest.total.toFixed(1).replace('.', ',')} / 10 au concours de drift` }); } }
   const title = R.drift ? (local ? (me.place === 1 ? 'Victoire !' : `Concours : ${me.place}e`) : `Meilleure note : ${dBest ? dBest.total.toFixed(1).replace('.', ',') : '0'} / 10`)
     : mode === 'tt' ? (best ? `Terminé · meilleur tour ${fmt(best)}` : 'Terminé')
-    : champ && last ? (starsPlace === 1 ? 'Champion !' : `Championnat : ${starsPlace}e`)
+    : champ && last ? (starsPlace === 1 ? 'Champion !' : `${champ.endur ? 'Endurance' : 'Championnat'} : ${starsPlace}e`) // même titre qu’en ligne
     : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
   unlocks.push(...achUnlocks());
   revealResults({ title, stars, gain: g.html, unlocks, buttons: withGarage(resultButtons({ last }), unlocks) });
@@ -3170,7 +3172,15 @@ function drawLeaderboard() {
 }
 
 // ---- Succès et jauges de progression ----
-function achUnlocks() { return prof.claimAchievements().map((a) => ({ kind: `Succès · ${[a.xp ? `+${a.xp} XP` : '', a.cr ? `+${a.cr} crédits` : ''].filter(Boolean).join(', ')}`, name: a.name })); }
+function achUnlocks() {
+  const lv0 = prof.levelProgress().level, got = prof.claimAchievements();
+  const out = got.map((a) => ({ kind: `Succès · ${[a.xp ? `+${a.xp} XP` : '', a.cr ? `+${a.cr} crédits` : ''].filter(Boolean).join(', ')}`, name: a.name }));
+  if (got.length) { // les succès versent XP et crédits : barre du haut à jour tout de suite (avant : seulement au retour au menu)
+    const lv1 = prof.levelProgress().level; if (lv1 > lv0) out.push({ kind: 'Niveau supérieur', name: `Niveau ${lv1}` });
+    renderProfile();
+  }
+  return out;
+}
 function renderAch() {
   const p = prof.profile, done = ACHIEVEMENTS.filter((a) => p.ach?.[a.id]);
   $('achHead').textContent = `${done.length} sur ${ACHIEVEMENTS.length} · ${done.reduce((s, a) => s + a.xp, 0).toLocaleString('fr-FR')} XP et ${done.reduce((s, a) => s + a.cr, 0).toLocaleString('fr-FR')} crédits gagnés`;
@@ -3193,7 +3203,7 @@ function renderEreBtn() {
 }
 function renderModeBars() {
   for (const b of document.querySelectorAll('#offline .btns button[data-act]')) {
-    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'fracas' || m === 'ere') continue;
+    const m = b.dataset.act; if (!MODE_ACTS.includes(m) || m === 'ere') continue; // Fracas a aussi sa carrière (20 × 3) : jauge comme les autres
     const f = Math.max(0, Math.min(1, modeProgress(prof.profile, m))), pc = Math.floor(f * 100); // floor : 100 % seulement quand tout est fait
     const col = `hsl(${Math.round(f * 120)},80%,52%)`;
     let bat = b.querySelector('.bat');

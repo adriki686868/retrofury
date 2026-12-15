@@ -49,7 +49,8 @@ for (const [m, mn] of Object.entries(FULL_NAMES)) for (const [l, [ln, xp, cr]] o
   const how = m === 'tour' ? 'Toutes les étoiles du Tour' : m === 'endur' ? 'Gagne l’endurance' : 'Réussis les 20 épreuves';
   LIST.push([`full_${m}_${l}`, `${mn} ${ln} à 100 %`, `${how} en ${ln}`, (p) => +!!(p.done || {})[`full:${m}:${l}`], 1, xp, cr]);
 }
-export const ACHIEVEMENTS = LIST.map(([id, name, desc, value, goal, xp, cr]) => ({ id, name, desc, value, goal, xp, cr }));
+// Adrien 15/12 : crédits des succès divisés par 2 (51 350 au total avant, soit l'équivalent de centaines de courses)
+export const ACHIEVEMENTS = LIST.map(([id, name, desc, value, goal, xp, cr]) => ({ id, name, desc, value, goal, xp, cr: Math.round(cr / 2) }));
 export const achProgress = (p, a) => Math.min(a.goal, a.value(p) || 0);
 // Succès atteints mais pas encore versés.
 export const newAchievements = (p) => ACHIEVEMENTS.filter((a) => !(p.ach || {})[a.id] && achProgress(p, a) >= a.goal);
@@ -69,5 +70,8 @@ export function modeProgress(p, mode) {
     const LV = careerLevels(mode), tot = LV.reduce((s, L) => s + careerMaps(mode, L).length, 0);
     return tot ? clamp01(LV.reduce((s, L) => s + careerCount(p, mode, L), 0) / tot) : 0;
   }
+  // Heure de pointe : épreuves réussies sur les 3 niveaux (avant : niveaux finis sur 4, plafonné à 75 %)
+  // (clés rushKey de rush.js, 3 niveaux × 20 ; rush.js n'est pas importé ici : il créerait une boucle d'imports avec track.js)
+  if (mode === 'rush') return clamp01(Object.keys(p.done || {}).filter((k) => /^cev:rush:(debutant|intermediaire|expert):\d+$/.test(k)).length / 60);
   return clamp01(LEVEL_IDS.filter((l) => (p.done || {})[`${mode}:${l}`]).length / LEVEL_IDS.length);
 }

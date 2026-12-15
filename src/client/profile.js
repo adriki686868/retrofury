@@ -1,5 +1,5 @@
 // Profil du joueur (niveau, XP, crédits, achats), gardé dans ce navigateur.
-import { levelOf, xpForLevel, UNLOCKS, isUnlocked } from '../shared/progression.js';
+import { levelOf, xpForLevel, UNLOCKS, isUnlocked, grandfatherShopCars } from '../shared/progression.js';
 import { modeStars } from '../shared/tour.js';
 import { newAchievements } from '../shared/achievements.js';
 const KEY = 'retrofury.profile.v1';
@@ -25,11 +25,13 @@ function pointTour(p) {
 }
 export function setTourLevel(l) { if (TL.includes(l)) { tourLvl = l; pointTour(profile); } }
 pointTour(profile);
+grandfatherShopCars(profile); // voitures devenues « boutique uniquement » : gardées si l'ancien niveau était atteint
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} if (onSave) onSave(profile); };
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
   Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {}, endurOn: p.endurOn || {} });
+  grandfatherShopCars(profile);
   pointTour(profile); // (plus de legacy ici : il donnait des voitures Expert avec 6 étoiles du Tour Débutant)
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}
 }
