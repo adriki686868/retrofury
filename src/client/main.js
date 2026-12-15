@@ -2056,7 +2056,7 @@ function frame() {
   // Paramètres ouverts : seulement la route derrière (voitures masquées, demande d'Adrien 13/12)
   const hiddenCars = [];
   if ($('opts').classList.contains('show')) for (const m of [previewModel, previewShown, ghostModel, ...models]) if (m && m.root.visible) { m.root.visible = false; hiddenCars.push(m); }
-  if (optTab === 'cam' && settings.camera === 4 && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); disposeCarModel(camPrevCar); camPrevCar = null; }
+  if (optTab === 'cam' && $('opts').classList.contains('show')) renderCamPreview(); else if (camPrevCar) { scene.remove(camPrevCar.root); disposeCarModel(camPrevCar); camPrevCar = null; }
   autoQuality(dt); // AVANT le rendu : changer la résolution vide l'image ; après, l'écran clignotait (vidéo d'Adrien 13/12)
   if (thumbReady.length) renderOneThumb(); // vignette du garage rendue puis recouverte par l'image normale
   const garVit = $('garage').classList.contains('show') && $('garage').classList.contains('vit');
@@ -3814,11 +3814,18 @@ function renderCamPreview() {
   }
   const i = 4 % T.N, x = T.px[i], z = T.pz[i], h = T.heading[i];
   camPrevCar.root.rotation.y = h; seat(camPrevCar.root, x, z, h);
-  const fx = Math.sin(h), fz = Math.cos(h), gy = camPrevCar.root.position.y, d = settings.camDist, ht = settings.camHeight;
-  const cx = x - fx * d, cz = z - fz * d;
-  camPrevCam.position.set(cx, Math.max(gy + ht, hAt(cx, cz) + 1.2), cz);
-  camPrevCam.lookAt(x + fx * 5, gy + Math.min(1.4, 0.4 + ht * 0.3), z + fz * 5);
-  const c = renderer.domElement; camPrevCam.aspect = c.width / c.height; camPrevCam.fov = settings.camFov; camPrevCam.updateProjectionMatrix();
+  // mêmes valeurs que la caméra de course (updateCamera), voiture à l'arrêt
+  const k = settings.camera, fx = Math.sin(h), fz = Math.cos(h), gy = camPrevCar.root.position.y;
+  const cams = [[8.6, 3.4, 1.3, 5], [6.6, 2.3, 1.2, 6], null, [5.2, 1.65, 1.05, 9], [settings.camDist, settings.camHeight, Math.min(1.4, 0.4 + settings.camHeight * 0.3), 5]];
+  if (k === 2 && camPrevCar.hood) { // vue capot
+    camPrevCam.position.set(x + fx * camPrevCar.hood[0], gy + camPrevCar.hood[1], z + fz * camPrevCar.hood[0]);
+    camPrevCam.lookAt(x + fx * 30, hAt(x + fx * 30, z + fz * 30) + 0.75, z + fz * 30);
+  } else {
+    const [d, ht, lookH, ahead] = cams[k] || cams[0], cx = x - fx * d, cz = z - fz * d;
+    camPrevCam.position.set(cx, Math.max(gy + ht, hAt(cx, cz) + (k === 4 ? 1.2 : 1.6)), cz);
+    camPrevCam.lookAt(x + fx * ahead, gy + lookH, z + fz * ahead);
+  }
+  const c = renderer.domElement; camPrevCam.aspect = c.width / c.height; camPrevCam.fov = k === 4 ? settings.camFov : k === 3 ? 58 : 60; camPrevCam.updateProjectionMatrix();
   renderer.render(scene, camPrevCam);
   const out = $('camPrev'), g = out.getContext('2d'), ww = Math.min(c.width, c.height * 16 / 9), hh = ww * 9 / 16;
   g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2, ww, hh, 0, 0, out.width, out.height);
