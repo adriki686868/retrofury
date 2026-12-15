@@ -80,3 +80,45 @@ test('PC figé un instant : la voiture continue sur sa lancée au lieu de s\'arr
   assert.equal(p.owed, 0);
   assert.ok(p.q.length < 10, 'file : ' + p.q.length);
 });
+
+test('coupure réseau en course : l\'IA garde la voiture, le joueur la reprend avec son jeton', () => {
+  const sent = [];
+  const room = new Room('ABCDG', { send: (id, s) => sent.push([id, JSON.parse(s)]), close() {} });
+  room.join('p1', 'A', PROTOCOL_VERSION); room.join('p2', 'B', PROTOCOL_VERSION);
+  const rj = sent.find(([id, m]) => id === 'p2' && m.t === 'welcome')[1].rj;
+  assert.match(rj, /^[0-9a-f]{24}$/);
+  room.onMessage('p1', JSON.stringify({ t: 'settings', ai: 0, track: 'corniche' }));
+  room.onMessage('p1', JSON.stringify({ t: 'start' }));
+  room.onMessage('p1', JSON.stringify({ t: 'loaded' })); room.onMessage('p2', JSON.stringify({ t: 'loaded' }));
+  room.tick();
+  const car = () => room.race.cars.find((c) => c.id === 'p2');
+  while (room.race.frame < room.race.goFrame + 30) room.tick();
+  room.detach('p2');
+  assert.ok(room.players.has('p2') && car().isAI, 'place gardée, IA au volant');
+  const x0 = car().x, z0 = car().z;
+  for (let f = 0; f < 120; f++) room.tick();
+  assert.ok(Math.hypot(car().x - x0, car().z - z0) > 5, 'la voiture a roulé sans lui');
+  assert.equal(room.rejoin('mauvais', PROTOCOL_VERSION), null);
+  sent.length = 0;
+  assert.equal(room.rejoin(rj, PROTOCOL_VERSION), 'p2');
+  const w = sent.find(([id, m]) => id === 'p2' && m.t === 'welcome')[1];
+  assert.equal(w.re, true); assert.notEqual(w.rj, rj, 'nouveau jeton à chaque retour');
+  assert.ok(!car().isAI && !car().name.includes('IA'));
+  // le PC a continué de compter ses pas pendant la coupure : le serveur repart de là
+  const p = room.players.get('p2'), i = packInput({ ...emptyInput(), throttle: 1 });
+  room.onMessage('p2', JSON.stringify({ t: 'in', s: 5000, i: [i, i] }));
+  room.tick();
+  assert.equal(p.ack, 4999);
+  // nouvelle coupure, jamais revenu : départ définitif après le délai, l'IA finit la course
+  room.detach('p2');
+  p.away -= 21000;
+  for (let f = 0; f < 31; f++) room.tick();
+  assert.ok(!room.players.has('p2') && car().isAI && car().name.endsWith('(IA)'));
+});
+
+test('coupure au salon : départ immédiat (pas de place gardée)', () => {
+  const room = new Room('ABCDH', { send() {}, close() {} });
+  room.join('p1', 'A', PROTOCOL_VERSION); room.join('p2', 'B', PROTOCOL_VERSION);
+  room.detach('p2');
+  assert.ok(!room.players.has('p2'));
+});

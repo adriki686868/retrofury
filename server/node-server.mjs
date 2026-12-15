@@ -73,7 +73,7 @@ wss.on('connection', (ws, req) => {
   const info = ipInfo(ip);
   if (info.sockets >= 24) { ws.close(4001, 'Trop de connexions'); return; }
   info.sockets++;
-  const id = 'p' + (nextId++).toString(36);
+  let id = 'p' + (nextId++).toString(36);
   sockets.set(id, ws);
   let room = null;
   const helloTimer = setTimeout(() => { if (!room) ws.close(4002, 'Pas de salon'); }, 5000);
@@ -96,14 +96,23 @@ wss.on('connection', (ws, req) => {
       transport.send(id, JSON.stringify({ t: 'err', msg: 'Salon introuvable. Vérifie le code.' })); return;
     }
     const r = rooms.get(code);
-    const out = r.join(id, m.name, m.v);
-    if (out.err) { transport.send(id, JSON.stringify({ t: 'err', msg: out.err })); return; }
+    // reconnexion après une coupure : même place, même voiture
+    const old = m.rj ? r.rejoin(m.rj, m.v, (oid) => {
+      const prev = sockets.get(oid); if (prev && prev !== ws) try { prev.close(4003, 'Reconnecté ailleurs'); } catch {}
+      sockets.delete(id); id = oid; sockets.set(id, ws);
+    }) : null;
+    if (!old) {
+      const out = r.join(id, m.name, m.v);
+      if (out.err) { transport.send(id, JSON.stringify({ t: 'err', msg: out.err })); return; }
+    }
     room = r; clearTimeout(helloTimer);
   });
-  ws.on('close', () => {
+  ws.on('close', (code) => {
     clearTimeout(helloTimer);
-    sockets.delete(id); info.sockets--;
-    if (room) { room.leave(id); if (room.isEmpty()) rooms.delete(room.code); }
+    info.sockets--;
+    if (sockets.get(id) !== ws) return; // remplacée par une reconnexion
+    sockets.delete(id);
+    if (room) { if (code === 1000 || code === 1001) room.leave(id); else room.detach(id); if (room.isEmpty()) rooms.delete(room.code); }
   });
 });
 
@@ -113,6 +122,7 @@ setInterval(() => {
   const now = performance.now();
   acc = Math.min(acc + (now - last) / 1000, 0.25); last = now;
   while (acc >= DT) { for (const r of rooms.values()) if (r.isRacing()) r.tick(); acc -= DT; }
+  for (const [c, r] of rooms) if (r.isEmpty()) rooms.delete(c); // joueurs coupés jamais revenus
 }, 4).unref();
 
 server.listen(PORT, () => console.log(`Retrofury : http://localhost:${PORT}  (salons : ws://localhost:${PORT}/ws)`));

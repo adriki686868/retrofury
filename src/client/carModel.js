@@ -5,6 +5,7 @@ import { paint2Color, tuneOf, unlockedOnly } from '../shared/custom.js';
 import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSpaceCar, SPACE_CARS } from './spaceCars.js';
 import { finishUniforms, setFinishUniforms, FINISH_VERT_HEAD, FINISH_VERT, FINISH_FRAG_HEAD, FINISH_FRAG } from './finishes.js';
 
 const shape = (pts) => {
@@ -237,13 +238,38 @@ let flames = [];
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
   const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
-  if (!ghost && modelSpec(id)) {
+  if (!ghost && CARS[id]?.space && SPACE_CARS[id]) attachSpaceCar(m, id, color);
+  else if (!ghost && CARS[id]?.space && !CAR_MODELS[id] && SPACE_STANDIN[id]) attachSpaceCar(m, SPACE_STANDIN[id], color); // modèle pas encore livré
+  else if (!ghost && modelSpec(id)) {
+    if (CARS[id]?.hover) m.hover = true; // voitures volantes de l'espace (modèle GLB) : flottent au-dessus de la piste
     // pas de carrosserie provisoire en « boîte » pendant le chargement : la voiture apparaît une fois le modèle prêt
     m.root.scale.setScalar(1e-4);
     m.ready = attachModel(m, id).finally(() => { m.root.scale.setScalar(1); });
   }
   if (!ghost) addNightLights(m, S, m.ready);
   return m;
+}
+
+// Voitures gagnées dans l'espace (modèles Sketchfab choisis par Adrien le 15/12) : carrosserie en code en attendant le GLB
+const SPACE_STANDIN = { vespera: 'selene', monolithe: 'rubis', aerolys: 'halo', prisme: 'orage' };
+
+// Voiture de l'étape spatiale (modèle fait en code) : remplace la carrosserie et les roues procédurales.
+// La couleur choisie au garage colore les liserés néon (la caisse reste sombre).
+function attachSpaceCar(m, id, color) {
+  const def = CARS[id], custom = color != null && color !== def.color ? { glow: color } : {};
+  const o = buildSpaceCar(id, custom);
+  m.body.visible = false;
+  for (const w of m.wheels) w.parent.visible = false;
+  m.wheels.length = 0; m.fronts.length = 0;
+  m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); m.model = o; m.space = true;
+  m.hover = !!o.userData.hover;
+  const spin = []; o.traverse((n) => { if (n.userData.spin) spin.push(n); });
+  for (const w of spin) {
+    m.wheels.push(w);
+    if (w.position.z > 0) { const piv = new THREE.Group(); piv.position.copy(w.position); w.parent.add(piv); w.position.set(0, 0, 0); piv.add(w); m.fronts.push(piv); }
+  }
+  if (spin.length) { const b = new THREE.Box3().setFromObject(spin[0]); m.wheelR = (b.max.y - b.min.y) / 2; }
+  for (const f of m.flames) f.position.y = m.hover ? 0.75 : 0.6;
 }
 
 // Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
@@ -615,7 +641,7 @@ export function animateCar(m, c, vf, dt, time) {
   const rub = m.rubT > 0 ? (Math.random() - 0.5) * 0.012 : 0; if (m.rubT > 0) m.rubT -= dt;
   m.body.rotation.z = m.rollS + m.jr + rub;
   m.body.rotation.x = m.jp;
-  m.body.position.y = Math.max(0, m.jy);
+  m.body.position.y = Math.max(0, m.jy) + (m.hover ? 0.35 + Math.sin(time * 2.6 + (m.bob ??= Math.random() * 6)) * 0.035 : 0); // voitures volantes : flottent et oscillent
   if (m.tail.emissiveIntensity !== undefined) m.tail.emissiveIntensity = c.braking ? 3 : 1.2;
   if (m.tailGlow && m.night?.visible) for (const s of m.tailGlow) s.scale.setScalar(c.braking ? 0.6 : 0.34);
   for (const f of m.flames) {

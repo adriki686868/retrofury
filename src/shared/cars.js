@@ -177,6 +177,28 @@ PAYS.forEach(([id, shape, name, color, tw], i) => variant(id, shape, name, `Voit
 // Monoplace (voulue par Adrien, niveau 20) : la plus rapide sur route, collée au sol, mais pas faite pour le hors-piste ni le drift
 variant('fulgur', 'phenix', 'Fulgur Monoplace', 'Monoplace', 0xe10600, 1.25, { grip: 10.6, turnRate: 2.6, highSpeedTurn: 0.5, driftCharge: 0.46, driftMaxAngle: 0.5, offroadMax: 0.4, snowGrip: 0.9 });
 variant('apex', 'phenix', 'Apex Légende', 'La voiture ultime', 0xffd700, 1.15);
+// Étape spatiale (Adrien 14/12) : voitures futuristes faites en code (src/client/spaceCars.js), roues ou vol
+const SPACE = [
+  ['selene', 'Sélène R', 'Bolide lunaire', 0xbfe8ff, 1.2, { hw: 1.2, hl: 2.35 }], ['orbiteur', 'Orbiteur 6', 'Rover de course', 0x7fd0ff, 1.25, { hw: 1.2, hl: 2.6, offroadMax: 0.74 }],
+  ['rubis', 'Rubis Dune', 'Tout-terrain martien', 0xff7a1f, 1.3, { hw: 1.3, hl: 2.25, offroadMax: 0.8 }], ['fournaise', 'Fournaise', 'Bolide martien', 0xffb030, 1.35, { hw: 1.1, hl: 2.5 }],
+  ['halo', 'Halo', 'Voiture volante', 0xffe08a, 1.38, { hw: 1.15, hl: 2.3, hover: true }], ['cassini', 'Cassini', 'Voiture volante', 0xc59bff, 1.42, { hw: 1.15, hl: 2.55, hover: true }],
+  ['orage', 'Orage Pourpre', 'Voiture volante', 0xff3fb4, 1.46, { hw: 1.25, hl: 2.4, hover: true }], ['io', 'Io', 'Voiture volante', 0xffd23a, 1.5, { hw: 1.25, hl: 2.6, hover: true }],
+  ['nova', 'Nova Absolue', 'La voiture des étoiles', 0xffc860, 1.6, { hw: 1.0, hl: 2.55, hover: true }],
+  // Voitures gagnées sur chaque planète (modèles Sketchfab, noms maison)
+  ['vespera', 'Vespera', 'Coupé néon lunaire', 0x5fe0ff, 1.3, { hw: 1.0, hl: 2.3 }], ['monolithe', 'Monolithe', 'Bolide martien', 0xff6a2a, 1.4, { hw: 1.05, hl: 2.45 }],
+  ['aerolys', 'Aérolys', 'Voiture volante', 0xffe08a, 1.5, { hw: 1.05, hl: 2.4, hover: true }], ['prisme', 'Prisme', 'Voiture volante', 0xc26bff, 1.6, { hw: 1.05, hl: 2.4, hover: true }],
+];
+// Les 9 carrosseries en code (selene … nova) ne servent plus qu'aux IA de l'espace : absentes du garage (aiOnly)
+const SPACE_AI_ONLY = ['selene', 'orbiteur', 'rubis', 'fournaise', 'halo', 'cassini', 'orage', 'io', 'nova'];
+SPACE.forEach(([id, name, style, color, tier, tw]) => variant(id, 'phenix', name, style, color, tier, { space: true, ...tw, ...(SPACE_AI_ONLY.includes(id) ? { aiOnly: true } : {}) }));
+export const SPACE_CAR_IDS = SPACE.map(([id]) => id);
+/** Adversaires IA sur les pistes de l'espace : même réglage que d'habitude, mais carrosserie futuriste (roues ou vol). */
+export function spaceAiLook(def, i) {
+  if (!def || !def.space) return null;
+  const ids = def.hover ? ['halo', 'cassini', 'orage', 'io'] : ['selene', 'orbiteur', 'rubis', 'fournaise'];
+  const id = ids[i % ids.length];
+  return { id, space: true, hover: !!CARS[id].hover };
+}
 export const CAR_IDS = []; // rempli en fin de fichier (versions S rangées juste après leur voiture de pays)
 // Voitures prises par les adversaires IA : les trois de base.
 export const AI_CAR_IDS = ['solstice', 'tempete', 'lynx'];
@@ -239,7 +261,7 @@ for (const id of COUNTRY_CARS) {
   CARS[xid] = { ...b, id: xid, base: id, sVer: 'SX', maxSpeed: xs, stats: { ...b.stats, vitesse: Math.max(1, Math.min(5, Math.round(1 + 4 * (xs - 56) / 12))) } };
   S_CARS[xid] = id;
 }
-for (const id of Object.keys(CARS)) if (!CARS[id].sVer) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
+for (const id of Object.keys(CARS)) if (!CARS[id].sVer && !CARS[id].aiOnly) { CAR_IDS.push(id); if (CARS[id + '_s']) CAR_IDS.push(id + '_s'); if (CARS[id + '_sx']) CAR_IDS.push(id + '_sx'); }
 
 // 5e caractéristique « Nitro » (Adrien 13/12) : puissance réelle du boost de la voiture,
 // = gain de vitesse max en boost + poussée du boost, ramenés sur 1..5 entre la plus faible et la plus forte.
