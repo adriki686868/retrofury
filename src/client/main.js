@@ -25,6 +25,7 @@ let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
 import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, setAntimatter } from './carModel.js';
+import { FIN_T } from './finishes.js';
 import { rollFrame, rollObject } from './roll.js';
 import { buildDimFx } from './dimFx.js';
 import { THUMB_FILES } from './thumbFiles.js';
@@ -40,7 +41,7 @@ import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf, LOCKED_PARTS } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf, LOCKED_PARTS, FINISHES } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
@@ -54,7 +55,7 @@ import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS }
 import { musicCredits } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
-import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP, mirrorK } from '../shared/dim.js';
+import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP, mirrorK, guardBeaten, PF_TITLE } from '../shared/dim.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -316,15 +317,16 @@ function startRaceNow(m, opts = {}) {
 }
 
 // Pseudo au-dessus des voitures (joueurs en ligne surlignés, IA plus discrètes)
-function nameTag(root, name, human) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+function nameTag(root, name, human, title) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = title ? 96 : 64;
   const g = c.getContext('2d'); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = Math.min(250, g.measureText(name).width + 28);
   g.fillStyle = human ? 'rgba(255,60,140,.85)' : 'rgba(20,12,36,.7)'; g.beginPath(); if (g.roundRect) g.roundRect((256 - w) / 2, 8, w, 48, 22); else g.rect((256 - w) / 2, 8, w, 48); g.fill();
   g.fillStyle = '#fff'; g.fillText(name, 128, 33);
+  if (title) { g.font = 'bold 22px sans-serif'; g.fillStyle = '#ffc861'; g.fillText('✦ ' + title, 128, 78); } // titre sous le pseudo (Passeur de Faille)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.material.userData.ownMap = true;
-  s.scale.set(3.2, 0.8, 1); s.position.y = 2.3; s.renderOrder = 10; root.add(s);
+  s.scale.set(3.2, title ? 1.2 : 0.8, 1); s.position.y = title ? 2.5 : 2.3; s.renderOrder = 10; root.add(s);
   return s;
 }
 function setupRace() {
@@ -338,7 +340,7 @@ function setupRace() {
   { const w = weatherFor(track.def), th = track.def.theme || 'coast';
     audio.setAmbience({ rain: w === 'rain' ? 0.7 : w === 'storm' ? 1 : 0, wind: w === 'storm' ? 0.8 : w === 'blizzard' ? 1 : th === 'snow' ? 0.35 : 0.12,
       sea: th === 'coast' && w !== 'blizzard' ? 0.8 : 0, city: th === 'city' ? 0.9 : 0 }); }
-  models = R.cars.map((c) => { const mine = c === me, oc = !mine && c.cfg.look ? { ...DEFAULT_CUSTOM, ...c.cfg.look } : null, cu = mine ? myC : oc; const md = createCarModel(cu ? paintColor(cu.paint, cu) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: cu }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI); return md; });
+  models = R.cars.map((c) => { const mine = c === me, oc = !mine && c.cfg.look ? { ...DEFAULT_CUSTOM, ...c.cfg.look } : null, cu = mine ? myC : oc; const md = createCarModel(cu ? paintColor(cu.paint, cu) ?? c.cfg.color : c.cfg.color, { id: c.cfg.id, custom: cu }); scene.add(md.root); if (!mine && R.cars.length > 1) md.tag = nameTag(md.root, c.name, !c.isAI, c.cfg.look?.pf ? PF_TITLE : null); return md; });
   import('./carModel.js').then((M) => { for (const md of models) M.setCarNight(md, world.roadNight === 1); });
   if (ghostModel) { scene.remove(ghostModel.root); disposeCarModel(ghostModel); }
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
@@ -407,6 +409,7 @@ function sendMyCar() {
   const cu = customOf(prof.profile, settings.car), look = {};
   for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex', ...Object.keys(TUNING), 'pzone', 'psize']) look[k] = cu[k];
   if (cu.pstk && Acc.account.user) { look.pstk = cu.pstk; look.powner = Acc.account.user.name; } // sticker perso : seuls mes amis pourront le charger
+  if (guardBeaten(prof.profile, 'horizon', true)) look.pf = 1; // titre « Passeur de Faille » affiché sous mon pseudo chez les autres
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
@@ -1556,7 +1559,7 @@ async function stepCustom(k, d) {
 }
 function renderProfile() {
   const p = prof.levelProgress();
-  $('prof').innerHTML = `<span class="lv">Niv. ${p.level}</span><span><span class="xpb" style="display:block"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><small>${prof.profile.xp.toLocaleString('fr-FR')} XP · niveau suivant dans ${p.toNext.toLocaleString('fr-FR')}</small></span><span>💰 ${prof.profile.credits.toLocaleString('fr-FR')}</span>`;
+  $('prof').innerHTML = `<span class="lv">Niv. ${p.level}</span><span><span class="xpb" style="display:block"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span><small>${prof.profile.xp.toLocaleString('fr-FR')} XP · niveau suivant dans ${p.toNext.toLocaleString('fr-FR')}</small></span><span>💰 ${prof.profile.credits.toLocaleString('fr-FR')}</span>${guardBeaten(prof.profile, 'horizon', true) ? `<span class="pfT">✦ ${PF_TITLE}</span>` : ''}`;
   const nAch = Object.keys(prof.profile.ach || {}).length; if ($('achSum')) $('achSum').textContent = `${nAch} / ${ACHIEVEMENTS.length} succès · XP et crédits à gagner`;
   // Salon : l'hôte ne peut choisir que ses circuits débloqués
   for (const o of $('lTrack').options) o.disabled = !prof.unlocked('track', o.value);
@@ -2324,7 +2327,7 @@ function frame() {
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
   pickupFx.update(time); if (dimFx) dimFx.update(time, R && R.T === track ? R.t : null);
-  updateMirror(dt); updateWarp();
+  updateMirror(dt); updateWarp(); FIN_T.value = time; // peaux animées (cristal, lave, plasma)
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -3745,7 +3748,7 @@ function renderDim() {
   $('dimGrid').innerHTML = DESTS.map((d, i) => {
     const open = destOpen(T, d), got = destStars(T, d);
     const evs = d.events.map((e) => {
-      const extra = e.reflet ? (refletBest(e) < Infinity ? `Il vise ${fmt(refletPace(e))} au tour` : 'Ton meilleur tour − 3 %') : e.duel ? `Duel · ${e.guard.desc}` : e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
+      const extra = e.reflet ? (refletBest(e) < Infinity ? `Il vise ${fmt(refletPace(e))} au tour` : 'Ton meilleur tour − 3 %') + ' · titre « Passeur de Faille »' : e.duel ? `Duel · ${e.guard.desc} · gagne la peau « ${FINISHES.find((f) => f.dest === e.region)?.name} »` : e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
       const title = e.reflet ? 'Boss : le Reflet' : e.duel ? `Gardien : ${e.guard.name}` : MODE_NAMES[e.mode];
       return `<button data-act="dimEv" data-id="${e.id}" class="${e.duel ? 'duel' : ''}" ${open ? '' : 'disabled'}>${trackSvg(e.track)}<span><b>${title}</b>${e.name}<br><small>${extra}</small> <span class="st">${starTxt(starsOf(T, e.id))}</span></span></button>`;
     }).join('');

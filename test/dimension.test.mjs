@@ -141,3 +141,17 @@ test('temps tordu : la voiture ralentit dans le puits (même règle pour tous), 
     stepCar(c, emptyInput(), H); const x0 = c.x, z0 = c.z; c.vx = Math.sin(c.h) * 60; c.vz = Math.cos(c.h) * 60; stepCar(c, emptyInput(), H); return Math.hypot(c.x - x0, c.z - z0); };
   assert.ok(run(b - 0.005) < run(a - 0.03) * 0.7);
 });
+
+import { guardBeaten } from '../src/shared/dim.js';
+import { FINISHES, partOpen, cleanLook } from '../src/shared/custom.js';
+test('récompenses : une peau par gardien battu, titre en battant le Reflet', () => {
+  const skins = FINISHES.filter((f) => f.dest);
+  assert.deepEqual(skins.map((f) => f.dest), DESTS.map((d) => d.id));
+  const P = { tourL: { expert: { 'proxima.3': 3, 'horizon.3': 2 } } };
+  assert.ok(partOpen(P, 'finish', 'lavegivre'));
+  assert.ok(!partOpen(P, 'finish', 'vide')); // 2 étoiles seulement : duel perdu
+  assert.ok(!partOpen(P, 'finish', 'cristal'));
+  assert.ok(!guardBeaten(P, 'horizon', true));
+  assert.ok(guardBeaten({ tourL: { debutant: { 'horizon.4': 3 } } }, 'horizon', true));
+  assert.equal(cleanLook({ pf: 1 }).pf, 1); assert.equal(cleanLook({ pf: 'oui' }), null);
+});

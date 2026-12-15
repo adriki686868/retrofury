@@ -12,7 +12,10 @@ const BASE = {
   0: null, 1: [0.03, 0.25, 2.6], 2: [1.0, 0.0, 0.15], 3: [0.5, 0.15, 0.9], 4: [0.32, 0.7, 1.6], 5: [0.2, 0.35, 1.8],
   6: [0.05, 1.0, 2.4], 7: [0.4, 0.9, 1.4], 8: [0.18, 0.3, 1.7], 9: [0.18, 0.3, 1.7], 10: [0.2, 0.6, 1.9],
   11: [0.3, 0.35, 1.4], 12: [0.35, 0.2, 1.1], 13: [0.7, 0.05, 0.6],
+  14: [0.06, 0.2, 2.4], 15: [0.5, 0.2, 1.0], 16: [0.12, 0.8, 2.2], 17: [0.25, 0.3, 1.4], 18: [0.9, 0.0, 0.2],
 };
+// Horloge commune des finitions animées (peaux de l'Ère dimensionnelle) : avancée par la boucle du jeu
+export const FIN_T = { value: 0 };
 
 export const FINISH_VERT_HEAD = 'uniform mat4 uRfLocal;\nvarying vec3 vRfPos;\nvarying vec3 vRfN;\n';
 export const FINISH_VERT = 'vRfPos = (uRfLocal * vec4(transformed, 1.0)).xyz; vRfN = normalize(mat3(uRfLocal) * objectNormal);\n';
@@ -61,6 +64,26 @@ if (uFin > 0 && rfK > 0.001) {
   } else if (uFin == 13) { // camouflage néon : 3 tons doux
     float n = rfN(P * 1.3) * 0.65 + rfN(P * 3.1 + 7.0) * 0.35;
     col = (n < 0.42 ? rfT : n < 0.58 ? uTint2 : mix(rfT, vec3(0.04), 0.7)) * (0.4 + 0.7 * lumS);
+  } else if (uFin == 14) { // cristal givré (Lisière d'Oort) : facettes de glace, cœur bleu qui pulse
+    float fa = rfH(floor(P * 5.0 + Nm * 0.5)); vec3 ice = mix(vec3(0.55, 0.78, 0.95), vec3(0.92, 0.97, 1.0), fa);
+    col = mix(ice * (0.45 + 0.55 * lumS), vec3(1.0), pow(fres, 3.0) * 0.6);
+    float core = 1.0 - smoothstep(0.0, 1.6, length(vec2(P.x, (zf - 0.5) * uBox.y * 0.6)));
+    glow = vec3(0.15, 0.55, 1.0) * core * (0.55 + 0.45 * sin(uTime * 3.2)) * 1.2;
+  } else if (uFin == 15) { // lave et givre (Proxima Écarlate) : un flanc en fusion, l'autre gelé
+    if (P.x < 0.0) { float n = rfN(P * 1.8 + vec3(0.0, 0.0, -uTime * 0.35)) * 0.7 + rfN(P * 5.0 + 3.0) * 0.3;
+      float crack = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
+      col = vec3(0.05, 0.02, 0.015) * (0.6 + 0.6 * lumS); glow = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.75, 0.2), crack) * crack * 2.2; rr = 0.85;
+    } else { float n = rfN(P * 4.0) * 0.6 + rfN(P * 14.0) * 0.4;
+      col = mix(vec3(0.55, 0.72, 0.9), vec3(0.95, 0.98, 1.0), smoothstep(0.35, 0.7, n)) * (0.5 + 0.55 * lumS); rr = mix(0.15, 0.6, n); }
+  } else if (uFin == 16) { // holographique (Nébuleuse Chromatique) : arc-en-ciel qui glisse avec l'angle et les reliefs
+    float h = fres * 1.4 + P.z * 0.12 + P.y * 0.35 + dot(Nm, vec3(0.2, 0.1, 0.3));
+    col = mix(rfHue(fract(h)), vec3(1.0), 0.18) * (0.5 + 0.65 * lumS); glow = rfHue(fract(h + 0.33)) * pow(fres, 3.0) * 0.5;
+  } else if (uFin == 17) { // plasma (Pulsar Métronome) : veines blanches qui battent une fois par seconde
+    float n = abs(rfN(P * 2.2 + vec3(uTime * 0.2, 0.0, 0.0)) - 0.5) * 2.0; float vein = 1.0 - smoothstep(0.0, 0.12, n);
+    float beat = pow(0.5 + 0.5 * cos(uTime * 6.2832), 6.0);
+    col = mix(vec3(0.05, 0.06, 0.12), rfT * 0.3, 0.4) * (0.5 + 0.6 * lumS); glow = vec3(0.85, 0.9, 1.0) * vein * (0.35 + 1.8 * beat);
+  } else if (uFin == 18) { // vide (Horizon Noir) : noir qui avale la lumière, contour doré
+    col = vec3(0.004); glow = vec3(1.0, 0.68, 0.22) * smoothstep(0.62, 0.97, fres) * 1.5; rr = 1.0; mm = 0.0;
   } else if (uFin == 2) { col *= 0.85; } else if (uFin == 1) { col *= 0.9; glow = vec3(pow(fres, 4.0) * 0.25) * mix(rfT, vec3(1.0), 0.6); } // mat : un peu plus sourd
   diffuseColor.rgb = mix(diffuseColor.rgb, col, rfK);
   roughnessFactor = mix(roughnessFactor, rr, rfK); metalnessFactor = mix(metalnessFactor, mm, rfK);
@@ -70,7 +93,7 @@ if (uFin > 0 && rfK > 0.001) {
 
 /** Prépare les réglages de finition d'un matériau de peinture (avant la compilation du shader). */
 export function finishUniforms() {
-  return { uFin: { value: 0 }, uTint2: { value: new THREE.Color(0x2a1060) }, uBox: { value: new THREE.Vector4(-2, 4, 0, 1.3) }, uRM: { value: new THREE.Vector2(0.3, 0.3) }, uRfLocal: { value: new THREE.Matrix4() }, uTime: { value: 0 } };
+  return { uFin: { value: 0 }, uTint2: { value: new THREE.Color(0x2a1060) }, uBox: { value: new THREE.Vector4(-2, 4, 0, 1.3) }, uRM: { value: new THREE.Vector2(0.3, 0.3) }, uRfLocal: { value: new THREE.Matrix4() }, uTime: FIN_T };
 }
 /** Applique une finition (id) et une 2e couleur à un matériau de peinture. */
 export function setFinishUniforms(mat, id, color2) {

@@ -42,6 +42,9 @@ export const DIM_MAX = DESTS.reduce((s, d) => s + d.events.length * 3, 0);
 export const dimStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (DIM_EVENTS[id] ? Math.min(3, v || 0) : 0), 0);
 export const destStars = (tour, d) => d.events.reduce((s, e) => s + Math.min(3, starsOf(tour, e.id)), 0);
 export const destOpen = (tour, d) => dimStars(tour) >= d.need;
+export const PF_TITLE = 'Passeur de Faille'; // titre gagné en battant le Reflet
+/** Gardien de la destination battu en duel (3 étoiles au duel dans au moins un niveau). reflet = le boss final. */
+export const guardBeaten = (profile, dest, reflet = false) => TOUR_LEVELS.some((L) => starsOf(profile?.tourL?.[L], `${dest}.${reflet ? 4 : 3}`) >= 3);
 /** Ouverte quand l'ère spatiale est finie à 100 % dans au moins un niveau (choix d'Adrien 15/12). */
 export const dimOpen = (profile) => TOUR_LEVELS.some((L) => spaceStars(profile?.tourL?.[L]) >= SPACE_MAX);
 
