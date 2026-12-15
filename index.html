@@ -29,6 +29,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #ttRef .tr{display:grid;grid-template-columns:52px 128px 56px;align-items:baseline;gap:8px;font-size:22px;padding:2px 0;transition:opacity .3s}
 #ttRef .st{font-size:15px;letter-spacing:1px}#ttRef .g{color:#ffd23f}#ttRef .s{color:#dfe4ea}#ttRef .b{color:#cd7f32}
 #ttRef .d{font-size:15px;text-align:right;opacity:.9}
+#ttRef .tr.defi{display:none}#ttRef.defi .tr{display:none}#ttRef.defi .tr.defi{display:grid}#ttRef.defi .ttbar{display:none}
 #ttRef .tr.lost{opacity:.35;text-decoration:line-through}
 #ttRef .tr.got .t::after{content:" ✓";color:#7dff9a}
 #ttRef .ttbar{position:relative;height:10px;margin-top:8px;border-radius:5px;background:rgba(255,243,224,.18);overflow:hidden}
@@ -890,10 +891,11 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 </div>
 <div class="hud" id="liveRank"></div>
 <div class="hud" id="ttRef">
-  <div class="lbl">Chronos de référence · meilleur tour · <span id="ttLap">tour 1/3</span></div>
+  <div class="lbl"><span id="ttLbl">Chronos de référence · meilleur tour</span> · <span id="ttLap">tour 1/3</span></div>
   <div class="tr" data-k="2"><span class="st g">★★★</span><span class="num t"></span><span class="num d"></span></div>
   <div class="tr" data-k="1"><span class="st s">★★</span><span class="num t"></span><span class="num d"></span></div>
   <div class="tr" data-k="0"><span class="st b">★</span><span class="num t"></span><span class="num d"></span></div>
+  <div class="tr defi" data-k="3"><span class="st g">REC</span><span class="num t"></span><span class="num d"></span></div>
   <div class="ttbar"><i class="fill"></i><i class="mk g"></i><i class="mk s"></i><i class="mk b"></i></div>
 </div>
 <div class="hud" id="hudTR">
