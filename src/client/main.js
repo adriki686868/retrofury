@@ -1,7 +1,7 @@
 // Client Retrofury : rendu, caméra, HUD, menus. La simulation (shared/) tourne à pas fixe
 // de 60 Hz et le rendu interpole entre deux pas : fluide à 60, 120 ou 144 Hz.
 import { weatherFor } from '../shared/weather.js';
-import { createBrain } from '../shared/ai.js';
+import { createBrain, aiSkills } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
 import { CAR_PERF, perfRank, PERF_COUNT } from '../shared/carPerf.js';
@@ -253,7 +253,8 @@ function startRace(m, opts = {}) {
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCarCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: base + i * 0.006 }));
+    const sk = aiSkills(base, nAI); // peloton éparpillé, forces mélangées sur la grille
+    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCarCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: sk[i] }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: local.names?.[i + 1] || 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }

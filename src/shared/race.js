@@ -4,7 +4,7 @@
 // aux mêmes événements : 'lap', 'finish', 'pickup', 'go'.
 import { createCar, stepCar, collideCars, DT, emptyInput } from './physics.js';
 import { pointAt, queryTrack } from './track.js';
-import { createBrain, think } from './ai.js';
+import { createBrain, think, rubberBand } from './ai.js';
 import { setupFracas, fracasBefore, fracasAfter } from './fracas.js';
 import { setupRush, rushBefore, rushAfter, rushPlaces } from './rush.js';
 import { stepDrift } from './drift.js';
@@ -13,6 +13,7 @@ export const COUNTDOWN = 3;
 
 export function createRace(T, mode, entrants, opts = {}) {
   // entrants : [{ id, name, cfg, ai: bool, skill }]
+  const real = entrants.length > 1; // vraie course (plusieurs voitures) : IA avec caractère et petites erreurs
   const cars = entrants.map((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
     // Heure de pointe : les joueurs partent côte à côte, un par voie (6 voies, puis une 2e rangée)
@@ -28,7 +29,7 @@ export function createRace(T, mode, entrants, opts = {}) {
     c.idx = queryTrack(T, p.x, p.z).idx;
     c.boost = 1; // Adrien 13/12 : tout le monde part avec la jauge de boost pleine (solo, local, en ligne, IA comprises)
     Object.assign(c, {
-      name: e.name, isAI: !!e.ai, brain: e.ai ? createBrain(e.skill, side * 2.5) : null,
+      name: e.name, isAI: !!e.ai, brain: e.ai ? createBrain(e.skill, side * 2.5, real) : null,
       lap: 0, lapStart: 0, lapTimes: [], half: false, finished: false, finishTime: 0, prevS: c.s, place: i + 1, out: false, outAt: 0,
     });
     return c;
@@ -61,6 +62,7 @@ export function stepRace(R, inputs) {
 
   const fracas = R.mode === 'fracas', rush = R.mode === 'rush';
   const others = fracas ? R.cars.concat(R.traffic) : R.cars;
+  if (R.frame % 30 === 0) rubberBand(R);
   for (const c of R.cars) {
     if (fracas && fracasBefore(R, c)) continue; // épave : immobile
     if (rush && rushBefore(R, c)) continue; // accident : la voiture glisse jusqu'à l'arrêt

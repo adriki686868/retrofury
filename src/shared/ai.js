@@ -2,8 +2,33 @@
 // et réutilisable sur le serveur pour remplir les salons).
 import { emptyInput } from './physics.js';
 
-export function createBrain(skill, laneBias) {
-  return { skill, lane: laneBias, laneTarget: laneBias, wobble: Math.random() * 6.28 };
+// real : pilote « de course » (grille avec plusieurs voitures) qui a un caractère et fait de petites erreurs.
+// Sans (bancs d'essai à une voiture, joueur parti remplacé par l'IA), conduite propre et régulière.
+export function createBrain(skill, laneBias, real = false) {
+  const r = () => Math.random() * 2 - 1;
+  const b = { skill, lane: laneBias, laneTarget: laneBias, wobble: Math.random() * 6.28, rb: 0, real };
+  if (real) Object.assign(b, {
+    corner: 1 + r() * 0.025, // un peu plus ou moins osé en virage
+    line: r() * 1.8, // trajectoire préférée (intérieur / extérieur)
+    sway: 0.8 + Math.random() * 1.6, // ampleur des changements de ligne
+    boostEdge: 0.015 + Math.random() * 0.012, // ose le boost plus ou moins tôt en sortie de virage
+    // erreurs : plus fréquentes chez les IA faibles (≈ toutes les 25 s en Débutant, 60 s en All Star)
+    errEvery: 25 + Math.max(0, Math.min(1, (skill - 0.98) / 0.3)) * 35,
+    errAt: 6 + Math.random() * 20, err: null,
+  });
+  return b;
+}
+
+// Petites erreurs de pilotage : freinage trop tardif (on élargit), hésitation (lever le pied), mauvaise ligne.
+function mistake(b, t, bendAhead) {
+  if (b.err && t > b.err.until) b.err = null;
+  if (b.err || t < b.errAt) return b.err;
+  b.errAt = t + b.errEvery * (0.6 + Math.random() * 0.8);
+  const x = Math.random();
+  if (x < 0.45 && bendAhead > 0.012) b.err = { kind: 'wide', until: t + 1 + Math.random() * 0.6 };
+  else if (x < 0.75) b.err = { kind: 'lift', until: t + 0.35 + Math.random() * 0.45 };
+  else b.err = { kind: 'line', until: t + 1.5 + Math.random(), off: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5) };
+  return b.err;
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -16,7 +41,10 @@ export function think(brain, car, T, cars, t) {
 
   // Trafic : doubler par le côté le plus libre, garder ses distances sur les côtés,
   // et lever le pied si on ne peut pas passer (au lieu de percuter).
-  brain.laneTarget = brain.lane + Math.sin(t * 0.3 + brain.wobble) * 1.5;
+  const real = brain.real;
+  // habileté du moment : base + rattrapage léger selon l'écart avec les joueurs (calculé dans race.js)
+  const skill = brain.skill * (1 + brain.rb);
+  brain.laneTarget = brain.lane + (real ? brain.line : 0) + Math.sin(t * 0.3 + brain.wobble) * (real ? brain.sway : 1.5);
   const gap = 10 + vf * 0.45; // distance de détection devant (m)
   let capV = Infinity;
   for (const o of cars) {
@@ -38,6 +66,13 @@ export function think(brain, car, T, cars, t) {
       brain.laneTarget = car.lat + (dl > 0 ? -1 : 1) * (2.8 - Math.abs(dl)) * 1.6;
     }
   }
+  // Vitesse cible selon la courbure à venir
+  let bend = 0;
+  const span = Math.round((25 + vf * 1.4) / T.ds);
+  let ice = false;
+  for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
+  const err = real && t > 0 ? mistake(brain, t, bend) : null;
+  if (err && err.kind === 'line') brain.laneTarget = Math.max(-T.half + 1.5, Math.min(T.half - 1.5, brain.laneTarget + err.off));
   // Point visé devant
   const look = 9 + vf * 0.55;
   const j = (car.idx + Math.round(look / T.ds)) % N;
@@ -47,26 +82,52 @@ export function think(brain, car, T, cars, t) {
   const diff = wrap(want - car.h);
   inp.steer = Math.max(-1, Math.min(1, diff * 2.6));
 
-  // Vitesse cible selon la courbure à venir
-  let bend = 0;
-  const span = Math.round((25 + vf * 1.4) / T.ds);
-  let ice = false;
-  for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
   // vitesse de passage : dépend de la vitesse max et de la maniabilité de la voiture
   const base = 60 * (k.speedMul || 1); // circuits rapides : la référence de vitesse suit le multiplicateur
   // boost : décidé sur la courbure proche (les 30 prochains mètres), pas sur tout l'horizon de freinage
   let near = 0; for (let i = 0, n = Math.round(30 / T.ds); i < n; i++) near = Math.max(near, Math.abs(T.curv[(car.idx + i) % N]));
-  const boostOn = car.boost > 0.08 && near < 0.02;
-  const vTarget = Math.min(k.maxSpeed * Math.min(1, brain.skill) * (boostOn ? k.boostMax : 1), base * Math.min(brain.skill, 1.3) * (boostOn ? k.boostMax : 1) / (1 + bend * 10 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / (k.aiPace || 1) / base) ** 0.3);
+  const boostOn = car.boost > 0.08 && near < (real ? brain.boostEdge : 0.02);
+  const cornerSkill = skill * (real ? brain.corner : 1) * (err && err.kind === 'wide' ? 1.12 : 1);
+  const vTarget = Math.min(k.maxSpeed * Math.min(1, skill) * (boostOn ? k.boostMax : 1), base * Math.min(cornerSkill, 1.3) * (boostOn ? k.boostMax : 1) / (1 + bend * 10 * Math.pow(2.15 / k.turnRate, 0.7)) * (k.maxSpeed / (k.aiPace || 1) / base) ** 0.3);
   const vT = vTarget * (ice ? 0.7 : 1) * (T.def.surface === 'snow' ? 0.86 : 1); // prudence sur neige et glace
   const vT2 = Math.min(vT, capV);
-  if (vf < vT2) inp.throttle = 1;
+  if (err && err.kind === 'lift') inp.throttle = 0;
+  else if (vf < vT2) inp.throttle = 1;
   else if (capV < vT && vf > capV + 1.5) inp.brake = Math.min(1, (vf - capV) / 8);
   else if (vf > vT + 5 && capV === Infinity) inp.brake = Math.min(1, (vf - vT) / 12);
   // Les IA ne dérapent pas comme un joueur : on leur donne l'équivalent de la recharge de boost d'un drift
   // dans les virages (plus le niveau est haut, plus elles « driftent » bien), et elles l'utilisent en sortie de virage.
-  const q = Math.min(1.6, Math.max(0.15, (brain.skill - 0.8) * 2.4));
+  const q = Math.min(1.6, Math.max(0.15, (skill - 0.8) * 2.4)) * (1 + Math.max(0, brain.rb) * 6); // à la traîne : elle se donne à fond (plus de boost)
   if (vf > 12 && !car.offroad && bend > 0.003) car.boost = Math.min(1, car.boost + (k.driftCharge || 0.5) * 1.2 * q * (1 / 60));
   inp.boost = boostOn && vf > k.maxSpeed * 0.5;
   return inp;
+}
+
+/** Forces des n IA d'une grille (Adrien 15/12 : peloton plus éparpillé, ordre mélangé sur la grille).
+ *  La plus forte garde la force d'avant (base + 0,048, chronos cibles inchangés), les autres s'étalent en dessous. */
+export const AI_SPREAD = { top: 0.048, bottom: -0.06 };
+export function aiSkills(base, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(base + (n < 2 ? AI_SPREAD.top : AI_SPREAD.top + (AI_SPREAD.bottom - AI_SPREAD.top) * i / (n - 1)));
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.map((v) => +v.toFixed(4));
+}
+
+/** Rattrapage léger (Adrien 15/12 : « une IA, même derrière, revient un peu ») : selon l'écart avec le meilleur joueur humain,
+ *  une IA à la traîne pousse un peu plus, une IA très loin devant lève un peu le pied. Sans joueur humain : rien (bancs d'essai). */
+export const RUBBER = { behindFrom: 40, behindFull: 400, behindMax: 0.08, aheadFrom: 150, aheadFull: 700, aheadMax: 0.03 };
+export function rubberBand(R) {
+  const L = R.T.length, prog = (c) => c.lap * L + c.s;
+  let best = -Infinity;
+  for (const c of R.cars) if (!c.isAI && !c.out && !c.finished) best = Math.max(best, prog(c));
+  for (const c of R.cars) {
+    if (!c.isAI || !c.brain || !c.brain.real) continue;
+    let target = 0;
+    if (best > -Infinity && !c.finished && R.t > 0) {
+      const gap = best - prog(c), G = RUBBER;
+      if (gap > G.behindFrom) target = G.behindMax * Math.min(1, (gap - G.behindFrom) / (G.behindFull - G.behindFrom));
+      else if (-gap > G.aheadFrom) target = -G.aheadMax * Math.min(1, (-gap - G.aheadFrom) / (G.aheadFull - G.aheadFrom));
+    }
+    c.brain.rb += (target - c.brain.rb) * 0.15; // changement en douceur (appelé 2 fois par seconde)
+  }
 }
