@@ -460,10 +460,14 @@ function stripeRing(w, inv, c, side, color) {
   const P = wheelProfile(w, outward); if (!P) return null;
   const R = P.R;
   let rr = rimEdge(P); if (!rr || rr < 0.5 * R || rr > 0.9 * R) rr = 0.72 * R; // repli : proportion moyenne d'une roue
-  // bande un peu sous le milieu du flanc visible (côté jante), comme un liseré de pneu de course
-  const h = R - rr, mid = rr + h * 0.45, half = Math.max(0.018 * R, Math.min(0.035 * R, h * 0.09));
-  const at = (r) => { const k = kOf(P, r); let v = P.prof[k]; for (const d of [-1, 1]) { const j = k + d; if (j >= 0 && j < P.N && P.prof[j] > v) v = P.prof[j]; } return v; };
-  const pts = []; const S = 6;
+  // surface du flanc au rayon r (interpolée entre tranches : sur un flanc très bombé, la bande reste collée)
+  const at = (r) => { const f = (r / R - 0.3) / 0.7 * P.N - 0.5, k = Math.max(0, Math.min(P.N - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - k)); return P.prof[k] * (1 - t) + P.prof[k + 1] * t; };
+  // un peu sous le milieu du flanc ; si le pneu y est très arrondi (ballon), on descend vers la jante, là où le flanc
+  // est le plus plat, pour que la bande reste face au regard et ne déborde pas sur l'épaule du pneu
+  const h = R - rr, slope = (r) => Math.abs(at(r + 0.02 * R) - at(r - 0.02 * R)) / (0.04 * R);
+  let mid = rr + h * 0.45; while (mid > rr + h * 0.18 && slope(mid) > 0.6) mid -= 0.01 * R;
+  const half = Math.max(0.018 * R, Math.min(0.035 * R, h * 0.09));
+  const pts = []; const S = 8;
   for (let i = 0; i <= S; i++) { const r = mid - half + (2 * half * i) / S; pts.push(new THREE.Vector2(r, at(r) + 0.006 * R)); }
   const g = new THREE.LatheGeometry(pts, 48); g.userData.own = true;
   // le tour tourne autour de Y : Y devient l'essieu X (vers l'extérieur), puis centrage sur la roue
