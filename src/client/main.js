@@ -5,7 +5,7 @@ import { createBrain, aiSkills } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
 import { CAR_PERF, perfRank, PERF_COUNT } from '../shared/carPerf.js';
-import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook, aiLooks, aiCfgLook, levelOfSkill } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
@@ -255,8 +255,8 @@ function startRace(m, opts = {}) {
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-    const sk = aiSkills(base, nAI); // peloton éparpillé, forces mélangées sur la grille
-    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCarCfg(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: sk[i] }));
+    const sk = aiSkills(base, nAI), looks = aiLooks(opts.ai ? levelOfSkill(opts.ai) : settings.aiLevel, sk); // peloton éparpillé, voitures variées selon le niveau
+    AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCfgLook(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], looks[i], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: sk[i] }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: local.names?.[i + 1] || 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
@@ -1788,7 +1788,7 @@ $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline
 function startOnlineRace(m) {
   mode = 'online';
   loadTrack(m.track);
-  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCarCfg(e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
+  const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCfgLook(e.base || e.car, e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
   R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant' });
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
   else if (m.mode !== 'elim' && m.mode !== 'rush') R.laps = m.laps;
