@@ -43,6 +43,7 @@ class Engine extends AudioWorkletProcessor {
     this.phase = 0; this.next = 0; this.cut = 0; this.spool = 0; this.bov = 0; this.prevLoad = 0; this.t = 0;
     this.pulses = [[], []]; this.pipes = [new Pipe(), new Pipe()]; this.ex = [0, 0];
     this.env = 0; this.mechE = 0; this.knockE = 0; this.popE = 0; this.motorPh = [0, 0, 0]; this.whPh = 0; this.trPh = 0;
+    this.refl = new Float32Array(2048); this.rw = 0;
     this.f = { body: [], lp1: new BQ(), lp2: new BQ(), dc: new BQ().set('hp', 22, 0.7), intake: new BQ(), mech: new BQ().set('hp', 3500, 0.7),
       knock: new BQ().set('bp', 3300, 1.4), pop: new BQ().set('lp', 1800, 0.7), whoosh: new BQ().set('bp', 5200, 0.8), bov: new BQ().set('bp', 2600, 1.1), elec: new BQ() };
     this.port.onmessage = (e) => this.msg(e.data);
@@ -69,7 +70,7 @@ class Engine extends AudioWorkletProcessor {
   pop(a) { this.popE = Math.max(this.popE, a); }
   fire(i) {
     const c = this.cfg, L = this.load, rpmN = (this.rpm - c.idle) / (c.red - c.idle);
-    let A = (0.16 + 0.84 * L) * this.cylAmp[i] * (1 + (rnd() - 0.5) * c.rough * 0.5);
+    let A = (0.3 + 0.7 * L) * this.cylAmp[i] * (1 + (rnd() - 0.5) * c.rough * 0.5);
     if (this.cut > 0) A *= 0.12;
     // pétarades : gaz coupés à haut régime, du carburant brûle dans l'échappement
     if (L < 0.1 && rpmN > 0.35 && rnd() < c.crackle * 0.09 * rpmN) this.pop(0.6 + rnd() * 0.8);
@@ -101,7 +102,9 @@ class Engine extends AudioWorkletProcessor {
       let y = 0;
       if (!elec) {
         // vilebrequin : on déclenche chaque cylindre à son angle d'allumage
-        const prev = this.phase, p1 = prev + this.rpm * degPerS / sr;
+        // ralenti « galopant » (arbre à cames pointu) : le régime ondule un peu tant qu'on ne charge pas
+        const lope = c.lope ? 1 + c.lope * Math.sin(TAU * 0.85 * this.t) * Math.max(0, 1 - rpmN * 3) * (1 - 0.7 * this.load) : 1;
+        const prev = this.phase, p1 = prev + this.rpm * lope * degPerS / sr;
         for (let g = 0; g < 24; g++) {
           let ang = c.fire[this.next]; if (ang <= prev) ang += cyc; // cet allumage appartient au cycle suivant
           if (ang > p1) break;
@@ -128,6 +131,9 @@ class Engine extends AudioWorkletProcessor {
         // silencieux et caisse : quelques résonances
         let body = e * 0.55; for (const r of this.f.body) body += r.bq.run(e) * r.g;
         y = this.f.lp2.run(this.f.lp1.run(body));
+        // premières réflexions (caisse, sol) : le son devient moins « sec »
+        const R = this.refl, M = 2047, d1 = Math.round(sr * 0.0063), d2 = Math.round(sr * 0.0117);
+        const yr = y + 0.2 * R[(this.rw - d1) & M] + 0.12 * R[(this.rw - d2) & M]; R[this.rw] = y; this.rw = (this.rw + 1) & M; y = yr;
         y = Math.tanh(y * c.drive) / Math.tanh(c.drive);
         // admission : souffle modulé par les explosions
         this.env += (exc - this.env) * 0.01;

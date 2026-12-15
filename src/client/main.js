@@ -709,7 +709,7 @@ function syncOpts() {
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
-  $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %';
+  $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %'; $('oEng').value = settings.engine ?? 0.15; $('vEng').textContent = Math.round((settings.engine ?? 0.15) * 100) + ' %';
   $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
   $('oSteer').value = settings.steerSens; $('oDrift').value = settings.driftSens; $('oDz').value = settings.deadzone;
   $('vSteer').textContent = Math.round(settings.steerSens * 100) + ' %'; $('vDrift').textContent = Math.round(settings.driftSens * 100) + ' %'; $('vDz').textContent = Math.round(settings.deadzone * 100) + ' %';
@@ -731,7 +731,7 @@ $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value;
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
-for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx); syncOpts(); });
+for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx'], ['oEng', 'engine']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx, settings.engine); syncOpts(); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null, previewShown = null;

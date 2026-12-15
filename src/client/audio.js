@@ -4,7 +4,7 @@
 // boost, vent, roulement, ambiances et musique synthétisés ; morceaux libres en fichiers (src/shared/music.js).
 import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE } from '../shared/music.js';
 import { ENGINE_SOUNDS, engineCfg, realRpm } from './engineSounds.js';
-let ctx = null, master, musicBus, sfxBus, synBus;
+let ctx = null, master, musicBus, sfxBus, synBus, engBus;
 let eng = null, skidG, grassG, boostG, boostBus, windG, rollG;
 let noiseBuf;
 
@@ -37,16 +37,17 @@ export function initAudio(vol) {
   master.threshold.value = -14; master.ratio.value = 4;
   master.connect(ctx.destination);
   musicBus = ctx.createGain(); sfxBus = ctx.createGain();
-  musicBus.connect(master); sfxBus.connect(master);
+  engBus = ctx.createGain(); // bruit du moteur : réglage à part (Réglages > Son)
+  musicBus.connect(master); sfxBus.connect(master); engBus.connect(master);
   synBus = ctx.createGain(); synBus.connect(musicBus); // morceaux synthétisés (fondu séparé des fichiers)
-  setVolumes(vol.music, vol.sfx);
+  setVolumes(vol.music, vol.sfx, vol.engine);
 
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
   // Sortie moteur commune (synthèse + enregistrements), légèrement baissée pendant le boost
-  const engOut = ctx.createGain(); engOut.connect(sfxBus);
+  const engOut = ctx.createGain(); engOut.connect(engBus);
   // Moteur de secours (navigateur sans AudioWorklet) : 3 oscillateurs + saturation
   const shaper = ctx.createWaveShaper();
   const curve = new Float32Array(256);
@@ -167,7 +168,8 @@ export function previewEngine(id, pitch = 1) {
     if (t < 0.5) r = c.idle;
     else if (t < 0.75) { l = 1; r = c.idle + (c.red * 0.55 - c.idle) * (t - 0.5) / 0.25; }
     else if (t < 1.1) { r = c.red * 0.55 - (c.red * 0.55 - c.idle * 1.3) * (t - 0.75) / 0.35; }
-    else if (t < 1.9) { l = 1; r = c.idle * 1.3 + (c.red * 0.95 - c.idle * 1.3) * Math.min(1, (t - 1.1) / 0.7); }
+    else if (t < 1.65) { l = 1; r = c.idle * 1.3 + (c.red * 0.96 - c.idle * 1.3) * (t - 1.1) / 0.55; }
+    else if (t < 1.9) { const cutNow = Math.floor(t * 24) % 2 === 1; l = cutNow ? 0 : 1; r = c.red * (cutNow ? 0.94 : 0.97); } // rupteur
     else if (t < 3.0) { r = c.red * 0.95 - (c.red * 0.95 - c.idle) * Math.min(1, (t - 1.9) / 1.0); }
     else { r = c.idle; v = Math.max(0, 1 - (t - 3.0) / 0.4); }
     driveEngine(r, l, v, ctx.currentTime);
@@ -175,10 +177,11 @@ export function previewEngine(id, pitch = 1) {
   }, 16);
 }
 
-export function setVolumes(music, sfx) {
+export function setVolumes(music, sfx, engine = 0.15) {
   if (!ctx) return;
   musicBus.gain.value = music * 0.55;
   sfxBus.gain.value = sfx;
+  engBus.gain.value = engine;
 }
 
 /** Appelé à chaque image avec l'état de la voiture du joueur. */
