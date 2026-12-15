@@ -485,6 +485,7 @@ function startMode(a) {
   if (a === 'fullscreen') { toggleFullscreen(); return; }
   if (a === 'tour') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); }
   // Ère spatiale (Adrien 15/12) : bouton au-dessus du Tour, le globe recule puis on arrive sur le système solaire
+  if (a === 'ere' && !spaceUnlocked()) return;
   if (a === 'ere') { champ = null; tourEv = null; tourCountry = null; if (R) clearRaceModels(); setState('tour'); setTimeout(() => { if (state === 'tour') goToSpace(); }, 450); }
   if (a === 'champ') { pendingMode = 'champ'; tourEv = null; champ = null; setState('selCar'); }
   if (a === 'endur') { tourEv = null; champ = null; renderEndLen(); setState('endLen'); }
