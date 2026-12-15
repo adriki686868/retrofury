@@ -147,3 +147,31 @@ test('classements permanents par mode et par carte (général à points, amis, s
   assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'race' }, a)).body.top[1].name, 'Bobby');
   assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'nope' }, a)).status, 400);
 });
+
+test('défi de la semaine : meilleur tour gardé, bandeau public, trophée unique + crédits au gagnant', async () => {
+  const { weeklyChallenge, weekOf, prevWeek, WEEK_CREDITS } = await import('../src/shared/daily.js');
+  const { partOpen } = await import('../src/shared/custom.js');
+  const A = mk(), ch = weeklyChallenge(), lap = 200;
+  const ra = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123', profile: { xp: 0, credits: 100 } })).body;
+  const rb = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123', profile: { xp: 0, credits: 50 } })).body;
+  const pw = prevWeek(); // semaine passée : Bob était premier -> trophée + crédits, une seule fois
+  await A.store.put('defiw:' + pw, [{ uid: rb.user.id, name: 'Bob', t: 100 }, { uid: ra.user.id, name: 'Adri', t: 101 }]);
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap, date: '2026-12-15' }, ra.token)).status, 400, 'ancien client (défi du jour) refusé');
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap, week: ch.week }, ra.token)).body.lead, true);
+  const u = await A.store.get('user:' + ra.user.id); u.lastDefi = 0; await A.store.put('user:' + u.id, u);
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap + 5, week: ch.week }, ra.token)).body.best, false, 'un tour plus lent ne remplace pas le meilleur');
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week }, rb.token)).body.lead, true);
+  const top = (await call(A, 'GET', '/api/defi/top', {})).body; // sans compte
+  assert.equal(top.leader.name, 'Bob'); assert.equal(top.count, 2); assert.equal(top.week, weekOf());
+  assert.ok((await call(A, 'GET', '/api/notify', {}, ra.token)).body.notes.some((n) => n.k === 'defiBeat' && n.name === 'Bob'), 'Adri prévenu qu’il a été battu');
+  const me = (await call(A, 'GET', '/api/me', {}, rb.token)).body.user;
+  assert.deepEqual(me.profile.trophies, [pw]);
+  assert.equal((await call(A, 'GET', '/api/defi/top', {})).body.champion.name, 'Bob');
+  const put = (await call(A, 'PUT', '/api/profile', { profile: { ...me.profile, credits: 50 } }, rb.token)).body.profile;
+  assert.equal(put.credits, 50 + WEEK_CREDITS); assert.deepEqual(put.trophies, [pw]);
+  assert.equal((await call(A, 'PUT', '/api/profile', { profile: put }, rb.token)).body.profile.credits, 50 + WEEK_CREDITS, 'crédits donnés une seule fois');
+  assert.ok(partOpen(put, 'sticker', 'sem' + pw.replace('-', '_')), 'sticker trophée débloqué');
+  assert.ok(!partOpen((await call(A, 'GET', '/api/me', {}, ra.token)).body.user.profile, 'sticker', 'sem' + pw.replace('-', '_')), 'pas pour le 2e');
+  A.defiDone = null; await call(A, 'GET', '/api/defi', {}, rb.token);
+  assert.deepEqual((await A.store.get('user:' + rb.user.id)).trophies, [pw], 'pas de 2e trophée');
+});

@@ -30,7 +30,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); }
 // Remplace le profil local (profil du compte, fusionné par le serveur).
 export function replaceProfile(p) {
   if (!p) return;
-  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {}, endurOn: p.endurOn || {} });
+  Object.assign(profile, { xp: p.xp || 0, credits: p.credits || 0, owned: { car: [], track: [], ...p.owned }, tour: p.tour || {}, tourL: p.tourL, custom: p.custom || {}, stats: p.stats || {}, done: p.done || {}, ach: p.ach || {}, endur: p.endur || {}, endurOn: p.endurOn || {}, trophies: Array.isArray(p.trophies) ? p.trophies : [] });
   grandfatherShopCars(profile);
   pointTour(profile); // (plus de legacy ici : il donnait des voitures Expert avec 6 étoiles du Tour Débutant)
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {}

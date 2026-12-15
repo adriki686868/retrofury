@@ -318,6 +318,18 @@ body.resState .hud:not(#toast),body.resState #banner,body.resState #mini,body.re
 .garCard{position:relative}.garCard.isNew{box-shadow:0 0 0 2px #ff3cc8,0 0 18px rgba(255,60,200,.45)}
 #menu .card{background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:min(860px,100%);overflow:visible;display:flex;flex-direction:column;align-items:center}
 #menu .btns{width:min(500px,100%)}
+/* Bandeau du défi de la semaine (Adrien 15/12) : « X est le meilleur de la semaine », D / Triangle pour le défier */
+.defiBan,#menu .card .defiBan{display:flex;flex-direction:column;align-items:center;gap:3px;margin:-6px 0 20px;padding:12px 40px 10px;width:min(720px,100%);min-height:0;border:0;border-radius:0;box-shadow:none;transform:skewX(-10deg);cursor:pointer;color:#fff3e0;text-align:center;
+  background:linear-gradient(90deg,rgba(255,60,220,0) 0%,rgba(42,20,51,.78) 14%,rgba(42,20,51,.78) 86%,rgba(255,60,220,0) 100%);text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.defiBan[hidden]{display:none}
+.defiBan>*{transform:skewX(10deg)}
+.defiBan #defiBanTitle{font:italic 800 clamp(22px,2.4vw,30px) "Chakra Petch",sans-serif;letter-spacing:.3px;color:#fff3e0;text-shadow:0 0 16px rgba(255,79,216,.7),0 2px 8px rgba(0,0,0,.7)}
+.defiBan #defiBanTitle b{color:var(--sun);text-shadow:0 0 16px rgba(255,201,60,.8),0 2px 8px rgba(0,0,0,.7)}
+.defiBan small{font:600 14px "Chakra Petch",sans-serif;opacity:.88;color:#fff3e0}
+.defiBan em{font:700 14px "Chakra Petch",sans-serif;font-style:normal;color:var(--sun);margin-top:2px}
+.defiBan em kbd{font:700 12px "Chakra Petch",sans-serif;color:#fff3e0;margin-right:4px}
+.defiBan:hover,.defiBan:focus-visible,.defiBan.sel,#menu .card .defiBan:hover,#menu .card .defiBan.sel{background:linear-gradient(90deg,rgba(255,60,220,0) 0%,rgba(140,30,140,.85) 14%,rgba(90,30,170,.85) 86%,rgba(120,40,255,0) 100%);outline:none}
+.defiPrize{color:var(--sun);font-weight:700}
 h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#welcome h1.logo{font-size:clamp(40px,7vw,72px)}h1.logo{text-align:center;margin-bottom:18px;filter:none;transform:none}h1.logo::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;-webkit-text-fill-color:#ff4fd8;color:#ff4fd8;background:none;text-shadow:0 0 10px rgba(255,60,220,.9),0 0 30px rgba(160,40,255,.7),0 4px 12px rgba(0,0,0,.5);pointer-events:none}
 #menu .btns button{box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #menu .btns small,#play .btns small,#offline .btns small,#mp .btns small,#lobby .btns small,#saves .sub{display:none}
@@ -748,6 +760,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
   <h1 class="logo" data-text="Retrofury">Retrofury</h1>
+  <button id="defiBan" class="defiBan" data-act="daily" hidden><span id="defiBanTitle"></span><small id="defiBanSub"></small><em id="defiBanKey"></em></button>
   <div class="btns">
     <button class="primary" data-act="play">Jouer<small>Hors ligne, en ligne ou à plusieurs</small></button>
     <div class="duo"><button data-act="garage">Garage<small id="garSum">Tes voitures</small></button><button data-act="shop">Boutique<small id="shopSum"></small></button></div>
@@ -911,13 +924,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
     <button data-act="rush">Heure de pointe<small>Autoroute bondée : frôle, n'accroche pas</small></button>
     <button data-act="tt">Contre-la-montre<small>Face à ton fantôme</small></button>
     <button data-act="endur">Endurance<small>Les circuits enchaînés : 6, 15, 45 ou tous</small></button>
-    <button data-act="daily">Défi du jour<small>Même épreuve pour tous, classement entre potes</small></button>
+    <button data-act="daily">Défi de la semaine<small>Même épreuve pour tous, tentatives illimitées, trophée unique</small></button>
   </div>
   <button class="backBtn" data-act="toPlay">Retour</button>
 </div></div>
 
 <div class="panel" id="daily"><div class="card">
-  <h2>Défi du jour</h2>
+  <h2>Défi de la semaine</h2>
   <p class="sub" id="dailyDate"></p>
   <div class="dgrid" id="dailyInfo"></div>
   <div id="dailyBoard"></div>

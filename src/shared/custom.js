@@ -2,6 +2,7 @@
 // Chaque élément se débloque avec le nombre total de victoires (tous modes confondus), ou un niveau, ou un succès,
 // ou s'achète à la boutique (price > 0, sauf noShop).
 import { levelOf } from './progression.js';
+import { trophyWeeks, weekLabel } from './week.js';
 
 // 4 couleurs de base (noir, blanc, jaune, rouge, voulu par Adrien) ; les autres s'achètent en crédits à la boutique
 const SHOP_ONLY = 1e9;
@@ -51,7 +52,12 @@ export const STICKERS = [
   { id: 'logo', name: 'Logo Retrofury', wins: SHOP_ONLY, ach: 'champ', achName: 'Champion', price: 0, noShop: true },
   { id: 'etoiles', name: 'Pluie d’étoiles', wins: SHOP_ONLY, ach: 's60', achName: 'Pluie d’étoiles', price: 0, noShop: true },
   { id: 'livree', name: 'Livrée Fury complète', wins: SHOP_ONLY, ach: 'car15', achName: 'Collectionneur', price: 0, noShop: true },
+  // Trophées du défi de la semaine (Adrien 15/12) : un sticker unique par semaine, réservé au meilleur de cette semaine.
+  // Donnés par le serveur seulement (profile.trophies) ; cachés au garage tant qu'on ne les a pas gagnés.
+  ...trophyWeeks().map((w) => ({ id: 'sem' + w.replace('-', '_'), name: `Trophée ${weekLabel(w)}`, wins: SHOP_ONLY, week: w, price: 0, noShop: true })),
 ];
+/** Semaine d'un sticker trophée (« 2026-51 »), ou null. */
+export const trophyWeekOf = (id) => (/^sem\d{4}_\d{2}$/.test(id || '') ? id.slice(3).replace('_', '-') : null);
 export const ENGINES = [
   { id: 'auto', name: 'Moteur d’origine', wins: 0, price: 0 },
   { id: 'v8', name: 'V8 rageur', wins: 0, price: 0 },
@@ -148,11 +154,12 @@ export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce
 export const partKey = (kind, id) => `${kind}_${id}`;
 export const partOpen = (profile, kind, id) => {
   const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); if (!p) return false;
-  return totalWins(profile) >= p.wins || (p.level && levelOf(profile?.xp || 0) >= p.level) || (p.ach && !!profile?.ach?.[p.ach]) || (!p.noShop && (profile?.owned?.part || []).includes(partKey(kind, id)));
+  return totalWins(profile) >= p.wins || (p.level && levelOf(profile?.xp || 0) >= p.level) || (p.ach && !!profile?.ach?.[p.ach]) || (p.week && (profile?.trophies || []).includes(p.week)) || (!p.noShop && (profile?.owned?.part || []).includes(partKey(kind, id)));
 };
 /** Comment obtenir un élément (texte court). */
 export function partHow(p) {
   if (p.ach) return `succès « ${p.achName} »`;
+  if (p.week) return `meilleur de la ${weekLabel(p.week)}`;
   const a = [];
   if (p.wins < SHOP_ONLY) a.push(`${p.wins} victoire${p.wins > 1 ? 's' : ''}`);
   if (p.level) a.push(`niveau ${p.level}`);

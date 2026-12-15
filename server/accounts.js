@@ -7,10 +7,11 @@
 //   sess:<sha(tok)> -> { uid, exp }
 //   pb:<uid>        -> { <circuit>: meilleur tour }
 //   day:<date>:<circuit> -> [{ uid, name, t }] (classement mondial du jour, 100 meilleurs)
+//   defiw:<semaine> -> [{ uid, name, t }] (défi de la semaine, 300 meilleurs) ; defiwin:<semaine> -> { uid, name, t, week } (gagnant, figé)
 import { REF } from '../src/shared/tour.js';
 import { cleanCustom, stickerId } from '../src/shared/custom.js';
 import { TRACKS } from '../src/shared/track.js';
-import { dailyChallenge } from '../src/shared/daily.js';
+import { weeklyChallenge, weekOf, prevWeek, weekEnd, WEEK_CREDITS } from '../src/shared/daily.js';
 import { Ranks, RANK_MODES, checkRecord } from './ranks.js';
 import { guardProfile, CAP } from './profileGuard.js';
 
@@ -64,6 +65,29 @@ export class Accounts {
   fail(ip) { this.tries.set(ip, [...(this.tries.get(ip) || []), Date.now()]); }
   publicSave(sv) { return { id: sv.id, name: sv.name, owner: sv.owner, members: sv.members.map((id) => ({ id, name: sv.names[id] || '?' })), tour: sv.tour, endur: sv.endur || {}, endurDone: sv.endurDone || {}, started: sv.started, played: sv.played }; }
   // ---- Accès interne pour les salons (jamais exposé sur /api) ----
+  /** Bandeau du défi de la semaine : meilleur du moment, nombre de pilotes, fin de semaine, gagnant de la semaine passée. */
+  async defiTop() {
+    const week = weekOf(), list = (await this.store.get(`defiw:${week}`)) || [], last = await this.store.get(`defiwin:${prevWeek()}`);
+    return { week, endsAt: weekEnd(), count: list.length, leader: list[0] ? { name: list[0].name, t: list[0].t } : null,
+      champion: last?.uid ? { name: last.name, t: last.t, week: last.week } : null };
+  }
+  /** Fige le gagnant de la semaine passée (une seule fois) : trophée unique + crédits + notification. Renvoie true si un gagnant vient d'être récompensé. */
+  async defiFinalize() {
+    const pw = prevWeek();
+    if (this.defiDone === pw) return false;
+    if (await this.store.get(`defiwin:${pw}`)) { this.defiDone = pw; return false; }
+    const win = ((await this.store.get(`defiw:${pw}`)) || [])[0];
+    await this.store.put(`defiwin:${pw}`, win ? { uid: win.uid, name: win.name, t: win.t, week: pw } : { week: pw });
+    this.defiDone = pw;
+    if (!win) return false;
+    const w = await this.store.get('user:' + win.uid);
+    if (!w || (w.trophies || []).includes(pw)) return false;
+    w.trophies = [...(w.trophies || []), pw].slice(-300);
+    w.bonusCr = (w.bonusCr || 0) + WEEK_CREDITS;
+    note(w, { k: 'defiWin', week: pw, cr: WEEK_CREDITS });
+    await this.store.put('user:' + w.id, w);
+    return true;
+  }
   async intWhoami(token) { const u = await this.userFromToken(token); return u ? { uid: u.id, name: u.name } : null; }
   async intGetSave(id) { return typeof id === 'string' && /^[0-9a-f]{16}$/.test(id) ? (await this.store.get('save:' + id)) || null : null; }
   // Fixe les membres au premier départ, enregistre les étoiles (jamais en baisse)
@@ -108,7 +132,7 @@ export class Accounts {
     }
     return { ok: true };
   }
-  publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile || null }; }
+  publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile ? { ...u.profile, trophies: u.trophies || [] } : null }; }
   async newSession(u) {
     const token = rand(32);
     await this.store.put('sess:' + await sha(token), { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 });
@@ -195,6 +219,8 @@ export class Accounts {
     }
 
     // ---- routes connectées ----
+    // Défi de la semaine : meilleur du moment et gagnant de la semaine passée, visibles sans compte (bandeau du menu)
+    if (method === 'GET' && path === '/api/defi/top') { await this.defiFinalize(); return await this.defiTop(); }
     const u = await this.userFromToken(auth);
     if (!u) return { status: 401, body: { err: 'Non connecté.' } };
 
@@ -234,7 +260,7 @@ export class Accounts {
       };
       const d = today();
       for (const track of Object.keys(TRACKS)) await fix(`day:${d}:${track}`);
-      await fix(`defi:${d}`);
+      await fix(`defiw:${weekOf()}`);
       await this.ranks.rename(u);
       for (const id of u.saves || []) { const sv = await this.store.get('save:' + id); if (sv?.names) { sv.names[u.id] = name; await this.store.put('save:' + id, sv); } }
       return { user: this.publicUser(u) };
@@ -255,9 +281,13 @@ export class Accounts {
       return { save: this.publicSave(sv) };
     }
     if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
-    if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
+    if (method === 'GET' && path === '/api/me') { if (await this.defiFinalize()) Object.assign(u, await this.store.get('user:' + u.id)); u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
     if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
-    if (method === 'PUT' && path === '/api/profile') { const g = guardProfile(u.profile, mergeProfile(u.profile, sanitizeProfile(b.profile)), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: u.profile }; }
+    if (method === 'PUT' && path === '/api/profile') {
+      const inc = sanitizeProfile(b.profile);
+      // crédits donnés par le serveur (gagnant du défi de la semaine) : ajoutés au profil reçu, que le jeu ne connaissait pas encore
+      if (u.bonusCr > 0 && u.profile && inc) { u.profile.credits = (u.profile.credits || 0) + u.bonusCr; inc.credits += u.bonusCr; u.bonusCr = 0; }
+      const g = guardProfile(u.profile, mergeProfile(u.profile, inc), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: { ...u.profile, trophies: u.trophies || [] } }; }
 
     // Stickers importés par le joueur (choix d'Adrien 14/12 : visibles par lui et ses amis seulement)
     // stk:<uid> -> [{ id, data }] (4 au plus, image 256 px au plus, envoyée déjà réduite par le jeu)
@@ -374,32 +404,37 @@ export class Accounts {
       return { best };
     }
 
-    // Défi du jour : meilleur tour sur l'épreuve imposée (même circuit/voiture/météo pour tous), jour UTC
+    // Défi de la semaine (Adrien 15/12) : meilleur tour sur l'épreuve imposée (même circuit/voiture/météo pour tous),
+    // tentatives illimitées, du lundi 0 h UTC au lundi suivant. Le meilleur gagne un trophée unique + des crédits.
     if (method === 'POST' && path === '/api/defi') {
-      const ch = dailyChallenge(today()), t = +b.time;
-      if (b.date !== ch.date) return { status: 400, body: { err: 'Le défi a changé, recharge la page.' } };
+      const ch = weeklyChallenge(weekOf()), t = +b.time;
+      if (b.week !== ch.week) return { status: 400, body: { err: 'Le défi a changé, recharge la page.' } };
       if (!(t >= minLap(ch.track)) || t > 600) return { status: 400, body: { err: 'Temps refusé.' } };
       const now = Date.now();
       if (u.lastDefi && now - u.lastDefi < t * 900) return { status: 429, body: { err: 'Trop de tours envoyés.' } };
       u.lastDefi = now; await this.store.put('user:' + u.id, u);
-      const key = `defi:${ch.date}`, day = (await this.store.get(key)) || [];
-      const i = day.findIndex((e) => e.uid === u.id), best = i < 0 || t < day[i].t;
+      const key = `defiw:${ch.week}`, list = (await this.store.get(key)) || [];
+      const lead0 = list[0]?.uid;
+      const i = list.findIndex((e) => e.uid === u.id), best = i < 0 || t < list[i].t;
       if (best) {
-        if (i >= 0) day.splice(i, 1);
-        day.push({ uid: u.id, name: u.name, t: +t.toFixed(3) });
-        day.sort((a, b2) => a.t - b2.t);
-        await this.store.put(key, day.slice(0, 300));
+        if (i >= 0) list.splice(i, 1);
+        list.push({ uid: u.id, name: u.name, t: +t.toFixed(3) });
+        list.sort((a, b2) => a.t - b2.t);
+        await this.store.put(key, list.slice(0, 300));
+        // l'ancien meilleur de la semaine est prévenu qu'il vient d'être battu
+        if (lead0 && lead0 !== u.id && list[0].uid === u.id) { const f = await this.store.get('user:' + lead0); if (f) { note(f, { k: 'defiBeat', name: u.name }); await this.store.put('user:' + f.id, f); } }
       }
-      const r = day.findIndex((e) => e.uid === u.id);
-      return { best, rank: r + 1, count: day.length };
+      const r = list.findIndex((e) => e.uid === u.id);
+      return { best, rank: r + 1, count: list.length, lead: list[0].uid === u.id };
     }
     if (method === 'GET' && path === '/api/defi') {
-      const ch = dailyChallenge(today()), day = (await this.store.get(`defi:${ch.date}`)) || [];
+      await this.defiFinalize();
+      const ch = weeklyChallenge(weekOf()), list = (await this.store.get(`defiw:${ch.week}`)) || [];
       const fr = new Set([u.id, ...(u.friends || [])]);
       const row = (e, k) => ({ rank: k + 1, name: e.name, t: e.t, me: e.uid === u.id });
-      const mi = day.findIndex((e) => e.uid === u.id);
-      return { date: ch.date, me: mi >= 0 ? row(day[mi], mi) : null, count: day.length,
-        top: day.slice(0, 10).map(row), friends: day.map(row).filter((e, k) => fr.has(day[k].uid)) };
+      const mi = list.findIndex((e) => e.uid === u.id);
+      return { ...(await this.defiTop()), me: mi >= 0 ? row(list[mi], mi) : null,
+        top: list.slice(0, 10).map(row), friends: list.map(row).filter((e, k) => fr.has(list[k].uid)), trophies: u.trophies || [] };
     }
 
     // Scores (Heure de pointe par niveau, concours de drift) : envoyés par le client en fin de partie

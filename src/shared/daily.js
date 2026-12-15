@@ -23,3 +23,21 @@ export function dailyChallenge(date = todayUTC()) {
   const weather = def.theme === 'snow' ? (x < 0.5 ? 'blizzard' : 'snow') : x < 0.5 ? 'clear' : x < 0.8 ? 'rain' : 'storm';
   return { date, track, car, weather, laps: DAILY_LAPS };
 }
+
+// ---- Défi de la semaine (Adrien 15/12) : remplace le défi du jour. Même épreuve pour tous pendant une semaine
+// (lundi 0 h UTC = 1 h à Paris en hiver), tentatives illimitées, on garde le meilleur tour.
+// Le meilleur de la semaine gagne un trophée unique : un sticker propre à cette semaine (+ crédits et couronne).
+import { weekOf } from './week.js';
+export { weekOf, prevWeek, weekEnd, weekStart, weekLabel, WEEK_RE } from './week.js';
+export const WEEK_CREDITS = 3000; // crédits du gagnant, en plus du trophée
+
+export function weeklyChallenge(week = weekOf()) {
+  const r = rng('defiw-' + week);
+  const tracks = Object.keys(TRACKS).filter((id) => !id.endsWith('_inv') && !TRACKS[id].endurOnly).sort();
+  const track = tracks[Math.floor(r() * tracks.length)];
+  const cars = CAR_IDS.filter((id) => !CARS[id].sVer && id !== 'apex');
+  const car = cars[Math.floor(r() * cars.length)];
+  const def = TRACKS[track], x = r();
+  const weather = def.theme === 'snow' ? (x < 0.5 ? 'blizzard' : 'snow') : x < 0.5 ? 'clear' : x < 0.8 ? 'rain' : 'storm';
+  return { week, track, car, weather, laps: DAILY_LAPS };
+}

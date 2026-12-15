@@ -46,7 +46,7 @@ import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerL
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS } from '../shared/credits.js';
 import { musicCredits } from '../shared/music.js';
-import { dailyChallenge, todayUTC } from '../shared/daily.js';
+import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
@@ -63,7 +63,8 @@ settings.car = okCar(settings.car);
 if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
 let track = buildTrack(TRACKS[settings.track]);
 let lastOpts = {};
-const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defi.${lastOpts.daily}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
+let defiTopCache = null, defiTopAt = 0; // bandeau du défi de la semaine (menu)
+const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defiw.${lastOpts.daily}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
 // ---------- Rendu ----------
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
@@ -356,7 +357,7 @@ function setState(s) {
   if (s === 'ach') renderAch();
   if (s === 'offline') { renderModeBars(); renderEreBtn(); }
   if (s === 'menu') { for (const a of prof.claimAchievements()) notify(`🏆 Succès : <b>${a.name}</b> · +${a.xp} XP · +${a.cr} crédits`, 'ok'); renderProfile(); }
-  if (s === 'menu') renderAcct();
+  if (s === 'menu') { renderAcct(); renderDefiBanner(); }
   updateFrBtn();
   if (s === 'garage') { $('garage').classList.add('show'); renderGarageScreen(); }
   if (s === 'space') { $('space').classList.add('show'); renderSpace(); }
@@ -611,7 +612,7 @@ document.addEventListener('click', (e) => {
   if (a === 'play') setState('play');
   if (a === 'offline' || a === 'toOffline') { tourEv = null; champ = null; setState('offline'); }
   if (a === 'daily') { tourEv = null; champ = null; setState('daily'); }
-  if (a === 'dailyGo') { const ch = dailyChallenge(); tourEv = null; champ = null; startRace('tt', { track: ch.track, car: ch.car, weather: ch.weather, laps: ch.laps, daily: ch.date }); }
+  if (a === 'dailyGo') { const ch = weeklyChallenge(); tourEv = null; champ = null; startRace('tt', { track: ch.track, car: ch.car, weather: ch.weather, laps: ch.laps, daily: ch.week }); }
   if (a === 'toPlay') setState('play');
   if (a === 'local') { if (state === 'play') { localSlots = []; locCur = -1; } locPhase = 0; locPrev.clear(); setState('local'); }
   if (a === 'shop') setState('shop');
@@ -1245,6 +1246,7 @@ function tunBuy(k) {
 }
 // Stickers : une vignette par dessin (comme les pastilles de peinture), plus lisible que ◀ ▶ avec 20 choix
 function stickerRow(list, cur, curOk, lockTxt) {
+  list = list.filter((x) => !x.week || partOpen(prof.profile, 'sticker', x.id)); // trophées de la semaine : visibles seulement une fois gagnés
   const n = list.filter((x) => partOpen(prof.profile, 'sticker', x.id)).length;
   const chips = list.map((x) => {
     const ok = partOpen(prof.profile, 'sticker', x.id), img = x.id === 'aucun' ? '' : `background-image:url(${stickerThumb(x.id)})`;
@@ -1979,6 +1981,7 @@ function frame() {
   let dt = clock.getDelta();
   pollInputs();
   if (inviteToastEl && padJustPressed(2)) acceptInviteFromKey(); // X à la manette : accepter l'invitation
+  if (state === 'menu' && $('menu').classList.contains('show') && padJustPressed(3)) openDefi(); // Triangle : défi de la semaine
   if (state === 'lobby' && $('lobby').classList.contains('show') && padJustPressed(3)) $(lobbyStep === 3 ? 'lGo' : 'lToCar').click(); // Triangle : garage, puis valider / c'est parti
   // Écran de fin : X sur une voiture débloquée = prévisualisation ; dans l'aperçu, Y = garage, B = retour
   if (state === 'results') {
@@ -3045,6 +3048,8 @@ Acc.setNotifyHandler((r) => {
   notif = r; updateFrBtn();
   for (const n of r.notes || []) {
     if (n.k === 'friend') notify(`✓ <b>${escapeHtml(n.name)}</b> a accepté : vous êtes amis`, 'ok');
+    if (n.k === 'defiBeat') { notify(`⚔️ <b>${escapeHtml(n.name)}</b> t’a pris la 1re place du défi de la semaine`, '', [{ label: 'Reprendre la tête', primary: true, run: () => openDefi() }, { label: 'Plus tard', run: () => {} }], 15000); defiTopCache = null; renderDefiBanner(); }
+    if (n.k === 'defiWin') { notify(`👑 Tu es le meilleur de la ${weekLabel(n.week)} ! Trophée unique <b>S${+n.week.split('-')[1]}</b> au garage (stickers) · +${(n.cr || 0).toLocaleString('fr-FR')} crédits`, 'ok', [], 20000); Acc.pushProfileNow?.(); }
     if (n.k === 'invite') {
       if (inviteToastEl) inviteToastEl.close();
       inviteToastEl = notify(`🏁 <b>${escapeHtml(n.name)}</b> t’invite dans son salon`, '', [
@@ -3730,27 +3735,54 @@ function raceInfoTop() { const el = $('raceInfo'); el.innerHTML = `<b>${el.datas
 
 // ---------- Défi du jour : même épreuve pour tous (circuit, voiture, météo), meilleur tour, classement entre potes ----------
 const WX_LABEL = { clear: 'Temps clair', snow: 'Neige', rain: 'Pluie · route glissante', storm: 'Orage · rafales de vent', blizzard: 'Tempête de neige' };
-const dailyBest = () => { const d = loadJSON('rf_defi', null); return d && d.date === todayUTC() ? d.best : 0; };
+const dailyBest = () => { const d = loadJSON('rf_defiw', null); return d && d.week === weekOf() ? d.best : 0; };
 function dailyLap(t) {
-  const date = lastOpts.daily, b = dailyBest();
-  if (date !== todayUTC()) return;
-  if (!b || t < b) { localStorage.setItem('rf_defi', JSON.stringify({ date, best: t })); toast(`Défi du jour : nouveau record ${fmt(t)}`, 'good'); }
-  if (Acc.account.user) Acc.defiTime(t, date).then((r) => { if (r && r.best && r.rank) toast(`Défi du jour : ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}`, 'good'); });
+  const week = lastOpts.daily, b = dailyBest();
+  if (week !== weekOf()) return;
+  if (!b || t < b) { localStorage.setItem('rf_defiw', JSON.stringify({ week, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
+  if (Acc.account.user) Acc.defiTime(t, week).then((r) => {
+    if (!r || !r.best || !r.rank) return;
+    defiTopCache = null;
+    toast(r.lead ? `👑 Défi de la semaine : tu prends la 1re place !` : `Défi de la semaine : ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}`, 'good');
+  });
+}
+const openDefi = () => { tourEv = null; champ = null; setState('daily'); };
+// Temps restant avant la fin de la semaine (« 3 j 4 h », « 5 h 12 min »)
+function leftTxt(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return d ? `${d} j ${h} h` : h ? `${h} h ${m % 60} min` : `${m % 60} min`;
 }
 async function renderDaily() {
-  const ch = dailyChallenge(), b = dailyBest();
-  const [d, m] = ch.date.split('-').slice(1).reverse();
+  const ch = weeklyChallenge(), b = dailyBest();
   $('dailyInfo').innerHTML = `<div class="dcard"><small>Circuit</small><b>${TRACKS[ch.track].name}</b></div><div class="dcard"><small>Voiture imposée</small><b>${carNameHTML(ch.car)}</b></div><div class="dcard"><small>Météo</small><b>${WX_LABEL[ch.weather] || ch.weather}</b></div><div class="dcard"><small>Ton meilleur tour</small><b>${b ? fmt(b) : '—'}</b></div>`;
-  $('dailyDate').textContent = `${d}/${m} · ${ch.laps} tours, ton meilleur tour compte · nouveau défi chaque jour à 1 h`;
+  $('dailyDate').innerHTML = `${weekLabel(ch.week)[0].toUpperCase() + weekLabel(ch.week).slice(1)} · tentatives illimitées, ton meilleur tour compte · fin dans ${leftTxt(weekEnd() - Date.now())}<br><span class="defiPrize">🏆 Le meilleur de la semaine gagne le trophée unique <b>S${+ch.week.split('-')[1]}</b> (sticker) et ${WEEK_CREDITS.toLocaleString('fr-FR')} crédits</span>`;
   const el = $('dailyBoard');
-  if (!Acc.account.user) { el.innerHTML = '<p class="sub">Connecte-toi pour entrer au classement et voir les temps de tes amis.</p>'; return; }
+  if (!Acc.account.user) { el.innerHTML = '<p class="sub">Connecte-toi pour entrer au classement, voir les temps de tes amis et gagner le trophée.</p>'; return; }
   el.innerHTML = '<p class="sub">Chargement du classement…</p>';
   const r = await Acc.defiBoard();
   if (state !== 'daily') return;
   if (!r || r.err) { el.innerHTML = `<p class="sub">${r?.err || 'Classement indisponible.'}</p>`; return; }
-  const rows = (list) => list.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank}</td><td>${escapeHtml(e.name)}</td><td class="num">${fmt(e.t)}</td></tr>`).join('');
-  el.innerHTML = r.count ? `<div class="dcols"><div><h3>Amis</h3><table>${rows(r.friends) || '<tr><td>Aucun ami n’a encore joué</td></tr>'}</table></div><div><h3>Monde · ${r.count} pilote${r.count > 1 ? 's' : ''}</h3><table>${rows(r.top)}</table></div></div>` : '<p class="sub">Personne n’a encore relevé le défi aujourd’hui. À toi d’ouvrir le bal !</p>';
+  const rows = (list) => list.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank === 1 ? '👑' : e.rank}</td><td>${escapeHtml(e.name)}</td><td class="num">${fmt(e.t)}</td></tr>`).join('');
+  const champ0 = r.champion ? `<p class="sub">Gagnant de la ${weekLabel(r.champion.week)} : <b>${escapeHtml(r.champion.name)}</b> · ${fmt(r.champion.t)}</p>` : '';
+  el.innerHTML = (r.count ? `<div class="dcols"><div><h3>Amis</h3><table>${rows(r.friends) || '<tr><td>Aucun ami n’a encore joué</td></tr>'}</table></div><div><h3>Monde · ${r.count} pilote${r.count > 1 ? 's' : ''}</h3><table>${rows(r.top)}</table></div></div>` : '<p class="sub">Personne n’a encore relevé le défi cette semaine. À toi d’ouvrir le bal !</p>') + champ0;
 }
+// ---- Bandeau du menu principal (Adrien 15/12) : « X est le meilleur de la semaine », touche D / Triangle pour tenter de le battre ----
+async function renderDefiBanner() {
+  const el = $('defiBan'); if (!el) return;
+  if (!defiTopCache || Date.now() - defiTopAt > 60000) {
+    const r = await Acc.defiTop();
+    if (r && !r.err) { defiTopCache = r; defiTopAt = Date.now(); }
+  }
+  const r = defiTopCache;
+  if (!r) { el.hidden = true; return; }
+  el.hidden = false;
+  const me = Acc.account.user?.name, L = r.leader, isMe = L && me && L.name === me;
+  $('defiBanTitle').innerHTML = L ? (isMe ? '👑 Tu es le meilleur de la semaine' : `👑 <b>${escapeHtml(L.name)}</b> est le meilleur de la semaine`) : '🏆 Défi de la semaine';
+  $('defiBanSub').innerHTML = (L ? `${TRACKS[weeklyChallenge().track].name} · ${fmt(L.t)} · ${r.count} pilote${r.count > 1 ? 's' : ''}` : `${TRACKS[weeklyChallenge().track].name} · personne n’a encore de temps`)
+    + ` · fin dans ${leftTxt(r.endsAt - Date.now())}${r.champion ? ` · gagnant ${weekLabel(r.champion.week).split(' · ')[0]} : ${escapeHtml(r.champion.name)}` : ''}`;
+  $('defiBanKey').innerHTML = `<kbd>D</kbd><kbd>Triangle</kbd> ${isMe ? 'Améliorer ton temps' : L ? 'Le battre' : 'Ouvrir le bal'}`;
+}
+window.addEventListener('keydown', (e) => { if (state === 'menu' && $('menu').classList.contains('show') && e.code === 'KeyD' && !e.repeat && !(e.target instanceof HTMLInputElement)) openDefi(); });
 
 // ---------- Boutique : voitures, jantes, stickers, sons moteur, payés en crédits gagnés en jeu ----------
 let shopKind = 'car';
