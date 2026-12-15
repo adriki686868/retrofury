@@ -42,7 +42,9 @@ export function buildSnow(scene, root, T, quality) {
     // anneaux fins : le lac épouse le relief au lieu de le traverser
     const g = new THREE.RingGeometry(0.5, half * 1.5 + 30, 128, 64); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x9fd0f0, roughness: 0.25, metalness: 0.1 }));
-    m.position.set(x, 0.03, z); m.receiveShadow = true; root.add(m);
+    m.position.set(x, 0.03, z); m.receiveShadow = true;
+    m.userData.groundStep = 8; // près de la route, posé SOUS le relief : sinon ses grands triangles perçaient la chaussée en taches bleues (Patagonie, Fjords du Sud, 14/12)
+    root.add(m);
   }
   // Route (neige tassée / glace) + talus de neige
   root.add(buildRoad(T, { wallA: 0xffffff, wallB: 0x9fc4ff, wallH: 1.0 }));
