@@ -71,7 +71,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 wss.on('connection', (ws, req) => {
   const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
   const info = ipInfo(ip);
-  if (info.sockets >= 12) { ws.close(4001, 'Trop de connexions'); return; }
+  if (info.sockets >= 24) { ws.close(4001, 'Trop de connexions'); return; }
   info.sockets++;
   const id = 'p' + (nextId++).toString(36);
   sockets.set(id, ws);

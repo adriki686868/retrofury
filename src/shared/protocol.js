@@ -2,12 +2,17 @@
 // Règle de sécurité : le client n'envoie QUE des intentions (commandes, prêt, lancement).
 // Toute position, tout temps, tout classement vient du serveur.
 
-export const PROTOCOL_VERSION = 11; // 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs) ; 11 : circulation à contresens + rebonds
-export const MAX_PLAYERS = 10;          // réglage par salon, extensible
+export const PROTOCOL_VERSION = 12; // 12 : salons de 20, commandes par paquets selon la taille du salon, voitures lointaines à 15 Hz ; 9 : concours de drift (messages vote et dr) ; 10 : Heure de pointe (rt, rs) ; 11 : circulation à contresens + rebonds
+export const MAX_PLAYERS = 20;          // joueurs humains par salon
+export const MAX_CARS = 20;             // voitures en course (joueurs + IA)
 export const SNAPSHOT_EVERY = 2;        // un état envoyé tous les 2 pas (30 Hz)
 // Commandes : une par pas de simulation, numérotées, envoyées par paquets de 2 (30 messages/s).
 // Le serveur les applique une par une, dans l'ordre : il rejoue exactement ce que le PC a prédit.
 export const INPUT_BATCH = 2;
+// Plus le salon est grand, plus les paquets de commandes sont gros : chaque message reçu par le serveur compte dans
+// le quota Cloudflare (100 000 requêtes/jour gratuites, 20 messages = 1 requête). 2 pas = 30 msg/s, 3 = 20, 4 = 15.
+// La prédiction rend ma voiture instantanée dans tous les cas ; seuls les autres me voient 8 à 25 ms plus tard.
+export const inputBatch = (n) => (n <= 6 ? INPUT_BATCH : n <= 12 ? 3 : 4);
 export const LOAD_TIMEOUT = 20;         // s : attente maximale des joueurs qui chargent le circuit
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I/O, pas d'ambiguïté
 export const CODE_LENGTH = 5;

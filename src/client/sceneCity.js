@@ -281,9 +281,9 @@ export function buildCity(scene, root, T, quality) {
   {
     const palms = [];
     for (let i = 0; i < T.N; i += 11) if (Math.abs(T.curv[i]) > 0.02) {
-      const s = T.curv[i] > 0 ? -1 : 1, lat = s * (T.limit + 3.2); // le feuillage ne déborde plus sur le bas-côté
+      const s = T.curv[i] > 0 ? -1 : 1, lat = s * (T.limit + 6.5); // couronne de ~4 m : à +3,2 m elle couvrait la barrière dans les virages serrés (14/12)
       const x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
-      if (clearOf(x, z, -2)) palms.push([x, z]);
+      if (clearOf(x, z, 1.5)) palms.push([x, z]);
     }
     const trunk = new THREE.CylinderGeometry(0.18, 0.3, 8, 5); trunk.translate(0, 4, 0);
     const tIm = instanced(trunk, new THREE.MeshLambertMaterial({ color: 0x8a5a3c, flatShading: true }), palms, (o, [x, z], i, c) => { o.position.set(x, 0, z); o.rotation.set(0.05, i, 0); o.scale.set(1, 1, 1); c.setHex(0x8a5a3c); });

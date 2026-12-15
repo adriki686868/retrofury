@@ -33,7 +33,7 @@ import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
 import { perfOf } from '../shared/carStats.js';
-import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf } from '../shared/custom.js';
+import { CUSTOM_PARTS, customOf, partOpen, totalWins, paintColor, partKey, engineFor, partHow, PAINT2, paint2Color, cleanLook, DEFAULT_CUSTOM, TUNING, TUNING_LABEL, PERSO_KINDS, PERSO_ZONES, tuneOf, LOCKED_PARTS } from '../shared/custom.js';
 // Nom d'une voiture pour l'affichage HTML : version S = « S » rose gras collé au nom
 const carNameHTML = (id) => (CARS[id]?.name || '') + (CARS[id]?.sVer ? `<b class="sTag">${CARS[id].sVer === 'SX' ? 'SX' : 'S'}</b>` : '');
 import { ACHIEVEMENTS, achProgress, modeProgress, tourLevelProgress } from '../shared/achievements.js';
@@ -335,7 +335,7 @@ function setState(s) {
   document.body.classList.toggle('local', !!local && (s === 'race' || s === 'paused'));
   // hors course, le compte à rebours ne doit jamais rester affiché (ex. on quitte pendant le départ)
   if (s !== 'race' && s !== 'paused') { $('banner').classList.remove('show'); $('banner').textContent = ''; lastBanner = ''; }
-  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space']) $(id).classList.remove('show');
+  for (const id of ['daily', 'shop', 'local', 'menu', 'pause', 'results', 'opts', 'binds', 'mp', 'lobby', 'selTrack', 'selCar', 'tour', 'play', 'offline', 'garage', 'welcome', 'friends', 'ranks', 'stats', 'lb', 'lvl', 'ach', 'endLen', 'recov', 'myAcc', 'saves', 'career', 'space']) $(id).classList.remove('show');
   if (s === 'play' || s === 'offline' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'lvl' || s === 'ach' || s === 'endLen' || s === 'recov' || s === 'myAcc' || s === 'saves') $(s).classList.add('show');
   if (s === 'saves') renderSaves();
   if (s === 'career') { $('career').classList.add('show'); renderCareer(); }
@@ -346,6 +346,7 @@ function setState(s) {
   setLobbyKeys(s === 'local');
   if (s !== 'tour' && s !== 'results') onlineGlobe = false;
   if (s === 'friends') renderFriends();
+  if (s === 'ranks') { $('ranks').classList.add('show'); openRanks(); }
   if (s === 'mp') pollFriendRooms(true); // salons des amis à droite
   if (s === 'stats') renderStats();
   if (s === 'ach') renderAch();
@@ -373,7 +374,7 @@ function setState(s) {
   $('hudTL').style.visibility = mode !== 'tt' ? 'visible' : 'hidden';
   $('ttRef').style.display = hud && mode === 'tt' ? 'block' : 'none';
   document.body.classList.toggle('rushMode', hud && R?.mode === 'rush');
-  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') audio.menuMusic();
+  if (s === 'menu' || s === 'welcome' || s === 'friends' || s === 'ranks' || s === 'stats' || s === 'play' || s === 'offline' || s === 'garage' || s === 'tour' || s === 'lobby' || s === 'mp' || s === 'selTrack' || s === 'selCar' || s === 'shop' || s === 'daily') audio.menuMusic();
   if (s === 'race') canvas.focus();
   if (s !== 'race' && s !== 'results') hidePlace();
   if (s !== 'results') stopMiniCar();
@@ -545,6 +546,10 @@ document.addEventListener('click', (e) => {
   if (a === 'mpRematch' && net) net.send({ t: 'start' });
   if (a === 'lInvite') { friendsFrom = 'lobby'; setState('friends'); }
   if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
+  if (a === 'ranks') { ranksFrom = state === 'lobby' ? 'lobby' : state === 'ranks' ? ranksFrom : 'menu'; setState('ranks'); }
+  if (a === 'rkMode') { rk.mode = b.dataset.m; rk.sub = ''; loadRanks(); }
+  if (a === 'rkView') { rk.view = b.dataset.v; drawRanks(); }
+  if (a === 'rkBack') setState(ranksFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'frAcc') answerRequest(b.dataset.n, true);
   if (a === 'frDec') answerRequest(b.dataset.n, false);
   if (a === 'frInv') sendInvite(b.dataset.n, b);
@@ -628,6 +633,7 @@ document.addEventListener('click', (e) => {
   if (a === 'garView') { garView = b.dataset.v; garFromGrid = null; renderGarageScreen(); }
   if (a === 'optTab') showOptTab(b.dataset.k);
   if (a === 'garSort') { garSort = b.dataset.v; renderGarGrid(); padFocus(b); }
+  if (a === 'garOwn') { garOwn = b.dataset.v; try { localStorage.setItem('retrofury.garOwn', garOwn); } catch {} $('garGrid').scrollTop = 0; renderGarGrid(); padFocus(document.querySelector(`#garGrid [data-act="garOwn"][data-v="${garOwn}"]`) || b); }
   if (a === 'garCard') { garFromGrid = { scroll: $('garGrid').scrollTop }; seeCar(b.dataset.id); garageCar = b.dataset.id; garCust = null; garView = 'det'; renderGarageScreen(); }
   if (a === 'garPrev' || a === 'garNext') { garageCar = CAR_IDS[(CAR_IDS.indexOf(garageCar) + (a === 'garNext' ? 1 : CAR_IDS.length - 1)) % CAR_IDS.length]; renderGarageScreen(); }
   if (a === 'garPick' && prof.unlocked('car', garageCar)) { settings.car = garageCar; saveSettings(); renderGarageScreen(); renderGarage(); audio.sfx('best'); if (garReturn) { const r = garReturn; garReturn = null; setState(r === 'lobby' && net ? 'lobby' : 'selCar'); if (r === 'lobby') lobbyCarChanged(); } }
@@ -659,7 +665,7 @@ document.addEventListener('click', (e) => {
   if (a === 'bindBack') { cancelCapture(); $('binds').classList.remove('show'); $('opts').classList.add('show'); }
   if (a === 'back') { $('opts').classList.remove('show'); if (optsFrom === 'lobby' && state === 'lobby') { $('lobby').classList.add('show'); renderLobby(); } else $(optsFrom === 'paused' ? 'pause' : 'menu').classList.add('show'); }
 });
-function clearRaceModels() { showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
+function clearRaceModels() { rankCol.clear(); rankKey = ''; document.body.classList.remove('showRank'); showWait(null); clearFracasView(); for (const md of models) { scene.remove(md.root); disposeCarModel(md); } models = []; if (ghostModel) ghostModel.root.visible = false; R = null; }
 // Crédits : auteurs des modèles libres (licence CC-BY = citation obligatoire)
 function renderCredits() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -689,6 +695,7 @@ function syncOpts() {
   $('oTGas').textContent = settings.autoGas ? 'Activée' : 'Désactivée'; $('oTGas').classList.toggle('sel', !!settings.autoGas);
   for (const r of document.querySelectorAll('.tiltOnly')) r.hidden = settings.touchSteer !== 'tilt';
   $('oFps').textContent = settings.fps ? 'Activé' : 'Désactivé'; $('oFps').classList.toggle('sel', !!settings.fps);
+  $('oRank').textContent = settings.liveRank ? 'Affiché' : 'Masqué'; $('oRank').classList.toggle('sel', !!settings.liveRank);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oCam').value = settings.camera; $('oQual').value = settings.quality;
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
@@ -710,6 +717,7 @@ $('oTInv').addEventListener('click', () => { settings.tiltInvert = !settings.til
 $('oTGas').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); touchUI.applyLayout(); syncOpts(); });
 $('oTilt').addEventListener('input', (e) => { settings.tiltSens = +e.target.value; saveSettings(); syncOpts(); });
 $('oBloom').addEventListener('click', () => { settings.bloom = !settings.bloom; saveSettings(); syncOpts(); setupPost(); });
+$('oRank').addEventListener('click', () => { settings.liveRank = !settings.liveRank; saveSettings(); syncOpts(); });
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
@@ -720,7 +728,7 @@ for (const [id, key] of [['oMus', 'music'], ['oSfx', 'sfx']]) $(id).addEventList
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
 let pendingMode = 'race', previewOn = false, previewModel = null, previewId = null, previewShown = null;
 const levelSkill = () => (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
-let endurN = 15, onlineChamp = null, onlineTour = null;
+let endurN = 15, onlineChamp = null, onlineTour = null, onlineRankMode = 'race';
 let ttT = [0, 0, 0], ttGain = { xp: 0, cr: 0, laps: 0 }; // gains du contre-la-montre, versés à la fin
 // Barre zoomée sur la fin du tour : les trois repères sont bien séparés
 const ttBar = (t) => { const lo = ttT[2] - (ttT[0] - ttT[2]) * 2, hi = ttT[0] + (ttT[0] - ttT[2]) * 0.25; return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); };
@@ -958,6 +966,8 @@ function toSilhouette(root) {
 let garageCar = 'solstice', garCust = null, garView = 'vit', garFromGrid = null;
 // Vitrine du garage : grille de toutes les voitures (vignettes 3D rendues une fois), triée par mode ou non
 let garSort = 'mode';
+// Filtre de la vitrine (Adrien 14/12) : toutes / possédées / à débloquer, gardé d'une visite à l'autre
+let garOwn = (() => { try { const v = localStorage.getItem('retrofury.garOwn'); return v === 'own' || v === 'not' ? v : 'all'; } catch { return 'all'; } })();
 const CAR_GROUPS = [['level', 'Niveaux et achats'], ['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['rush', 'Heure de pointe'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['country', 'Pays du Tour du monde'], ['final', 'Grande finale'], ['space', 'Étape spatiale']];
 function carGroup(id) { const u = UNLOCKS.car[id] || {}; if (u.astre) return 'space'; return u.done ? u.done.split(':')[0] : u.countryS || u.countrySX ? 'country' : u.country ? (u.country === 'final' ? 'final' : 'country') : u.final ? 'final' : 'level'; }
 const thumbs = new Map(), thumbReady = [];
@@ -1008,10 +1018,15 @@ function renderGarGrid() {
     const open = prof.unlocked('car', id), key = thumbKey(id), url = requestThumb(id), car = CARS[id];
     return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<img data-thumb="${key}" ${url ? `src="${url}" class="ok"` : ''} alt=""><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
-  const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button></div>`;
+  const owned = CAR_IDS.filter((id) => prof.unlocked('car', id)).length;
+  const ob = (v, t) => `<button data-act="garOwn" data-v="${v}" class="${garOwn === v ? 'on' : ''}">${t}</button>`;
+  const sortBtns = `<div class="garSort"><button data-act="garSort" data-v="mode" class="${garSort === 'mode' ? 'on' : ''}">Par mode</button><button data-act="garSort" data-v="all" class="${garSort === 'all' ? 'on' : ''}">Toutes</button><span class="garSep"></span>${ob('all', `Tout <small>${CAR_IDS.length}</small>`)}${ob('own', `Possédées <small>${owned}</small>`)}${ob('not', `À débloquer <small>${CAR_IDS.length - owned}</small>`)}</div>`;
+  const keep = (id) => garOwn === 'all' || (garOwn === 'own') === prof.unlocked('car', id);
+  const shown = CAR_IDS.filter(keep);
   let body;
-  if (garSort === 'all') body = `<div class="garGridIn">${CAR_IDS.map(card).join('')}</div>`;
-  else body = CAR_GROUPS.map(([g, label]) => { const ids = CAR_IDS.filter((id) => carGroup(id) === g); if (!ids.length) return ''; const n = ids.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${ids.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
+  if (!shown.length) body = `<p class="garEmpty">${garOwn === 'own' ? 'Aucune voiture possédée.' : 'Toutes les voitures sont débloquées, bravo !'}</p>`;
+  else if (garSort === 'all') body = `<div class="garGridIn">${shown.map(card).join('')}</div>`;
+  else body = CAR_GROUPS.map(([g, label]) => { const all = CAR_IDS.filter((id) => carGroup(id) === g), ids = all.filter(keep); if (!ids.length) return ''; const n = all.filter((id) => prof.unlocked('car', id)).length; return `<h3>${label} <small>${n} / ${all.length}</small></h3><div class="garGridIn">${ids.map(card).join('')}</div>`; }).join('');
   $('garGrid').innerHTML = sortBtns + body;
 }
 function setPreviewCar() {
@@ -1140,7 +1155,7 @@ function renderCustom(open) {
   // la ligne est redessinée à chaque choix : on garde le focus manette sur le même bouton (sinon il sautait ailleurs dans le menu)
   const fa = el.contains(document.activeElement) ? document.activeElement : null;
   const fKey = fa && (fa.dataset.id ? `[data-act="${fa.dataset.act}"][data-id="${fa.dataset.id}"]` : fa.dataset.k ? `[data-act="${fa.dataset.act}"][data-k="${fa.dataset.k}"][data-d="${fa.dataset.d}"]` : fa.id ? '#' + fa.id : null), fPad = fa?.classList.contains('padf');
-  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k)).map(([k, list]) => {
+  el.innerHTML = `<div class="paintRow"><span>Peinture</span><div class="sws">${sw}</div><small class="${curOk ? '' : 'lk'}">${cur.name}${curOk ? '' : ` · 🔒 ${lockTxt(cur)}`}${garCust.paint !== 'origine' && curOk ? ' · re-clique pour la couleur d’origine' : ''}</small>${perso}</div>` + Object.entries(CUSTOM_PARTS).filter(([k]) => k !== 'paint' && PERSO_KINDS.includes(k) && !LOCKED_PARTS[garCust.car]?.includes(k)).map(([k, list]) => {
     const p = list.find((x) => x.id === garCust[k]), ok = partOpen(prof.profile, k, p.id);
     if (k === 'sticker') return stickerRow(list, p, ok, lockTxt);
     return `<div class="crow"><span>${CUST_LABEL[k]}</span><button data-act="cust" data-k="${k}" data-d="-1" aria-label="${CUST_LABEL[k]} précédent">◀</button><b class="${ok ? '' : 'lk'}">${ok ? '' : '🔒 '}${p.name}${ok ? '' : ` · ${lockTxt(p)}`}</b><button data-act="cust" data-k="${k}" data-d="1" aria-label="${CUST_LABEL[k]} suivant">▶</button></div>` + (k === 'finish' && p.two ? `<div class="paintRow"><span>2e couleur</span><div class="sws">${PAINT2.map((q) => { const ok2 = partOpen(prof.profile, 'paint', q.id); return `<button class="sw ${garCust.paint2 === q.id ? 'on' : ''} ${ok2 ? '' : 'lk'}" data-act="paint2Pick" data-id="${q.id}" style="background:${hexCss(q.color)}" title="${q.name}${ok2 ? '' : ` (${lockTxt(q)})`}" aria-label="2e couleur ${q.name}">${ok2 ? '' : '🔒'}</button>`; }).join('')}</div></div>` : '');
@@ -1156,6 +1171,7 @@ function renderTuning(el) {
   const buy = (k, p) => (p.price > 0 && !p.noShop ? `<button class="tunBuy" data-act="tunBuy" data-k="${k}" ${cr < p.price ? 'disabled' : ''}>Acheter · ${p.price.toLocaleString('fr-FR')} crédits</button>` : '');
   let html = '';
   for (const [k, list] of Object.entries(TUNING)) {
+    if (LOCKED_PARTS[garCust.car]?.includes(k)) continue;
     const p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
     if (k === 'neon' || k === 'stripe' || k === 'smoke') {
       const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" data-k2="${k}" style="background:${q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${TUNING_LABEL[k]} ${q.name}">${q.v == null ? (k === 'smoke' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
@@ -1361,7 +1377,7 @@ function onNet(m) {
   if (m.t === 'lobby') {
     lobby = m; renderLobby();
     // on reste sur l'écran d'invitation d'amis ou les réglages ouverts depuis le salon (avant : retour forcé au salon à chaque mise à jour)
-    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby') && !(state === 'garage' && garReturn === 'lobby')) {
+    if (m.state === 'lobby' && state !== 'lobby' && !(state === 'friends' && friendsFrom === 'lobby') && !(state === 'ranks' && ranksFrom === 'lobby') && !(state === 'garage' && garReturn === 'lobby')) {
       if (mode === 'online') clearRaceModels();
       mode = 'online'; setState('lobby');
     }
@@ -1414,9 +1430,10 @@ function renderLobby() {
   $('lLink').textContent = inviteLink();
   const guests = lobbyRacers().filter((p) => !p.host), nReady = guests.filter((p) => p.ready).length;
   $('lPilots').textContent = `Pilotes · ${lobby.players.length} / ${lobby.max}`;
+  $('lPlayers').classList.toggle('many', lobby.players.length > 10);
   $('lPlayers').innerHTML = lobby.players.map((p) => {
     const url = requestThumb(p.car, true), col = '#' + p.color.toString(16).padStart(6, '0');
-    const tag = p.host ? ['host', 'Hôte'] : p.spec ? ['', 'Spectateur'] : p.ready ? ['ok', 'Voiture validée ✓'] : ['', 'Au garage…'];
+    const tag = p.host ? ['host', 'Hôte'] : p.spec ? ['', 'Spectateur'] : p.ready ? ['ok', lobby.players.length > 10 ? 'Prêt ✓' : 'Voiture validée ✓'] : ['', lobby.players.length > 10 ? 'Garage…' : 'Au garage…'];
     return `<li><i style="background:${col}"></i><img data-thumb="${p.car}:d" ${url ? `src="${url}" class="ok"` : ''} alt=""><span class="pn"><b>${escapeHtml(p.name)}${p.id === myId ? ' (toi)' : ''}</b><small>${escapeHtml(carNameHTML(p.car).replace(/<[^>]+>/g, ''))}</small></span><span class="tag ${tag[0]}">${tag[1]}</span></li>`;
   }).join('');
   $('lInfo').textContent = host ? (guests.length ? `${nReady} sur ${guests.length} ont validé leur voiture.` : 'Envoie le code ou le lien à tes potes, ou lance seul avec des IA.') : 'L’hôte choisit le mode. Valide ta voiture au garage : tu seras prêt.';
@@ -1451,7 +1468,8 @@ function renderLobby() {
   if (LM === 'endur' && $('lRaces').selectedIndex < 0) $('lRaces').selectedIndex = 0;
   $('lRacesLbl').textContent = LM === 'endur' ? 'Niveau' : LM === 'drift' ? 'Passages par joueur' : 'Nombre de courses';
   if (LM === 'endur') $('lAIlvlRow').style.display = 'none'; // en endurance, les IA montent toutes seules
-  $('lSum').textContent = RU ? `Heure de pointe · ${TRACKS.pointe.name} · niveau ${(AI_LEVELS[S.aiLevel === 'allstar' ? 'expert' : S.aiLevel] || AI_LEVELS.intermediaire).name}` : LM === 'drift' ? `Concours de drift · ${TRACKS[DRIFT_TRACK].name} · ${lobby.settings.rounds || 2} passage${(lobby.settings.rounds || 2) > 1 ? 's' : ''} de 15 s par joueur, notés par les autres` : LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance ${LEVEL_NAMES[lobby.settings.endurL] || ''}, ${endurCount(lobby.settings.endurL || 'debutant')} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${lobby.settings.ai > 0 ? (LM === 'endur' ? ` · ${lobby.settings.ai} IA de plus en plus fortes` : ` · ${lobby.settings.ai} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
+  const nAIshown = Math.max(0, Math.min(lobby.settings.ai, 20 - lobby.players.length)); // 20 voitures au plus en course
+  $('lSum').textContent = RU ? `Heure de pointe · ${TRACKS.pointe.name} · niveau ${(AI_LEVELS[S.aiLevel === 'allstar' ? 'expert' : S.aiLevel] || AI_LEVELS.intermediaire).name}` : LM === 'drift' ? `Concours de drift · ${TRACKS[DRIFT_TRACK].name} · ${lobby.settings.rounds || 2} passage${(lobby.settings.rounds || 2) > 1 ? 's' : ''} de 15 s par joueur, notés par les autres` : LM === 'tour' && TV ? `Tour du monde · ${REGIONS.find((r) => r.id === TV.region).countryName} · ${evLabel(TV)}` : `${TRACKS[lobby.settings.track]?.name || ''} · ${{ elim: 'Élimination', tt: 'Contre-la-montre, 3 tours', champ: `Championnat, ${lobby.settings.races} courses`, endur: `Endurance ${LEVEL_NAMES[lobby.settings.endurL] || ''}, ${endurCount(lobby.settings.endurL || 'debutant')} circuits`, fracas: `Fracas, ${lobby.settings.laps} tours` }[LM] || lobby.settings.laps + ' tours'}${nAIshown > 0 ? (LM === 'endur' ? ` · ${nAIshown} IA de plus en plus fortes` : ` · ${nAIshown} IA ${(AI_LEVELS[lobby.settings.aiLevel] || AI_LEVELS.intermediaire).name}`) : ''}`;
   // Sauvegarde de groupe : nom, membres présents ou absents, globe partagé à la place des réglages de course
   $('lSave').innerHTML = SV ? `<div class="sv"><b>${escapeHtml(SV.name)}</b> · ★ ${totalStars(SV.tour)} / ${TOUR_MAX}<br>${SV.members.map((m) => `<span class="m ${m.here ? '' : 'no'}">${m.here ? '✓' : '✗'} ${escapeHtml(m.name)}</span>`).join('')}${SV.started ? '' : '<br><small>Les joueurs connectés à la 1re course deviendront membres.</small>'}</div>`
     + (host ? '<div class="btns"><button class="primary" data-act="lGlobe">Ouvrir le globe<small>Choisis le pays et l’épreuve ; tes potes voient ta vue</small></button>'
@@ -1632,6 +1650,7 @@ function startOnlineRace(m) {
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
   else if (m.mode !== 'elim' && m.mode !== 'rush') R.laps = m.laps;
   onlineChamp = m.champ || null;
+  onlineRankMode = m.champ ? (m.champ.endur ? 'endur' : 'champ') : m.mode;
   onlineTour = m.tourEv ? { ev: EVENTS[m.tourEv], level: m.aiLevel || 'intermediaire' } : null;
   if (onlineChamp) setTimeout(() => toast(`${onlineChamp.endur ? 'Endurance' : 'Championnat'} · course ${onlineChamp.idx + 1} sur ${onlineChamp.total}`), 400);
   spectating = !R.cars.some((c) => c.id === myId);
@@ -1662,6 +1681,8 @@ function showOnlineResults(res, ch = null, group = null) {
   }).join('');
   const mine = res.find((r) => r.id === myId);
   if (mine) prof.recordResult('online', mine.place, res.length);
+  if (mine && rushR) Acc.submitScore('rush', (R && R.rushL) || 'debutant', mine.score);
+  if (mine && mine.drift && mine.drift.best) Acc.submitScore('drift', DRIFT_TRACK, mine.drift.best.pts);
   $('champTable').innerHTML = ch ? `<table><tr><td class="lbl" colspan="2">${ch.endur ? 'Endurance' : 'Championnat'} · course ${ch.idx + 1} sur ${ch.total}</td><td class="lbl num">Points</td></tr>` +
     ch.standings.map((s, i) => `<tr class="${s.id === myId ? 'me' : ''}"><td class="num">${i + 1}</td><td>${escapeHtml(s.name)}</td><td class="num">${s.pts}</td></tr>`).join('') + '</table>' : '';
   const host = isHost();
@@ -1816,7 +1837,7 @@ function handleEvent(ev) {
   if (ev.car !== myId) return;
   if (ev.type === 'pickup') { audio.sfx('pickup'); }
   if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
-  else if (ev.type === 'lap') Acc.submitLap(R.T.def.id, ev.time);
+  else if (ev.type === 'lap' && !local) Acc.submitLap(R.T.def.id, ev.time, rankModeNow());
   if (ev.type === 'lap' && ev.lap + 1 === R.laps && mode !== 'tt') audio.setMusicIntensity(3); // dernier tour : la musique s'emballe
   if (ev.type === 'lap' && mode === 'online') { audio.sfx('lap'); toast('Tour ' + fmt(ev.time)); if (ev.lap + 1 === R.laps) setTimeout(() => toast('Dernier tour !'), 1400); return; }
   if (ev.type === 'lap') {
@@ -2110,7 +2131,7 @@ function stepValue(el, d) {
 }
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'ranks', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space'].map($).find((el) => el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
@@ -2183,7 +2204,7 @@ function menuPad(dt) {
   const scope = panel.id === 'tour' ? $('tourPop') : panel.id === 'space' ? $('spacePop') : panel;
   const items = [...scope.querySelectorAll('button, select, input:not([type=hidden]), .field')].filter((el) => el.offsetParent !== null && !el.disabled && el.tabIndex !== -1);
   // Boutons fixes hors panneau (compte, amis, plein écran, invitations) : atteignables aussi au stick / à la croix
-  const extras = state === 'race' ? [] : [...document.querySelectorAll('#acct button, #prof button, #frBtn, #fsBtn, #toasts button')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !items.includes(el));
+  const extras = state === 'race' ? [] : [...document.querySelectorAll('#acct button, #prof button, #rkBtn, #frBtn, #fsBtn, #toasts button')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !items.includes(el));
   const inPanel = items.slice(); items.push(...extras);
   let cur = items.includes(document.activeElement) ? document.activeElement : null;
   const first = items.find((e) => e.classList.contains('primary')) || items[0]; // par défaut : l'action principale (ex. épreuve suivante)
@@ -2514,6 +2535,33 @@ function renderRace(dt) {
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
   $('boostG').classList.toggle('on', me.boosting);
   if (R.mode === 'rush') rushHud(view); else drawMini();
+  liveRank(view);
+}
+
+// Classement en direct, minimaliste (Réglages > Graphismes > Classement en direct). Rebâti seulement quand l'ordre change.
+let rankKey = '';
+const rankCol = new Map();
+function liveRank(view) {
+  const on = !!settings.liveRank && !local && mode !== 'tt' && R.mode !== 'tt' && R.mode !== 'rush' && !R.drift && R.cars.length > 1;
+  document.body.classList.toggle('showRank', on);
+  if (!on) { rankKey = ''; return; }
+  const hi = spectating && view ? view : me;
+  const list = [...R.cars].sort((a, b) => (a.place || 99) - (b.place || 99));
+  let rows = list;
+  if (list.length > 10) { // grand salon : les 3 premiers, puis les voisins du joueur suivi
+    const k = list.indexOf(hi), lo = Math.max(3, Math.min(k - 2, list.length - 5));
+    rows = [...list.slice(0, 3), null, ...list.slice(lo, lo + 5)];
+    if (lo === 3) rows.splice(3, 1);
+  }
+  const key = rows.map((c) => c ? `${c.id}${c.out ? 'o' : ''}${c.finished ? 'f' : ''}${c === hi ? '*' : ''}` : '-').join(',');
+  if (key === rankKey) return;
+  rankKey = key;
+  $('liveRank').innerHTML = rows.map((c) => {
+    if (!c) return '<div class="gap">···</div>';
+    let cl = rankCol.get(c.id);
+    if (!cl) { cl = '#' + new THREE.Color(models[R.cars.indexOf(c)]?.color ?? c.cfg?.color ?? 0xffffff).getHexString(); rankCol.set(c.id, cl); }
+    return `<div class="r${c === hi ? ' me' : ''}${c.out ? ' out' : ''}${c.finished && !c.out ? ' fin' : ''}"><b class="num">${c.place || '–'}</b><i style="--c:${cl}"></i><span>${escapeHtml(c.name || '')}</span></div>`;
+  }).join('');
 }
 
 // Gains : ajoutés au profil et affichés sous le classement
@@ -2725,6 +2773,7 @@ function showResults() {
   const best = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
   if (R.rewarded) { setState('results'); return; } // déjà affiché
   R.rewarded = true;
+  if (R.drift && !local) { const b = bestOf(R, myId); if (b) Acc.submitScore('drift', DRIFT_TRACK, b.pts); }
   if (mode === 'race' || mode === 'elim' || mode === 'fracas' || mode === 'drift') gain = rewardsForRace(R)[me.id];
   if (mode === 'tt' && ttGain.xp) gain = { lines: [{ label: `Contre-la-montre : ${ttGain.laps} tour${ttGain.laps > 1 ? 's' : ''}`, xp: ttGain.xp, cr: ttGain.cr }], xp: ttGain.xp, cr: ttGain.cr };
   let starsPlace = me.place, last = true;
@@ -2927,6 +2976,8 @@ function updateFrBtn() {
   $('prof').style.top = acctOn ? '74px' : '18px';
   const on = Acc.isLoggedIn() && inMenus;
   $('frBtn').style.display = on ? 'block' : 'none';
+  $('rkBtn').style.display = on ? 'block' : 'none';
+  if (on) $('rkBtn').style.right = 18 + $('frBtn').offsetWidth + 12 + 'px'; // juste à gauche du bouton Amis
   $('frOn').textContent = notif.online ? ` · ${notif.online} en ligne` : '';
   $('frBadge').textContent = notif.requests.length; $('frBadge').style.display = notif.requests.length ? 'inline-block' : 'none';
 }
@@ -3027,6 +3078,61 @@ function renderStats() {
     ${Object.entries(NAMES).map(([k, n]) => { const m = st[k] || {}; return `<tr><td>${n}</td><td class="num">${m.races || 0}</td><td class="num">${pct(m.wins || 0, m.races)}</td><td class="num">${pct(m.podiums || 0, m.races)}</td></tr>`; }).join('')}</table>
     <p class="sub" style="font-size:13px">Les statistiques comptent à partir d’aujourd’hui (le contre-la-montre n’est pas compté).</p>`;
 }
+
+// ---- Classement (bouton à côté de Amis) : un classement par mode, et par carte dans chaque mode ----
+const RK_MODES = [['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['fracas', 'Fracas'], ['rush', 'Heure de pointe'], ['drift', 'Drift'], ['tour', 'Tour du monde']];
+const rk = { mode: 'race', sub: '', view: 'world', data: null, subs: {} };
+let ranksFrom = 'menu', rkReq = 0;
+// Mode du classement pour le tour qui vient d'être bouclé
+function rankModeNow() {
+  if (mode === 'online') return onlineRankMode;
+  if (champ) return champ.endur ? 'endur' : 'champ';
+  return mode;
+}
+const rkSubName = (m, id) => (m === 'rush' || m === 'tour' ? LEVEL_NAMES[id] || id : TRACKS[id]?.name || id);
+function openRanks() {
+  $('rkModes').innerHTML = RK_MODES.map(([m, n]) => `<button data-act="rkMode" data-m="${m}">${n}</button>`).join('');
+  if (!Acc.isLoggedIn()) { $('rkBody').innerHTML = '<p class="sub">Connecte-toi pour voir les classements.</p>'; return; }
+  loadRanks();
+}
+async function loadRanks() {
+  for (const b of $('rkModes').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === rk.mode);
+  const m = rk.mode, sub = m === 'drift' ? DRIFT_TRACK : rk.sub, n = ++rkReq;
+  $('rkBody').innerHTML = '<p class="sub">Chargement…</p>';
+  const d = await Acc.ranks(m, sub);
+  if (n !== rkReq) return; // un autre onglet a été choisi entre-temps
+  rk.data = d;
+  if (!d.err) rk.subs[m] = d.subs;
+  drawRanks();
+}
+function drawRanks() {
+  const m = rk.mode, d = rk.data, sel = $('rkSub');
+  for (const b of document.querySelectorAll('#ranks .rkView button')) b.classList.toggle('on', b.dataset.v === rk.view);
+  // Choix : général du mode, ou une carte (les cartes où quelqu'un a déjà un résultat)
+  const subs = [...(rk.subs[m] || [])];
+  if (m === 'rush' || m === 'tour') subs.sort((a, b) => LEVEL_IDS.indexOf(a.id) - LEVEL_IDS.indexOf(b.id));
+  else subs.sort((a, b) => rkSubName(m, a.id).localeCompare(rkSubName(m, b.id), 'fr'));
+  if (rk.sub && !subs.some((x) => x.id === rk.sub)) subs.unshift({ id: rk.sub, n: 0 });
+  sel.parentElement.style.display = m === 'drift' ? 'none' : '';
+  const genName = m === 'tour' ? 'Général · étoiles des 4 niveaux' : m === 'rush' ? 'Général · points de tous les niveaux' : 'Général du mode · points de toutes les cartes';
+  sel.innerHTML = `<option value="">${genName}</option>` + subs.map((x) => `<option value="${x.id}">${escapeHtml(rkSubName(m, x.id))}${x.n ? ` · ${x.n} pilote${x.n > 1 ? 's' : ''}` : ''}</option>`).join('');
+  sel.value = rk.sub;
+  $('rkSubInfo').textContent = m === 'rush' || m === 'tour' ? `${subs.length} niveau${subs.length > 1 ? 'x' : ''} avec des résultats` : subs.length ? `${subs.length} carte${subs.length > 1 ? 's' : ''} avec des résultats` : 'aucune carte encore jouée';
+  if (!d) return;
+  if (d.err) { $('rkBody').innerHTML = `<p class="err">${escapeHtml(d.err)}</p>`; return; }
+  const val = (e) => d.kind === 'time' ? fmt(e.v) : d.kind === 'stars' ? `${e.v} ★` : d.kind === 'pts' ? `${e.v} pts${e.w ? ` · ${e.w} 1re${e.w > 1 ? 's' : ''} place${e.w > 1 ? 's' : ''}` : ''}` : fmtN(e.v);
+  const head = { time: 'Meilleur tour', score: m === 'drift' ? 'Meilleur passage (points)' : 'Meilleur score', pts: 'Points', stars: 'Étoiles' }[d.kind];
+  const list = rk.view === 'friends' ? d.friends : d.top;
+  const row = (e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank || '–'}</td><td>${escapeHtml(e.name)}</td><td class="num">${val(e)}</td></tr>`;
+  const meLine = d.me && rk.view === 'world' && !(d.me.rank && d.me.rank <= list.length) ? `<tr class="me sep"><td class="num">${d.me.rank || '100+'}</td><td>${escapeHtml(d.me.name)}</td><td class="num">${val(d.me)}</td></tr>` : '';
+  const what = rk.sub || m === 'drift' ? (m === 'rush' || m === 'tour' ? `niveau ${rkSubName(m, rk.sub)}` : rkSubName(m, m === 'drift' ? DRIFT_TRACK : rk.sub)) : m === 'rush' || m === 'tour' ? 'tous les niveaux' : 'toutes les cartes';
+  $('rkHead').textContent = `${RK_MODES.find((x) => x[0] === m)[1]} · ${what} · ${d.count} pilote${d.count > 1 ? 's' : ''}`;
+  $('rkBody').innerHTML = list.length || meLine
+    ? `<table class="lbt"><tr><td class="lbl num">#</td><td class="lbl">Pilote</td><td class="lbl num">${head}</td></tr>${list.map(row).join('')}${meLine}</table>` +
+      (d.kind === 'pts' ? `<p class="sub rkNote">Chaque ${m === 'rush' ? 'niveau' : 'carte'} donne 25, 18, 15, 12, 10, 8, 6, 4, 2 et 1 points aux 10 meilleurs.</p>` : '')
+    : `<p class="sub">${rk.view === 'friends' ? 'Aucun ami classé ici pour l’instant.' : 'Personne n’est encore classé ici. À toi de jouer !'}</p>`;
+}
+$('rkSub').addEventListener('change', () => { rk.sub = $('rkSub').value; loadRanks(); });
 
 // ---- Classements (depuis l'écran de fin) ----
 let lbTab = 'me', lbData = null;
@@ -3216,6 +3322,7 @@ function showRushResults() {
   const L = R.rushL || 'debutant', ev = careerRun && careerRun.n ? rushEvOf(careerRun.L, careerRun.n) : null, ok = !!(ev && rushGoalMet(ev, me));
   const unlocks = [], keys = [];
   const all = rushBest(), prevRec = all[L] || 0, rec = me.score > prevRec;
+  if (!local) Acc.submitScore('rush', L, me.score);
   if (rec) { all[L] = me.score; saveJSON('rf_rushBest', all); }
   if (ok) {
     const before = rushCount(prof.profile, L), was = !!(prof.profile.done || {})[rushKey(L, ev.n)];

@@ -36,6 +36,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1433;color:var(--cr
 #ttRef .ttbar .mk{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px}
 #ttRef .ttbar .mk.g{background:#ffd23f}#ttRef .ttbar .mk.s{background:#dfe4ea}#ttRef .ttbar .mk.b{background:#cd7f32}
 #hudTR{top:18px;right:22px;text-align:right}
+#liveRank{top:150px;left:22px;display:none;font-size:14px;line-height:1;min-width:150px}
+body.racing.showRank #liveRank{display:block}html.touch body.racing #liveRank{top:292px;font-size:12px}
+#liveRank .r{display:flex;align-items:center;gap:7px;padding:3px 6px;margin-left:-6px;border-radius:4px;opacity:.82;transition:transform .25s}
+#liveRank .r b{width:18px;text-align:right;font-weight:700;color:#ffd23f}
+#liveRank .r i{width:3px;height:12px;border-radius:2px;background:var(--c)}
+#liveRank .r span{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+#liveRank .r.me{opacity:1;background:linear-gradient(90deg,rgba(255,79,216,.38),rgba(255,79,216,0))}
+#liveRank .r.me span{font-weight:700}
+#liveRank .r.out{opacity:.35}#liveRank .r.out span{text-decoration:line-through}
+#liveRank .r.fin span::after{content:" ✓";color:#7dff9a}
+#liveRank .gap{padding:1px 0 1px 25px;opacity:.5;font-size:12px}
 #rushTL{top:18px;left:22px;display:none}#rushTR{top:18px;right:22px;text-align:right;display:none;max-width:300px}
 body.rushMode #rushTL,body.rushMode #rushTR{display:block}body.rushMode #hudTL,body.rushMode #hudTR,body.rushMode #hudBL{display:none!important}
 #rScore{font-size:52px}.rCombo{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:26px;color:var(--sun)}.rCombo i{display:block;width:120px;height:8px;border-radius:4px;background:rgba(255,243,224,.2);overflow:hidden}.rCombo u{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5a3c,#ffc93c)}
@@ -151,6 +162,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
 #fsBtn:hover,#fsBtn:focus{opacity:1}
 body.racing #fsBtn{display:none}
+#rkBtn{position:fixed;top:18px;right:150px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#ranks{align-items:flex-start}#ranks .card{width:min(1100px,95vw);padding:30px 40px;margin-top:max(64px,6vh)}
+#ranks .rkModes{display:flex}#ranks .rkModes button{flex:1 1 auto}@media(max-width:900px){#ranks .rkModes{flex-wrap:wrap}}#ranks .rkModes button{font-size:13px;padding:9px 2px;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rkHint{font-size:12px!important;margin:0 0 8px}
+.rkBar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.rkSel{flex:1;display:flex;align-items:center;gap:12px;min-width:300px}.rkSel select{flex:1;max-width:520px;font-size:16px}.rkSel small{opacity:.75;font-size:13px}
+.rkView{display:flex;gap:6px}.rkView button{min-height:0;padding:8px 20px;font-size:15px}.rkView button.on{background:var(--teal);color:var(--plum)}
+#rkBody{max-height:52vh;overflow:auto}#rkBody .lbt td{font-size:17px}#rkBody tr.sep td{border-top:2px dashed rgba(255,243,224,.35)}
+.rkNote{font-size:13px!important;margin-top:8px}
 #frBtn{position:fixed;top:18px;right:18px;z-index:20;display:none;width:auto;margin:0;padding:12px 18px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #frOn{opacity:.75;font-size:13px;margin-left:6px}
 #frBadge{display:none;margin-left:8px;background:#ff3b5c;color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
@@ -347,7 +367,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garage.vit #garStats,#garage.vit #garCustom,#garage.vit .pick,#garage.vit #garLock,#garage.vit .btns{display:none}
 #garGrid{display:none}#garage.vit #garGrid{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}#garGrid::-webkit-scrollbar{display:none}
 #garGrid h3{margin:14px 0 8px;font-size:16px;color:var(--sun)}#garGrid h3 small{opacity:.7;font-weight:400;margin-left:6px}
-.garSort{display:flex;gap:6px;margin-bottom:6px}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
+.garSort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.garSort button small{display:inline;font-size:inherit;opacity:.7;font-weight:400;margin:0 0 0 5px}.garSep{width:1px;height:20px;background:rgba(255,243,224,.25);margin:0 8px}.garEmpty{margin:24px 8px;opacity:.8}.garSort button{min-height:0;padding:6px 12px;font-size:13px}.garSort button.on{background:var(--cor);color:#fff}
 .garGridIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:8px}/* marge : le cadre de sélection (manette) ne doit pas être coupé par le bord défilant */
 .garCard{display:flex;flex-direction:column;align-items:center;padding:6px 6px 8px;min-height:0;background:rgba(255,255,255,.06);color:inherit;border:2px solid transparent}
 .garCard.sel{border-color:var(--sun)}.garCard img{width:100%;aspect-ratio:320/190;object-fit:contain;opacity:0;transition:opacity .3s}.garCard img.ok{opacity:1}
@@ -481,6 +501,8 @@ button.on:not(.garCard):not(.sw):not(.readyBtn):not(.cmap):not(.toggle):not(.lbI
 #lobby .players .pn{display:flex;flex-direction:column;line-height:1.15}#lobby .players .pn small{font-size:12px;opacity:.75}
 #lobby .players .tag{font:700 12px "Chakra Petch";padding:2px 10px;transform:skewX(-14deg);opacity:1;background:rgba(255,243,224,.14);text-shadow:none}
 #lobby .players .tag.ok{background:var(--teal);color:var(--plum)}#lobby .players .tag.host{background:var(--sun);color:var(--plum)}
+/* plus de 10 pilotes (jusqu'à 20) : deux colonnes compactes */
+#lobby .players.many{grid-template-columns:1fr 1fr;column-gap:16px;row-gap:0}#lobby .players.many li{padding:3px 2px;gap:7px;min-width:0}#lobby .players.many img{width:48px;height:30px}#lobby .players.many .pn{min-width:0}#lobby .players.many .pn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lobby .players.many .pn small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lobby .players.many .tag{font-size:10px;padding:1px 6px}#lobby .players.many i{width:12px;height:12px}
 .friendRooms .fr{display:block;width:100%;text-align:left;margin-top:10px;padding:10px 12px;background:linear-gradient(90deg,rgba(20,6,30,.55),rgba(20,6,30,.15))!important;color:var(--cream)!important;border-left:4px solid rgba(255,243,224,.3);border-radius:0;transform:none!important;box-shadow:none!important;min-height:0}
 .friendRooms .fr.open{border-left-color:var(--teal)}.friendRooms .fr:hover,.friendRooms .fr.padf,.friendRooms .fr:focus-visible{background:linear-gradient(90deg,rgba(46,196,182,.35),rgba(46,196,182,.05))!important}
 .friendRooms .fr b{font-size:17px}.friendRooms .fr .n{float:right;font:400 15px "Russo One"}.friendRooms .fr div{font-size:14px;opacity:.9;font-weight:500}.friendRooms .fr em{font-style:normal;font-size:13px;color:var(--sun)}.friendRooms .fr.open em{color:var(--teal)}
@@ -568,7 +590,7 @@ html.touch body.racing #fps{display:none}
 /* Concours de drift */
 #driftHud{position:fixed;inset:0;pointer-events:none;z-index:30;display:none}
 body.drifting #driftHud{display:block}
-body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #raceInfo.top{display:none}
+body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting #hudTR,body.drifting #raceInfo.top{display:none}
 #driftHud .dTop{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:22px;align-items:baseline;padding:8px 22px 12px;border-radius:14px;background:rgba(42,20,51,.55);font-size:18px;white-space:nowrap;overflow:hidden}
 #driftHud .dTop b{font-family:"Retro Sport","Russo One",sans-serif;font-size:26px;color:var(--sun);text-transform:uppercase}
 #driftHud .dTop::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:calc(var(--dRun,0)*100%);background:linear-gradient(90deg,#ff4fd8,#ffc93c)}
@@ -674,6 +696,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
   <div class="lbl">Position</div><div class="big num" id="place">1<sup>er</sup></div>
   <div class="lbl" style="margin-top:8px">Tour</div><div class="mid num" id="lap">1/3</div>
 </div>
+<div class="hud" id="liveRank"></div>
 <div class="hud" id="ttRef">
   <div class="lbl">Chronos de référence · meilleur tour · <span id="ttLap">tour 1/3</span></div>
   <div class="tr" data-k="2"><span class="st g">★★★</span><span class="num t"></span><span class="num d"></span></div>
@@ -708,6 +731,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
 <div class="acctBar" id="acct"></div>
 <div class="prof" id="prof"></div>
 <button id="fsBtn" data-act="fullscreen" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
+<button id="rkBtn" data-act="ranks" aria-label="Classement">🏆 Classement</button>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
 <div id="toasts" aria-live="polite"></div>
 <div class="panel" id="menu"><div class="card">
@@ -786,6 +810,17 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
   <button class="backBtn" data-act="frBack">Retour</button>
 </div></div>
 
+<div class="panel" id="ranks"><div class="card">
+  <h2>Classement</h2>
+  <div class="tabs rkModes" id="rkModes"></div>
+  <p class="sub rkHint">Manette : L1 / R1 pour changer de mode · ← → sur la liste pour changer de carte</p>
+  <div class="rkBar"><label class="rkSel"><select id="rkSub" aria-label="Carte"></select><small id="rkSubInfo"></small></label>
+    <div class="rkView"><button data-act="rkView" data-v="world" class="on">Mondial</button><button data-act="rkView" data-v="friends">Amis</button></div></div>
+  <p class="sub" id="rkHead"></p>
+  <div id="rkBody"></div>
+  <button class="backBtn" data-act="rkBack">Retour</button>
+</div></div>
+
 <div class="panel" id="endLen"><div class="card">
   <h2 id="endTitle">Endurance</h2>
   <p class="sub" id="endInfo"></p>
@@ -811,7 +846,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
 <div class="panel" id="play"><div class="card">
   <h2>Jouer</h2>
   <div class="btns">
-    <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 10</small></button>
+    <button class="primary" data-act="mp">En ligne<small>Salon avec tes potes, jusqu’à 20</small></button>
     <button data-act="offline">Hors ligne<small id="offCount">Tour du monde et 7 modes</small></button>
     <button data-act="local">Partie locale<small>Écran scindé à 2 ou 4</small></button>
   </div>
@@ -1001,6 +1036,7 @@ body.drifting #hudTL,body.drifting #ttRef,body.drifting #hudTR,body.drifting #ra
   <div class="row"><span>Intensité du soleil et des lumières</span><span class="rng"><input type="range" id="oSun" min="0" max="1" step="0.05"><b class="num" id="vSun"></b></span></div>
   <div class="row"><span>Lueur néon</span><button class="toggle" id="oBloom"></button></div>
   <div class="row"><span>Afficher les images/s</span><button class="toggle" id="oFps"></button></div>
+  <div class="row"><span>Classement en direct pendant la course</span><button class="toggle" id="oRank"></button></div>
   </div>
   <div class="optSec" data-k="snd">
   <div class="row"><span>Musique</span><span class="rng"><input type="range" id="oMus" min="0" max="1" step="0.05"><b class="num" id="vMus"></b></span></div>

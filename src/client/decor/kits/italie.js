@@ -535,3 +535,84 @@ export function bergeries(ctx, z, o = {}) {
   ground(put(mergeGeometries([new THREE.BoxGeometry(12, 3.6, 7).translate(0, 2.2, 0), new THREE.BoxGeometry(12.2, 0.4, 7.2).translate(0, 0.2, 0), new THREE.BoxGeometry(1.4, 0.2, 4).rotateX(0.35).translate(5, 0.9, 5)].map((g) => g.toNonIndexed())), L('bergerieR', 0xb8302a)));
   put(new THREE.CylinderGeometry(4.4, 4.4, 12.6, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.4, 1).translate(0, 4 + 4.4 * 0.2, 0), L('toitTole', 0x9a9aa2));
 }
+
+// ---------- Islande (2e passe) ----------
+/** Maisons de gazon : trois pignons blancs en bois côte à côte, toits couverts d'herbe jusqu'au sol, murets de tourbe. */
+export function maisonsGazon(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 120, 13, 10, 9);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k, sd]) => { d.position.set(x, 0, zz); d.rotation.y = h + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); d.scale.setScalar(1.3); }, { cell: 240 });
+  const roofs = [], fronts = [];
+  for (const u of [-3.4, 0, 3.4]) {
+    roofs.push(new THREE.CylinderGeometry(2.2, 2.2, 7, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).scale(0.85, 0.85, 1).translate(u, 1.1, -0.5));
+    const s = new THREE.Shape(); s.moveTo(-1.6, 0); s.lineTo(1.6, 0); s.lineTo(1.6, 1.8); s.lineTo(0, 3.2); s.lineTo(-1.6, 1.8); s.closePath();
+    fronts.push(new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }).translate(u, 0, 3));
+  }
+  ground(put(mergeGeometries(roofs.map((g) => g.toNonIndexed())), L('gazonT', 0x5a8a44)));
+  ground(put(mergeGeometries(fronts.map((g) => g.toNonIndexed())), L('pignonB', 0xf2eee6)));
+  put(mergeGeometries([-3.4, 0, 3.4].map((u, j) => new THREE.BoxGeometry(j === 1 ? 0.8 : 0.6, j === 1 ? 1.6 : 0.6, 0.1).translate(u, j === 1 ? 0.8 : 1.6, 3.22).toNonIndexed())), L('porteG', 0xc8302a));
+}
+
+/** Petites églises blanches au toit rouge et clocher pointu, posées seules dans la lande. */
+export function eglisesBlanches(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 260, 14, 12, 8);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(7, 3.6, 4.4).translate(0, 1.8, 0), new THREE.BoxGeometry(1.8, 5.2, 1.8).translate(4.2, 2.6, 0)].map((g) => g.toNonIndexed())), L('egliseB', 0xf6f4ee)));
+  put(mergeGeometries([new THREE.CylinderGeometry(2.9, 2.9, 7.4, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 3.6 + 2.9 * 0.27, 0), new THREE.ConeGeometry(1.35, 3.2, 4).rotateY(Math.PI / 4).translate(4.2, 6.8, 0)].map((g) => g.toNonIndexed())), L('toitRouge', 0xc8302a));
+}
+
+/** Cairns : petites piles de pierres plates empilées au bord de la route. */
+export function cairns(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 50, 5, 5, 2);
+  const g = mergeGeometries([[0, 0.3, 0.9], [0.05, 0.75, 0.75], [-0.05, 1.15, 0.6], [0.03, 1.5, 0.45], [0, 1.8, 0.3]].map(([u, y, r]) => new THREE.DodecahedronGeometry(r, 0).scale(1, 0.55, 1).translate(u, y, 0).toNonIndexed()));
+  ground(instanced(ctx.root, g, L('cairn', 0x6a6a70), pts, (d, [x, zz, h, k]) => { d.position.set(x, 0, zz); d.rotation.y = k * 6.3; d.scale.setScalar(1.4 + k * 0.6); }, { shadow: false, cell: 240 }));
+}
+
+/** Phares orange et blanc sur la côte (bandes, lanterne vitrée lumineuse). */
+export function phares(ctx, z, o = {}) {
+  const pts = spots(ctx, { ...z, side: z.side || 'mer' }, o.every || 400, 12, 8, 5);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz]) => { d.position.set(x, 0, zz); }, { cell: 240 });
+  ground(put(new THREE.CylinderGeometry(1.3, 1.7, 11, 10).translate(0, 5.5, 0), L('phareB', 0xf6f4ee)));
+  put(mergeGeometries([2.5, 6.5].map((y) => new THREE.CylinderGeometry(1.5 - y * 0.03 + 0.02, 1.62 - y * 0.03 + 0.02, 1.6, 10).translate(0, y, 0).toNonIndexed()).concat([new THREE.CylinderGeometry(1.6, 1.6, 0.4, 10).translate(0, 11.2, 0).toNonIndexed(), new THREE.ConeGeometry(1.2, 1.4, 10).translate(0, 13.5, 0).toNonIndexed()])), L('phareO', 0xe8642a));
+  put(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 10).translate(0, 12.2, 0), mat('lanterne', () => new THREE.MeshBasicMaterial({ color: 0xfff0a0 })));
+}
+
+// ---------- USA (2e passe) ----------
+/** Diners : wagon chromé aux angles arrondis, bandeau turquoise, toit rouge, enseigne lumineuse sur le toit. */
+export function diners(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 220, 12, 8, 9);
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { cell: 240 });
+  ground(put(mergeGeometries([new THREE.CylinderGeometry(2.3, 2.3, 12, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 1).translate(0, 1.5, 0), new THREE.BoxGeometry(12, 1.5, 4.6).translate(0, 0.75, 0)].map((g) => g.toNonIndexed())), L('chrome', 0xd8dce4)));
+  put(new THREE.BoxGeometry(12.1, 0.5, 4.7).translate(0, 1.9, 0), L('turquoise', 0x2ac8c0));
+  put(new THREE.BoxGeometry(12.2, 0.3, 3).translate(0, 3.85, 0), L('toitDiner', 0xc8302a));
+  put(mergeGeometries([new THREE.BoxGeometry(0.2, 1.4, 0.2).translate(0, 4.6, 0), new THREE.BoxGeometry(5, 1.3, 0.3).translate(0, 5.9, 0)].map((g) => g.toNonIndexed())), mat('neonDiner', () => new THREE.MeshBasicMaterial({ color: 0xff5c9a })));
+}
+
+/** Panneaux de motel : haut mât, grand panneau, flèche lumineuse, étoile. */
+export function panneauxMotel(ctx, z, o = {}) {
+  const pts = spots(ctx, z, o.every || 260, 6, 4, 3), C = [0x3cf0ff, 0xff5c9a, 0xffd23f];
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(mergeGeometries([new THREE.CylinderGeometry(0.2, 0.25, 9, 6).translate(0, 4.5, 0), new THREE.BoxGeometry(4.6, 2.4, 0.3).translate(0, 8.2, 0)].map((g) => g.toNonIndexed())), L('motelP', 0x2f6f8a)));
+  const arrow = new THREE.Shape(); arrow.moveTo(-2.6, 0.35); arrow.lineTo(1.4, 0.35); arrow.lineTo(1.4, 0.8); arrow.lineTo(2.6, 0); arrow.lineTo(1.4, -0.8); arrow.lineTo(1.4, -0.35); arrow.lineTo(-2.6, -0.35); arrow.closePath();
+  put(mergeGeometries([new THREE.ExtrudeGeometry(arrow, { depth: 0.35, bevelEnabled: false }).translate(0.4, 6.1, -0.17).toNonIndexed(), new THREE.OctahedronGeometry(0.7, 0).translate(0, 10.2, 0).toNonIndexed()]), mat('neonMotel', () => new THREE.MeshBasicMaterial({ color: 0xffffff })), (c, i) => c.setHex(C[i % C.length]));
+}
+
+/** Enseignes géantes de casino : pylône lumineux à étoile et bandeaux d'ampoules (en ville, juste derrière la barrière). */
+export function enseignesGeantes(ctx, z, o = {}) {
+  const T = ctx.T, pts = [], C = [0xff3c8a, 0xffd23f, 0x3cf0ff, 0x9d5cff];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 60) / T.ds)))) for (const sd of sides(z, ctx, i)) {
+    if (ctx.rand() < 0.4) continue; const [x, zz, h] = ctx.side(i, sd, T.limit + 3.6); if (ctx.clear(x, zz, 2.5)) pts.push([x, zz, h, ctx.rand()]);
+  }
+  const put = (geo, m, fn = () => {}) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, k], i, c) => { d.position.set(x, 0, zz); d.rotation.y = h; d.scale.y = 0.85 + k * 0.3; fn(c, i); }, { shadow: false, cell: 240 });
+  ground(put(mergeGeometries([new THREE.BoxGeometry(0.5, 6, 0.5).translate(-0.9, 3, 0), new THREE.BoxGeometry(0.5, 6, 0.5).translate(0.9, 3, 0), new THREE.BoxGeometry(3.4, 6.5, 0.5).translate(0, 9.2, 0)].map((g) => g.toNonIndexed())), L('pyloneC', 0x1a1426)));
+  put(mergeGeometries([new THREE.OctahedronGeometry(1.3, 0).scale(1, 1, 0.3).translate(0, 13.6, 0), ...[7, 9.2, 11.4].map((y) => new THREE.BoxGeometry(3.6, 0.5, 0.6).translate(0, y, 0))].map((g) => g.toNonIndexed())), mat('neonCasino', () => new THREE.MeshBasicMaterial({ color: 0xffffff })), (c, i) => c.setHex(C[i % C.length]));
+}
+
+/** Feux de carrefour new-yorkais : mât à potence jaune foncé, boîtiers jaunes à trois feux. */
+export function feuxCarrefour(ctx, z, o = {}) {
+  const T = ctx.T, pts = [];
+  for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 70) / T.ds)))) { const sd = ctx.rand() < 0.5 ? -1 : 1; const [x, zz, h] = ctx.side(i, sd, T.limit + 3); if (ctx.clear(x, zz, 1.5)) pts.push([x, zz, h, sd]); }
+  const put = (geo, m) => instanced(ctx.root, geo, m, pts, (d, [x, zz, h, sd]) => { d.position.set(x, 0, zz); d.rotation.y = h + (sd > 0 ? Math.PI : 0); }, { shadow: false, cell: 240 });
+  ground(put(mergeGeometries([new THREE.CylinderGeometry(0.15, 0.2, 6.5, 6).translate(0, 3.25, 0), new THREE.BoxGeometry(0.15, 0.15, 2.8).translate(0, 6.3, 1.4)].map((g) => g.toNonIndexed())), L('matFeu', 0x5a5a40)));
+  put(mergeGeometries([1.2, 2.6].map((v) => new THREE.BoxGeometry(0.5, 1.4, 0.45).translate(0, 5.5, v).toNonIndexed())), L('boitierF', 0xe8c020));
+  put(mergeGeometries([1.2, 2.6].flatMap((v) => [[5.95, 0], [5.5, 1], [5.05, 2]].map(([y]) => new THREE.SphereGeometry(0.14, 6, 4).translate(0.25, y, v).toNonIndexed()))), mat('lampeF', () => new THREE.MeshBasicMaterial({ color: 0x7fffa0 })));
+}

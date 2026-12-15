@@ -108,6 +108,13 @@ export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, st
 export const PERSO_KINDS = ['paint', 'finish', 'rim', 'sticker', 'engine'];
 export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto',
   skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine', camber: 'aucun', stripe: 'aucun', smoke: 'aucun' };
+// Options retirées sur certaines voitures (Adrien 14/12 : la monoplace garde ses jantes et pneus d'origine)
+export const LOCKED_PARTS = { fulgur: ['rim', 'stripe'] };
+/** Personnalisation sans les options retirées pour cette voiture. */
+export function unlockedOnly(carId, c) {
+  const L = LOCKED_PARTS[carId]; if (!L || !c) return c;
+  const o = { ...c }; for (const k of L) o[k] = DEFAULT_CUSTOM[k]; return o;
+}
 /** Réglages de tuning pour le rendu (null si la voiture est d'origine). */
 export function tuneOf(cu) {
   if (!cu) return null;
@@ -162,7 +169,7 @@ export function customOf(profile, carId) {
   out.hex = Number.isInteger(c.hex) ? c.hex : 0xff3c6e;
   out.paint2 = PAINT2.some((x) => x.id === c.paint2) ? c.paint2 : 'noir';
   Object.assign(out, cleanPerso(c, { pstk: '', pzone: 'side', psize: 2 }));
-  return out;
+  return unlockedOnly(carId, out);
 }
 /** Nettoie l'objet custom reçu d'un client (côté serveur). */
 export function cleanCustom(obj) {

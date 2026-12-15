@@ -10,8 +10,8 @@ export function torii(ctx, z, o = {}) {
   for (const i of indicesIn(T, z.from, z.to, Math.max(1, Math.round((o.every || 14) / T.ds)))) { for (const sd of [-1, 1]) legs.push(ctx.side(i, sd, T.limit + 1.5)); beams.push([T.px[i], T.pz[i], T.heading[i]]); }
   instanced(ctx.root, new THREE.CylinderGeometry(0.32, 0.38, 7.4, 8).translate(0, 3.7, 0), L('toriiR', 0xe0401e, { emissive: 0x3a0a04 }), legs, (d, [x, zz]) => { d.position.set(x, 0, zz); });
   instanced(ctx.root, new THREE.CylinderGeometry(0.18, 0.18, 1, 4).translate(0, 0, 0), L('toriiN', 0x1a1418), legs, (d, [x, zz]) => { d.position.set(x, 0.4, zz); d.scale.set(2.4, 0.8, 2.4); }, { shadow: false });
-  instanced(ctx.root, new THREE.BoxGeometry(span + 2.4, 0.55, 0.7).translate(0, 7.6, 0), L('toriiN', 0x1a1418), beams, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; });
-  instanced(ctx.root, new THREE.BoxGeometry(span, 0.4, 0.45).translate(0, 6.4, 0), L('toriiR', 0xe0401e, { emissive: 0x3a0a04 }), beams, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; }, { shadow: false });
+  instanced(ctx.root, new THREE.BoxGeometry(span + 2.4, 0.55, 0.7).translate(0, 7.6, 0), L('toriiN', 0x1a1418), beams, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }); // en travers de la route
+  instanced(ctx.root, new THREE.BoxGeometry(span, 0.4, 0.45).translate(0, 6.4, 0), L('toriiR', 0xe0401e, { emissive: 0x3a0a04 }), beams, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
 }
 
 /** Lanternes le long de la route. o = { type: 'pierre' (tōrō japonais) | 'papier' (rouge sur mât), every } */

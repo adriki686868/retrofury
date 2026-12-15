@@ -48,14 +48,15 @@ const transport = {
   send: (id, s) => { const cl = clients.find((c) => c.id === id); if (!cl) return; const t = Math.max(lastDown.get(id) || 0, vt + oneWay(cl) + stallOf(cl)); lastDown.set(id, t); cl.bytesDown += s.length; at(t, () => cl.net.handle(JSON.parse(s))); },
   close: (id, r) => { console.error('fermé', id, r); },
 };
-const room = new Room('SIMUL', transport);
+const room = new Room('SIMUL', transport, { maxPlayers: Math.max(NP, 10) });
+let tickMs = 0, ticks = 0, bytesOut = 0;
 
 // Serveur : setInterval 8 ms (comme le Durable Object), avec retards aléatoires et quelques gros à-coups
 let srvNext = 0, srvLast = 0, srvAcc = 0;
 function serverTimer() {
   const now = vt;
   srvAcc = Math.min(srvAcc + (now - srvLast) / 1000, 0.25); srvLast = now;
-  if (!room.isRacing()) { srvAcc = 0; } else while (srvAcc >= DT) { room.tick(); srvAcc -= DT; }
+  if (!room.isRacing()) { srvAcc = 0; } else while (srvAcc >= DT) { const t0 = process.hrtime.bigint(); room.tick(); tickMs += Number(process.hrtime.bigint() - t0) / 1e6; ticks++; srvAcc -= DT; }
   srvNext = vt + 8 + rnd() * 4 + (rnd() < 0.004 ? 25 + rnd() * 40 : 0);
 }
 
@@ -66,7 +67,7 @@ for (let i = 0; i < NP; i++) {
     brain: createBrain(0.9 + (i % 3) * 0.04, ((i % 3) - 1) * 2.5), aggressive: i % 2 === 1, R: null, me: null, prev: new Map(), stat: newStat(), shownPrev: new Map() };
   cl.net = new NetClient({ onMessage: (m) => onMsg(cl, m), onClose: () => {} });
   cl.stall = STALL > 0 && i === NP - 1; cl.nextStall = 3000; cl.stallUntil = 0;
-  cl.net.ws = { readyState: 1, send: (s) => { const t = Math.max(lastUp.get(id) || 0, vt + oneWay(cl) + stallOf(cl)); lastUp.set(id, t); cl.bytesUp += s.length; at(t, () => room.onMessage(id, s)); } };
+  cl.net.ws = { readyState: 1, send: (s) => { const t = Math.max(lastUp.get(id) || 0, vt + oneWay(cl) + stallOf(cl)); lastUp.set(id, t); cl.bytesUp += s.length; cl.msgsUp = (cl.msgsUp || 0) + 1; at(t, () => room.onMessage(id, s)); } };
   clients.push(cl);
   room.join(id, 'Pilote' + i, PROTOCOL_VERSION);
 }
@@ -174,6 +175,9 @@ console.log(row('À-coups autres voitures (libre)', agg('jerkOther'), 0.15));
 console.log(row('À-coups autres voitures (contact)', agg('jerkOtherContact'), 0.15));
 const secs = Math.max(1, (vt - 3000) / 1000);
 console.log(`Débit moyen par joueur : reçu ${(clients.reduce((s, c) => s + c.bytesDown, 0) / NP / secs / 1024).toFixed(1)} ko/s, envoyé ${(clients.reduce((s, c) => s + c.bytesUp, 0) / NP / secs / 1024).toFixed(2)} ko/s`);
+const mps = clients.reduce((s, c) => s + (c.msgsUp || 0), 0) / NP / (vt / 1000);
+console.log(`Messages envoyés au serveur : ${mps.toFixed(1)} /s par joueur → quota gratuit Cloudflare (2 M messages/jour) = ${(2e6 / (mps * NP) / 3600).toFixed(1)} h de course par jour à ${NP} joueurs`);
 console.log(`Départ réel de la course : ${room.raceStartAt != null ? (room.raceStartAt / 1000).toFixed(2) + ' s' : '(immédiat)'} ; derniers chargés à ${(Math.max(...clients.map((c) => c.loadedAtLog || 0)) / 1000).toFixed(2)} s`);
+console.log(`Serveur : ${(tickMs / Math.max(1, ticks)).toFixed(3)} ms CPU par pas (${(tickMs / Math.max(1, ticks) * 60 / 10).toFixed(1)} % d'un cœur), envoyé au total ${(clients.reduce((s, c) => s + c.bytesDown, 0) / secs / 1024).toFixed(0)} ko/s`);
 if (args.json) console.log(JSON.stringify({ corr: pct(agg('corr'), 0.95), corrC: pct(agg('corrContact'), 0.95) }));
 void R0;

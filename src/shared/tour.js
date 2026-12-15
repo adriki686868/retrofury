@@ -78,7 +78,8 @@ export const TOUR_CARS = { race: { car: 'mistral', stars: 6 }, elim: { car: 'kod
 export const starsOf = (tour, id) => (tour && tour[id]) || 0;
 export const TOUR_MAX = REGIONS.reduce((s, r) => s + r.events.length * 3, 0);
 // seules les épreuves du Tour comptent (les étoiles de l'étape spatiale sont rangées au même endroit)
-export const totalStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id] ? v : 0), 0);
+const SPACE_IDS = new Set(['lune', 'mars', 'saturne', 'jupiter', 'soleil']); // étoiles de l'espace rangées à part (space.js)
+export const totalStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (SPACE_IDS.has(id.split('.')[0]) ? 0 : v || 0), 0);
 export const modeStars = (tour, mode) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (EVENTS[id]?.mode === mode ? v : 0), 0);
 export const regionOpen = (tour, r) => totalStars(tour) >= r.need;
 /** Tour terminé = au moins 1 étoile sur chacune des épreuves du dernier pays (la Grande Finale). */

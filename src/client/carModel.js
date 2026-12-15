@@ -1,7 +1,7 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
-import { paint2Color, tuneOf } from '../shared/custom.js';
+import { paint2Color, tuneOf, unlockedOnly } from '../shared/custom.js';
 import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -186,6 +186,7 @@ function glowMap() {
 }
 
 export function createCarModel(color, { ghost = false, id = 'solstice', custom = null, hd = false } = {}) {
+  custom = unlockedOnly(id, custom); // (look reçu en ligne compris)
   const S = shapeOf(id);
   const G = sharedGeo(id);
   const root = new THREE.Group();

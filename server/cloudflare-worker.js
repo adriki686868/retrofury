@@ -52,7 +52,7 @@ export class RoomDO {
     const mode = url.searchParams.get('mode'), code = url.searchParams.get('room');
     const ip = req.headers.get('CF-Connecting-IP') || '?';
     if (mode === 'create' && this.room && !this.room.isEmpty()) return new Response('Occupé', { status: 409 });
-    if ([...this.sockets.values()].filter((s) => s.ip === ip).length >= 12) return new Response('Trop de connexions', { status: 429 });
+    if ([...this.sockets.values()].filter((s) => s.ip === ip).length >= 24) return new Response('Trop de connexions', { status: 429 });
 
     const pair = new WebSocketPair();
     const [client, ws] = Object.values(pair);

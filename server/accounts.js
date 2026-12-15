@@ -11,6 +11,7 @@ import { REF } from '../src/shared/tour.js';
 import { cleanCustom, stickerId } from '../src/shared/custom.js';
 import { TRACKS } from '../src/shared/track.js';
 import { dailyChallenge } from '../src/shared/daily.js';
+import { Ranks, RANK_MODES, checkRecord } from './ranks.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -47,6 +48,7 @@ const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export class Accounts {
   constructor(store, { googleClientId = '', verifyGoogle = null } = {}) {
     this.store = store;
+    this.ranks = new Ranks(store);
     this.googleClientId = googleClientId;
     this.verifyGoogle = verifyGoogle; // (credential) -> { sub, email, name } ou null
     this.tries = new Map(); // ip -> [horodatages d'échecs de connexion]
@@ -68,7 +70,7 @@ export class Accounts {
     const { members, names, tour } = m;
     const sv = await this.intGetSave(id); if (!sv) return null;
     if (members && !sv.started) {
-      sv.members = [...new Set([sv.owner, ...members])].slice(0, 10); sv.started = true;
+      sv.members = [...new Set([sv.owner, ...members])].slice(0, 20); sv.started = true;
       for (const uid of sv.members) {
         sv.names[uid] = names?.[uid] || sv.names[uid] || '?';
         const mu = await this.store.get('user:' + uid);
@@ -99,7 +101,7 @@ export class Accounts {
   async intPresence(m) {
     if (!Array.isArray(m.uids)) return null;
     const r = m.room && typeof m.room === 'object' ? cleanRoomInfo(m.room) : null;
-    for (const uid of m.uids.slice(0, 10)) {
+    for (const uid of m.uids.slice(0, 20)) {
       if (typeof uid !== 'string' || uid.length > 32) continue;
       if (r) await this.store.put('room:' + uid, { ...r, at: Date.now() }); else await this.store.delete('room:' + uid);
     }
@@ -232,6 +234,7 @@ export class Accounts {
       const d = today();
       for (const track of Object.keys(TRACKS)) await fix(`day:${d}:${track}`);
       await fix(`defi:${d}`);
+      await this.ranks.rename(u);
       for (const id of u.saves || []) { const sv = await this.store.get('save:' + id); if (sv?.names) { sv.names[u.id] = name; await this.store.put('save:' + id, sv); } }
       return { user: this.publicUser(u) };
     }
@@ -253,7 +256,7 @@ export class Accounts {
     if (method === 'POST' && path === '/api/logout') { await this.store.delete('sess:' + await sha(auth)); return { ok: true }; }
     if (method === 'GET' && path === '/api/me') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { user: this.publicUser(u) }; }
     if (method === 'POST' && path === '/api/heartbeat') { u.seen = Date.now(); await this.store.put('user:' + u.id, u); return { ok: true }; }
-    if (method === 'PUT' && path === '/api/profile') { u.profile = mergeProfile(u.profile, sanitizeProfile(b.profile)); await this.store.put('user:' + u.id, u); return { profile: u.profile }; }
+    if (method === 'PUT' && path === '/api/profile') { u.profile = mergeProfile(u.profile, sanitizeProfile(b.profile)); await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: u.profile }; }
 
     // Stickers importés par le joueur (choix d'Adrien 14/12 : visibles par lui et ses amis seulement)
     // stk:<uid> -> [{ id, data }] (4 au plus, image 256 px au plus, envoyée déjà réduite par le jeu)
@@ -364,6 +367,9 @@ export class Accounts {
         day.sort((a, b2) => a.t - b2.t);
         await this.store.put(key, day.slice(0, 100));
       }
+      // Classement permanent du mode (course, élimination, contre-la-montre, championnat, endurance, Fracas)
+      const mode = String(b.mode || 'race');
+      if (RANK_MODES[mode]?.kind === 'time' && checkRecord(mode, track, t, { TRACKS, minLap }) != null) { const r = await this.ranks.submit(u, mode, track, t); return { best, rank: r.best ? r.rank : 0 }; }
       return { best };
     }
 
@@ -393,6 +399,25 @@ export class Accounts {
       const mi = day.findIndex((e) => e.uid === u.id);
       return { date: ch.date, me: mi >= 0 ? row(day[mi], mi) : null, count: day.length,
         top: day.slice(0, 10).map(row), friends: day.map(row).filter((e, k) => fr.has(day[k].uid)) };
+    }
+
+    // Scores (Heure de pointe par niveau, concours de drift) : envoyés par le client en fin de partie
+    if (method === 'POST' && path === '/api/score') {
+      const mode = String(b.mode || ''), sub = String(b.sub || ''), v = checkRecord(mode, sub, +b.v, { TRACKS, minLap });
+      if (v == null || RANK_MODES[mode].kind !== 'score') return { status: 400, body: { err: 'Score refusé.' } };
+      const now = Date.now();
+      if (u.lastScore && now - u.lastScore < 8000) return { status: 429, body: { err: 'Trop de scores envoyés.' } };
+      u.lastScore = now; await this.store.put('user:' + u.id, u);
+      const r = await this.ranks.submit(u, mode, sub, v);
+      return { best: r.best, rank: r.best ? r.rank : 0 };
+    }
+    // Classements permanents : ?mode=race (général du mode) ou ?mode=race&sub=<carte>
+    if (method === 'GET' && path === '/api/ranks') {
+      const mode = String(b.mode || ''), sub = String(b.sub || '');
+      const M = RANK_MODES[mode];
+      if (!M) return { status: 400, body: { err: 'Mode inconnu.' } };
+      if (sub && !(M.subs ? M.subs.includes(sub) : TRACKS[sub])) return { status: 400, body: { err: 'Carte inconnue.' } };
+      return this.ranks.view(u, mode, sub);
     }
 
     if (method === 'GET' && path === '/api/leaderboard') {
