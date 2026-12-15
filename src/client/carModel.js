@@ -347,6 +347,26 @@ async function attachModel(m, id) {
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
+  // Vue capot : la caméra des formes simples (S.hood) tombait DANS la carrosserie des modèles plus hauts ou plus longs
+  // (Flèche / Apex : on voyait la calandre de l'intérieur, Adrien 15/12). On la pose 30 cm au-dessus du capot réel.
+  if (m.hood) {
+    const R = m.root, keep = [R.position.clone(), R.quaternion.clone(), R.scale.clone(), R.parent]; // mesure dans le repère de la voiture
+    R.parent?.remove(R); R.position.set(0, 0, 0); R.quaternion.identity(); R.scale.setScalar(1); R.updateMatrixWorld(true);
+    const rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+    const topAt = (z) => { rc.set(new THREE.Vector3(0, 8, z), down); const h = rc.intersectObject(o, true).find((x) => x.object.material?.visible !== false && !glassKind(x.object)); return h ? h.point.y : null; };
+    const y0 = topAt(m.hood[0]);
+    if (y0 !== null && y0 + 0.3 > m.hood[1]) {
+      if (y0 < 1.45) m.hood = [m.hood[0], y0 + 0.3]; // capot plus haut que la forme simple : caméra juste au-dessus
+      else { // véhicule haut (fourgon) : derrière le pare-brise teinté tout est sombre ; caméra devant le pare-brise, au-dessus du nez
+        let top = 0, zf = m.hood[0]; const L = CARS[id]?.hl || 2.2, tops = [];
+        for (let z = -L; z <= L * 1.2; z += 0.1) { const y = topAt(z); tops.push([z, y]); if (y !== null) top = Math.max(top, y); }
+        for (const [z, y] of tops) if (y !== null && y >= top * 0.92) zf = z; // avant du toit
+        const nose = tops.find(([z, y]) => z > zf && y !== null && y < top * 0.6) || [zf + 0.6, top * 0.6]; // début du capot
+        m.hood = [nose[0], nose[1] + 0.45];
+      }
+    }
+    R.position.copy(keep[0]); R.quaternion.copy(keep[1]); R.scale.copy(keep[2]); keep[3]?.add(R); R.updateMatrixWorld(true);
+  }
   if (m.driverMesh) m.body.add(m.driverMesh); // conducteur : suit le roulis de la caisse
   if (m.antimatter) antimatterize(m, o);
   if (glbWheels.length && !spec.keepWheels) {
