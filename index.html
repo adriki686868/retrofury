@@ -212,14 +212,14 @@ body.racing #fsBtn{display:none}
 .tourHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.6;pointer-events:none;white-space:nowrap}
 #tourLabels{position:absolute;inset:0;pointer-events:none}
 #dim.show{background:radial-gradient(ellipse at 50% 120%,rgba(180,75,255,.35),transparent 60%),radial-gradient(ellipse at 10% -10%,rgba(69,240,255,.18),transparent 55%)}
-#dimGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0;width:min(1500px,96vw)}
+#dim .card.wide{width:min(1560px,96vw);max-height:96vh;zoom:1!important}#dimGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0;width:100%}
 #dimGrid .dest{border:1px solid var(--dc,#b44bff);border-radius:14px;padding:10px;background:linear-gradient(180deg,color-mix(in srgb,var(--dc) 22%,transparent),rgba(10,4,24,.55));box-shadow:0 0 18px color-mix(in srgb,var(--dc) 35%,transparent)}
 #dimGrid .dest.locked{filter:grayscale(.8) brightness(.6)}
 #dimGrid .dest h3{margin:0;font:900 16px "Retro Sport",sans-serif;letter-spacing:.04em;color:#fff}
 #dimGrid .dest .dn{font-size:12px;opacity:.8}#dimGrid .dest .rule{font-size:12px;min-height:3em;margin:4px 0 8px;color:#e8dcff}
 #dimGrid .dest button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:6px 8px;margin:0 0 6px;font-size:12px}
 #dimGrid .dest button svg{width:42px;height:42px;flex:none}#dimGrid .dest button svg polygon{stroke:var(--dc)}
-#dimGrid .dest button b{display:block;font-size:13px}#dimGrid .dest .st{color:#ffd27a;letter-spacing:2px}
+#dimGrid .dest button b{display:block;font-size:13px}#dimGrid .dest button.duel{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,210,122,.35)}#dimGrid .dest .st{color:#ffd27a;letter-spacing:2px}
 #space.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#space.dragging{cursor:grabbing}#spaceLabels{position:absolute;inset:0;pointer-events:none}#spaceLabels .clabel{padding:4px 11px;font-size:13px}#spaceLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}
 .spaceBtn{position:absolute;top:22px;right:24px;width:auto;margin:0;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55)}.spaceBtn small{display:block}.spaceBtn.hidden{display:none}
 #tour.leaving .tourHead,#tour.leaving #tourLabels,#tour.leaving .tourPop,#tour.leaving .tourHint,#tour.leaving .backBtn,#tour.leaving .spaceBtn{opacity:0;transition:opacity .4s}

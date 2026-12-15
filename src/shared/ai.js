@@ -20,10 +20,10 @@ export function createBrain(skill, laneBias, real = false) {
 }
 
 // Petites erreurs de pilotage : freinage trop tardif (on élargit), hésitation (lever le pied), mauvaise ligne.
-function mistake(b, t, bendAhead) {
+function mistake(b, t, bendAhead, every = 1) {
   if (b.err && t > b.err.until) b.err = null;
   if (b.err || t < b.errAt) return b.err;
-  b.errAt = t + b.errEvery * (0.6 + Math.random() * 0.8);
+  b.errAt = t + b.errEvery * every * (0.6 + Math.random() * 0.8);
   const x = Math.random();
   if (x < 0.45 && bendAhead > 0.012) b.err = { kind: 'wide', until: t + 1 + Math.random() * 0.6 };
   else if (x < 0.75) b.err = { kind: 'lift', until: t + 0.35 + Math.random() * 0.45 };
@@ -78,7 +78,7 @@ export function think(brain, car, T, cars, t) {
   const span = Math.round((25 + vf * 1.4 * dimK) / T.ds);
   let ice = false;
   for (let i = 0; i < span; i++) { const j = (car.idx + i) % N; bend = Math.max(bend, Math.abs(T.curv[j])); if (T.surf && T.surf[j] === 1) ice = true; }
-  const err = real && t > 0 ? mistake(brain, t, bend) : null;
+  const err = real && t > 0 ? mistake(brain, t, bend, T.def.dim ? 1.55 : 1) : null; // Ère dimensionnelle : moins d'erreurs (≈ 40 s → 90 s)
   if (err && err.kind === 'line') brain.laneTarget = Math.max(-T.half + 1.5, Math.min(T.half - 1.5, brain.laneTarget + err.off));
   // Point visé devant
   const look = 9 + vf * 0.55;
@@ -110,7 +110,7 @@ export function think(brain, car, T, cars, t) {
   inp.boost = boostOn && vf > k.maxSpeed * 0.5;
   // Antimatière : gardée pour une longue ligne droite (un mur touché pendant le mode = annihilation)
   if (car.anti >= 1 && !(car.antiT > 0)) {
-    let far = 0; for (let i = 0, n = Math.round(260 / T.ds); i < n; i++) far = Math.max(far, Math.abs(T.curv[(car.idx + i) % N]));
+    let far = 0; for (let i = 0, n = Math.round((brain.antiEager ? 150 : 260) / T.ds); i < n; i++) far = Math.max(far, Math.abs(T.curv[(car.idx + i) % N]));
     inp.boost = far < 0.006 && vf > k.maxSpeed * 0.4 && Math.abs(car.lat) < T.half - 2;
   }
   return inp;
@@ -119,6 +119,16 @@ export function think(brain, car, T, cars, t) {
 /** Forces des n IA d'une grille (Adrien 15/12 : peloton plus éparpillé, ordre mélangé sur la grille).
  *  Tête un peu sous l'ancienne (base + 0,035) : avec le caractère en plus, le vainqueur garde le même chrono ; les autres s'étalent en dessous. */
 const DIM_ALAT = +(globalThis.process?.env?.DIM_ALAT || 110);
+/** Gardiens de l'Ère dimensionnelle : un caractère marqué. style : parfait (jamais d'erreur), agressif (ose plus),
+ *  anti (fou d'antimatière), metronome (régulier et précis), reflet (suit un rythme imposé : paceLap secondes par tour). */
+export function guardBrain(b, g) {
+  if (!b.real) return;
+  if (g.style === 'parfait' || g.style === 'metronome' || g.style === 'reflet') b.errEvery = 1e9;
+  if (g.style === 'agressif') Object.assign(b, { corner: 1.035, boostEdge: 0.03, errEvery: b.errEvery * 0.8 });
+  if (g.style === 'anti') b.antiEager = true;
+  if (g.style === 'metronome') Object.assign(b, { sway: 0.3, line: 0, corner: 1.015 });
+  if (g.style === 'reflet' && g.paceLap > 0) { b.paceLap = g.paceLap; b.corner = 1.03; }
+}
 export const AI_SPREAD = { top: 0.035, bottom: -0.065 };
 export function aiSkills(base, n) {
   const out = [];
@@ -136,6 +146,12 @@ export function rubberBand(R) {
   for (const c of R.cars) if (!c.isAI && !c.out && !c.finished) best = Math.max(best, prog(c));
   for (const c of R.cars) {
     if (!c.isAI || !c.brain || !c.brain.real) continue;
+    if (c.brain.paceLap) { // le Reflet : tient un rythme donné (ton meilleur tour − 3 %), en avance ou en retard
+      if (c.brain.pace0 == null || R.t <= 0) c.brain.pace0 = prog(c);
+      const ideal = c.brain.pace0 + Math.max(0, R.t - 1.5) / c.brain.paceLap * L, d = (ideal - prog(c)) / L; // 1,5 s de départ arrêté
+      c.brain.rb = Math.max(-0.5, Math.min(0.12, d * 4 + 0.02));
+      continue;
+    }
     let target = 0;
     if (best > -Infinity && !c.finished && R.t > 0) {
       const gap = best - prog(c), G = RUBBER;

@@ -63,12 +63,13 @@ test('course d\'IA sur le circuit d\'essai : tout le monde finit, failles et ant
 import { DESTS, DIM_EVENTS, DIM_MAX, dimOpen, destOpen } from '../src/shared/dim.js';
 import { SPACE_EVENTS } from '../src/shared/space.js';
 
-test('5 destinations × 3 épreuves, circuits existants, vitesses ×1,45 → ×1,8', () => {
-  assert.equal(DESTS.length, 5); assert.equal(Object.keys(DIM_EVENTS).length, 15); assert.equal(DIM_MAX, 45);
+test('5 destinations × 3 épreuves + gardien (+ Reflet en finale), vitesses ×1,45 → ×1,8', () => {
+  assert.equal(DESTS.length, 5); assert.equal(Object.keys(DIM_EVENTS).length, 21); assert.equal(DIM_MAX, 63);
   const speeds = DESTS.map((d) => d.speed);
   assert.deepEqual(speeds, [1.45, 1.5, 1.6, 1.7, 1.8]);
   for (const d of DESTS) {
-    assert.deepEqual(d.events.map((e) => e.mode), ['race', 'tt', 'elim']);
+    assert.deepEqual(d.events.slice(0, 4).map((e) => e.mode), ['race', 'tt', 'elim', 'race']);
+    assert.ok(d.events[3].duel && d.events[3].guard.name);
     for (const e of d.events) {
       const def = TRACKS[e.track]; assert.ok(def, e.id);
       assert.equal(def.speedMul, d.speed); assert.ok(def.dim && def.hover && def.edge === 'wall');
@@ -98,4 +99,17 @@ test('Pulsar : le faisceau remplit le boost au battement ; Proxima : la face jou
   assert.ok(c.boost > 0.3, 'boost ' + c.boost);
   const pro = buildTrack(TRACKS[DESTS[1].events[0].track]);
   assert.ok(pro.surf.includes(3) && pro.surf.includes(1)); // face jour + verglas de la face nuit
+});
+
+import { eventStars } from '../src/shared/tour.js';
+test('duel : il faut gagner ; le Reflet tient le rythme imposé (meilleur tour − 3 %)', () => {
+  const duel = DESTS[0].events[3], reflet = DESTS[4].events[4];
+  assert.equal(eventStars(duel, { place: 1 }), 3); assert.equal(eventStars(duel, { place: 2 }), 0);
+  assert.ok(reflet.reflet && reflet.guard.style === 'reflet');
+  const T5 = buildTrack(TRACKS[reflet.track]);
+  const R = createRace(T5, 'race', [{ id: 'r', name: 'Reflet', cfg: carCfg('solstice'), ai: true, skill: 1.1, guard: { style: 'reflet', paceLap: 58 } }, { id: 'o', name: 'O', cfg: carCfg('solstice'), ai: true, skill: 0.9 }]);
+  R.laps = 3;
+  for (let f = 0; f < 60 * 400 && !R.cars[0].finished; f++) { stepRace(R, new Map()); R.events.length = 0; }
+  const laps = R.cars[0].lapTimes.slice(1);
+  for (const t of laps) assert.ok(Math.abs(t - 58) < 1.5, 'tour ' + t);
 });

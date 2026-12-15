@@ -54,7 +54,7 @@ import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS }
 import { musicCredits } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
-import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen } from '../shared/dim.js';
+import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP } from '../shared/dim.js';
 import { champTracks, TT_LAPS, ttTargets, REGIONS, EVENTS, MODE_NAMES, CHAMP_POINTS, TOUR_CARS, starsOf, totalStars, modeStars, regionOpen, eventStars, tourLevelOpen, TOUR_LEVELS, TOUR_MAX, TT_LEVEL_K } from '../shared/tour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -294,6 +294,11 @@ function startRaceNow(m, opts = {}) {
   if (m === 'race' || m === 'elim' || m === 'fracas') {
     const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
     const sk = aiSkills(base, nAI), looks = aiLooks(opts.ai ? levelOfSkill(opts.ai) : settings.aiLevel, sk); // peloton éparpillé, voitures variées selon le niveau
+    if (opts.guard) { // Ère dimensionnelle : duel contre un gardien ou contre le Reflet (ton double en antimatière, dans ta voiture)
+      const g = opts.guard, gc = CARS[g.car] || {};
+      const cfg = g.style === 'reflet' ? carCfg(pc) : { ...aiCfgLook(AI_CAR_IDS[1], looks[0], AI_LIVERIES[0]), ...spaceAiLook(track.def, 0), id: g.car, hover: !!gc.hover, ...(gc.hw != null ? { hw: gc.hw } : {}), ...(gc.hl != null ? { hl: gc.hl } : {}) };
+      entrants.push({ id: 'ai0', name: g.name, cfg, ai: true, skill: base + (g.skill || 0), guard: g });
+    } else
     AI_NAMES.slice(0, nAI).forEach((n, i) => entrants.push({ id: 'ai' + i, name: n, cfg: { ...aiCfgLook(AI_CAR_IDS[(i + 1) % AI_CAR_IDS.length], looks[i], AI_LIVERIES[i]), ...spaceAiLook(track.def, i) }, ai: true, skill: sk[i] }));
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
@@ -303,6 +308,7 @@ function startRaceNow(m, opts = {}) {
   else if (opts.laps && m !== 'elim' && m !== 'rush') R.laps = opts.laps;
   if (m === 'tt') R.laps = opts.laps || TT_LAPS;
   if (entrants.length > 1) R.aiLevel = AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire;
+  if (opts.guard?.style === 'reflet') { const rc = R.cars.find((c) => c.id === 'ai0'); if (rc) rc.reflet = true; }
   R.lvl = settings.aiLevel || 'intermediaire'; R.nAI = entrants.filter((e) => e.ai).length; // niveau et IA réels de la course (récompenses)
   myId = 'p1'; spectating = false;
   setupRace();
@@ -861,7 +867,7 @@ let tourEv = null, champ = null; // épreuve du Tour du monde en cours, champion
 function startEvent(ev) {
   const ai = levelSkill() + (ev.dim ? ev.aiOff : 0); // même force d'IA que les autres modes ; Ère dimensionnelle : IA plus fortes
   if (ev.mode === 'champ') return startChamp({ tracks: ev.tracks, laps: ev.laps, ai }, ev);
-  startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars });
+  startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars, guard: ev.guard && (ev.reflet ? { ...ev.guard, paceLap: refletPace(ev) } : ev.guard) });
 }
 const ENDUR_MIN_AI = 3; // Endurance : la victoire ne débloque rien sans au moins 3 IA (sinon gagnée d'office entre amis)
 function startChamp(def, ev = null, resume = null) {
@@ -2462,7 +2468,7 @@ function stepValue(el, d) {
 }
 function menuPad(dt) {
   if (isCapturing()) return;
-  const panel = ['howto', 'welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'ranks', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space'].map($).find((el) => el.classList.contains('show'));
+  const panel = ['howto', 'welcome', 'recov', 'myAcc', 'lvl', 'career', 'ach', 'endLen', 'lb', 'friends', 'ranks', 'stats', 'binds', 'opts', 'results', 'pause', 'saves', 'mp', 'lobby', 'shop', 'local', 'daily', 'menu', 'play', 'offline', 'garage', 'selTrack', 'selCar', 'tour', 'space', 'dim'].map($).find((el) => el && el.classList.contains('show'));
   const m = readMenuPad(dt);
   if (!panel) return;
   if (m.select) toggleFullscreen(); // bouton Select / View / Share (en course, il sert à se replacer)
@@ -2749,7 +2755,7 @@ function cullProps(cam) {
 }
 /** Ère dimensionnelle : peau d'antimatière pendant le mode, sons d'allumage et de faille pour ma voiture. */
 function dimCarFx(c, md, dt) {
-  const on = c.antiT > 0;
+  const on = c.antiT > 0 || !!c.reflet; // le Reflet est toujours en antimatière
   setAntimatter(md, on, time);
   if (on && !md._antiWas && c === me) audio.sfx('antiOn');
   md._antiWas = on;
@@ -3622,16 +3628,30 @@ function renderEreBtn() {
 // ---- Ère dimensionnelle (Adrien 15/12) : 5 destinations × 3 épreuves, ouverte quand l'ère spatiale est à 100 % dans un niveau ----
 const dimUnlocked = () => dimOpen(prof.profile) || location.hash === '#debug' || localStorage.getItem('retrofury.dim') === '1';
 const DEST_COL = { oort: '#8fe4ff', proxima: '#ff5a2a', nebuleuse: '#ff7ad8', pulsar: '#4aa8ff', horizon: '#ffb43a' };
+// Le Reflet : ton meilleur tour sur la carte (toutes voitures confondues ; chaque meilleur tour est gardé comme fantôme, quel que soit le mode) − 3 %.
+// Sans record, il prend le chrono or du contre-la-montre du niveau.
+function refletBest(ev) {
+  let best = Infinity;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(`retrofury.ghost.${ev.track}.`)) { const g = loadJSON(k, null); if (g && g.time > 0) best = Math.min(best, g.time); } } } catch {}
+  return best;
+}
+function refletPace(ev) {
+  const b = refletBest(ev);
+  if (b < Infinity) return +(b * REFLET_GAP).toFixed(2);
+  const gold = ttTargets(ev.track)[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1);
+  return +(gold * REFLET_GAP).toFixed(2);
+}
 function renderDim() {
   const T = prof.profile.tour;
   $('dimSum').textContent = `${LEVEL_NAMES[settings.aiLevel || 'intermediaire']} · ★ ${dimStars(T)} étoiles sur ${DIM_MAX}`;
   $('dimGrid').innerHTML = DESTS.map((d, i) => {
     const open = destOpen(T, d), got = destStars(T, d);
     const evs = d.events.map((e) => {
-      const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
-      return `<button data-act="dimEv" data-id="${e.id}" ${open ? '' : 'disabled'}>${trackSvg(e.track)}<span><b>${MODE_NAMES[e.mode]}</b>${e.name}<br><small>${extra}</small> <span class="st">${starTxt(starsOf(T, e.id))}</span></span></button>`;
+      const extra = e.reflet ? (refletBest(e) < Infinity ? `Il vise ${fmt(refletPace(e))} au tour` : 'Ton meilleur tour − 3 %') : e.duel ? `Duel · ${e.guard.desc}` : e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
+      const title = e.reflet ? 'Boss : le Reflet' : e.duel ? `Gardien : ${e.guard.name}` : MODE_NAMES[e.mode];
+      return `<button data-act="dimEv" data-id="${e.id}" class="${e.duel ? 'duel' : ''}" ${open ? '' : 'disabled'}>${trackSvg(e.track)}<span><b>${title}</b>${e.name}<br><small>${extra}</small> <span class="st">${starTxt(starsOf(T, e.id))}</span></span></button>`;
     }).join('');
-    return `<div class="dest ${open ? '' : 'locked'}" style="--dc:${DEST_COL[d.id]}"><div class="dn">${i + 1}. · vitesse ×${String(d.speed).replace('.', ',')} · ${open ? `★ ${got}/9` : `🔒 ${d.need} ★`}</div><h3>${d.name}</h3><p class="rule">${d.rule}</p>${evs}</div>`;
+    return `<div class="dest ${open ? '' : 'locked'}" style="--dc:${DEST_COL[d.id]}"><div class="dn">${i + 1}. · vitesse ×${String(d.speed).replace('.', ',')} · ${open ? `★ ${got}/${d.events.length * 3}` : `🔒 ${d.need} ★`}</div><h3>${d.name}</h3><p class="rule">${d.rule}</p>${evs}</div>`;
   }).join('');
   const b = $('dimGrid').querySelector('button:not([disabled])'); if (b) setTimeout(() => padFocus(b), 50);
 }

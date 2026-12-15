@@ -12,6 +12,15 @@ export const DIM_LIST = [
   ['pulsar', 'Pulsar Métronome', 'Faisceau : sois dessus au battement pour un plein de boost', ['Battement', 'Contretemps', 'Fréquence Limite']],
   ['horizon', 'Horizon Noir', '×1,8 · plafonds, doubles vrilles, la lumière se tord', ['Disque d\'Accrétion', 'Lentille', 'Singularité']],
 ];
+// Gardiens (un par destination) : duel en 3 tours sur la carte du contre-la-montre. Victoire = 3 étoiles, défaite = 0.
+export const GUARDS = {
+  oort: { name: 'Sentinelle Givre', style: 'parfait', car: 'halo', desc: 'ne fait jamais d\'erreur' },
+  proxima: { name: 'Braise', style: 'agressif', car: 'orage', desc: 'freine tard, boost tôt' },
+  nebuleuse: { name: 'Prisma', style: 'anti', car: 'prisme', desc: 'folle d\'antimatière' },
+  pulsar: { name: 'Tempo', style: 'metronome', car: 'nova', desc: 'régulier comme un métronome' },
+  horizon: { name: 'Néant', style: 'agressif', car: 'seraphin', desc: 'le plus rapide de tous' },
+};
+export const REFLET_GAP = 0.97; // le Reflet tourne 3 % plus vite que ton meilleur tour
 export const DIM_SPEED = { oort: 1.45, proxima: 1.5, nebuleuse: 1.6, pulsar: 1.7, horizon: 1.8 };
 
 export const DESTS = DIM_LIST.map(([id, name, rule, names], i) => {
@@ -21,7 +30,10 @@ export const DESTS = DIM_LIST.map(([id, name, rule, names], i) => {
     { mode: 'race', track: maps[0].track, name: maps[0].name, laps: 3 },
     { mode: 'tt', track: maps[1].track, name: maps[1].name, laps: TT_LAPS, targets: ttTargets(maps[1].track) },
     { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: 6 },
+    { mode: 'race', track: maps[1].track, name: maps[1].name, laps: 3, cars: 2, duel: true, guard: { ...GUARDS[id], skill: 0.05 + i * 0.01 } },
   ];
+  // Finale : le Reflet, ton double en antimatière, sur Singularité
+  if (id === 'horizon') events.push({ mode: 'race', track: maps[2].track, name: maps[2].name, laps: 3, cars: 2, duel: true, reflet: true, guard: { name: 'Le Reflet', style: 'reflet', skill: 0.12 } });
   events.forEach((e, k) => { e.id = `${id}.${k}`; e.region = id; e.aiOff = aiOff; e.dim = true; });
   return { id, name, rule, maps, events, need: i * 5, speed: DIM_SPEED[id] };
 });
