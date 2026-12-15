@@ -14,7 +14,7 @@ const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[
  for (const t of tracks.split(',')) {
    await p.evaluate(t=>window.__rf.startRace('tt',{track:t}),t);
    await p.waitForTimeout(20000);
-   const res = await p.evaluate(async()=>{ const {checkDecor}=await import('/src/client/decor/check.js'); const W=window.__rf.world; const iss=checkDecor(W.root, window.__rf.track, W.heightAt); let calls=0; W.root.traverse(o=>{ if(o.isMesh) calls++; }); return {issues:iss, meshes:calls}; });
+   const res = await p.evaluate(async()=>{ const {checkDecor}=await import('/src/client/decor/check.js'); const W=window.__rf.world; const iss=checkDecor(W.root, window.__rf.track, W.groundAt || W.heightAt); let calls=0; W.root.traverse(o=>{ if(o.isMesh) calls++; }); return {issues:iss, meshes:calls}; });
    report[t]=res; console.log(t,'objets',res.meshes,'problèmes',res.issues.length, "\n"+res.issues.map(g=>`  ${g.n} × ${g.kind} · ${g.name} ${JSON.stringify(g.at.slice(0,2))}`).join("\n"));
    let gi=0; for(const g of res.issues.slice(0,6)){ const a=g.at[0]; await p.evaluate(({a})=>{ const R=window.__rf.renderer,c=window.__rf.cam,W=window.__rf.world; const y=W.heightAt?W.heightAt(a.x,a.z):0; c.position.set(a.x+9,y+6,a.z+9); c.lookAt(a.x,y+1,a.z); c.updateMatrixWorld(); R.render(W.root.parent,c); window.__shot=R.domElement.toDataURL('image/jpeg',0.8); },{a}); const data=await p.evaluate(()=>window.__shot); fs.writeFileSync(`${outdir}/${t}_pb${gi++}.jpg`, Buffer.from(data.split(',')[1],'base64')); }
    const n=+nshots;

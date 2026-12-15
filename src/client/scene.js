@@ -27,9 +27,9 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
   const v3 = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(',')})`;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR }, sunK: { value: 1 } },
+    uniforms: { sunDir: { value: SUN_DIR }, sunK: { value: 1 }, fogC: { value: new THREE.Color(1, 1, 1) }, fogK: { value: 0 } },
     vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vW; uniform vec3 sunDir; uniform float sunK;
+    fragmentShader: `varying vec3 vW; uniform vec3 sunDir; uniform float sunK; uniform vec3 fogC; uniform float fogK;
       void main(){
         vec3 vP = normalize(vW);
         float h = clamp(vP.y, -0.2, 1.0);
@@ -39,6 +39,10 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         float s = max(dot(vP, sunDir), 0.0);
         c += (${v3(sunGlow)} * pow(s, 24.0) * 0.42 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
+        // au ras de l'horizon et dessous, le ciel prend la couleur du brouillard : le sol lointain (dans le brouillard)
+        // se fond dans le ciel. Avant, une bande rose passait entre le sol et l'horizon, et les bords de carte
+        // laissaient voir ce rose sous l'horizon (Adrien 15/12). fogC suit la météo (pluie, tempête…).
+        c = mix(c, fogC, fogK * (1.0 - smoothstep(-0.004, 0.05, h)));
         // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
         // plafond doux (un plafond net dessinait une « montagne » à facettes autour du soleil, Adrien 13/12)
         vec3 k = vec3(0.78); c = mix(c, k + 0.14 * (1.0 - exp(-(c - k) / 0.14)), step(k, c));
@@ -49,7 +53,11 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
   sky.frustumCulled = false;
   // le ciel suit la caméra : centré sur l'origine, une partie du dôme passait au-delà du plan lointain sur les
   // grandes cartes et laissait un trou à facettes (la « montagne » rose à l'horizon, Adrien 13/12)
-  sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
+  const U = sky.material.uniforms;
+  sky.onBeforeRender = (r, s, cam) => {
+    sky.position.copy(cam.position); sky.updateMatrixWorld();
+    if (s.fog) { U.fogC.value.copy(s.fog.color).convertLinearToSRGB(); U.fogK.value = 1; } else U.fogK.value = 0; // couleurs du ciel pensées en sRGB
+  };
   sky.userData.flat = true;
   return sky;
 }
@@ -65,7 +73,7 @@ export function buildWorld(scene, T, quality) {
   w.decor = arena ? null : buildDecor(root, T, quality); // décor propre au circuit (fiche décor), avant le relief
   w.weather = buildWeather(scene, root, T.def, quality);
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
-  const H = heightField(T); applyRelief(root, H); w.heightAt = H.at;
+  const H = heightField(T); applyRelief(root, H); w.heightAt = H.at; w.groundAt = H.place; // groundAt : sol réel (hors route)
   // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
   if (!arena) placeProcLandmarks(root, T, H);
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
@@ -77,7 +85,7 @@ export function buildWorld(scene, T, quality) {
       A.preload([...urls, 'assets/props/gradins.glb', 'assets/props/pneus.glb', 'assets/props/panneau.glb']); }).catch(() => {});
     await Promise.race([A.upgradeProps(root), new Promise((r) => setTimeout(r, 8000))]); // un modèle qui ne charge pas ne doit pas bloquer les monuments
     const singles = []; root.traverse((o) => { if (o.userData.single) singles.push(o); });
-    for (const o of singles) { const y = o.position.y; o.position.y = y + H.at(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
+    for (const o of singles) { const y = o.position.y; o.position.y = y + H.place(o.position.x, o.position.z); await A.upgradeSingle(o, o.userData.single.url, o.userData.single.height); }
     // Habillage de circuit : gradins au départ, piles de pneus à l'extérieur des virages serrés, panneaux le long des lignes droites
     if (!root.parent) return;
     const spots = { gradins: [], pneus: [], panneau: [] };
@@ -91,8 +99,8 @@ export function buildWorld(scene, T, quality) {
       if (Math.abs(k) < 0.002 && d - lastB > 260) { const sd = (i >> 3) % 2 ? 1 : -1, p = at(i, sd, T.limit + 9); if (clear(p[0], p[1], 6)) { spots.panneau.push(p); lastB = d; } }
     }
     const H2 = { gradins: 9, pneus: 2.2, panneau: 8 };
-    for (const [k, list] of Object.entries(spots)) if (list.length) await A.placeProps(root, `assets/props/${k}.glb`, H2[k], list.map(([x, z, h]) => [x, H.at(x, z), z, h]));
-    if (spots.panneau.length && root.parent) A.placePosters(root, H2.panneau, spots.panneau.map(([x, z, h]) => [x, H.at(x, z), z, h]));
+    for (const [k, list] of Object.entries(spots)) if (list.length) await A.placeProps(root, `assets/props/${k}.glb`, H2[k], list.map(([x, z, h]) => [x, H.place(x, z), z, h]));
+    if (spots.panneau.length && root.parent) A.placePosters(root, H2.panneau, spots.panneau.map(([x, z, h]) => [x, H.place(x, z), z, h]));
     // Monuments de la carte : répartis le long du tour, côté libre, tournés vers la route
     const { LANDMARKS } = await import('./models.js');
     const lms = LANDMARKS[T.def.id] || [];
@@ -103,7 +111,7 @@ export function buildWorld(scene, T, quality) {
           const i = (base + tries * Math.floor(T.N / 40)) % T.N;
           for (const sd of [(j % 2) ? 1 : -1, (j % 2) ? -1 : 1]) {
             const p = at(i, sd, T.limit + 8 + r);
-            if (clear(p[0], p[1], r + 4) && clear(p[0] + r, p[1], 4) && clear(p[0] - r, p[1], 4) && clear(p[0], p[1] + r, 4) && clear(p[0], p[1] - r, 4)) return [p[0], H.at(p[0], p[1]), p[1], p[2]];
+            if (clear(p[0], p[1], r + 4) && clear(p[0] + r, p[1], 4) && clear(p[0] - r, p[1], 4) && clear(p[0], p[1] + r, 4) && clear(p[0], p[1] - r, 4)) return [p[0], H.place(p[0], p[1]), p[1], p[2]];
           }
         }
         return null;
@@ -303,6 +311,11 @@ function buildCoast(scene, root, T, quality) {
     sea.position.set(cx, -1.2, cz); sea.userData.flat = true; sea.userData.seaFollow = true; // voir applyRelief
     sea.receiveShadow = false;
     root.add(sea);
+    // mer jusqu'à l'horizon : la mer animée s'arrête à 1 300 m du centre ; au-delà on voyait le ciel sous l'horizon
+    // (bord de carte « transparent », décors lointains qui semblaient flotter, Adrien 15/12)
+    const rg = new THREE.RingGeometry(1240 * W, 9000, 64, 1); rg.rotateX(-Math.PI / 2);
+    const far = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ color: 0x6a4fa0 }));
+    far.position.set(cx, -2.2, cz); far.userData.flat = true; // sous le creux des vagues (-2,15) root.add(far);
   }
 
   // ---------- Piste ----------
@@ -844,7 +857,7 @@ function placeProcLandmarks(root, T, H) {
     }
     if (!spot) { obj.traverse((o) => o.geometry && o.geometry.dispose()); return; }
     const [x, z, h] = spot;
-    obj.position.set(x, H.at(x, z), z); obj.rotation.y = h; obj.userData.landmark = 'proc';
+    obj.position.set(x, H.place(x, z), z); obj.rotation.y = h; obj.userData.landmark = 'proc';
     // place nette : arbres, rochers et immeubles répétés sous le monument sont retirés
     const v = new THREE.Vector3(), M4 = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
     root.updateMatrixWorld(true);
