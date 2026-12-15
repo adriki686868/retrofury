@@ -171,10 +171,45 @@ function sharedGeo(id) {
     dark: mergeGeometries(dark), head: mergeGeometries(head), tail: mergeGeometries(tail), metal: mergeGeometries(metal),
     wheel: tireIn, rim: mergeGeometries(rimParts),
     glow: new THREE.PlaneGeometry(S.width + 0.6, len + 0.4).rotateX(-Math.PI / 2),
-    flame: (() => { const f = new THREE.ConeGeometry(0.15, 1.1, 8); f.rotateX(-Math.PI / 2); f.translate(0, 0, -0.55); return f; })(),
+    flame: flameGeo(),
   };
   geoCache.set(id, G);
   return G;
+}
+// Flammes de boost néon (refonte 15/12) : cône extérieur magenta qui vire au violet, cœur blanc-cyan,
+// bords adoucis et scintillement dans le shader. Géométrie et matériau partagés par toutes les voitures.
+let flameG = null, flameM = null;
+const FLAME_T = { value: 0 }, BOOST_GLOW = new THREE.Color(1.0, 0.2, 0.85);
+function flameGeo() {
+  if (flameG) return flameG;
+  const outer = new THREE.ConeGeometry(0.21, 1.6, 10, 4, true), core = new THREE.ConeGeometry(0.1, 0.9, 8, 2, true);
+  const parts = [[outer, 0, 1.6], [core, 1, 0.9]].map(([g, k, L]) => {
+    g.rotateX(-Math.PI / 2); g.translate(0, 0, -L / 2);
+    const n = g.attributes.position.count, a = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { a[i * 2] = k; a[i * 2 + 1] = -g.attributes.position.getZ(i) / L; }
+    g.setAttribute('fl', new THREE.BufferAttribute(a, 2)); g.deleteAttribute('uv');
+    return g;
+  });
+  return (flameG = mergeGeometries(parts));
+}
+function flameMat() {
+  if (flameM) return flameM;
+  flameM = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    uniforms: { uTime: FLAME_T },
+    vertexShader: `attribute vec2 fl; varying vec2 vF; varying float vE; varying float vS;
+      void main(){ vF = fl; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal); vE = abs(dot(n, normalize(-mv.xyz)));
+        vS = position.x * 7.0 + position.y * 5.0; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; varying vec2 vF; varying float vE; varying float vS;
+      void main(){ float L = vF.y, core = vF.x;
+        float flick = 0.78 + 0.22 * sin(L * 26.0 - uTime * 48.0 + vS) * sin(L * 9.0 - uTime * 23.0);
+        vec3 hot = core > 0.5 ? mix(vec3(1.0, 1.0, 1.0), vec3(0.35, 1.0, 1.0), L) : mix(vec3(1.0, 0.35, 0.95), vec3(0.45, 0.12, 1.0), L);
+        float a = pow(1.0 - L, core > 0.5 ? 1.2 : 1.7) * pow(vE, 1.3) * flick * (core > 0.5 ? 1.6 : 1.15);
+        gl_FragColor = vec4(hot * a * 1.6, 1.0); }`,
+  });
+  flameM.userData.shared = true;
+  return flameM;
 }
 // Halo néon sous la voiture (dégradé radial, partagé)
 let glowTex = null;
@@ -226,18 +261,19 @@ export function createCarModel(color, { ghost = false, id = 'solstice', custom =
     wheels.push(w);
     if (z > 0) fronts.push(pivot);
   }
+  let underGlow = null;
   if (!ghost) {
     const gc = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.15).multiplyScalar(0.55);
     const glow = new THREE.Mesh(G.glow, new THREE.MeshBasicMaterial({ map: glowMap(), color: gc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.position.y = 0.04; glow.renderOrder = 1; root.add(glow);
+    glow.position.y = 0.04; glow.renderOrder = 1; root.add(glow); glow.userData.base = gc.clone(); underGlow = glow;
   }
 
 let flames = [];
   if (!ghost) {
-    const fm = new THREE.MeshBasicMaterial({ color: 0xffb03c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-    flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
+    const fm = flameMat();
+    flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.renderOrder = 3; f.frustumCulled = false; f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
+  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, underGlow, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
   if (!ghost && CARS[id]?.space && SPACE_CARS[id]) attachSpaceCar(m, id, color);
   else if (!ghost && CARS[id]?.space && !CAR_MODELS[id] && SPACE_STANDIN[id]) attachSpaceCar(m, SPACE_STANDIN[id], color); // modèle pas encore livré
   else if (!ghost && modelSpec(id)) {
@@ -681,9 +717,24 @@ export function animateCar(m, c, vf, dt, time) {
   m.body.position.y = Math.max(0, m.jy) + (m.hover ? 0.35 + Math.sin(time * 2.6 + (m.bob ??= Math.random() * 6)) * 0.035 : 0); // voitures volantes : flottent et oscillent
   if (m.tail.emissiveIntensity !== undefined) m.tail.emissiveIntensity = c.braking ? 3 : 1.2;
   if (m.tailGlow && m.night?.visible) for (const s of m.tailGlow) s.scale.setScalar(c.braking ? 0.6 : 0.34);
+  // Boost : jet qui jaillit (plus long au déclenchement), scintille, puis se rétracte en douceur à l'arrêt ;
+  // le halo sous la voiture vire au magenta tant que le boost dure.
+  FLAME_T.value = time;
+  const bk0 = m.bk || 0;
+  m.bk = c.boosting ? Math.min(1, bk0 + dt * 9) : Math.max(0, bk0 - dt * 7);
+  if (c.boosting && !(m.boostOn)) m.boostAt = time;
+  m.boostOn = !!c.boosting;
+  const burst = m.boostOn ? Math.max(0, 1 - (time - (m.boostAt || 0)) / 0.35) : 0;
   for (const f of m.flames) {
-    f.visible = c.boosting;
-    if (c.boosting) f.scale.set(1, 1, 0.75 + Math.sin(time * 60 + f.position.x * 9) * 0.25 + Math.random() * 0.2);
+    f.visible = m.bk > 0.01;
+    if (f.visible) {
+      const w = 0.75 + 0.25 * m.bk + burst * 0.35;
+      f.scale.set(w, w, m.bk * (0.85 + burst * 0.9 + Math.sin(time * 53 + f.position.x * 9) * 0.12 + Math.random() * 0.1));
+    }
+  }
+  if (m.underGlow) {
+    const g = m.underGlow.material.color, b = m.underGlow.userData.base;
+    if (m.bk > 0.01) g.copy(b).lerp(BOOST_GLOW, m.bk * 0.8); else if (bk0 > 0) g.copy(b);
   }
 }
 

@@ -25,7 +25,7 @@ import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUr
 import { THUMB_FILES } from './thumbFiles.js';
 import { wrapShadowPass } from './lod.js';
 import { stickerThumb } from './stickers.js';
-import { createSkids, createSmoke, createSparks } from './effects.js';
+import { createSkids, createSmoke, createSparks, createBoostTrails } from './effects.js';
 import { readInput, isHeld, padJustPressed, consumePress, clearPresses, readMenuPad, pollInputs, padDiag, isCapturing, startCapture, cancelCapture, ACTIONS, resetBindings, keyName, padName } from './input.js';
 import * as inputMod from './input.js';
 import { readInputDev, listPads, devPressed, endDevFrame, endCodeFrame, setLobbyKeys, drainLobbyKeys, KB_HELP } from './input.js';
@@ -173,18 +173,18 @@ function setupPost() {
 }
 addEventListener('resize', resize);
 
-let pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
+let pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups);
 // Changement de circuit : on remplace le décor, les bonus, la mini-carte et le fantôme
 function loadTrack(id, weather) {
   if (!TRACKS[id]) id = 'corniche';
   const want = weather || TRACKS[id].weather || null;
   if (track.def.id === id && (track.def.weather || null) === want) return;
   world.dispose();
-  for (const p of pickupMeshes) scene.remove(p.g);
+  pickupFx.dispose();
   track = buildTrack(weather ? { ...TRACKS[id], weather } : TRACKS[id]);
   world = track.def.straight ? buildHighway(scene, track, qualityName()) : buildWorld(scene, track, qualityName()); applySun();
   setEnv();
-  pickupMeshes = buildPickups(scene, createRace(track, 'tt', []).pickups);
+  pickupFx = buildPickups(scene, createRace(track, 'tt', []).pickups);
   liftPickups();
   skids.heightAt = hAt;
   ghostBest = loadJSON(ghostKey(), null);
@@ -194,7 +194,7 @@ function loadTrack(id, weather) {
 const skids = createSkids(scene);
 // Hauteur du sol (relief) et inclinaison d'une voiture selon la pente sous elle
 function hAt(x, z) { return world.heightAt ? world.heightAt(x, z) : 0; }
-function liftPickups() { for (const p of pickupMeshes) p.g.position.y = hAt(p.g.position.x, p.g.position.z); }
+function liftPickups() { pickupFx.lift(hAt); }
 function seat(root, x, z, h) {
   root.rotation.order = 'YXZ';
   const fx = Math.sin(h) * 2.2, fz = Math.cos(h) * 2.2;
@@ -205,6 +205,8 @@ function seat(root, x, z, h) {
 liftPickups(); skids.heightAt = hAt;
 const smoke = createSmoke(scene);
 const sparks = createSparks(scene);
+const trails = createBoostTrails(scene);
+const _ex = new THREE.Vector3();
 
 // ---------- État du jeu ----------
 let friendsFrom = 'menu', notif = { requests: [], online: 0 }, inviteToastEl = null;
@@ -216,7 +218,16 @@ let camAcc = 0, camLastSpeed = 0, camPrevCar = null, camPrevKey = '';
 const CAM_NAMES = ['Caméra : derrière', 'Caméra : vue basse', 'Caméra : capot', 'Caméra : immersive', 'Caméra : personnalisée'];
 // Traînées de vitesse (caméra immersive) : traits qui filent depuis le centre de l'écran
 const SL = [];
-function drawSpeedLines(k, dt) {
+const SL_COL = ['255,255,255', '120,250,255', '255,70,215', '170,110,255'];
+// Lueur du boost sur les bords de l'écran : un calque CSS (composé par la carte graphique, aucun dessin par image)
+let bsLast = -1, bsFlash = -1;
+function boostScreen(k, kick) {
+  const el = $('boostFx'); if (!el) return;
+  const v = Math.round(k * 50) / 50, f = Math.round(kick * 20) / 20;
+  if (v !== bsLast) { bsLast = v; el.style.opacity = v; }
+  if (f !== bsFlash) { bsFlash = f; el.style.setProperty('--flash', f); }
+}
+function drawSpeedLines(k, dt, boost = 0) {
   const cv = $('speedLines');
   if (k <= 0.01) { if (cv.style.display !== 'none') { cv.style.display = 'none'; SL.length = 0; } return; }
   cv.style.display = 'block';
@@ -230,11 +241,12 @@ function drawSpeedLines(k, dt) {
     s.r += s.v * dt * (1.4 + k * 1.6);
     if (s.r > 1.05) { s.a = Math.random() * Math.PI * 2; s.r = 0.25 + Math.random() * 0.2; }
     const r1 = s.r * R0, r2 = (s.r + 0.08 + k * 0.1) * R0, ca = Math.cos(s.a), sa = Math.sin(s.a);
-    x.strokeStyle = `rgba(255,255,255,${(Math.min(1, k) * 0.32 * Math.min(1, (s.r - 0.25) * 4)).toFixed(3)})`; x.lineWidth = 1 + s.r * 2.2;
+    const col = boost > 0.05 ? SL_COL[s.c ??= Math.floor(Math.random() * 4)] : SL_COL[0];
+    x.strokeStyle = `rgba(${col},${(Math.min(1, k) * (0.32 + boost * 0.25) * Math.min(1, (s.r - 0.25) * 4)).toFixed(3)})`; x.lineWidth = 1 + s.r * (2.2 + boost * 1.6);
     x.beginPath(); x.moveTo(cx + ca * r1, cy + sa * r1 * 0.75); x.lineTo(cx + ca * r2, cy + sa * r2 * 0.75); x.stroke();
   }
 }
-let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false;
+let finishShownAt = 0, camYaw = 0, fov = 62, shake = 0, acc = 0, lastBoosting = false, boostKick = 0, boostCamOn = false;
 let lastBanner = '';
 let net = null, myId = 'p1', spectating = false, lobby = null, specIdx = 0;
 let crLast = ''; // dernière carte / épreuve choisie dans la carrière : le focus y revient au retour (manette)
@@ -299,7 +311,7 @@ function setupRace() {
   ghostModel = createCarModel(0, { ghost: true, id: me.cfg.id }); ghostModel.root.visible = false; scene.add(ghostModel.root);
   ghostRec = [];
   prev.clear();
-  skids.clear();
+  skids.clear(); trails.clear();
   setupFracasView();
   camYaw = me.h; finishShownAt = 0; acc = 0; specIdx = 0;
   $('lap').textContent = `0/${R.laps}`;
@@ -329,7 +341,7 @@ function sendMyCar() {
 function setState(s) {
   if (s === 'lobby' && state !== 'lobby') sendMyCar(); // retour au salon (garage, fin de course) : apparence à jour
   $('results').classList.remove('underLb'); $('lb').classList.remove('show');
-  if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; }
+  if (s !== 'race') { const sl = $('speedLines'); if (sl) sl.style.display = 'none'; boostScreen(0, 0); }
   if (s === 'race' && state === 'paused' && mode !== 'online' && R && R.t > 0) { resumeT = 3; resumeGo = 0; acc = 0; } // reprise : décompte 3, 2, 1
   if (s !== 'race') resumeT = 0;
   if (s === 'menu' || s === 'play' || s === 'offline' || s === 'tour' || s === 'lobby') careerRun = null; // on quitte la carrière
@@ -1978,7 +1990,7 @@ function handleEvent(ev) {
   }
   if (ev.type === 'finish' && ev.winner && ev.car !== myId) { const c = R.cars.find((x) => x.id === ev.car); toast(`${c ? c.name : '?'} gagne l’élimination !`); if (mode !== 'online') finishShownAt = R.t; return; }
   if (ev.car !== myId) return;
-  if (ev.type === 'pickup') { audio.sfx('pickup'); }
+  if (ev.type === 'pickup') { audio.sfx('pickup'); const g = $('boostG'); g.classList.remove('gain'); void g.offsetWidth; g.classList.add('gain'); }
   if (ev.type === 'lap' && lastOpts.daily && mode === 'tt') dailyLap(ev.time);
   else if (ev.type === 'lap' && !local) Acc.submitLap(R.T.def.id, ev.time, rankModeNow());
   if (ev.type === 'lap' && ev.lap + 1 === R.laps && mode !== 'tt') audio.setMusicIntensity(3); // dernier tour : la musique s'emballe
@@ -2115,7 +2127,7 @@ function frame() {
   if (world.features) world.features.update(time);
   if (world.update) world.update(camera.position.z, time);
   if (world.weather) { world.weather.uniforms.uTime.value = time; world.weather.uniforms.uCam.value.copy(camera.position); }
-  for (const p of pickupMeshes) { p.m.rotation.y = time * 2; p.m.position.y = 1.5 + Math.sin(time * 3) * 0.25; }
+  pickupFx.update(time);
 
   if (state === 'race' || state === 'paused' || state === 'results') {
     if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
@@ -2175,7 +2187,7 @@ function frame() {
     }
   }
   menuPad(dt);
-  smoke.update(dt); sparks.update(dt);
+  smoke.update(dt); sparks.update(dt); trails.update(time);
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').classList.remove('show');
   if (state === 'results') drawMiniCar(dt);
   drawConfetti(dt);
@@ -2560,6 +2572,12 @@ function renderRace(dt) {
     const vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     impactFx(c, md, dt);
     animateCar(md, c, vf, dt, time);
+    // traînées néon du boost, accrochées aux sorties d'échappement
+    md.flames.forEach((f, k) => {
+      const on = c.boosting && md.bk > 0.3 && !c.out && md.root.visible;
+      if (on) { f.updateWorldMatrix(true, false); _ex.setFromMatrixPosition(f.matrixWorld); }
+      trails.add(c.id + ':' + k, _ex.x, _ex.y, _ex.z, on, time);
+    });
     // Traces et fumée quand ça glisse
     // Glace / neige : la voiture glisse en permanence ; sans ce filtre, la fumée de pneus formait un brouillard
     // devant la caméra (vidéo d'Adrien 13/12). Là-bas : seulement en vrai drift, peu de fumée, petite.
@@ -2581,7 +2599,7 @@ function renderRace(dt) {
   });
   if (R.mode === 'rush') renderRush(dt); else if (R.traffic) renderFracas(dt);
   // Pickups visibles selon MON cooldown
-  R.pickups.forEach((p, i) => { pickupMeshes[i].g.visible = mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t); });
+  R.pickups.forEach((p, i) => pickupFx.setVisible(i, mode === 'online' ? !(me.pickupList || []).includes(p.i) : !((me.pickupCd[p.i] || 0) > R.t), time));
 
   // Fantôme (contre-la-montre)
   if (mode === 'tt' && settings.ghost !== false && ghostBest && me.lap >= 1 && ghostBest.pts.length) {
@@ -2631,13 +2649,21 @@ function renderRace(dt) {
   else if (wasLookBack) { camera.position.set(cx, camY, cz); wasLookBack = false; } // retour net à la vue normale
   else camera.position.lerp(tmpV.set(cx, camY, cz), Math.min(1, dt * 12));
   if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake * 0.6; }
-  if (me.boosting) camera.position.y += (Math.random() - 0.5) * 0.05;
+  if (view.boosting) { const sk = 0.03 + boostKick * 0.08; camera.position.x += (Math.random() - 0.5) * sk * 0.6; camera.position.y += (Math.random() - 0.5) * sk; }
   if (lookBack) { camera.lookAt(pos.x - Math.sin(h) * 30, hAt(pos.x - Math.sin(h) * 30, pos.z - Math.cos(h) * 30) + 1.2, pos.z - Math.cos(h) * 30); wasLookBack = true; }
   else if (hood) camera.lookAt(pos.x + Math.sin(h) * 30, hAt(pos.x + Math.sin(h) * 30, pos.z + Math.cos(h) * 30) + 0.75, pos.z + Math.cos(h) * 30);
   else camera.lookAt(pos.x + fx * ahead, gy + lookH, pos.z + fz * ahead);
   // Écran de fin : caméra qui tourne lentement autour du vainqueur
-  let fovT = settings.camera === 4 ? settings.camFov + speedK * 10 + (me.boosting ? 6 : 0) : immersive ? 58 + speedK * 24 + (me.boosting ? 14 : 0) : 60 + speedK * 14 + (me.boosting ? 8 : 0);
-  drawSpeedLines(immersive && state === 'race' && !lookBack ? Math.max(0, speedK - 0.35) / 0.65 + (me.boosting ? 0.5 : 0) : 0, dt);
+  // Boost (refonte 15/12) : coup de zoom au déclenchement qui retombe, champ de vision élargi tant que ça pousse,
+  // lignes de vitesse néon et lueur sur les bords de l'écran dans toutes les caméras.
+  const bkV = md.bk || 0;
+  if (view.boosting && !boostCamOn) boostKick = 1;
+  boostCamOn = !!view.boosting; boostKick = Math.max(0, boostKick - dt * 3.2);
+  const kickF = boostKick * boostKick * (hood ? 7 : 9);
+  let fovT = (settings.camera === 4 ? settings.camFov + speedK * 10 + bkV * 6 : immersive ? 58 + speedK * 24 + bkV * 14 : 60 + speedK * 14 + bkV * 8) + kickF;
+  const slOn = state === 'race' && !lookBack;
+  drawSpeedLines(slOn ? Math.max(immersive ? Math.max(0, speedK - 0.35) / 0.65 : 0, 0) + bkV * (immersive ? 0.5 : 0.8) : 0, dt, bkV);
+  boostScreen(slOn ? bkV : 0, boostKick);
   if (state === 'results' && !local) {
     const win = R.cars.find((c) => c.place === 1 && !c.out) || view, wm = models[R.cars.indexOf(win)];
     if (wm) {
@@ -2681,7 +2707,7 @@ function renderRace(dt) {
       (v, who) => { if (mode === 'online') { if (net) net.send({ t: 'vote', v }); } else castVote(R, who, v); });
   }
   $('boostG').firstElementChild.style.width = (me.boost * 100).toFixed(1) + '%';
-  $('boostG').classList.toggle('on', me.boosting);
+  $('boostG').classList.toggle('on', me.boosting); $('boostG').classList.toggle('full', me.boost > 0.985);
   if (R.mode === 'rush') rushHud(view); else drawMini();
   liveRank(view);
 }
@@ -3062,7 +3088,7 @@ if (location.hash === '#debug') window.__rf = { makeThumb: async (id, locked) =>
   await Promise.resolve(m.ready).catch(() => {}); if (locked) toSilhouette(m.root);
   const blob = await new Promise((done) => thumbReady.push({ key: '__gen', m, gen: true, done }));
   return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
-}, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; } };
+}, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, prof, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; }, get pickupFx() { return pickupFx; }, get time() { return time; } };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -3829,7 +3855,7 @@ function renderSplit(dt) {
     L.cam.position.lerp(tmpV.set(cx, Math.max(pos.y + 3.4, hAt(cx, cz) + 1.6), cz), Math.min(1, dt * 12));
     L.cam.lookAt(pos.x + fx * 5, pos.y + 1.3, pos.z + fz * 5);
     const [x, y, w, hh] = rects[i];
-    L.cam.aspect = w / hh; L.cam.fov = 60 + sp * 12; L.cam.updateProjectionMatrix();
+    L.cam.aspect = w / hh; L.cam.fov = 60 + sp * 12 + (md.bk || 0) * 7; L.cam.updateProjectionMatrix();
     renderer.setViewport(x, y, w, hh); renderer.setScissor(x, y, w, hh);
     const tagWas = md.tag ? md.tag.visible : false; if (md.tag) md.tag.visible = false; // pas son propre pseudo dans sa vue
     renderer.render(scene, L.cam);
