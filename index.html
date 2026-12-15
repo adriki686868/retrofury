@@ -65,7 +65,19 @@ body.rushMode #rushTL,body.rushMode #rushTR{display:block}body.rushMode #hudTL,b
 #gear{display:inline-block;margin-left:10px;font-size:28px;color:var(--sun)}
 .gauge{width:230px;height:14px;border-radius:8px;background:rgba(42,20,51,.55);border:2px solid rgba(255,243,224,.7);overflow:hidden;margin:8px 0 0 auto}
 .gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ec4b6,#7af5e8);transition:width .12s}
-.gauge.on i{background:linear-gradient(90deg,#ffc93c,#ff5a3c)}
+/* Jauge de boost néon (refonte 15/12) : 10 cellules, cyan → magenta, rayures qui défilent pendant le boost */
+#boostG{position:relative;height:16px;border-radius:3px;transform:skewX(-18deg);background:rgba(20,8,34,.72);border:2px solid #ff4fd8;box-shadow:0 0 8px rgba(255,60,210,.55),inset 0 0 6px rgba(255,60,210,.35)}
+#boostG i{background:linear-gradient(90deg,#2ef2ff,#8f7bff 55%,#ff3fd2);box-shadow:0 0 10px rgba(80,240,255,.8)}
+#boostG::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(20,8,34,.9) calc(10% - 2px) 10%);pointer-events:none}
+#boostG.on{border-color:#7ff8ff;box-shadow:0 0 14px rgba(110,245,255,.9),0 0 28px rgba(255,60,210,.6)}
+#boostG.on i{background:repeating-linear-gradient(115deg,#ffffff 0 6px,#7ff8ff 6px 14px,#ff4fd8 14px 22px);background-size:44px 100%;animation:boostRun .25s linear infinite}
+#boostG.full:not(.on){animation:boostFull 1s ease-in-out infinite}
+#boostG.gain{animation:boostGain .35s ease-out}
+@keyframes boostRun{to{background-position:44px 0}}
+@keyframes boostFull{50%{box-shadow:0 0 16px rgba(255,60,210,1),0 0 30px rgba(110,245,255,.6)}}
+@keyframes boostGain{0%{border-color:#fff;box-shadow:0 0 24px #fff,0 0 40px rgba(110,245,255,.9)}}
+#boostFx{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;--flash:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 55%,rgba(255,40,200,.22) 78%,rgba(120,60,255,.45) 100%),radial-gradient(ellipse 60% 55% at 50% 48%,transparent 60%,rgba(80,240,255,calc(var(--flash) * .35)) 100%)}
+body.local #boostFx,body.minimal #boostFx{display:none}
 #mini{width:170px;height:170px;display:block}
 #delta{font-size:22px;margin-top:4px}
 #delta.good{color:#7af58a}#delta.bad{color:#ff8a7a}
@@ -721,7 +733,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <canvas id="menuBg"></canvas>
 <div id="carLoading" aria-hidden="true"><i></i>Chargement…</div>
 
-<canvas id="speedLines"></canvas>
+<canvas id="speedLines"></canvas><div id="boostFx"></div>
 <div class="hud" id="hudTL">
   <div class="lbl">Position</div><div class="big num" id="place">1<sup>er</sup></div>
   <div class="lbl" style="margin-top:8px">Tour</div><div class="mid num" id="lap">1/3</div>

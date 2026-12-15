@@ -124,3 +124,67 @@ export function createSparks(scene, max = 220) {
     clear() { life.fill(0); alpha.fill(0); g.attributes.alpha.needsUpdate = true; },
   };
 }
+
+/** Traînées néon du boost (refonte 15/12) : deux rubans lumineux derrière les sorties d'échappement, qui passent
+ *  du blanc-cyan au magenta puis s'éteignent en 0,5 s. Tampon circulaire partagé par toutes les voitures :
+ *  1 seul appel de dessin, rien n'est recalculé sur le processeur pour l'effacement (âge calculé dans le shader). */
+export function createBoostTrails(scene, max = 1600) {
+  const LIFE = 0.5, V = 12; // 2 quads par segment (un debout, un à plat) : visible de derrière comme de haut
+  const pos = new Float32Array(max * V * 3), tr = new Float32Array(max * V * 2).fill(-99);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('tr', new THREE.BufferAttribute(tr, 2).setUsage(THREE.DynamicDrawUsage));
+  const uTime = { value: 0 };
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    uniforms: { uTime, uLife: { value: LIFE } },
+    vertexShader: `attribute vec2 tr; varying vec2 vT; void main(){ vT = tr; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime, uLife; varying vec2 vT;
+      void main(){ float u = clamp((uTime - vT.x) / uLife, 0.0, 1.0); if (u >= 1.0) discard;
+        float edge = 1.0 - abs(vT.y * 2.0 - 1.0); edge = edge * edge * (3.0 - 2.0 * edge);
+        vec3 c = mix(vec3(0.3, 0.95, 1.0), vec3(1.0, 0.15, 0.8), smoothstep(0.05, 0.4, u));
+        c = mix(c, vec3(0.4, 0.1, 1.0), smoothstep(0.4, 1.0, u));
+        c += vec3(0.6) * pow(edge, 6.0) * (1.0 - smoothstep(0.0, 0.2, u)); // fil blanc au cœur, juste derrière la voiture
+        gl_FragColor = vec4(c * edge * pow(1.0 - u, 1.8) * 0.75, 1.0); }`,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false; mesh.renderOrder = 2;
+  scene.add(mesh);
+  let head = 0, dirty = 0, from = 0, lastAdd = -99;
+  const last = new Map();
+  const vert = (o, x, y, z, t, v) => { pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; tr[o * 2] = t; tr[o * 2 + 1] = v; };
+  return {
+    /** Point courant de la traînée `key` (sortie d'échappement en (x, y, z)) ; on = boost actif. */
+    add(key, x, y, z, on, time) {
+      const p = last.get(key);
+      if (!on) { last.delete(key); return; }
+      if (!p) { last.set(key, [x, y, z, time]); return; }
+      const d2 = (x - p[0]) ** 2 + (z - p[2]) ** 2;
+      if (d2 < 0.36) return; // segment trop court : on attend
+      last.set(key, [x, y, z, time]);
+      if (d2 > 100) return; // téléportation (remise en piste) : pas de ruban géant
+      const d = Math.sqrt(d2), sx = -(z - p[2]) / d * 0.17, sz = (x - p[0]) / d * 0.13, h = 0.12, o = head * V;
+      const t0 = p[3], t1 = time;
+      // ruban debout
+      vert(o, p[0], p[1] - h, p[2], t0, 0); vert(o + 1, p[0], p[1] + h, p[2], t0, 1); vert(o + 2, x, y + h, z, t1, 1);
+      vert(o + 3, p[0], p[1] - h, p[2], t0, 0); vert(o + 4, x, y + h, z, t1, 1); vert(o + 5, x, y - h, z, t1, 0);
+      // ruban à plat
+      vert(o + 6, p[0] - sx, p[1], p[2] - sz, t0, 0); vert(o + 7, p[0] + sx, p[1], p[2] + sz, t0, 1); vert(o + 8, x + sx, y, z + sz, t1, 1);
+      vert(o + 9, p[0] - sx, p[1], p[2] - sz, t0, 0); vert(o + 10, x + sx, y, z + sz, t1, 1); vert(o + 11, x - sx, y, z - sz, t1, 0);
+      if (!dirty) from = head;
+      head = (head + 1) % max; dirty = Math.min(max, dirty + 1); lastAdd = time;
+    },
+    update(time) {
+      uTime.value = time;
+      mesh.visible = time - lastAdd < LIFE + 0.05; // rien à dessiner quand personne ne booste
+      if (dirty) { // n'envoie à la carte graphique que les segments ajoutés depuis l'image précédente
+        const P = g.attributes.position, A = g.attributes.tr, n1 = Math.min(dirty, max - from), n2 = dirty - n1;
+        P.clearUpdateRanges(); A.clearUpdateRanges();
+        P.addUpdateRange(from * V * 3, n1 * V * 3); A.addUpdateRange(from * V * 2, n1 * V * 2);
+        if (n2 > 0) { P.addUpdateRange(0, n2 * V * 3); A.addUpdateRange(0, n2 * V * 2); }
+        P.needsUpdate = true; A.needsUpdate = true; dirty = 0;
+      }
+    },
+    clear() { tr.fill(-99); g.attributes.tr.clearUpdateRanges(); g.attributes.tr.needsUpdate = true; last.clear(); dirty = 0; },
+  };
+}

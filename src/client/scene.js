@@ -729,20 +729,76 @@ export function buildRoad(T, theme = {}) {
   return group;
 }
 
-/** Cristaux de boost (un groupe par bonus, visibilité gérée par le jeu). */
+/** Bonus de boost « cellule néon » (Adrien 15/12 : refonte des visuels du boost) : hexagone magenta qui tourne
+ *  sur lui-même, éclair cyan au centre, vitre violette, colonne de lumière (plus d'hexagone au sol : Adrien ne l'aimait pas, 15/12).
+ *  Tout est instancié : 4 appels de dessin pour tous les bonus du circuit (avant : 2 par bonus).
+ *  Ramassé : il gonfle puis disparaît (aucune marque au sol, choix d'Adrien 15/12) ; revenu : il réapparaît en rebondissant. */
+const PK_MAG = new THREE.Color(1.0, 0.16, 0.78), PK_CYAN = new THREE.Color(0.35, 1.0, 1.0), PK_GLASS = new THREE.Color(0.32, 0.08, 0.5);
+let pkGeo = null;
+function pickupGeo() {
+  if (pkGeo) return pkGeo;
+  const frame = new THREE.TorusGeometry(1.05, 0.1, 4, 6); frame.rotateZ(Math.PI / 6); // hexagone debout, pointe en haut
+  const rim = new THREE.TorusGeometry(1.32, 0.035, 3, 6); rim.rotateZ(Math.PI / 6); // fin liseré extérieur
+  const bolt = new THREE.Shape();
+  [[0.16, 0.72], [-0.36, -0.06], [-0.04, -0.06], [-0.2, -0.72], [0.36, 0.1], [0.04, 0.1]].forEach(([x, y], i) => (i ? bolt.lineTo(x, y) : bolt.moveTo(x, y)));
+  const boltG = new THREE.ExtrudeGeometry(bolt, { depth: 0.14, bevelEnabled: false }); boltG.translate(0, 0, -0.07);
+  const glass = new THREE.CircleGeometry(1.0, 6); glass.rotateZ(Math.PI / 6);
+  const beam = new THREE.CylinderGeometry(0.7, 1.2, 5, 6, 1, true); beam.translate(0, 2.5, 0);
+  return (pkGeo = { frame: mergeGeometries([frame, rim]), bolt: boltG, glass, beam });
+}
 export function buildPickups(scene, pickups) {
-  const geo = new THREE.OctahedronGeometry(0.9, 0);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x7af5e8, emissive: 0x2ec4b6, emissiveIntensity: 1.4, flatShading: true, roughness: 0.2 });
-  const ringG = new THREE.RingGeometry(1.3, 1.7, 20); ringG.rotateX(-Math.PI / 2);
-  const ringM = new THREE.MeshBasicMaterial({ color: 0x7af5e8, transparent: true, opacity: 0.55, depthWrite: false });
-  return pickups.map((p) => {
-    const g = new THREE.Group();
-    const m = new THREE.Mesh(geo, mat); m.position.y = 1.5; m.scale.set(1, 1.4, 1); m.castShadow = true;
-    const r = new THREE.Mesh(ringG, ringM); r.position.y = 0.1;
-    g.add(m, r); g.position.set(p.x, 0, p.z);
-    scene.add(g);
-    return { g, m };
+  const G = pickupGeo(), n = Math.max(1, pickups.length);
+  const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const mk = (geo, mat, col) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; for (let i = 0; i < n; i++) m.setColorAt(i, col); m.renderOrder = 2; m.count = pickups.length; scene.add(m); return m; };
+  const frame = mk(G.frame, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), PK_MAG.clone().multiplyScalar(1.7));
+  const bolt = mk(G.bolt, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), PK_CYAN.clone().multiplyScalar(1.8));
+  const glass = mk(G.glass, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), PK_GLASS);
+  const beamMat = new THREE.ShaderMaterial({
+    ...add, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying float vY; varying vec3 vC; void main(){ vY = position.y / 5.0; vec4 p = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+      p = instanceMatrix * p;
+      #endif
+      #ifdef USE_INSTANCING_COLOR
+      vC = instanceColor;
+      #else
+      vC = vec3(1.0);
+      #endif
+      gl_Position = projectionMatrix * modelViewMatrix * p; }`,
+    fragmentShader: `uniform float uTime; varying float vY; varying vec3 vC;
+      void main(){ float a = pow(1.0 - vY, 2.2) * (0.75 + 0.25 * sin(vY * 22.0 - uTime * 7.0));
+        gl_FragColor = vec4(vC * a * 0.32, 1.0); }`,
   });
+  const beam = mk(G.beam, beamMat, PK_MAG);
+  const meshes = [frame, bolt, glass, beam];
+  const items = pickups.map((p, i) => ({ x: p.x, z: p.z, y: 0, ph: i * 1.7, vis: true, at: -9 }));
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  const put = (mesh, i, x, y, z, ry, s, sy = s) => { Q.setFromEuler(E.set(0, ry, 0)); mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q, S.set(s, sy, s))); };
+  let last = 0;
+  return {
+    items,
+    lift(hAt) { for (const it of items) it.y = hAt(it.x, it.z); },
+    /** Visible ou non pour MA voiture (ramassé = caché jusqu'au retour du bonus). */
+    setVisible(i, v, time) { const it = items[i]; if (it && it.vis !== v) { it.vis = v; it.at = time; } },
+    update(time) {
+      beamMat.uniforms.uTime.value = time;
+      if (time - last < 1 / 120) return; last = time; // pas plus de 120 mises à jour par seconde (écrans 240 Hz)
+      items.forEach((it, i) => {
+        const age = time - it.at, bob = Math.sin(time * 3 + it.ph) * 0.22, spin = time * 1.6 + it.ph;
+        // échelle de la cellule : ramassée = petit gonflement puis disparition, revenue = rebond
+        let k;
+        if (!it.vis) k = age < 0.22 ? (1 + age * 2.5) * (1 - age / 0.22) : 0;
+        else k = age < 0.45 ? 1 + Math.sin(age / 0.45 * Math.PI * 1.5) * 0.25 * (1 - age / 0.45) - (age < 0.15 ? 1 - age / 0.15 : 0) : 1 + Math.sin(time * 5 + it.ph) * 0.04;
+        k = Math.max(0, k) * 1.15;
+        const y = it.y + 1.75 + bob;
+        put(frame, i, it.x, y, it.z, spin, k); put(bolt, i, it.x, y, it.z, spin, k); put(glass, i, it.x, y, it.z, spin, k);
+        put(beam, i, it.x, it.y + 0.05, it.z, 0, k ? Math.min(1, k) : 0, k ? 1 : 0);
+      });
+      for (const m of meshes) { m.instanceMatrix.needsUpdate = true; }
+    },
+    dispose() { for (const m of meshes) { scene.remove(m); m.material.dispose(); m.dispose(); } },
+  };
 }
 
 // Monuments faits en code (pays sans modèle Meshy) : au bord de la piste côté intérieur de la boucle,
