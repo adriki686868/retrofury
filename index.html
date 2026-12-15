@@ -76,7 +76,7 @@ body.rushMode #rushTL,body.rushMode #rushTR{display:block}body.rushMode #hudTL,b
 @keyframes boostRun{to{background-position:44px 0}}
 @keyframes boostFull{50%{box-shadow:0 0 16px rgba(255,60,210,1),0 0 30px rgba(110,245,255,.6)}}
 @keyframes boostGain{0%{border-color:#fff;box-shadow:0 0 24px #fff,0 0 40px rgba(110,245,255,.9)}}
-#boostFx{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;--flash:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 55%,rgba(255,40,200,.22) 78%,rgba(120,60,255,.45) 100%),radial-gradient(ellipse 60% 55% at 50% 48%,transparent 60%,rgba(80,240,255,calc(var(--flash) * .35)) 100%)}
+#boostFx{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;display:none;--flash:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 55%,rgba(255,40,200,.22) 78%,rgba(120,60,255,.45) 100%),radial-gradient(ellipse 60% 55% at 50% 48%,transparent 60%,rgba(80,240,255,calc(var(--flash) * .35)) 100%)}
 body.local #boostFx,body.minimal #boostFx{display:none}
 #mini{width:170px;height:170px;display:block}
 #delta{font-size:22px;margin-top:4px}

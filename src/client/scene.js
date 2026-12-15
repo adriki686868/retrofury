@@ -767,8 +767,8 @@ export function buildPickups(scene, pickups) {
       #endif
       gl_Position = projectionMatrix * modelViewMatrix * p; }`,
     fragmentShader: `uniform float uTime; varying float vY; varying vec3 vC;
-      void main(){ float a = pow(1.0 - vY, 2.2) * (0.75 + 0.25 * sin(vY * 22.0 - uTime * 7.0));
-        gl_FragColor = vec4(vC * a * 0.32, 1.0); }`,
+      void main(){ float a = pow(clamp(1.0 - vY, 0.0, 1.0), 2.2) * (0.75 + 0.25 * sin(vY * 22.0 - uTime * 7.0));
+        gl_FragColor = vec4(clamp(vC * a * 0.32, 0.0, 4.0), 1.0); }`,
   });
   const beam = mk(G.beam, beamMat, PK_MAG);
   const meshes = [frame, bolt, glass, beam];

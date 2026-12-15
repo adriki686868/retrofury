@@ -202,11 +202,11 @@ function flameMat() {
         vec3 n = normalize(normalMatrix * normal); vE = abs(dot(n, normalize(-mv.xyz)));
         vS = position.x * 7.0 + position.y * 5.0; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float uTime; varying vec2 vF; varying float vE; varying float vS;
-      void main(){ float L = vF.y, core = vF.x;
+      void main(){ float L = clamp(vF.y, 0.0, 1.0), core = vF.x, e = clamp(vE, 0.0, 1.0); // bornés : pas de NaN (carrés noirs dans la lueur, Adrien 15/12)
         float flick = 0.78 + 0.22 * sin(L * 26.0 - uTime * 48.0 + vS) * sin(L * 9.0 - uTime * 23.0);
         vec3 hot = core > 0.5 ? mix(vec3(1.0, 1.0, 1.0), vec3(0.35, 1.0, 1.0), L) : mix(vec3(1.0, 0.35, 0.95), vec3(0.45, 0.12, 1.0), L);
-        float a = pow(1.0 - L, core > 0.5 ? 1.2 : 1.7) * pow(vE, 1.3) * flick * (core > 0.5 ? 1.6 : 1.15);
-        gl_FragColor = vec4(hot * a * 1.6, 1.0); }`,
+        float a = pow(1.0 - L, core > 0.5 ? 1.2 : 1.7) * pow(e, 1.3) * flick * (core > 0.5 ? 1.6 : 1.15);
+        gl_FragColor = vec4(clamp(hot * a * 1.6, 0.0, 4.0), 1.0); }`,
   });
   flameM.userData.shared = true;
   return flameM;
