@@ -399,7 +399,63 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 .carstat .perf>div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px;text-align:center}
 .carstat .perf b{display:block;font-size:18px;color:var(--sun,#ffc93c)}
 .carstat .perf small{font-size:11px;opacity:.7}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);z-index:9;font:400 28px "Russo One",sans-serif;color:var(--sun)}
+/* ===== Ouverture du jeu (15/12, demande d'Adrien) : soleil rayé, grille qui défile, logo néon qui s'allume.
+   Que du CSS animé en transform/opacity (calculé par le compositeur, même pendant que le jeu se charge), aucune texture. */
+#loading{position:fixed;inset:0;z-index:40;overflow:hidden;background:linear-gradient(180deg,#0d0418 0%,#22093a 38%,#5a1458 58%,#ff5a8a 66%,#1a0626 66.2%,#0d0418 100%);font:400 28px "Russo One",sans-serif;color:var(--sun);transition:opacity .6s ease}
+#loading.out{opacity:0;pointer-events:none}
+#loading .bootSky{position:absolute;left:0;right:0;top:0;height:66%;overflow:hidden}
+#loading .bootSun{position:absolute;left:50%;bottom:0;width:min(40vh,380px);aspect-ratio:1;margin-left:calc(min(40vh,380px) / -2);border-radius:50%;
+  background:linear-gradient(180deg,#ffe46b 0%,#ffb13c 28%,#ff5a8a 50%,#d42cff 64%);
+  -webkit-mask:linear-gradient(180deg,#000 0 30%,transparent 30% 33%,#000 33% 40%,transparent 40% 44%,#000 44% 49%,transparent 49% 54%,#000 54% 57%,transparent 57% 62.5%,#000 62.5%);
+  mask:linear-gradient(180deg,#000 0 30%,transparent 30% 33%,#000 33% 40%,transparent 40% 44%,#000 44% 49%,transparent 49% 54%,#000 54% 57%,transparent 57% 62.5%,#000 62.5%);
+  transform:translateY(38%);animation:bootSun 1.6s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 60px rgba(255,90,140,.5)}
+#loading .bootGrid{position:absolute;left:0;right:0;top:66%;bottom:0;overflow:hidden;perspective:22vh;perspective-origin:50% 0}
+#loading .bootGrid i{position:absolute;left:-60%;right:-60%;top:0;height:200%;transform-origin:50% 0;transform:rotateX(72deg) translateY(0);
+  background:repeating-linear-gradient(0deg,rgba(255,79,216,.85) 0 2px,transparent 2px 46px),repeating-linear-gradient(90deg,rgba(255,79,216,.7) 0 2px,transparent 2px 72px);
+  animation:bootGrid .5s linear infinite}
+#loading .bootGrid::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#1a0626 0%,rgba(26,6,38,0) 45%)}
+#loading .bootIn{position:absolute;left:0;right:0;top:18%;display:grid;justify-items:center;gap:6px;text-align:center}
+#loading h1.logo{margin:0;font-size:clamp(56px,11vw,140px)}#loading .bootLogo{animation:bootLogo 1.1s .15s cubic-bezier(.2,.9,.25,1.2) both,bootFlick 2.2s .9s steps(1) both}
+#loading .bootTag{font:700 clamp(13px,1.6vw,18px) "Chakra Petch",sans-serif;letter-spacing:.5em;text-transform:uppercase;color:#7ff6ff;text-shadow:0 0 8px rgba(46,196,182,.9),0 0 22px rgba(46,196,182,.6);animation:bootFade .8s .8s both}
+#loading .bootBar{position:absolute;left:50%;bottom:9vh;width:min(360px,60vw);height:3px;margin-left:calc(min(360px,60vw) / -2);overflow:hidden;background:rgba(255,243,224,.12);border-radius:3px;animation:bootFade .5s .3s both}
+#loading .bootBar i{position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#ff4fd8,#ffe46b);box-shadow:0 0 10px #ff4fd8;animation:bootBar 1.1s ease-in-out infinite}
+#loading #loadMsg{position:absolute;left:0;right:0;text-align:center;bottom:calc(9vh + 14px);font:700 14px "Chakra Petch",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,243,224,.75);animation:bootFade .5s .3s both}
+#loading #loadMsg:has(small){letter-spacing:0;text-transform:none;padding:0 20px}#loading #loadMsg small{display:block;max-width:640px;margin:8px auto 0;letter-spacing:0;text-transform:none;font-weight:500}
+#loading.out .bootLogo{animation:bootGone .6s ease-in both}
+@keyframes bootSun{from{transform:translateY(90%);opacity:0}to{transform:translateY(38%);opacity:1}}
+@keyframes bootGrid{to{transform:rotateX(72deg) translateY(46px)}}
+@keyframes bootLogo{from{opacity:0;transform:translateX(-12vw) skewX(-24deg) scale(1.08)}60%{opacity:1}to{opacity:1;transform:none}}
+@keyframes bootFlick{0%{opacity:1}4%{opacity:.35}7%{opacity:1}11%{opacity:.6}13%,100%{opacity:1}}
+@keyframes bootFade{from{opacity:0}to{opacity:1}}
+@keyframes bootBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes bootGone{to{opacity:0;transform:scale(1.15)}}
+/* ===== Chargement d'une partie (15/12) : bandeau incliné du menu, nom du circuit, route néon qui défile.
+   Reste affiché tant que le circuit, les voitures et les shaders ne sont pas prêts (6 s au plus), puis fondu. */
+#raceLoad{position:fixed;inset:0;z-index:25;display:none;overflow:hidden;background:radial-gradient(120% 90% at 70% 60%,#3a0f4a 0%,#1a0626 55%,#0d0418 100%);opacity:0;transition:opacity .35s ease}
+#raceLoad.show{display:block;opacity:1;transition:none}#raceLoad.out{display:block;opacity:0;pointer-events:none}
+#raceLoad .rlBand{position:absolute;top:0;bottom:0;left:-8vw;width:min(62vw,880px);background:linear-gradient(180deg,#ff6a4a,#e8405f);transform:skewX(-10deg);transform-origin:0 100%;animation:rlBand .45s cubic-bezier(.2,.8,.2,1) both;box-shadow:10px 0 0 rgba(255,79,216,.55),22px 0 40px rgba(0,0,0,.35)}
+#raceLoad .rlBand::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 14px)}
+#raceLoad .rlIn{position:absolute;left:max(24px,5vw);top:50%;transform:translateY(-58%);width:min(54vw,760px);display:grid;gap:8px;text-shadow:0 2px 8px rgba(40,6,30,.5)}
+#raceLoad .rlMode{font:700 clamp(14px,1.6vw,20px) "Chakra Petch",sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#2a1433;text-shadow:none;animation:rlUp .4s .1s both}
+#raceLoad .rlName{margin:0;font-size:clamp(38px,6.2vw,96px);line-height:.95;white-space:normal;filter:drop-shadow(0 4px 10px rgba(40,6,30,.55));animation:rlUp .5s .16s cubic-bezier(.2,.9,.25,1.15) both}
+#raceLoad .rlName{background:none}#raceLoad .rlName b{font-weight:inherit;background:linear-gradient(180deg,#fff 0%,#fff 52%,#ffc4f2 66%,#ff4fd8 84%,#d42cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}#raceLoad .rlSub{font:700 clamp(14px,1.5vw,19px) "Chakra Petch",sans-serif;color:#fff3e0;animation:rlUp .4s .24s both}
+#raceLoad .rlRoad{position:absolute;left:0;right:0;bottom:16vh;height:64px}
+#raceLoad .rlRoad::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff4fd8;box-shadow:0 0 12px #ff4fd8,0 0 30px rgba(212,44,255,.7)}
+#raceLoad .rlRoad b{position:absolute;left:-200px;right:-200px;bottom:14px;height:4px;background:repeating-linear-gradient(90deg,#7ff6ff 0 60px,transparent 60px 140px);box-shadow:0 0 10px rgba(127,246,255,.7);animation:rlDash .32s linear infinite;opacity:.85}
+#raceLoad .rlCar{position:absolute;left:58%;bottom:3px;width:120px;height:42px;animation:rlCar .5s ease-in-out infinite alternate}
+#raceLoad .rlCar svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px #ffe46b) drop-shadow(0 0 14px rgba(255,90,60,.8))}
+#raceLoad .rlCar::before{content:"";position:absolute;right:100%;top:14px;width:160px;height:16px;background:repeating-linear-gradient(180deg,rgba(255,228,107,.8) 0 2px,transparent 2px 7px);-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000);animation:rlTrail .25s linear infinite}
+#raceLoad .rlMsg{position:absolute;left:58%;bottom:calc(16vh + 80px);font:700 13px "Chakra Petch",sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,243,224,.8)}
+#raceLoad .rlMsg i{display:inline-block;animation:rlDot 1s infinite both}#raceLoad .rlMsg i:nth-child(2){animation-delay:.15s}#raceLoad .rlMsg i:nth-child(3){animation-delay:.3s}
+#raceLoad .rlTip{position:absolute;left:58%;right:24px;bottom:7vh;font:500 15px "Chakra Petch",sans-serif;color:rgba(255,243,224,.85)}#raceLoad .rlTip b{color:var(--sun);margin-right:6px}
+@keyframes rlBand{from{transform:skewX(-10deg) translateX(-100%)}to{transform:skewX(-10deg)}}
+@keyframes rlUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes rlDash{to{transform:translateX(-140px)}}
+@keyframes rlCar{from{transform:translate(-6px,0)}to{transform:translate(6px,-2px)}}
+@keyframes rlTrail{from{opacity:.55}to{opacity:1}}
+@keyframes rlDot{0%,100%{opacity:.2}50%{opacity:1}}
+@media(max-width:760px){#raceLoad .rlBand{width:110vw}#raceLoad .rlIn{width:auto;right:24px}#raceLoad .rlCar,#raceLoad .rlMsg,#raceLoad .rlTip{left:24px}#raceLoad .rlCar{left:40%}}
+@media(prefers-reduced-motion:reduce){#loading *,#raceLoad *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 #speedLines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
@@ -748,7 +804,14 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <link rel="modulepreload" href="src/shared/worldTracks.js">
 </head>
 <body>
-<div id="loading">Retrofury<br><span class="lbl" id="loadMsg" style="font-family:'Chakra Petch'">Chargement…</span></div>
+<div id="loading" aria-label="Chargement"><div class="bootSky"><div class="bootSun"></div></div><div class="bootGrid"><i></i></div>
+  <div class="bootIn"><div class="bootLogo"><h1 class="logo" data-text="Retrofury">Retrofury</h1></div><div class="bootTag">Arcade · néon · entre potes</div></div>
+  <div class="bootBar"><i></i></div><span id="loadMsg">Chargement…</span></div>
+<div id="raceLoad" aria-hidden="true"><div class="rlBand"></div>
+  <div class="rlIn"><div class="rlMode"></div><h2 class="rlName"></h2><div class="rlSub"></div></div>
+  <div class="rlRoad"><b></b><div class="rlCar"><svg viewBox="0 0 120 42"><path d="M4 30 L10 22 L34 18 L52 8 L84 8 L100 18 L114 22 L116 30 Z" fill="#2a1433" stroke="#ffe46b" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 12 L82 12 L92 18 L48 18 Z" fill="#7ff6ff" opacity=".75"/><circle cx="30" cy="31" r="7" fill="#1a0626" stroke="#ff4fd8" stroke-width="2.5"/><circle cx="94" cy="31" r="7" fill="#1a0626" stroke="#ff4fd8" stroke-width="2.5"/><path d="M110 23 L118 24" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></div></div>
+  <div class="rlMsg">Chargement du circuit<i>.</i><i>.</i><i>.</i></div>
+  <div class="rlTip"></div></div>
 <canvas id="game" tabindex="0"></canvas>
 <canvas id="menuBg"></canvas>
 <div id="carLoading" aria-hidden="true"><i></i>Chargement…</div>

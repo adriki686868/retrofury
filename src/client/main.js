@@ -257,7 +257,15 @@ let introT = 0; // présentation du mode et du circuit avant le compte à rebour
 let local = null, localInps = [], localCams = []; // partie locale en écran scindé : { n, devs, ids }
 
 // opts (Tour du monde / championnat) : track, laps, ai (niveau des IA), cars (nombre de voitures en élimination)
+// L'écran de chargement s'affiche d'abord (2 images), puis on prépare la course : sinon le navigateur restait figé
+// sur l'écran précédent pendant la création des voitures et du décor, et l'animation n'apparaissait qu'à la fin.
+let startTok = 0;
 function startRace(m, opts = {}) {
+  const tok = ++startTok, d = TRACKS[opts.track || settings.track];
+  fillRaceLoad(MODE_LABEL[m] || 'Course', d, opts.weather);
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (tok === startTok) startRaceNow(m, opts); }));
+}
+function startRaceNow(m, opts = {}) {
   mode = m; lastOpts = opts; local = opts.local || null;
   loadTrack(opts.track || settings.track, opts.weather);
   ghostBest = loadJSON(ghostKey(), null);
@@ -326,9 +334,41 @@ function setupRace() {
   setState('race');
   audio.setMusicIntensity(2);
   // Compile tous les shaders avant le départ : évite les à-coups quand une voiture ou un décor apparaît
-  // (en tâche de fond : le navigateur compile en parallèle pendant le compte à rebours, sans geler l’image)
-  renderer.compileAsync?.(scene, camera).catch(() => {});
+  // (en tâche de fond : le navigateur compile en parallèle, sans geler l’image)
+  raceReady = Promise.allSettled([import('./assets.js').then((A) => A.allLoaded()), ...models.map((md) => md.ready).filter(Boolean), renderer.compileAsync?.(scene, camera)]);
+  showRaceLoad();
 }
+
+// ---------- Écran de chargement d'une partie (15/12) ----------
+// Affiché pendant que le décor, les voitures et les shaders se préparent (6 s au plus) : le départ hors ligne
+// (présentation puis 3, 2, 1) attend la fin du chargement ; en ligne, l'attente des autres pilotes prend le relais.
+let raceReady = Promise.resolve(), raceLoading = false, raceLoadTok = 0;
+const LOAD_TIPS = ['Le dérapage remplit la jauge de boost : plus il est long, plus elle monte.', 'Les bonus néon sur la piste donnent aussi du boost.', 'Garde ton boost pour la sortie des virages.', 'Chaque course rapporte de l’XP et des crédits pour le garage.', 'Le fantôme de ton meilleur tour t’attend en contre-la-montre.', 'Change de caméra en course pour trouver ta vue préférée.', 'Une sortie de piste ralentit beaucoup : mieux vaut lever le pied avant un virage serré.', 'Le Tour du monde débloque des voitures propres à chaque pays.'];
+function fillRaceLoad(modeTxt, d, weather) {
+  const el = $('raceLoad'), fresh = !el.classList.contains('show');
+  if (d) {
+    const wx = { rain: 'Pluie', storm: 'Orage', blizzard: 'Tempête de neige', snow: 'Neige' }[weatherFor(weather ? { ...d, weather } : d)];
+    const reg = d.region && d.region !== d.name && d.region !== 'Heure de pointe' ? d.region[0].toUpperCase() + d.region.slice(1) : '';
+    { const sp = document.createElement('b'); sp.textContent = d.name || ''; el.querySelector('.rlName').replaceChildren(sp); } // un dégradé par ligne (nom sur 2 lignes)
+    el.querySelector('.rlSub').textContent = [reg, wx].filter(Boolean).join(' · ');
+  }
+  el.querySelector('.rlMode').textContent = modeTxt;
+  if (fresh) el.querySelector('.rlTip').innerHTML = '<b>Astuce</b>' + escapeHtml(LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]);
+  raceLoadTok++; el.classList.remove('out'); el.classList.add('show'); raceLoading = true;
+}
+function showRaceLoad() {
+  fillRaceLoad(raceSteps().slice(0, 2).join(' · '), track.def);
+  const el = $('raceLoad'), tok = raceLoadTok, race = R;
+  Promise.race([raceReady, new Promise((r) => setTimeout(r, 6000))])
+    .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    .then(() => {
+      if (tok !== raceLoadTok) return;
+      raceLoading = false; el.classList.remove('show'); el.classList.add('out');
+      setTimeout(() => { if (tok === raceLoadTok) el.classList.remove('out'); }, 400);
+      if (R === race && mode !== 'online') showRaceInfo(); // la présentation du circuit démarre quand on le voit
+    });
+}
+function hideRaceLoad() { if (!raceLoading) return; raceLoadTok++; raceLoading = false; $('raceLoad').classList.remove('show', 'out'); }
 
 // En ligne : on envoie sa voiture ET son apparence (peinture, finition, jantes, sticker) pour que les autres la voient
 function sendMyCar() {
@@ -340,6 +380,7 @@ function sendMyCar() {
   net.send({ t: 'car', v: settings.car, look });
 }
 function setState(s) {
+  if (s !== 'race' && s !== 'paused') hideRaceLoad(); // on quitte la course pendant son chargement
   if (s === 'menu' && howtoReady && !howtoSeen()) s = 'howto'; // 1re arrivée au menu (après connexion ou invité) : « Comment jouer »
   if (s === 'lobby' && state !== 'lobby') sendMyCar(); // retour au salon (garage, fin de course) : apparence à jour
   $('results').classList.remove('underLb'); $('lb').classList.remove('show');
@@ -1835,7 +1876,7 @@ function startOnlineRace(m) {
   // le décompte 3, 2, 1 ne commence qu'une fois tous les joueurs chargés (ou après 20 s).
   showWait(m.wait ? { n: 0, of: m.entrants.filter((e) => !e.ai).length, left: 20, missing: [] } : null);
   const race = R, cap = new Promise((r) => setTimeout(r, 15000));
-  Promise.race([Promise.allSettled([import('./assets.js').then((A) => A.allLoaded()), renderer.compileAsync?.(scene, camera)]), cap])
+  Promise.race([raceReady, cap])
     .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     .then(() => { if (R === race && net && mode === 'online') net.send({ t: 'loaded' }); });
 }
@@ -2149,7 +2190,7 @@ function frame() {
   pickupFx.update(time);
 
   if (state === 'race' || state === 'paused' || state === 'results') {
-    if (consumePress('pause')) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
+    if (consumePress('pause') && !raceLoading) setState(state === 'paused' ? 'race' : state === 'race' ? 'paused' : state);
     if (consumePress('horn')) { const e = engineFor(me.cfg.id, 'auto'); audio.horn(e.id, e.pitch); }
     if (consumePress('camera')) { settings.camera = (settings.camera + 1) % 5; saveSettings(); toast(CAM_NAMES[settings.camera]); }
     if (inputMod.padPressed('fullscreen')) toggleFullscreen();
@@ -2164,6 +2205,7 @@ function frame() {
       }
       if (mode !== 'online' && mode !== 'rush' && consumePress('reset') && R.t > 0 && !local && !R.drift) resetCar(me);
       if (resumeT > 0 && state === 'race') { resumeT -= dt; if (resumeT <= 0) { resumeT = 0; resumeGo = 0.7; } }
+      else if (raceLoading && mode !== 'online') acc = 0; // écran de chargement : rien ne démarre
       else if (introT > 0 && mode !== 'online') { introT -= dt; if (introT <= 0) raceInfoTop(); else tickIntro(); } else acc += dt;
       if (mode === 'online') onlineStep(inp, dt);
       else while (acc >= DT) { simulate(inp); acc -= DT; }
@@ -3087,8 +3129,13 @@ function autoQuality(dt) {
 applyQuality();
 setupPost();
 setState('menu');
-$('loading').remove();
 frame();
+// Ouverture : le jeu est prêt dessous ; l'animation va au bout (1,6 s depuis l'ouverture de la page au plus, rien si
+// le chargement a été plus long) puis s'efface en fondu. Une touche ou un clic la passent.
+{ const boot = $('loading'); let gone = false;
+  const end = () => { if (gone) return; gone = true; boot.classList.add('out'); setTimeout(() => boot.remove(), 650); removeEventListener('keydown', end, true); removeEventListener('pointerdown', end, true); };
+  setTimeout(end, Math.max(0, 1600 - performance.now()));
+  addEventListener('keydown', end, true); addEventListener('pointerdown', end, true); }
 // Session gardée : connexion automatique ; sinon écran d'accueil (connexion, compte, invité).
 Acc.restore().then((ok) => {
   renderProfile(); renderGarage(); renderAcct();
