@@ -107,6 +107,13 @@ for (const id of ['solstice', 'tempete', 'lynx', 'mistral', 'kodiak', 'phenix', 
 variant('orbite', 'solstice', 'Orbite', 'Sportive affûtée', 0x9b5de5, 0.35);
 variant('saphir', 'tempete', 'Saphir GT', 'Grand tourisme', 0x277da1, 0.5);
 variant('vortex', 'phenix', 'Vortex', 'Supercar', 0xe63946, 0.65);
+// Boutique uniquement (Adrien 15/12 : « originales et utiles, assez rapides ») ; silhouettes existantes, réglages propres
+// boutique (15/12, modèles Sketchfab choisis par Adrien) : véhicules de service, proportions réalistes
+variant('tournee', 'tempete', 'Tournée H', 'Fourgon de livraison', 0xb8c0c8, 0.6, { hw: 0.98, hl: 2.1 });
+variant('taxi90', 'tempete', 'Taxi 90', 'Taxi new-yorkais', 0xf5c400, 0.6, { hl: 2.55 });
+variant('corbeau', 'tempete', 'Corbeau 92', 'Van noir', 0x16161a, 0.8, { hw: 1.05, hl: 2.5 });
+variant('patrouille', 'tempete', 'Patrouille 80', 'Voiture de police', 0xf2f2f2, 0.9);
+variant('intercepteur', 'tempete', 'Intercepteur 96', 'Police sportive', 0x101014, 0.9, { hl: 2.2 });
 // Par mode × niveau (Débutant, Intermédiaire, Expert, All Star)
 variant('etincelle', 'lynx', 'Étincelle', 'Compacte', 0xffd166, 0.1);
 variant('fleche', 'solstice', 'Flèche', 'Sportive', 0x06d6a0, 0.3);
@@ -224,7 +231,7 @@ export const BOOST_COMP = { max: 0.04, accel: 2.5, top: 71.73 };
 // Équilibrage 15/12 : recalculé par tools/calibrate.mjs (banc tools/balance.mjs, 12 circuits) pour TOUTES les suites :
 // carrières, Heure de pointe, Tour/Championnat/Endurance, voitures de niveau et voitures de pays (France → États-Unis).
 // Solstice, Tempête et Lynx (voitures des IA) ne sont jamais recalées.
-export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0.31, orbite: 0.87, saphir: 1.59, vortex: 0, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74, fulgur: -0.18, apex: 1.12 };
+export const TUNE = { etincelle: -0.06, milano: 0.13, ace: 0.17, fleche: 0.85, kiri: 1.04, asti: 0.85, mistral: 1.14, zenith: -0.38, saba: -0.26, rempart: -1.51, colby: 0.05, fairheaven: 0.2, belier: 0.55, negotiator: 0.74, duke: 0.89, kodiak: 1.64, titan: 1.68, phoenix455: 0.76, seconde: -0.05, kiri94: 0.02, sanremo: 0.05, chrono: 0.05, tiara: 0.65, hazer: 0.74, metronome: 1.36, phenix: 0.54, libeccio: 0.46, bokaroo: -0.27, lasley: 0.05, canyon: 0.13, rancher: 0.38, elalamo: 0.74, cheetah: 0.72, exterminator: 1.03, lightbody: 0.82, conquer: 0.78, tetard: 0.06, navette: 1.3, stampede: 1.5, globetrotter: 0.02, escale: 0.07, meridien: 1.66, equateur: 0, laurier: -1.2, podium: 1.23, comete: 0.17, couronne: 0.09, marathon: -1.24, relais: 0.83, sentinelle: 1.66, infini: 0, vivace: 0.31, orbite: 0.87, saphir: 1.62, vortex: -0.01, riviera: -1.24, vesuvio: -1.16, sierra: 0.73, brume: -0.3, bahn: 0.83, polaris: 0.28, scarabee: 0.6, baobab: 0.38, springbok: 0.28, samba: 0.76, pampa: -0.82, cactus: 0.4, erable: 0.67, kaze: 0.48, jade: -0.5, mousson: -0.58, dingo: 0.92, kiwi: 0.49, geysir: 1.66, liberty: 1.74, fulgur: -0.19, apex: 1.12, tournee: 1.27, taxi90: 1.81, corbeau: 2.04, patrouille: 2.06, intercepteur: 2.15 };
 export function tierShift(c, t) {
   c.maxSpeed = +(c.maxSpeed + 3.5 * t).toFixed(2); c.accel = +(c.accel + 2.5 * t).toFixed(2); c.boostAccel = +(c.boostAccel + 1.5 * t).toFixed(2);
   c.turnRate = +(c.turnRate + 0.12 * t).toFixed(3); c.grip = +(c.grip + 0.5 * t).toFixed(3);

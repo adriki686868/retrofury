@@ -19,7 +19,8 @@ for (const ids of [['globetrotter', 'escale', 'meridien', 'equateur'], ['laurier
   ids.forEach((id, i) => { TARGETS[id] = LVL4[i]; });
 // Adrien 15/12 : 3 voitures de niveau (Lynx 3, Tempête 5, Vivace 6), puis la boutique (plus fortes, par prix croissant),
 // La flèche (Apex) au-dessus de tout, versions SX comprises.
-Object.assign(TARGETS, { lynx: 0.993, tempete: 0.986, vivace: 0.98, orbite: 0.972, saphir: 0.962, vortex: 0.952, fulgur: 0.944, apex: 0.925 });
+Object.assign(TARGETS, { lynx: 0.993, tempete: 0.986, vivace: 0.98,
+  orbite: 0.975, tournee: 0.97, saphir: 0.965, taxi90: 0.96, vortex: 0.955, corbeau: 0.951, patrouille: 0.948, intercepteur: 0.946, fulgur: 0.944, apex: 0.925 });
 // Voitures de pays : de plus en plus rapides de la France (1er pays) aux États-Unis (finale)
 COUNTRY_CARS.forEach((id, i) => { TARGETS[id] = +(0.99 - 0.038 * i / (COUNTRY_CARS.length - 1)).toFixed(4); });
 

@@ -4,6 +4,7 @@ import { weatherFor } from '../shared/weather.js';
 import { createBrain } from '../shared/ai.js';
 import * as THREE from 'three';
 import { TRACKS, TRACK_IDS, tracksFor, buildTrack, queryTrack, MP_TRACK_IDS, mpTracksFor, TRACK_FAMILIES, trackFamily, trackCountry } from '../shared/track.js';
+import { CAR_PERF, perfRank, PERF_COUNT } from '../shared/carPerf.js';
 import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
@@ -1115,13 +1116,16 @@ function lockUI(kind, id, lockEl, buyEl, goEl) {
   $(goEl).style.display = open ? '' : 'none';
   $(buyEl).style.display = open ? 'none' : '';
   $(lockEl).textContent = open ? '' : u.level == null ? `En vente à la boutique : ${u.price.toLocaleString('fr-FR')} crédits (tu en as ${prof.profile.credits.toLocaleString('fr-FR')}).` : `À débloquer au niveau ${u.level}, ou tout de suite pour ${u.price} crédits (tu en as ${prof.profile.credits}).`;
-  $(buyEl).textContent = `Débloquer (${u.price} crédits)`;
+  $(buyEl).textContent = `Débloquer (${u.price.toLocaleString('fr-FR')} crédits)`;
   $(buyEl).disabled = prof.profile.credits < u.price;
 }
 // Vitesse max et 0-100 km/h mesurés avec la vraie physique du jeu
 function perfLine(id, locked) {
   const p = perfOf(id), f = (v) => String(v).replace('.', ',');
-  return `<div class="perf"><div><b>${locked ? '?' : p.top}</b><small>km/h max</small></div><div><b>${locked || p.t100 == null ? '?' : f(p.t100) + ' s'}</b><small>0 à 100 km/h</small></div></div>`;
+  // Indice de performance (Adrien 15/12) : montré même verrouillée, pour savoir ce qu'on va gagner ou acheter
+  const ix = CAR_PERF[id], rk = perfRank(id);
+  const perfBox = ix ? `<div title="Même pilote dans chaque voiture, sur 12 circuits : 1000 = Solstice R"><b>${ix}</b><small>indice · ${rk}${rk === 1 ? 're' : 'e'} sur ${PERF_COUNT}</small></div>` : '';
+  return `<div class="perf"><div><b>${locked ? '?' : p.top}</b><small>km/h max</small></div><div><b>${locked || p.t100 == null ? '?' : f(p.t100) + ' s'}</b><small>0 à 100 km/h</small></div>${perfBox}</div>`;
 }
 function renderGarageScreen() {
   const id = garageCar, car = CARS[id], open = prof.unlocked('car', id);
@@ -3752,7 +3756,8 @@ async function renderDaily() {
 let shopKind = 'car';
 function shopItems(kind) {
   const P = prof.profile;
-  if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).map((id) => ({ id, name: carNameHTML(id), sub: CARS[id].style.split(' · ')[0], price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
+  if (kind === 'car') return CAR_IDS.filter((id) => UNLOCKS.car[id]?.price > 0).sort((a, b) => UNLOCKS.car[a].price - UNLOCKS.car[b].price) // par prix : chaque voiture plus chère est plus rapide
+    .map((id) => ({ id, name: carNameHTML(id), sub: `${CARS[id].style.split(' · ')[0]}${CAR_PERF[id] ? ` · indice ${CAR_PERF[id]}` : ''}`, price: UNLOCKS.car[id].price, owned: prof.unlocked('car', id) }));
   return CUSTOM_PARTS[kind].filter((x) => x.price > 0 && !x.noShop).map((x) => ({ id: x.id, name: x.name, sub: x.wins >= 1e9 && !x.level ? 'boutique uniquement' : partOpen(P, kind, x.id) && !(P.owned.part || []).includes(partKey(kind, x.id)) ? 'gagnée en jouant' : `ou ${partHow(x).replace(/ ou boutique$/, '')}`, price: x.price, owned: partOpen(P, kind, x.id) }));
 }
 function renderShop() {

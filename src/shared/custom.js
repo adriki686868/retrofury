@@ -133,6 +133,7 @@ const NATURAL = {
   kodiak: 'diesel', belier: 'diesel', globetrotter: 'diesel', polaris: 'diesel', scarabee: 'diesel',
   phenix: 'v12', zenith: 'v12', couronne: 'v12', vesuvio: 'v12', vortex: 'v10', equateur: 'v10', infini: 'v10', jade: 'v10', sierra: 'v12', bahn: 'v8',
   kiwi: 'electrique', geysir: 'electrique', fulgur: 'f1', apex: 'v12',
+  tournee: 'diesel', taxi90: 'v6', corbeau: 'v8', patrouille: 'v8', intercepteur: 'turbo4',
 };
 /** Moteur réellement joué : le choix du garage, ou celui d'origine de la voiture (+ régime propre au modèle). */
 export function engineFor(carId, choice) {

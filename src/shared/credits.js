@@ -75,6 +75,12 @@ export const CAR_CREDITS = [
   { car: 'exterminator', name: "Exterminator '00 - Low poly model", uid: '857f048c4bbb40b4be4fb0b765a52116' },
   { car: 'lightbody', name: "Lightbody Lifted '85 - Low poly model", uid: '67beae18c3d24be68f9c8f0ec382d8e3' },
   { car: 'conquer', name: "Conquer '89 Pickup - Low poly model", uid: '6c48c94be8974dc7a5932f697c0ba68f' },
+  // boutique (15/12)
+  { car: 'patrouille', name: "Fairheaven LT '80 Cop Cruiser - Low poly model", uid: '61766c1e6e1e4b2b803c174f33433a74' },
+  { car: 'taxi90', name: "Illinois '90 Taxi #1 - Low poly model", uid: '72d91f4bce814818b3cd1f2de60f8ef2' },
+  { car: 'corbeau', name: 'Shvan 92 Custom - Low poly model', uid: '46ebb084bed64843b8311d87fb0459d4' },
+  { car: 'intercepteur', name: "Thunderbolt '96 Interceptor - Low poly model", uid: 'caf7ea9fdf90462cbdc2b0edf872ead8' },
+  { car: 'tournee', name: 'French delivery van - Low poly model', uid: 'a350a422d200485ea57778dc42139edc' },
 ].map((c) => ({ ...c, author: 'Daniel Zhabotinsky', lic: 'CC-BY 4.0', link: SF + c.uid })).concat([
   // Heure de pointe (14/12) : logos et inscriptions retirés, allégés pour le jeu
   { car: 'tetard', name: 'Fiat Multipla 1998 3D Model', author: 'betier', uid: '53cb07fa6a264cca811952c7ff3f3b38' },

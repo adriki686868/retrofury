@@ -42,6 +42,10 @@ export const CAR_MODELS = {
   stampede: meshy('stampede', { rims: false, rotY: 0, tint: false }),
   // compacte Sketchfab (avant vers +Z) : matériaux séparés, seule la carrosserie (Body_Paint) prend la peinture
   vivace: meshy('vivace', { rims: false, rotY: 0, paintMat: 'Body_Paint' }),
+  // boutique (15/12) : Sketchfab Daniel Zhabotinsky, avant vers +X, roues d'origine (tools : prep des pivots wheel_front_l…, logos/plaques retirés)
+  patrouille: meshy('patrouille', { rims: false, rotY: -Math.PI / 2, tint: false }), taxi90: meshy('taxi90', { rims: false, rotY: -Math.PI / 2, tint: false }),
+  intercepteur: meshy('intercepteur', { rims: false, rotY: -Math.PI / 2, tint: false }), corbeau: meshy('corbeau', { rims: false, rotY: -Math.PI / 2 }),
+  tournee: meshy('tournee', { rims: false, rotY: Math.PI / 2 }), // ce modèle regarde -X
   // monoplace : roues découvertes placées à la main sur les moyeux du modèle (mètres, une fois le modèle à l'échelle)
   // Ère spatiale (Adrien 15/12 : modèles Sketchfab n° 1, 6, 10, 14) : une voiture par planète
   vespera: meshy('vespera', { rims: false, rotY: Math.PI, tint: false, bakedWheels: true }), // roues dessinées dans la caisse
