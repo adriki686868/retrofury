@@ -77,10 +77,10 @@ function sinkSea(o, H) {
 // On « rastérise » les maillages de sol dans une grille et on y pose tout ce qui n'est pas sur la route.
 function groundGrid(meshes, H) {
   const cell = 3, [bx0, bz0, bx1, bz1] = H.box, nx = Math.ceil((bx1 - bx0) / cell) + 1, nz = Math.ceil((bz1 - bz0) / cell) + 1;
-  const g = new Float32Array(nx * nz).fill(-Infinity), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const g = new Float32Array(nx * nz).fill(-Infinity), gc = new Float32Array(nx * nz * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (const o of meshes) {
     o.updateMatrixWorld(true);
-    const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    const pos = o.geometry.attributes.position, col = o.geometry.attributes.color, mc = o.material?.color, idx = o.geometry.index, n = idx ? idx.count : pos.count;
     for (let t = 0; t < n; t += 3) {
       a.fromBufferAttribute(pos, idx ? idx.getX(t) : t).applyMatrix4(o.matrixWorld);
       b.fromBufferAttribute(pos, idx ? idx.getX(t + 1) : t + 1).applyMatrix4(o.matrixWorld);
@@ -93,11 +93,15 @@ function groundGrid(meshes, H) {
         const x = bx0 + i * cell, z = bz0 + j * cell;
         const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d, l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d, l3 = 1 - l1 - l2;
         if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
-        const y = l1 * a.y + l2 * b.y + l3 * c.y, k = i + j * nx; if (y > g[k]) g[k] = y; // sol le plus haut (lac gelé au-dessus du sol)
+        const y = l1 * a.y + l2 * b.y + l3 * c.y, k = i + j * nx;
+        if (y > g[k]) { // sol le plus haut (lac gelé au-dessus du sol) ; on garde aussi sa couleur (raccord du talus)
+          g[k] = y; const vi = idx ? idx.getX(t) : t;
+          if (col) { gc[k * 3] = col.getX(vi); gc[k * 3 + 1] = col.getY(vi); gc[k * 3 + 2] = col.getZ(vi); } else if (mc) { gc[k * 3] = mc.r; gc[k * 3 + 1] = mc.g; gc[k * 3 + 2] = mc.b; }
+        }
       }
     }
   }
-  return (x, z) => {
+  const at = (x, z) => {
     const fx = (x - bx0) / cell, fz = (z - bz0) / cell;
     if (fx < 0 || fz < 0 || fx >= nx - 1 || fz >= nz - 1) return null;
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i + j * nx;
@@ -105,6 +109,45 @@ function groundGrid(meshes, H) {
     if (p === -Infinity || q === -Infinity || r === -Infinity || s === -Infinity) return null;
     return (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v;
   };
+  at.col = (x, z) => { const i = Math.round((x - bx0) / cell), j = Math.round((z - bz0) / cell); if (i < 0 || j < 0 || i >= nx || j >= nz) return null; const k = i + j * nx; return g[k] === -Infinity ? null : [gc[k * 3], gc[k * 3 + 1], gc[k * 3 + 2]]; };
+  // ajoute un maillage déjà posé (talus) : le plus haut l'emporte, pour poser les objets dessus
+  at.add = (o) => { const s2 = groundGrid([o], H); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const y = s2(bx0 + i * cell, bz0 + j * cell), k = i + j * nx; if (y !== null && y > g[k]) g[k] = y; } };
+  return at;
+}
+
+// Talus le long de la piste (sols à grandes mailles, groundStep ≥ 14 : côte, ville, neige, espace). Le sol est abaissé sous le relief près de la
+// route (sinon ses grands triangles perçaient la chaussée) : sur les pentes il finissait 3 à 6 m SOUS le bord de la piste,
+// on voyait le lointain brumeux sous les arbres derrière la barrière (« bord de piste transparent », Chutes d'Iguaçu,
+// Forêt des lémuriens, Adrien 15/12). Bande fine qui suit le relief au ras de la barrière puis redescend jusqu'au sol.
+function buildSkirt(H, G) {
+  const T = H.T, L = T.limit, offs = [-0.4, 2, 5, 9, 14, 20, 28, 38, 50], pos = [], col = [], idx = [];
+  const step = 2, rows = Math.ceil(T.N / step), cols = offs.length;
+  for (const s of [-1, 1]) {
+    const base = pos.length / 3;
+    for (let r = 0; r <= rows; r++) {
+      const i = (r * step) % T.N;
+      for (let c = 0; c < cols; c++) {
+        const lat = s * (L + offs[c]), x = T.px[i] + T.rx[i] * lat, z = T.pz[i] + T.rz[i] * lat;
+        const h = H.at(x, z), g = G(x, z), cl = G.col(x, z) || [0.5, 0.7, 0.3];
+        const wgt = Math.min(1, Math.max(0, (offs[c] - 9) / 41)), k = wgt * wgt * (3 - 2 * wgt);
+        let y = g === null ? h - 0.05 : Math.min(h - 0.05, (h - 0.05) * (1 - k) + (g + 0.04) * k);
+        if (offs[c] > 4) { const q = queryTrack(T, x, z); if (Math.abs(q.lat) < L + 0.5) y = Math.min(y, H.at(x, z) - 0.4); } // sous une autre partie de la piste (épingles, U)
+        if (g !== null && g < -0.45) y = Math.min(y, g + 0.04); // plage et mer : on ne recouvre pas
+        pos.push(x, y, z); col.push(cl[0], cl[1], cl[2]);
+      }
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols - 1; c++) {
+      const a = base + r * cols + c, b = a + 1, d = a + cols, e = d + 1;
+      if (s > 0) idx.push(a, d, b, b, d, e); else idx.push(a, b, d, b, e, d); // faces vers le haut des deux côtés
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+  m.receiveShadow = true; m.userData.flat = true; m.userData.skirt = true;
+  return m;
 }
 
 export function applyRelief(root, H) {
@@ -113,7 +156,8 @@ export function applyRelief(root, H) {
   const seen = new Set(), grounds = [], rest = [];
   root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.userData.groundStep && !o.userData.flat) grounds.push(o); else rest.push(o); });
   for (const o of grounds) reliefMesh(o, H, H.at, seen);
-  const G = groundGrid(grounds, H), near = H.T.limit + 2.5; // route, barrière et lampadaires (à limit + 1,6, leur bras passe au-dessus de la route) : à la hauteur de la route
+  const G = groundGrid(grounds, H), near = H.T.limit + 2.5;
+  if (grounds.some((o) => o.userData.groundStep >= 14)) { const sk = buildSkirt(H, G); root.add(sk); G.add(sk); } // route, barrière et lampadaires (à limit + 1,6, leur bras passe au-dessus de la route) : à la hauteur de la route
   // sur la route et la barrière : profil exact ; au-delà : posé sur le sol réel (ou le relief si aucun sol n'est dessous)
   const P = H.place = (x, z) => { if (H.dist(x, z) < near + 8) { if (Math.abs(queryTrack(H.T, x, z).lat) < near) return H.at(x, z); } /* recherche complète : les objets ne sont pas dans l'ordre de la piste */ const y = G(x, z); return y === null ? H.at(x, z) : Math.min(H.at(x, z), y + 0.02); };
   for (const o of rest) {
