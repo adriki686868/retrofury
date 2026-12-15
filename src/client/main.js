@@ -1154,7 +1154,8 @@ function renderGarGrid() {
   const card = (id) => {
     const open = prof.unlocked('car', id), car = CARS[id], secret = secretCar(id), key = thumbKey(id), url = secret ? null : requestThumb(id);
     const pic = secret ? '<span class="garMyst" title="Termine le Tour du monde en Expert pour la découvrir">?</span>' : `<img data-thumb="${key}" decoding="async" loading="lazy" ${url ? `src="${url}" class="ok"` : ''} alt="">`;
-    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}${pic}<b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
+    const sb = car.sVer && !secret ? `<em class="garS${car.sVer === 'SX' ? ' sx' : ''}">${car.sVer === 'SX' ? 'SX' : 'S'}</em>` : '';
+    return `<button class="garCard${id === garageCar ? ' sel' : ''}${NEW.has(id) ? ' isNew' : ''}" data-act="garCard" data-id="${id}">${NEW.has(id) ? '<em class="newTag">NOUVEAU</em>' : ''}<span class="garPic">${pic}${sb}</span><b>${open ? '' : '🔒 '}${carNameHTML(id)}${id === settings.car ? ' ✓' : ''}</b><small>${car.style.split(' · ')[0]}</small></button>`;
   };
   const owned = CAR_IDS.filter((id) => prof.unlocked('car', id)).length;
   const ob = (v, t) => `<button data-act="garOwn" data-v="${v}" class="${garOwn === v ? 'on' : ''}">${t}</button>`;
