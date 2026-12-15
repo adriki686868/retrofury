@@ -730,8 +730,8 @@ export function buildRoad(T, theme = {}) {
 }
 
 /** Bonus de boost « cellule néon » (Adrien 15/12 : refonte des visuels du boost) : hexagone magenta qui tourne
- *  sur lui-même, éclair cyan au centre, vitre violette, colonne de lumière et hexagone au sol qui pulse.
- *  Tout est instancié : 6 appels de dessin pour tous les bonus du circuit (avant : 2 par bonus).
+ *  sur lui-même, éclair cyan au centre, vitre violette, colonne de lumière (plus d'hexagone au sol : Adrien ne l'aimait pas, 15/12).
+ *  Tout est instancié : 5 appels de dessin pour tous les bonus du circuit (avant : 2 par bonus).
  *  Ramassé : il se contracte et lâche une onde de choc au sol ; revenu : il réapparaît en rebondissant. */
 const PK_MAG = new THREE.Color(1.0, 0.16, 0.78), PK_CYAN = new THREE.Color(0.35, 1.0, 1.0), PK_GLASS = new THREE.Color(0.32, 0.08, 0.5);
 let pkGeo = null;
@@ -743,10 +743,9 @@ function pickupGeo() {
   [[0.16, 0.72], [-0.36, -0.06], [-0.04, -0.06], [-0.2, -0.72], [0.36, 0.1], [0.04, 0.1]].forEach(([x, y], i) => (i ? bolt.lineTo(x, y) : bolt.moveTo(x, y)));
   const boltG = new THREE.ExtrudeGeometry(bolt, { depth: 0.14, bevelEnabled: false }); boltG.translate(0, 0, -0.07);
   const glass = new THREE.CircleGeometry(1.0, 6); glass.rotateZ(Math.PI / 6);
-  const ring = new THREE.RingGeometry(1.45, 1.85, 6, 1); ring.rotateX(-Math.PI / 2); ring.rotateY(Math.PI / 6);
   const beam = new THREE.CylinderGeometry(0.7, 1.2, 5, 6, 1, true); beam.translate(0, 2.5, 0);
   const wave = new THREE.RingGeometry(1.55, 1.8, 32, 1); wave.rotateX(-Math.PI / 2);
-  return (pkGeo = { frame: mergeGeometries([frame, rim]), bolt: boltG, glass, ring, beam, wave });
+  return (pkGeo = { frame: mergeGeometries([frame, rim]), bolt: boltG, glass, beam, wave });
 }
 export function buildPickups(scene, pickups) {
   const G = pickupGeo(), n = Math.max(1, pickups.length);
@@ -755,7 +754,6 @@ export function buildPickups(scene, pickups) {
   const frame = mk(G.frame, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), PK_MAG.clone().multiplyScalar(1.7));
   const bolt = mk(G.bolt, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), PK_CYAN.clone().multiplyScalar(1.8));
   const glass = mk(G.glass, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), PK_GLASS);
-  const ring = mk(G.ring, new THREE.MeshBasicMaterial({ color: 0xffffff, ...add, toneMapped: false }), PK_CYAN);
   const beamMat = new THREE.ShaderMaterial({
     ...add, side: THREE.DoubleSide,
     uniforms: { uTime: { value: 0 } },
@@ -775,7 +773,7 @@ export function buildPickups(scene, pickups) {
   });
   const beam = mk(G.beam, beamMat, PK_MAG);
   const shock = mk(G.wave, new THREE.MeshBasicMaterial({ color: 0xffffff, ...add, toneMapped: false }), new THREE.Color(0, 0, 0));
-  const meshes = [frame, bolt, glass, ring, beam, shock];
+  const meshes = [frame, bolt, glass, beam, shock];
   const items = pickups.map((p, i) => ({ x: p.x, z: p.z, y: 0, ph: i * 1.7, vis: true, at: -9 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   const put = (mesh, i, x, y, z, ry, s, sy = s) => { Q.setFromEuler(E.set(0, ry, 0)); mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q, S.set(s, sy, s))); };
@@ -797,8 +795,6 @@ export function buildPickups(scene, pickups) {
         k = Math.max(0, k) * 1.15;
         const y = it.y + 1.75 + bob;
         put(frame, i, it.x, y, it.z, spin, k); put(bolt, i, it.x, y, it.z, spin, k); put(glass, i, it.x, y, it.z, spin, k);
-        const pulse = 1 + 0.08 * Math.sin(time * 4 + it.ph);
-        put(ring, i, it.x, it.y + 0.12, it.z, time * 0.5, k ? pulse * Math.min(1, k) : 0);
         put(beam, i, it.x, it.y + 0.05, it.z, 0, k ? Math.min(1, k) : 0, k ? 1 : 0);
         // onde de choc au sol après le ramassage : s'élargit et s'éteint en 0,45 s
         if (!it.vis && age < 0.45) { const u = age / 0.45; put(shock, i, it.x, it.y + 0.15, it.z, 0, 1 + u * 3.2); shock.setColorAt(i, C.copy(PK_CYAN).lerp(PK_MAG, u).multiplyScalar(1.6 * (1 - u) ** 1.5)); }
