@@ -1363,7 +1363,7 @@ function renderCustom(open) {
 const TUN_CATS = [
   ['peinture', 'Peinture', ['paint', 'finish', 'tmat']],
   ['roues', 'Roues', ['rim', 'stripe', 'camber', 'drop']],
-  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'wing', 'hood', 'flare']],
+  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'canard', 'wing', 'hood', 'scoop', 'louvre', 'flare', 'pipes']],
   ['effets', 'Néons et boost', ['neon', 'boost', 'smoke']],
   ['stickers', 'Stickers', ['sticker', 'perso']],
   ['moteur', 'Moteur', ['engine']],

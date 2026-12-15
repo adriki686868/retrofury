@@ -95,7 +95,8 @@ export const TUNING = {
   skirt: [T('aucun', 'D’origine', 0, 0, 0), T('fine', 'Jupes fines', 1, 2, 700), T('lame', 'Jupes à lame', 2, 6, 1400), T('marche', 'Marchepieds course', 3, 12, 2200)],
   front: [T('aucun', 'D’origine', 0, 0, 0), T('levre', 'Lèvre fine', 1, 1, 500), T('ailettes', 'Lame à ailettes', 2, 5, 1300), T('course', 'Lame course', 3, 10, 2000)],
   rear: [T('aucun', 'D’origine', 0, 0, 0), T('simple', 'Diffuseur simple', 1, 1, 500), T('lames5', 'Diffuseur 5 lames', 2, 5, 1300), T('lames7', 'Diffuseur 7 lames', 3, 10, 2000)],
-  wing: [T('aucun', 'Aucun', 0, 0, 0), T('becquet', 'Becquet', 1, 3, 800), T('gt', 'Aileron GT', 2, 8, 1800), T('grand', 'Grand aileron', 3, 15, 3000)],
+  wing: [T('aucun', 'Aucun', 0, 0, 0), T('becquet', 'Becquet', 1, 3, 800), T('gt', 'Aileron GT', 2, 8, 1800), T('grand', 'Grand aileron', 3, 15, 3000),
+    T('canard', 'Queue de canard', 4, 5, 1100), T('double', 'Aileron double étage', 5, 18, 3200)],
   hood: [T('aucun', 'D’origine', 0, 0, 0), T('prise', 'Prise d’air', 1, 2, 700), T('ouies', 'Ouïes', 2, 6, 1200), T('shaker', 'Écope « shaker »', 3, 14, 2600)],
   flare: [T('aucun', 'D’origine', 0, 0, 0), T('leger', 'Ailes élargies', 1, 9, 2000), T('large', 'Kit large', 2, 20, 3500)],
   tmat: [T('caisse', 'Couleur carrosserie', 'paint', 0, 0), T('noir', 'Noir mat', 'dark', 0, 0), T('carbone', 'Carbone', 'carbon', SHOP_ONLY, 2500, { level: 10 })],
@@ -104,7 +105,15 @@ export const TUNING = {
   drop: [T('origine', 'Hauteur d’origine', 0, 0, 0), T('bas', 'Rabaissée', 1, 0, 0), T('tresbas', 'Très basse', 2, 6, 1000)],
   camber: [T('aucun', 'D’origine', 0, 0, 0), T('leger', 'Léger (3°)', 3, 2, 600), T('stance', 'Stance (6°)', 6, 8, 1500), T('extreme', 'Extrême (10°)', 10, 16, 2800)],
   stripe: [T('aucun', 'Aucun', null, 0, 0), T('blanc', 'Blanc', 0xf2f0ea, 1, 400), T('rouge', 'Rouge', 0xe8202e, 3, 700), T('jaune', 'Jaune', 0xffc21a, 3, 700),
-    T('cyan', 'Cyan', 0x22e6ff, 6, 1000), T('rose', 'Rose', 0xff2bd6, 6, 1000)],
+    T('cyan', 'Cyan', 0x22e6ff, 6, 1000), T('rose', 'Rose', 0xff2bd6, 6, 1000),
+    // nouveautés 15/12 (choix d'Adrien) : lettrage du flanc et double liseré lumineux
+    T('lettrage', 'Lettrage RETROFURY', 0xf4f2ea, 5, 1200, { style: 'text' }), T('neoncyan', 'Double néon cyan', 0x22e6ff, 12, 2200, { style: 'neon' }),
+    T('neonrose', 'Double néon rose', 0xff2bd6, 12, 2200, { style: 'neon' })],
+  // pièces ajoutées le 15/12 (planche validée par Adrien) : persiennes, écope, canards, sorties latérales
+  louvre: [T('aucun', 'Aucune', 0, 0, 0), T('persiennes', 'Persiennes de lunette', 1, 8, 1500)],
+  scoop: [T('aucun', 'Aucune', 0, 0, 0), T('ecope', 'Écope de toit', 1, 6, 1200)],
+  canard: [T('aucun', 'Aucun', 0, 0, 0), T('canards', 'Canards avant', 1, 4, 900)],
+  pipes: [T('aucun', 'D’origine', 0, 0, 0), T('laterales', 'Sorties latérales', 1, 10, 1800)],
   smoke: [T('aucun', 'Blanche', null, 0, 0), T('noir', 'Noire', 0x3a3a40, 4, 900), T('rouge', 'Rouge', 0xff3040, 8, 1600), T('bleu', 'Bleue', 0x3a7bff, 8, 1600),
     T('vert', 'Verte', 0x57ff3a, 12, 2000), T('rose', 'Rose', 0xff4fd8, 12, 2000), T('jaune', 'Jaune', 0xffd21a, 16, 2400), T('violet', 'Violette', 0x9a5bff, 16, 2400)],
   // Couleur du boost (Adrien 15/12) : flammes, traînées et halo. a = cœur chaud (début de traînée), v = couleur principale, c = fin.
@@ -114,14 +123,15 @@ export const TUNING = {
     T('or', 'Or', 0xffc21a, 10, 2000, { a: 0xffd23a, c: 0xff5a10 }), T('orange', 'Orange', 0xff7a1a, 10, 2000, { a: 0xffa030, c: 0xff1a30 }),
     T('rouge', 'Rouge', 0xff2238, 14, 2400, { a: 0xff4a3a, c: 0x8a0a40 }), T('blanc', 'Blanc', 0xdceeff, 18, 2800, { a: 0xffffff, c: 0x7aa0ff })],
 };
-export const TUNING_LABEL = { skirt: 'Bas de caisse', front: 'Pare-choc avant', rear: 'Pare-choc arrière', wing: 'Aileron', hood: 'Capot', flare: 'Ailes', tmat: 'Matière', neon: 'Néons', drop: 'Hauteur', camber: 'Carrossage', stripe: 'Liseré des pneus', smoke: 'Fumée des pneus', boost: 'Couleur du boost' };
+export const TUNING_LABEL = { skirt: 'Bas de caisse', front: 'Pare-choc avant', rear: 'Pare-choc arrière', wing: 'Aileron', hood: 'Capot', flare: 'Ailes', tmat: 'Matière', neon: 'Néons', drop: 'Hauteur', camber: 'Carrossage', stripe: 'Liseré des pneus', smoke: 'Fumée des pneus', boost: 'Couleur du boost',
+  louvre: 'Persiennes', scoop: 'Écope de toit', canard: 'Canards', pipes: 'Échappement' };
 export const CUSTOM_PARTS = { paint: PAINTS, finish: FINISHES, rim: RIM_LIST, sticker: STICKERS, engine: ENGINES, ...TUNING };
 /** Personnalisation affichée dans l'onglet Détails (le reste = onglet Tuning). */
 export const PERSO_KINDS = ['paint', 'finish', 'rim', 'sticker', 'engine'];
 export const DEFAULT_CUSTOM = { paint: 'origine', finish: 'usine', rim: 'auto', sticker: 'aucun', engine: 'auto',
-  skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine', camber: 'aucun', stripe: 'aucun', smoke: 'aucun', boost: 'aucun' };
+  skirt: 'aucun', front: 'aucun', rear: 'aucun', wing: 'aucun', hood: 'aucun', flare: 'aucun', tmat: 'caisse', neon: 'aucun', drop: 'origine', camber: 'aucun', stripe: 'aucun', smoke: 'aucun', boost: 'aucun', louvre: 'aucun', scoop: 'aucun', canard: 'aucun', pipes: 'aucun' };
 // Options retirées sur certaines voitures (Adrien 14/12 : la monoplace garde ses jantes et pneus d'origine)
-export const LOCKED_PARTS = { fulgur: ['rim', 'stripe'] };
+export const LOCKED_PARTS = { fulgur: ['rim', 'stripe', 'louvre', 'scoop', 'pipes', 'canard'] }; // monoplace : pas de toit, ni de portières
 /** Personnalisation sans les options retirées pour cette voiture. */
 export function unlockedOnly(carId, c) {
   const L = LOCKED_PARTS[carId]; if (!L || !c) return c;
@@ -131,8 +141,9 @@ export function unlockedOnly(carId, c) {
 export function tuneOf(cu) {
   if (!cu) return null;
   const v = (k) => TUNING[k].find((x) => x.id === cu[k])?.v ?? TUNING[k][0].v;
-  const t = { skirt: v('skirt'), front: v('front'), rear: v('rear'), wing: v('wing'), hood: v('hood'), flare: v('flare'), mat: v('tmat'), neon: v('neon'), drop: v('drop'), camber: v('camber'), stripe: v('stripe'), smoke: v('smoke'), boost: Math.max(0, TUNING.boost.findIndex((x) => x.id === cu.boost)) };
-  return t.skirt || t.front || t.rear || t.wing || t.hood || t.flare || t.neon != null || t.drop || t.camber || t.stripe != null || t.smoke != null || t.boost ? t : null;
+  const t = { skirt: v('skirt'), front: v('front'), rear: v('rear'), wing: v('wing'), hood: v('hood'), flare: v('flare'), mat: v('tmat'), neon: v('neon'), drop: v('drop'), camber: v('camber'), stripe: v('stripe'), smoke: v('smoke'), boost: Math.max(0, TUNING.boost.findIndex((x) => x.id === cu.boost)),
+    stripeStyle: TUNING.stripe.find((x) => x.id === cu.stripe)?.style || null, louvre: v('louvre'), scoop: v('scoop'), canard: v('canard'), pipes: v('pipes') };
+  return t.louvre || t.scoop || t.canard || t.pipes || t.skirt || t.front || t.rear || t.wing || t.hood || t.flare || t.neon != null || t.drop || t.camber || t.stripe != null || t.smoke != null || t.boost ? t : null;
 }
 // 2e couleur des finitions à deux tons (dégradés, grille, camo) : une des peintures unies
 export const PAINT2 = PAINTS.filter((p) => p.color != null);
