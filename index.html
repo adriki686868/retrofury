@@ -345,7 +345,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garCustom .persoRow{display:grid;gap:2px}
 #garCustom .persoRow label{display:grid;grid-template-columns:60px 1fr;align-items:center;font-size:12px;gap:6px}
 #garCustom .wins{font-size:12px;opacity:.6;text-align:center}
-.carstat .perf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.carstat .perf{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-bottom:6px}
 /* Garage : mise en page fixe, les boutons restent au même endroit d'une voiture à l'autre */
 #garage:not(.vit) .card{width:min(540px,100%)}
 #garage:not(.vit) #garCount{display:none}

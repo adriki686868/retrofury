@@ -72,3 +72,15 @@ test('voitures de niveau (3), boutique uniquement, voitures gardées par les anc
   // La flèche (Apex) : vitesse max au-dessus de la Fulgur
   assert.ok(CARS.apex.maxSpeed > CARS.fulgur.maxSpeed);
 });
+
+test('boutique : chaque voiture plus chère est plus rapide (indice du garage), indice pour toutes les voitures', async () => {
+  const { UNLOCKS } = await import('../src/shared/progression.js');
+  const { CAR_IDS, AI_CFG } = await import('../src/shared/cars.js');
+  const { CAR_PERF } = await import('../src/shared/carPerf.js');
+  for (const id of CAR_IDS) assert.ok(CAR_PERF[id] > 0, 'indice manquant (node tools/genperf.mjs) : ' + id);
+  const shop = Object.entries(UNLOCKS.car).filter(([, u]) => u.price > 0 && u.level == null).sort((a, b) => a[1].price - b[1].price).map(([id]) => id);
+  assert.ok(shop.length >= 8);
+  for (let i = 1; i < shop.length; i++) assert.ok(CAR_PERF[shop[i]] > CAR_PERF[shop[i - 1]], `${shop[i]} doit battre ${shop[i - 1]}`);
+  assert.ok(CAR_PERF.apex > Math.max(...Object.entries(CAR_PERF).filter(([id]) => id !== 'apex' && !/^(vespera|monolithe|aerolys|prisme|selene|orbiteur|rubis|fournaise|halo|cassini|orage|io|nova)$/.test(id)).map(([, v]) => v)));
+  assert.equal(AI_CFG.lynx.boostAccel, 26.5); // IA inchangées
+});
