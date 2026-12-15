@@ -1,6 +1,6 @@
 // Réglages du joueur, gardés dans ce navigateur.
 const KEY = 'retrofury.settings.v1';
-const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', music: 0.2, sfx: 0.25, engine: 0.15, car: 'solstice', track: 'corniche', steerSens: 1, driftSens: 1, deadzone: 0.12, aiLevel: 'intermediaire', bloom: true, sun: 0.6, camDist: 8, camHeight: 3, camFov: 62, liveRank: true };
+const DEFAULTS = { autoDrift: false, camera: 0, quality: 'auto', volume: 1, music: 0.2, sfx: 0.25, engine: 0.15, car: 'solstice', track: 'corniche', steerSens: 1, driftSens: 1, deadzone: 0.12, aiLevel: 'intermediaire', bloom: true, sun: 0.6, camDist: 8, camHeight: 3, camFov: 62, liveRank: true };
 
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* stockage indisponible */ }
