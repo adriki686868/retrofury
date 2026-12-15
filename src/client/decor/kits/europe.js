@@ -171,7 +171,7 @@ export function portiques(ctx, z, o = {}) {
   const T = ctx.T, legs = [], boards = [];
   for (const i of indicesIn(T, z.from, z.to, Math.round((o.every || 380) / T.ds))) { for (const sd of [-1, 1]) legs.push(ctx.side(i, sd, T.limit + 1.5)); boards.push([T.px[i], T.pz[i], T.heading[i]]); }
   instanced(ctx.root, new THREE.CylinderGeometry(0.25, 0.3, 8, 6).translate(0, 4, 0), L('acierP', 0x9aa0aa), legs, (d, [x, zz]) => { d.position.set(x, 0, zz); });
-  instanced(ctx.root, new THREE.BoxGeometry(T.limit * 2 + 3, 0.5, 0.5).translate(0, 7.6, 0), L('acierP', 0x9aa0aa), boards, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h + Math.PI / 2; });
+  instanced(ctx.root, new THREE.BoxGeometry(T.limit * 2 + 3, 0.5, 0.5).translate(0, 7.6, 0), L('acierP', 0x9aa0aa), boards, (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }); // poutre en travers de la route (avant : dans l'axe, vue comme une flèche noire dans le ciel)
   instanced(ctx.root, new THREE.BoxGeometry(7, 2.6, 0.2).translate(0, 9.2, 0), mat('panneauBleu', () => new THREE.MeshLambertMaterial({ color: 0x1f4fb8, emissive: 0x0a1a40 })), boards.flatMap(([x, zz, h]) => [[x - Math.cos(h) * 4.5, zz + Math.sin(h) * 4.5, h], [x + Math.cos(h) * 4.5, zz - Math.sin(h) * 4.5, h]]), (d, [x, zz, h]) => { d.position.set(x, 0, zz); d.rotation.y = h; }, { shadow: false });
 }
 
