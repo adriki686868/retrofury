@@ -324,6 +324,11 @@ export function sfx(name, k) {
   if (name === 'count') tone(440, t, 0.25, 'square', 0.18);
   if (name === 'go') tone(880, t, 0.6, 'square', 0.2);
   if (name === 'pickup') [72, 76, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.045, 0.14, 'triangle', 0.2));
+  // Ère dimensionnelle : cristal d'antimatière (arpège descendant cristallin), allumage, annihilation, faille
+  if (name === 'anti') [88, 83, 79, 76].forEach((m, i) => tone(mtof(m), t + i * 0.05, 0.22, 'sine', 0.18));
+  if (name === 'antiOn') { tone(55, t, 0.7, 'sawtooth', 0.22, sfxBus, 0.3); [48, 55, 60, 67, 72].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.5, 'triangle', 0.14)); }
+  if (name === 'annihil') { noiseHit(t, 0.9, 200, 0.7, sfxBus, 'lowpass', 900); tone(40, t, 1.2, 'sine', 0.5, sfxBus, 0.6); [84, 77, 70, 63, 56].forEach((m, i) => tone(mtof(m), t + i * 0.07, 0.3, 'square', 0.08)); }
+  if (name === 'warp') { tone(220, t, 0.35, 'sine', 0.25, sfxBus, 0.4); tone(880, t + 0.05, 0.3, 'triangle', 0.12); }
   if (name === 'hit') {
     const f = k == null ? 0.5 : clamp(k, 0, 1), tier = f < 0.34 ? 'light' : f < 0.7 ? 'med' : 'heavy';
     if (play(`crash_${tier}${pick(4)}`, 0.45 + f * 0.5, tier === 'heavy' ? 0.95 : 1)) {

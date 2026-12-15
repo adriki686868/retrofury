@@ -12,6 +12,7 @@ export function createCar(id, cfg, x, z, h) {
     boost: 0, boosting: false, drifting: false, driftDir: 0, autoT: 0, recover: 0, recoverDur: 1, driftAmt: 0, driftAxis: 0, driftV: 0, driftP: 0,
     idx: -1, s: 0, lat: 0, offroad: false, grassT: 0, ice: false, slip: 0, hit: 0, spin: 0, stun: 0,
     pickupCd: {}, // cooldown des bonus ramassés (par index)
+    anti: 0, antiT: 0, annT: 0, // Ère dimensionnelle : jauge d'antimatière, mode antimatière (s), annihilation (s)
   };
 }
 
@@ -20,8 +21,28 @@ export const emptyInput = () => ({ throttle: 0, brake: 0, steer: 0, drift: false
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+// Antimatière (Ère dimensionnelle, Adrien 15/12) : jauge pleine + touche de boost = 4 s de mode antimatière
+// (vitesse +20 %, on traverse les autres en les éjectant). Un mur touché pendant ces 4 s = annihilation,
+// la voiture réapparaît 2 s plus tard au milieu de la piste.
+export const ANTI = { dur: 4, speed: 1.2, accel: 1.3, annihil: 2, wallVn: 2.5, respawn: 0.45 };
+
 export function stepCar(c, inp, T, dt = DT) {
   const k = c.cfg;
+  if (c.annT > 0) { // annihilée : immobile et invisible, puis réapparition au centre de la piste
+    c.annT -= dt; c.vx = c.vz = 0; c.drifting = false; c.boosting = false;
+    if (c.annT <= 0) {
+      c.annT = 0;
+      const i = c.idx >= 0 ? c.idx : queryTrack(T, c.x, c.z).idx;
+      c.x = T.px[i]; c.z = T.pz[i]; c.h = T.heading[i];
+      const v = k.maxSpeed * ANTI.respawn; c.vx = Math.sin(c.h) * v; c.vz = Math.cos(c.h) * v;
+      c.spin = 0; c.stun = 0; c.recover = 0; c.ghostT = 1.2; // court instant sans contact pour ne pas être percutée à la réapparition
+    }
+    return;
+  }
+  if (c.ghostT > 0) c.ghostT -= dt;
+  if (c.antiT > 0) c.antiT = Math.max(0, c.antiT - dt);
+  else if (c.anti >= 1 && inp.boost) { c.antiT = ANTI.dur; c.anti = 0; }
+  const anti = c.antiT > 0;
   // Direction de la voiture
   let fx = Math.sin(c.h), fz = Math.cos(c.h);
   let vf = c.vx * fx + c.vz * fz;
@@ -107,10 +128,10 @@ export function stepCar(c, inp, T, dt = DT) {
   if (T.slope && !air) { const sl = T.slope[q.idx], ga = -(sl > 0 ? 1.5 : 2.5) * sl * dt; c.vx += T.tx[q.idx] * ga; c.vz += T.tz[q.idx] * ga; }
 
   // Boost (jauge rechargée par les drifts et les bonus)
-  c.boosting = inp.boost && c.boost > 0 && vf > 2;
+  c.boosting = !anti && inp.boost && c.boost > 0 && vf > 2;
   if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
 
-  let top = k.maxSpeed * (c.boosting ? k.boostMax : 1) * (1 - (1 - k.offroadMax) * gk);
+  let top = k.maxSpeed * (anti ? k.boostMax * ANTI.speed : c.boosting ? k.boostMax : 1) * (1 - (1 - k.offroadMax) * gk);
 
   // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).
@@ -164,7 +185,7 @@ export function stepCar(c, inp, T, dt = DT) {
   if (inp.throttle > 0 && vf >= -0.5 && !air) {
     const grip2 = 1;
     const surf = c.ice ? 0.45 : c.offroad ? 1 - 0.3 * gk : c.snow ? 0.85 : 1; // les roues patinent sur la glace et l'herbe
-    if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
+    if (vf < top) vf += (k.accel * grip2 * surf * ctl * (1 - 0.72 * (vf / top) ** 2) + (anti ? k.boostAccel * ANTI.accel : c.boosting ? k.boostAccel : 0)) * inp.throttle * dt;
   }
   if (inp.brake > 0) {
     if (vf > 0.5) vf -= k.brake * inp.brake * (c.ice ? 0.3 : c.offroad ? 0.7 : c.snow ? 0.75 : 1) * dt;
@@ -178,7 +199,7 @@ export function stepCar(c, inp, T, dt = DT) {
   // Gaz tenus : la vitesse d'entrée est conservée. Gaz relâchés ou frein : on ralentit normalement.
   if (c.drifting) {
     const v = Math.hypot(vf, vl);
-    if (c.boosting) c.driftV = v; // le boost (gagné en driftant) peut, lui, accélérer
+    if (c.boosting || anti) c.driftV = v; // le boost (gagné en driftant) peut, lui, accélérer
     else if (inp.throttle > 0 && inp.brake === 0 && !c.offroad && v > 0.01) { const f = c.driftV / v; vf *= f; vl *= f; }
     else c.driftV = Math.min(c.driftV, v);
   }
@@ -187,6 +208,7 @@ export function stepCar(c, inp, T, dt = DT) {
   if (T.straight) { const vm = rushVmin(c); if (vm > 0 && vf < vm) vf = Math.min(vm, vf + 30 * dt); }
   c.vx = fx * vf + rx * vl;
   c.vz = fz * vf + rz * vl;
+  const idx0 = c.idx;
   c.x += c.vx * dt; c.z += c.vz * dt;
 
   // Barrière au bout de l'herbe
@@ -197,6 +219,7 @@ export function stepCar(c, inp, T, dt = DT) {
     c.x -= q2.rx * side * over; c.z -= q2.rz * side * over;
     const nx = q2.rx * side, nz = q2.rz * side; // normale vers le mur
     const vn = c.vx * nx + c.vz * nz;
+    if (vn > ANTI.wallVn && anti) { c.annT = ANTI.annihil; c.antiT = 0; c.annX = c.x; c.annZ = c.z; c.vx = c.vz = 0; return; } // annihilation
     if (vn > 0) {
       // Choc : rebond (la voiture est projetée), perte de vitesse selon la violence de l'impact,
       // rotation qui écarte le nez du mur et perte de contrôle brève.
@@ -231,6 +254,26 @@ export function stepCar(c, inp, T, dt = DT) {
       c.x -= nx * 0.04; c.z -= nz * 0.04;
     }
   }
+  if (T.portals) portal(c, T, idx0, q2);
+}
+
+/** Faille (portail) : la voiture qui passe dans l'anneau d'entrée ressort par celui de sortie, même vitesse,
+ *  même décalage latéral, orientée selon la piste à la sortie. */
+function portal(c, T, idx0, q) {
+  const N = T.N;
+  for (const p of T.portals) {
+    const before = (p.a - idx0 + N) % N, after = (q.idx - p.a + N) % N;
+    if (!(before > 0 && before < 8 && after < 8)) continue; // l'index d'entrée vient d'être franchi en avançant
+    if (Math.abs(q.lat - p.lat) > p.r) continue;
+    const dh = T.heading[p.b] - T.heading[p.a], cs = Math.cos(dh), sn = Math.sin(dh);
+    const vx = c.vx * cs + c.vz * sn, vz = -c.vx * sn + c.vz * cs; // rotation de la vitesse (cap = atan2(x, z))
+    c.vx = vx; c.vz = vz; c.h += dh;
+    c.x = T.px[p.b] + T.rx[p.b] * q.lat; c.z = T.pz[p.b] + T.rz[p.b] * q.lat;
+    c.idx = p.b; c.s = p.b * T.ds; c.lat = q.lat;
+    if ('half' in c && p.a * T.ds < T.length * 0.5 && p.b * T.ds > T.length * 0.45) c.half = true; // mi-tour sauté : le tour compte
+    c.warp = (c.warp || 0) + 1; c.warpAt = p.i; // trace pour le rendu (flash, son, pas d'interpolation)
+    return;
+  }
 }
 
 /** Collisions voiture/voiture (cercles), réponse douce et symétrique. */
@@ -253,6 +296,8 @@ function jolt(c, dvx, dvz, px, pz, k) {
 export function collidePair(a, b, onlyA = false) {
   const dx = b.x - a.x, dz = b.z - a.z;
   if (dx * dx + dz * dz > 36) return false; // trop loin (rayon englobant ~2,5 m chacun)
+  if (a.annT > 0 || b.annT > 0 || a.ghostT > 0 || b.ghostT > 0) return false; // annihilée ou qui vient de réapparaître
+  if ((a.antiT > 0) !== (b.antiT > 0)) return antiHit(a.antiT > 0 ? a : b, a.antiT > 0 ? b : a, onlyA ? (a.antiT > 0 ? 'atk' : 'vic') : '');
   const ca = corners(a), cb = corners(b);
   const axes = [[Math.sin(a.h), Math.cos(a.h)], [-Math.cos(a.h), Math.sin(a.h)], [Math.sin(b.h), Math.cos(b.h)], [-Math.cos(b.h), Math.sin(b.h)]];
   let pen = Infinity, nx = 0, nz = 0;
@@ -341,7 +386,24 @@ export function collidePair(a, b, onlyA = false) {
   }
   return true;
 }
+/** Voiture en antimatière contre voiture normale : elle passe au travers et éjecte l'autre sur le côté (côté où elle se trouve). */
+function antiHit(atk, vic, only) {
+  const dx = vic.x - atk.x, dz = vic.z - atk.z;
+  const fx = Math.sin(atk.h), fz = Math.cos(atk.h), rx = -fz, rz = fx;
+  const side = dx * rx + dz * rz >= 0 ? 1 : -1;
+  if (vic.antiHitT > 0) return true; // déjà éjectée par ce passage
+  if (only !== 'atk') {
+    const kick = 11 + Math.hypot(atk.vx, atk.vz) * 0.12;
+    vic.vx = vic.vx * 0.82 + rx * side * kick; vic.vz = vic.vz * 0.82 + rz * side * kick;
+    vic.spin += side * 2.2; vic.stun = Math.max(vic.stun || 0, 0.45); vic.drifting = false; vic.boosting = false;
+    vic.hit = Math.max(vic.hit || 0, 0.5); vic.antiHitT = 0.6;
+    jolt(vic, rx * side * kick, rz * side * kick, vic.x - rx * side, vic.z - rz * side, kick);
+    vic.impactJ = Math.max(vic.impactJ || 0, 3); vic.impactBy = atk.id;
+  }
+  return true;
+}
 export function collideCars(cars) {
+  for (const c of cars) if (c.antiHitT > 0) c.antiHitT -= 1 / 60;
   // deux passes : un carambolage à plusieurs se résout mieux
   for (let pass = 0; pass < 2; pass++)
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) collidePair(cars[i], cars[j]);

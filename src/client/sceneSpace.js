@@ -19,6 +19,9 @@ function lookOf(def) {
     mars: { ground: 0xb4603a, ground2: 0x7a3420, fog: 0xc07a5c, fogNear: 260, fogFar: 1900, sky: [[0.95, 0.62, 0.5], [0.78, 0.45, 0.38], [0.32, 0.16, 0.2], [0.6, 0.3, 0.22], [1.0, 0.85, 0.7]], body: null, road: 0x4a3030, kerb: [0xffe0c0, 0xff6a1f], hemi: [0xffc8a8, 0x5a2a20, 1.0], sun: [0xffe6d0, 2.2], craters: true, rocks: 0x8a4228, mesas: true },
     saturne: { ground: null, fog: 0x0c0a1e, fogNear: 700, fogFar: 3000, sky: null, body: 'saturne', road: 0x2a2a44, kerb: [0xfff0c8, 0x9a7aff], hemi: [0xd8c8ff, 0x1a1430, 0.8], sun: [0xfff2d8, 2.4], deck: [0xd8c08a, 0xa88a5a, 0xf0e0b8] },
     jupiter: { ground: null, fog: 0x120820, fogNear: 700, fogFar: 3000, sky: null, body: 'jupiter', road: 0x2c1a34, kerb: [0xffd0ec, 0xff2a8a], hemi: [0xffc8e8, 0x20102a, 0.8], sun: [0xfff0e0, 2.3], deck: [0xc87a5a, 0x8a4a3a, 0xf0d8b8] },
+    // Ère dimensionnelle (essai) : vide violet, piste suspendue
+    faille: { ground: null, fog: 0x0b0418, fogNear: 700, fogFar: 3000, sky: [[0.55, 0.16, 0.72], [0.22, 0.06, 0.4], [0.03, 0.01, 0.09], [0.12, 0.03, 0.2], [0.95, 0.7, 1.0]], // bande de nébuleuse à l'horizon : on voit le monde basculer dans les vrilles
+      body: null, road: 0x1e1236, kerb: [0xf2e4ff, 0xb44bff], hemi: [0xd8c0ff, 0x160a28, 0.85], sun: [0xf0e4ff, 2.3], deck: [0x5a2a8a, 0x22103e, 0xc8a0ff] },
     soleil: { ground: null, fog: 0x3a0e04, fogNear: 600, fogFar: 2800, sky: [[1.0, 0.45, 0.12], [0.55, 0.12, 0.04], [0.12, 0.02, 0.02], [1.0, 0.5, 0.1], [1.0, 0.8, 0.4]], body: null, road: 0x1a1210, kerb: [0xfff4d0, 0xff7a10], hemi: [0xffb070, 0x401008, 1.1], sun: [0xffd8a0, 2.6], plasma: true },
   }[def.astre] || {};
   const L = { ...base };
@@ -270,7 +273,7 @@ export function buildSpace(scene, root, T, quality) {
     const rg = new THREE.RingGeometry(1680, 9000, 72, 1); rg.rotateX(-Math.PI / 2);
     const ring = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ color: L.ground2 })); ring.position.set(cx, -0.06, cz); ring.userData.flat = true; root.add(ring);
   } else {
-    root.add(deck(L.deck, !!L.plasma, uTime, cx, cz, L.fog));
+    { const d = deck(L.deck, !!L.plasma, uTime, cx, cz, L.fog); d.traverse((o) => { o.userData.noRoll = true; }); root.add(d); }
     root.add(ribbon(T, pal, T.limit + 4.2));
   }
 
@@ -352,7 +355,7 @@ export function buildSpace(scene, root, T, quality) {
   // Portiques lumineux au-dessus de la piste (repères de vitesse) : un tous les ~320 m, piliers hors de la route
   {
     const every = Math.max(40, Math.round(320 / (T.ds || 2))), sp = [];
-    for (let i = Math.round(every / 2); i < T.N - every / 3; i += every) sp.push(i);
+    for (let i = Math.round(every / 2); i < T.N - every / 3; i += every) if (!T.roll || [-30, 0, 30].every((k) => !T.roll[(i + k + T.N) % T.N])) sp.push(i); // pas de portique dans une vrille
     const w = T.limit + 2.2, geo = [];
     const post = new THREE.BoxGeometry(0.5, 9, 0.5); const beam = new THREE.BoxGeometry(2 * w + 0.5, 0.45, 0.45);
     instanced(post, new THREE.MeshStandardMaterial({ color: 0x1a1a24, metalness: 0.6, roughness: 0.4 }), sp.flatMap((i) => [[i, -1], [i, 1]]), (o, [i, s]) => { o.position.set(T.px[i] + T.rx[i] * s * w, 4.5, T.pz[i] + T.rz[i] * s * w); o.rotation.y = T.heading[i]; }, true);

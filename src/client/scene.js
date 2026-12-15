@@ -7,6 +7,7 @@ import { biomeFor } from '../shared/biome.js';
 import { addFeatures } from './features.js';
 import { buildDecor } from './decor/index.js';
 import { heightField, applyRelief } from './relief.js';
+import { rollWorld } from './roll.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { queryTrack } from '../shared/track.js';
 import { buildCity } from './sceneCity.js';
@@ -74,6 +75,7 @@ export function buildWorld(scene, T, quality) {
   w.weather = buildWeather(scene, root, T.def, quality);
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at; w.groundAt = H.place; // groundAt : sol réel (hors route)
+  if (T.roll) rollWorld(root, T); // Ère dimensionnelle : piste en vrille, mur, plafond
   // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
   if (!arena) placeProcLandmarks(root, T, H);
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });

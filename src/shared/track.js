@@ -2,6 +2,7 @@ import { WORLD_TRACKS } from './worldTracks.js';
 import { CAREER_TRACKS } from './careerTracks.js';
 import { EXTRA_TRACKS } from './extraTracks.js';
 import { SPACE_TRACKS } from './spaceTracks.js';
+import { DIM_TRACKS } from './dimTracks.js';
 import { RUSH_PERIOD, LANES, LANE_W } from './rush.js';
 // Géométrie des circuits : pur JS, sans Three.js, utilisable côté client ET côté serveur.
 // Un circuit = une boucle de points de contrôle lissée (Catmull-Rom), rééchantillonnée
@@ -191,6 +192,8 @@ Object.assign(TRACKS, EXTRA_TRACKS);
 Object.assign(TRACKS, CAREER_TRACKS);
 // Étape spatiale après le Tour du monde (tools/genspace.mjs) : Lune, Mars, Saturne, Jupiter, Soleil
 Object.assign(TRACKS, SPACE_TRACKS);
+// Ère dimensionnelle : circuit d'essai (caché, #debug)
+Object.assign(TRACKS, DIM_TRACKS);
 // Couleurs néon de chaque astre (palette de la piste) ; night = phares allumés, ciel noir
 const SPACE_DA = {
   lune: { neon: 0xbfe8ff, neon2: 0x5aa8ff, lamp: 0xdff4ff, wet: 0.3, night: true },
@@ -356,11 +359,45 @@ export function buildTrack(def, step = 2) {
   }
   const { py, slope } = elevation(def, N, ds);
   const jumpAt = def.jumps ? addJumps(def, N, ds, curv, py, slope) : null;
+  const { roll, portals } = dimFields(def, N, ds);
   return {
-    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope, jumpAt,
+    def, N, ds, length: total, arena: !!def.arena, px, pz, tx, tz, rx, rz, heading, curv, surf, py, slope, jumpAt, roll, portals,
     half: def.width / 2,
     limit: def.width / 2 + def.grassWidth, // au-delà : barrière
   };
+}
+
+// Ère dimensionnelle (Adrien 15/12) : la piste tourne sur elle-même (on roule sur les murs, au plafond) et des failles
+// téléportent plus loin. La physique reste à plat (x, z) : la rotation n'est qu'un repère de rendu autour de l'axe
+// de la piste (src/client/roll.js), la caméra tourne avec la voiture. Équitable et identique pour le serveur.
+//  def.twist : [[début, fin (fractions du tour), angle (rad), 'vrille' | 'mur']] — vrille = rotation continue de 0 à angle ;
+//              mur = montée vers angle sur le 1er quart, palier, retour à 0 sur le dernier quart.
+//  def.portals : [[entrée, sortie (fractions du tour), décalage latéral (m), rayon (m)]]
+function dimFields(def, N, ds) {
+  let roll = null, portals = null;
+  if (def.twist && def.twist.length) {
+    roll = new Float32Array(N);
+    const ease = (t) => t * t * (3 - 2 * t);
+    for (const [f0, f1, ang, kind] of def.twist) {
+      const a = Math.round(f0 * N), b = Math.round(f1 * N), n = Math.max(1, b - a);
+      for (let k = 0; k <= n; k++) {
+        const u = k / n;
+        const v = kind === 'mur' ? (u < 0.25 ? ease(u / 0.25) : u > 0.75 ? ease((1 - u) / 0.25) : 1) : ease(u);
+        roll[(a + k) % N] = ang * v;
+      }
+    }
+  }
+  if (def.portals && def.portals.length) {
+    portals = def.portals.map(([f0, f1, lat, r], i) => ({ i, a: Math.round(f0 * N) % N, b: Math.round(f1 * N) % N, lat, r: r || 4 }));
+  }
+  return { roll, portals };
+}
+/** Rotation de la piste (rad) à la distance s : interpolée entre deux points. */
+export function rollAt(T, s) {
+  if (!T.roll) return 0;
+  const f = (((s % T.length) + T.length) % T.length) / T.ds, i = Math.floor(f) % T.N;
+  const d = T.roll[(i + 1) % T.N] - T.roll[i];
+  return T.roll[i] + Math.atan2(Math.sin(d), Math.cos(d)) * (f - Math.floor(f)); // vrille complète : 2π puis 0 sans retour en arrière
 }
 
 // Lune (gravité basse) : tremplins posés seulement sur des lignes droites, avec une longue droite
@@ -417,3 +454,4 @@ export function pointAt(T, s, lat = 0) {
   const z = T.pz[i] + (T.pz[j] - T.pz[i]) * t + T.rz[i] * lat;
   return { x, z, h: T.heading[i], idx: i };
 }
+export { DIM_TEST_ID } from './dimTracks.js'; // n'importer dimTracks.js qu'à travers ce fichier (import circulaire)
