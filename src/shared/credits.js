@@ -86,6 +86,7 @@ export const CAR_CREDITS = [
   { car: 'vespera', name: 'Cyberpunk car', author: '3d_Bob', uid: 'b4301ff99d214d16a7a43708a5866bf0', lic: 'CC-BY 4.0' },
   { car: 'monolithe', name: 'Concept Car 037', author: 'unityfan777', uid: '646a3a31b0224379b6e767abc34d58dd', lic: 'CC0 (domaine public)' },
   { car: 'aerolys', name: 'Cyberpunk Hovercar', author: 'Lionsharp Studios', uid: '3205b1075bb44ffc826bce0c2a04d74c', lic: 'CC-BY-SA 4.0 (version modifiée sous la même licence)' },
+  { car: 'seraphin', name: 'Aquaris', author: 'Arty Locksmith', uid: '536c520fbba247029cce4e1ee26891b6', lic: 'CC-BY 4.0' },
   { car: 'prisme', name: 'blnk-100 concept hovering car', author: 'DEDROX (Raghavprasanna)', uid: '2a61db68f0b14185ba690d2e22dd037c', lic: 'CC-BY 4.0' },
 ].map((c) => ({ ...c, link: SF + c.uid })));
 export const OTHER_CREDITS = [

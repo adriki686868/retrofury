@@ -294,11 +294,13 @@ async function attachModel(m, id) {
   if (spec.tint) { setFinishFrame(o); if (m.finish) o.traverse((n) => { if (n.isMesh && n.material?.userData?.fin) setFinishUniforms(n.material, m.finish, m.color2); }); }
   // vitres des modèles Sketchfab : verre fumé lisse et un peu transparent (on voit l'habitacle), reflets du ciel
   o.traverse((n) => { if (n.isMesh && /glass_transp/i.test(n.material?.name || '') && !/light|lamp|blink|revers|brake|indic/i.test(n.name)) n.material = windowGlass(); });
+  if (spec.antimatter && !m.root.userData.silhouette) m.antimatter = true;
   if (spec.driver && !m.root.userData.silhouette) { const d = makeDriver(); d.position.set(...spec.driver.pos); if (spec.driver.scale) d.scale.setScalar(spec.driver.scale); m.driverMesh = d; }
   if (spec.bakedWheels) for (const w of m.wheels) w.parent.visible = false; // roues déjà dessinées dans le modèle
   m.body = new THREE.Group(); m.root.add(m.body); m.body.add(o); // le roulis s'applique au nouveau modèle
   m.model = o;
   if (m.driverMesh) m.body.add(m.driverMesh); // conducteur : suit le roulis de la caisse
+  if (m.antimatter) antimatterize(m, o);
   if (glbWheels.length && !spec.keepWheels) {
     for (const w of m.wheels) w.parent.visible = false;
     m.wheels.length = 0; m.fronts.length = 0;
@@ -352,6 +354,38 @@ async function attachRims(m, A, rimId) {
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 // Verre des vitres (partagé par toutes les voitures, jamais libéré)
+// Antimatière (Séraphin, voiture du Soleil) : coque noire irisée selon l'angle, veines d'énergie dorée qui pulsent,
+// lumières blanc-or, halo autour de la voiture. Matériaux partagés (une seule compilation), temps commun.
+const ANTI_T = { value: 0 };
+let ANTI = null;
+function antimatterMats() {
+  if (ANTI) return ANTI;
+  const hull = new THREE.MeshStandardMaterial({ name: 'rf-antimatiere', color: 0x050309, metalness: 0.6, roughness: 0.22, envMapIntensity: 0.7 });
+  hull.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = ANTI_T;
+    sh.vertexShader = 'varying vec3 vAp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp = position;');
+    sh.fragmentShader = 'uniform float uT; varying vec3 vAp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float fr = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 4.0);
+        vec3 iri = mix(vec3(0.35, 0.12, 0.9), vec3(0.1, 0.55, 1.0), 0.5 + 0.5 * sin(fr * 6.0 + vAp.z * 3.0 + uT * 0.4));
+        float w = vAp.z * 9.0 + sin(vAp.x * 14.0 + uT * 1.3) * 1.6 + sin(vAp.y * 11.0 - uT * 0.9) * 1.1 - uT * 2.2;
+        float vein = smoothstep(0.985, 1.0, abs(sin(w))) * (0.65 + 0.35 * sin(uT * 3.0 + vAp.z * 4.0));
+        totalEmissiveRadiance += iri * fr * 0.55 + vec3(1.0, 0.58, 0.12) * vein * 2.6; }`);
+  };
+  hull.customProgramCacheKey = () => 'rf-anti2';
+  const light = new THREE.MeshStandardMaterial({ name: 'rf-anti-lumiere', color: 0xfff3d8, emissive: 0xffd27a, emissiveIntensity: 3.2, roughness: 0.4, metalness: 0 });
+  // halo : sprite additif (dégradé doré → violet), très bon marché
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,225,150,0.55)'); gr.addColorStop(0.35, 'rgba(255,170,80,0.22)'); gr.addColorStop(0.7, 'rgba(150,80,255,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const halo = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  for (const x of [hull, light, halo]) x.userData.shared = true;
+  return (ANTI = { hull, light, halo });
+}
+function antimatterize(m, o) {
+  const A = antimatterMats();
+  o.traverse((n) => { if (n.isMesh) n.material = /light/i.test(n.material?.name || '') ? A.light : A.hull; });
+  const h = new THREE.Sprite(A.halo); h.scale.set(7.5, 3.6, 1); h.position.y = 0.7; h.renderOrder = 2; m.body.add(h); m.antiHalo = h;
+}
 let WINDOW_GLASS = null;
 function windowGlass() {
   if (!WINDOW_GLASS) { WINDOW_GLASS = new THREE.MeshStandardMaterial({ name: 'rf-vitre', color: 0x0b1118, roughness: 0.03, metalness: 0.15, envMapIntensity: 2.4, transparent: true, opacity: 0.62, depthWrite: false }); WINDOW_GLASS.userData.shared = true; }
@@ -641,6 +675,7 @@ export function animateCar(m, c, vf, dt, time) {
   const rub = m.rubT > 0 ? (Math.random() - 0.5) * 0.012 : 0; if (m.rubT > 0) m.rubT -= dt;
   m.body.rotation.z = m.rollS + m.jr + rub;
   m.body.rotation.x = m.jp;
+  if (m.antimatter) { ANTI_T.value = time; if (m.antiHalo) m.antiHalo.material.opacity = 0.8 + Math.sin(time * 2.2) * 0.2; }
   m.body.position.y = Math.max(0, m.jy) + (m.hover ? 0.35 + Math.sin(time * 2.6 + (m.bob ??= Math.random() * 6)) * 0.035 : 0); // voitures volantes : flottent et oscillent
   if (m.tail.emissiveIntensity !== undefined) m.tail.emissiveIntensity = c.braking ? 3 : 1.2;
   if (m.tailGlow && m.night?.visible) for (const s of m.tailGlow) s.scale.setScalar(c.braking ? 0.6 : 0.34);

@@ -12,6 +12,7 @@ const CFG = {
   vespera: { rotY: Math.PI, wheels: false },
   monolithe: { rotY: Math.PI, drop: /^Text\./, wheels: /^Empty/, simplify: 0.3 },
   aerolys: { rotY: 0, noXf: false, drop: /^(Plane\.005|Plane\.0(0[7-9]|[1-9][0-9])|Cylinder\.012|Cylinder\.021|Cylinder\.009)$/, simplify: 0.6 },
+  seraphin: { rotY: 0 },
   prisme: { rotY: Math.PI / 2, mats: { Material: { m: 0.25, r: 0.3 }, 'Material.001': { m: 0.5, r: 0.25 }, 'Material.002': { m: 0, r: 0.6 } } },
 }[id];
 const rot = (a) => [Math.cos(a), 0, -Math.sin(a), 0, 0, 1, 0, 0, Math.sin(a), 0, Math.cos(a), 0, 0, 0, 0, 1];

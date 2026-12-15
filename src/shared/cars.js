@@ -187,6 +187,7 @@ const SPACE = [
   // Voitures gagnées sur chaque planète (modèles Sketchfab, noms maison)
   ['vespera', 'Vespera', 'Coupé néon lunaire', 0x5fe0ff, 1.3, { hw: 1.0, hl: 2.3 }], ['monolithe', 'Monolithe', 'Bolide martien', 0xff6a2a, 1.4, { hw: 1.05, hl: 2.45 }],
   ['aerolys', 'Aérolys', 'Voiture volante', 0xffe08a, 1.5, { hw: 1.05, hl: 2.4, hover: true }], ['prisme', 'Prisme', 'Voiture volante', 0xc26bff, 1.6, { hw: 1.05, hl: 2.4, hover: true }],
+  ['seraphin', 'Séraphin', "Voiture d'antimatière", 0xffd27a, 1.7, { hw: 0.95, hl: 2.7, hover: true }],
 ];
 // Les 9 carrosseries en code (selene … nova) ne servent plus qu'aux IA de l'espace : absentes du garage (aiOnly)
 const SPACE_AI_ONLY = ['selene', 'orbiteur', 'rubis', 'fournaise', 'halo', 'cassini', 'orage', 'io', 'nova'];
