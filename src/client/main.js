@@ -64,6 +64,13 @@ settings.car = okCar(settings.car);
 if (!prof.unlocked('track', settings.track)) settings.track = 'corniche';
 let track = buildTrack(TRACKS[settings.track]);
 let lastOpts = {};
+// Logo du défi de la semaine (Adrien 15/12 : plus joli que la couronne emoji) : coupe néon entre deux lauriers, même dessin que le trophée
+const DEFI_ICO = '<svg class="defiIco" viewBox="0 0 64 64" aria-hidden="true">'
+  + '<g fill="none" stroke="#3ff4ff" stroke-width="2.6" stroke-linecap="round"><path d="M15 50C6 43 5 29 11 19"/><path d="M49 50C58 43 59 29 53 19"/></g>'
+  + '<g fill="#3ff4ff">' + [[9, 42, -50], [7, 34, -20], [9, 26, 10], [55, 42, 50], [57, 34, 20], [55, 26, -10]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="1.9" transform="rotate(${r} ${x} ${y})"/>`).join('') + '</g>'
+  + '<path fill="#ffc93c" d="M19 10h26c0 14-5 20-10 22v8l7 6H22l7-6v-8c-5-2-10-8-10-22z"/><path fill="#fff3c2" d="M22 12h5c0 9 1.5 14 4 17-5-2-9-7-9-17z"/>'
+  + '<path fill="none" stroke="#ffc93c" stroke-width="3.4" d="M19 15c-7 0-7 10 2 11M45 15c7 0 7 10-2 11"/>'
+  + '<path fill="#2a1433" d="M32 14l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/><rect x="20" y="49" width="24" height="4" rx="1" fill="#ff4fd8"/></svg>';
 let defiTopCache = null, defiTopAt = 0; // bandeau du défi de la semaine (menu)
 const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defiw.${lastOpts.daily}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
@@ -710,6 +717,7 @@ document.addEventListener('click', (e) => {
   if (a === 'mpLeave') leaveOnline();
   if (a === 'champLobby' && net) { net.send({ t: 'champLobby' }); setState('lobby'); }
   if (a === 'toLobby') { if (isHost() && net) net.send({ t: 'lobby' }); setState('lobby'); }
+  if (a === 'defiBoard') { clearRaceModels(); openDefi(); }
   if (a === 'quitMenu') { clearRaceModels(); champ = null; tourEv = null; setState('menu'); }
   if (a === 'tourRegion' && tourEv?.space) { const id = tourEv.region; clearRaceModels(); champ = null; setState('space'); openAstre(id); return; }
   if (a === 'tourRegion') { const r = tourEv && REGIONS.find((x) => x.id === tourEv.region); clearRaceModels(); champ = null; setState('tour'); if (r) openCountry(r.country); }
@@ -2970,6 +2978,8 @@ function nextTourEvent(ev) {
   return nx && regionOpen(prof.profile.tour, REGIONS.find((r) => r.id === nx.region)) ? nx : null;
 }
 function resultButtons({ last = true } = {}) {
+  // Défi de la semaine (Adrien 15/12) : on reste dans le défi (réessayer, voir le classement), pas de circuit suivant ni de menu du contre-la-montre
+  if (lastOpts?.daily && mode === 'tt') return [{ act: 'restart', label: 'Réessayer le défi' }, { act: 'defiBoard', label: 'Classement du défi' }, { act: 'quitMenu', label: 'Menu principal' }];
   const B = [];
   if (champ && !last) B.push({ act: 'nextRace', label: `Course suivante (${champ.idx + 2} sur ${champ.tracks.length})` });
   else if (tourEv) { const nx = nextTourEvent(tourEv); if (nx) B.push({ act: 'nextEv', id: nx.id, label: `Épreuve suivante : ${MODE_NAMES[nx.mode]}` }); }
@@ -3100,6 +3110,7 @@ function showResults() {
     : me.place === 1 ? 'Victoire !' : mode === 'elim' ? `Éliminé : ${me.place}e` : `Arrivée : ${me.place}e`;
   unlocks.push(...achUnlocks());
   revealResults({ title, stars, gain: g.html, unlocks, buttons: withGarage(resultButtons({ last }), unlocks) });
+  if (lastOpts?.daily && mode === 'tt') showDefiRank();
 }
 
 // Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon.
@@ -3300,7 +3311,7 @@ Acc.setNotifyHandler((r) => {
   for (const n of r.notes || []) {
     if (n.k === 'friend') notify(`✓ <b>${escapeHtml(n.name)}</b> a accepté : vous êtes amis`, 'ok');
     if (n.k === 'defiBeat') { notify(`⚔️ <b>${escapeHtml(n.name)}</b> t’a pris la 1re place du défi de la semaine`, '', [{ label: 'Reprendre la tête', primary: true, run: () => openDefi() }, { label: 'Plus tard', run: () => {} }], 15000); defiTopCache = null; renderDefiBanner(); }
-    if (n.k === 'defiWin') { notify(`👑 Tu es le meilleur de la ${weekLabel(n.week)} ! Trophée unique <b>S${+n.week.split('-')[1]}</b> au garage (stickers) · +${(n.cr || 0).toLocaleString('fr-FR')} crédits`, 'ok', [], 20000); Acc.pushProfileNow?.(); }
+    if (n.k === 'defiWin') { notify(`${DEFI_ICO} Tu es le meilleur de la ${weekLabel(n.week)} ! Trophée unique <b>S${+n.week.split('-')[1]}</b> au garage (stickers) · +${(n.cr || 0).toLocaleString('fr-FR')} crédits`, 'ok', [], 20000); Acc.pushProfileNow?.(); }
     if (n.k === 'invite') {
       if (inviteToastEl) inviteToastEl.close();
       inviteToastEl = notify(`🏁 <b>${escapeHtml(n.name)}</b> t’invite dans son salon`, '', [
@@ -3992,10 +4003,20 @@ function dailyLap(t) {
   if (week !== weekOf()) return;
   if (!b || t < b) { localStorage.setItem('rf_defiw', JSON.stringify({ week, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
   if (Acc.account.user) Acc.defiTime(t, week).then((r) => {
-    if (!r || !r.best || !r.rank) return;
+    if (!r || !r.rank) return;
+    defiLast = r; if (state === 'results' && $('resDefi')) showDefiRank();
+    if (!r.best) return;
     defiTopCache = null;
-    toast(r.lead ? `👑 Défi de la semaine : tu prends la 1re place !` : `Défi de la semaine : ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}`, 'good');
+    toast(r.lead ? `Défi de la semaine : tu prends la 1re place !` : `Défi de la semaine : ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}`, 'good');
   });
+}
+// Écran de fin du défi : ton meilleur tour de la semaine et ta place (réponse du serveur au dernier tour envoyé)
+let defiLast = null;
+function showDefiRank() {
+  let el = $('resDefi');
+  if (!el) { el = document.createElement('div'); el.id = 'resDefi'; el.className = 'resDefi'; } $('resGain').prepend(el);
+  const b = dailyBest(), r = defiLast;
+  el.innerHTML = `${DEFI_ICO}<span><b>Défi de la semaine</b> · ton meilleur tour ${b ? fmt(b) : '—'}${r?.rank ? ` · ${r.rank}${r.rank === 1 ? 'er' : 'e'} sur ${r.count}` : Acc.account.user ? '' : ' · connecte-toi pour entrer au classement'}</span>`;
 }
 const openDefi = () => { tourEv = null; champ = null; setState('daily'); };
 // Temps restant avant la fin de la semaine (« 3 j 4 h », « 5 h 12 min »)
@@ -4006,14 +4027,14 @@ function leftTxt(ms) {
 async function renderDaily() {
   const ch = weeklyChallenge(), b = dailyBest();
   $('dailyInfo').innerHTML = `<div class="dcard"><small>Circuit</small><b>${TRACKS[ch.track].name}</b></div><div class="dcard"><small>Voiture imposée</small><b>${carNameHTML(ch.car)}</b></div><div class="dcard"><small>Météo</small><b>${WX_LABEL[ch.weather] || ch.weather}</b></div><div class="dcard"><small>Ton meilleur tour</small><b>${b ? fmt(b) : '—'}</b></div>`;
-  $('dailyDate').innerHTML = `${weekLabel(ch.week)[0].toUpperCase() + weekLabel(ch.week).slice(1)} · tentatives illimitées, ton meilleur tour compte · fin dans ${leftTxt(weekEnd() - Date.now())}<br><span class="defiPrize">🏆 Le meilleur de la semaine gagne le trophée unique <b>S${+ch.week.split('-')[1]}</b> (sticker) et ${WEEK_CREDITS.toLocaleString('fr-FR')} crédits</span>`;
+  $('dailyDate').innerHTML = `${weekLabel(ch.week)[0].toUpperCase() + weekLabel(ch.week).slice(1)} · tentatives illimitées, ton meilleur tour compte · fin dans ${leftTxt(weekEnd() - Date.now())}<br><span class="defiPrize">${DEFI_ICO}Le meilleur de la semaine gagne le trophée unique <b>S${+ch.week.split('-')[1]}</b> (sticker) et ${WEEK_CREDITS.toLocaleString('fr-FR')} crédits</span>`;
   const el = $('dailyBoard');
   if (!Acc.account.user) { el.innerHTML = '<p class="sub">Connecte-toi pour entrer au classement, voir les temps de tes amis et gagner le trophée.</p>'; return; }
   el.innerHTML = '<p class="sub">Chargement du classement…</p>';
   const r = await Acc.defiBoard();
   if (state !== 'daily') return;
   if (!r || r.err) { el.innerHTML = `<p class="sub">${r?.err || 'Classement indisponible.'}</p>`; return; }
-  const rows = (list) => list.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank === 1 ? '👑' : e.rank}</td><td>${escapeHtml(e.name)}</td><td class="num">${fmt(e.t)}</td></tr>`).join('');
+  const rows = (list) => list.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank === 1 ? DEFI_ICO : e.rank}</td><td>${escapeHtml(e.name)}</td><td class="num">${fmt(e.t)}</td></tr>`).join('');
   const champ0 = r.champion ? `<p class="sub">Gagnant de la ${weekLabel(r.champion.week)} : <b>${escapeHtml(r.champion.name)}</b> · ${fmt(r.champion.t)}</p>` : '';
   el.innerHTML = (r.count ? `<div class="dcols"><div><h3>Amis</h3><table>${rows(r.friends) || '<tr><td>Aucun ami n’a encore joué</td></tr>'}</table></div><div><h3>Monde · ${r.count} pilote${r.count > 1 ? 's' : ''}</h3><table>${rows(r.top)}</table></div></div>` : '<p class="sub">Personne n’a encore relevé le défi cette semaine. À toi d’ouvrir le bal !</p>') + champ0;
 }
@@ -4028,7 +4049,7 @@ async function renderDefiBanner() {
   if (!r) { el.hidden = true; return; }
   el.hidden = false;
   const me = Acc.account.user?.name, L = r.leader, isMe = L && me && L.name === me;
-  $('defiBanTitle').innerHTML = L ? (isMe ? '👑 Tu es le meilleur de la semaine' : `👑 <b>${escapeHtml(L.name)}</b> est le meilleur de la semaine`) : '🏆 Défi de la semaine';
+  $('defiBanTitle').innerHTML = DEFI_ICO + (L ? (isMe ? 'Tu es le meilleur de la semaine' : `<b>${escapeHtml(L.name)}</b> est le meilleur de la semaine`) : 'Défi de la semaine');
   $('defiBanSub').innerHTML = (L ? `${TRACKS[weeklyChallenge().track].name} · ${fmt(L.t)} · ${r.count} pilote${r.count > 1 ? 's' : ''}` : `${TRACKS[weeklyChallenge().track].name} · personne n’a encore de temps`)
     + ` · fin dans ${leftTxt(r.endsAt - Date.now())}${r.champion ? ` · gagnant ${weekLabel(r.champion.week).split(' · ')[0]} : ${escapeHtml(r.champion.name)}` : ''}`;
   $('defiBanKey').innerHTML = `<kbd>D</kbd><kbd>Triangle</kbd> ${isMe ? 'Améliorer ton temps' : L ? 'Le battre' : 'Ouvrir le bal'}`;
