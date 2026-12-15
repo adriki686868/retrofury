@@ -135,6 +135,23 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,243,224,.12)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b5a7a;margin-right:8px}.dot.on{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
 .frow button{width:auto;min-height:0;padding:4px 10px;font-size:12px}
+.frList{max-height:min(58vh,620px);overflow-y:auto;padding-right:4px;margin-top:4px}
+.frSec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;letter-spacing:.08em}.frSec span{font:400 12px "Russo One";background:rgba(255,243,224,.14);border-radius:999px;padding:1px 8px}
+.frCard{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-top:6px;background:linear-gradient(90deg,rgba(20,6,30,.55),rgba(20,6,30,.12));border-left:4px solid rgba(255,243,224,.22)}
+.frCard.on{border-left-color:#3ddc84}.frCard.live{border-left-color:var(--sun);background:linear-gradient(90deg,rgba(255,201,60,.16),rgba(20,6,30,.12))}.frCard.off{opacity:.62}.frCard.pending{opacity:.7;border-left-style:dashed}.frCard.req{border-left-color:var(--cor)}
+.frAv{position:relative;flex:0 0 42px;height:42px;border-radius:50%;display:grid;place-items:center;font:400 19px "Russo One";background:linear-gradient(135deg,var(--cor),#8e2a6b);color:#fff}
+.frCard.off .frAv{background:#5b4866}.frAv i{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;border:2px solid #2a1433;background:#6b5a7a}
+.frCard.on .frAv i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}.frCard.live .frAv i{background:var(--sun);box-shadow:0 0 8px var(--sun);animation:frPulse 1.4s ease-in-out infinite}.frCard.req .frAv i{display:none}
+@keyframes frPulse{50%{transform:scale(1.35)}}
+.frTx{flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.25}.frTx b{font-size:17px}
+.frSt{font-size:14px;font-weight:600;color:#9ff0c4}.frCard.live .frSt{color:var(--sun)}.frCard.off .frSt,.frCard.pending .frSt{color:rgba(255,243,224,.75);font-weight:500}.frCard.req .frSt{color:#ffb3a7}
+.frMap{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;margin-top:2px}.frMap svg{flex:0 0 30px;width:30px;height:30px}.frReg{opacity:.7}
+.frTag{font-size:12px;opacity:.72}
+.frBt{display:flex;gap:6px;align-items:center}.frBt button{width:auto;min-height:0;padding:6px 12px;font-size:13px;transform:none!important}
+.frBt .frX{padding:6px 9px;background:none!important;color:rgba(255,243,224,.55)!important;box-shadow:none!important;border:1px solid rgba(255,243,224,.18)}.frBt .frX:hover,.frBt .frX:focus-visible,.frBt .frX.padf{color:#ffb3a7!important;border-color:#ffb3a7}
+.frAdd{gap:8px;align-items:stretch}.frAdd .field{flex:1}.frAdd button{width:auto;flex:0 0 auto}#frErr:empty{display:none}.frHead{border-bottom:1px solid rgba(255,243,224,.12);padding-bottom:10px}.frHead small{opacity:.7}
+.friendRooms .frFreeH{margin-top:14px}.friendRooms .frFreeH small{text-transform:none;letter-spacing:0;opacity:.75}
+.friendRooms .frFree{display:flex;flex-direction:column;padding:6px 12px;margin-top:6px;border-left:4px solid #3ddc84;background:linear-gradient(90deg,rgba(20,6,30,.5),rgba(20,6,30,.1));font-size:14px}.friendRooms .frFree.live{border-left-color:var(--sun)}.friendRooms .frFree span{opacity:.85}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.tabs button{min-height:0;padding:8px 4px;font-size:13px}.tabs button.on{background:var(--cor);color:#fff}
 .lbIcon{position:absolute;top:14px;right:14px;width:auto;min-height:0;padding:6px 10px;font-size:20px;z-index:2}#results .card{position:relative}
 .lbt{width:100%;border-collapse:collapse}.lbt td{padding:6px 4px;border-bottom:1px solid rgba(255,243,224,.1)}.lbt tr.me td{color:#ffd23f;font-weight:700}

@@ -1883,7 +1883,7 @@ function friendRoomsHTML() {
   const rooms = new Map(), free = [];
   for (const f of friendRoomsData) {
     if (f.room && f.room.code && f.room.code !== net?.code) { const r = rooms.get(f.room.code) || { ...f.room, friends: [] }; r.friends.push(f.name); rooms.set(f.room.code, r); }
-    else if (f.online && !(f.room && f.room.code === net?.code)) free.push(f.name);
+    else if (f.online && !(f.room && f.room.code === net?.code)) free.push(f);
   }
   const what = (r) => r.mode === 'tour' && EVENTS[r.tourEv] ? `Tour du monde · ${REGIONS.find((x) => x.id === EVENTS[r.tourEv].region)?.countryName || ''}`
     : r.mode === 'endur' ? `Endurance ${LEVEL_NAMES[r.endurL] || ''}` : r.mode === 'champ' ? 'Championnat' : `${LOBBY_MODES[r.mode] || 'Course'} · ${TRACKS[r.track]?.name || ''}`;
@@ -1893,7 +1893,7 @@ function friendRoomsHTML() {
     const st = r.state === 'racing' ? `En course${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''} · regarder` : r.n >= r.max ? 'Complet' : 'Dans le salon · rejoindre';
     return `<button class="fr${openR ? ' open' : ''}" data-act="frJoin" data-code="${r.code}"${r.n >= r.max ? ' disabled' : ''}><span class="n">${r.n} / ${r.max}</span><b>Salon de ${escapeHtml(r.host || r.friends[0])}</b><div>${escapeHtml(what(r))}${r.save ? ' · groupe' : ''}</div><div>${r.friends.map(escapeHtml).join(', ')}</div><em>${st}</em></button>`;
   }).join('') : '<p class="none">Aucun ami dans un salon pour l’instant.</p>')
-    + (free.length ? `<p class="none">En ligne sans salon : ${free.slice(0, 8).map(escapeHtml).join(', ')}${state === 'lobby' ? ' · « Inviter un ami » en haut' : ''}</p>` : '');
+    + (free.length ? `<p class="lbl lHead frFreeH">En ligne sans salon${state === 'lobby' ? ' <small>· « Inviter un ami » en haut</small>' : ''}</p>` + free.slice(0, 8).map((f) => { const D = friendDoing(f); return `<div class="frFree${D && D.live ? ' live' : ''}"><b>${escapeHtml(f.name)}</b><span>${escapeHtml(D ? D.top : 'En ligne')}${D && D.map ? ` · ${escapeHtml(D.map.name || '')}` : ''}</span></div>`; }).join('') : '');
 }
 function drawFriendRooms() {
   const el = state === 'lobby' ? $('lFriends') : state === 'mp' ? $('mpFriends') : null;
@@ -1910,7 +1910,7 @@ async function pollFriendRooms(force = false) {
   if (r && Array.isArray(r.friends)) friendRoomsData = r.friends;
   drawFriendRooms();
 }
-setInterval(() => { if ((state === 'lobby' && lobbyStep === 0) || state === 'mp') pollFriendRooms(); }, 10000);
+setInterval(() => { if ((state === 'lobby' && lobbyStep === 0) || state === 'mp') pollFriendRooms(); else if (state === 'friends' && Acc.isLoggedIn()) refreshFriendList(); }, 10000);
 // Endurance en ligne : niveaux ouverts dans le profil de l'hôte (ou la sauvegarde de groupe), reprise possible
 let lobbyEndRes = false;
 function endurRun(lb, L) { return (lb && lb.save && lb.save.endur && lb.save.endur[L]) || (lb && lb.save ? null : (prof.profile.endurOn || {})[L]) || null; }
@@ -3471,20 +3471,73 @@ Acc.setNotifyHandler((r) => {
   if ($('friends').classList.contains('show') && (r.notes || []).length) renderFriends();
 });
 
+// Ce que je fais, pour mes amis (envoyé avec les notifications) : écran du menu, ou mode + carte de la course en cours
+const ACT_SCREEN = { garage: 'garage', selCar: 'garage', shop: 'shop', tour: 'tour', space: 'space', dim: 'dim', lobby: 'lobby', career: 'career', lvl: 'career', endLen: 'career', selTrack: 'career', daily: 'career', ranks: 'ranks', opts: 'opts', binds: 'opts', friends: 'friends', stats: 'stats', ach: 'stats' };
+function myActivity() {
+  if ((state === 'race' || state === 'paused' || state === 'results') && R) {
+    const online = mode === 'online';
+    const k = local ? 'local' : online ? 'online' : tourEv?.dim ? 'dim' : tourEv?.space ? 'space' : tourEv ? 'tour' : champ ? 'champ' : lastOpts?.daily ? 'defi' : careerRun ? 'career' : null;
+    const withAi = (R.nAI || 0) > 0 || k === 'tour' || k === 'career' || k === 'champ';
+    return { s: state === 'results' ? 'res' : 'race', m: online ? onlineRankMode || 'race' : mode, t: track.def.id, k, l: withAi && !online ? R.lvl || settings.aiLevel : null };
+  }
+  return { s: 'menu', w: ACT_SCREEN[state] || 'menu' };
+}
+Acc.setActivityProvider(myActivity);
+const ACT_WHERE = { menu: 'Au menu', garage: 'Au garage', shop: 'À la boutique', tour: 'Sur le globe du Tour du monde', space: 'Dans l’ère spatiale', dim: 'Dans l’ère dimensionnelle', lobby: 'Dans un salon', career: 'Choisit une épreuve', ranks: 'Regarde les classements', opts: 'Dans les réglages', friends: 'Regarde ses amis', stats: 'Regarde ses statistiques' };
+const ACT_KIND = { local: 'écran partagé', online: 'en ligne', tour: 'Tour du monde', space: 'Ère spatiale', dim: 'Ère dimensionnelle', champ: 'Championnat', defi: 'Défi de la semaine', career: 'Carrière' };
+// Ligne « que fait mon ami » : { top : l'action (mode), map : la carte et son pays, tag : le cadre (carrière, niveau…) }
+function friendDoing(f) {
+  const r = f.room, a = f.act;
+  if (r && r.code) {
+    const roomMode = r.mode === 'tour' && EVENTS[r.tourEv] ? 'Tour du monde' : r.mode === 'endur' ? `Endurance ${LEVEL_NAMES[r.endurL] || ''}`.trim() : LOBBY_MODES[r.mode] || 'Course';
+    const d = r.mode === 'tour' && EVENTS[r.tourEv] ? TRACKS[EVENTS[r.tourEv].track] : TRACKS[r.track];
+    return { live: r.state === 'racing', top: `${r.state === 'racing' ? 'En course' : 'Dans un salon'} · ${roomMode}`, map: d, tag: `Salon de ${r.host || '?'} · ${r.n}/${r.max}${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''}`, room: r };
+  }
+  if (!f.online) return null;
+  if (a && (a.s === 'race' || a.s === 'res')) {
+    const tag = [a.k && ACT_KIND[a.k], a.l && LEVEL_NAMES[a.l]].filter(Boolean).join(' · ');
+    return { live: a.s === 'race', top: `${a.s === 'res' ? 'Résultats' : 'En course'} · ${LOBBY_MODES[a.m] || MODE_LABEL[a.m] || 'Course'}`, map: TRACKS[a.t] || null, tag };
+  }
+  return { live: false, top: a ? ACT_WHERE[a.w] || 'Au menu' : 'En ligne', map: null, tag: '' };
+}
+const mapLine = (d) => (d ? `${escapeHtml(d.name || '')}${d.region ? ` <span class="frReg">· ${escapeHtml(d.region)}</span>` : ''}` : '');
+function friendCardHTML(f, canInvite) {
+  const n = escapeHtml(f.name), D = f.mutual ? friendDoing(f) : null, r = D && D.room;
+  const st = !f.mutual ? 'pending' : D ? (D.live ? 'live' : 'on') : 'off';
+  const status = !f.mutual ? 'Demande envoyée · en attente' : D ? escapeHtml(D.top) : ago(f.seen).replace(/^vu/, 'Vu');
+  const joinBtn = r && r.code !== net?.code ? (r.state === 'racing' ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Regarder</button>` : r.n < r.max ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Rejoindre</button>` : '') : '';
+  const invBtn = canInvite && f.mutual && f.online && !(r && r.code === net?.code) ? `<button class="primary" data-act="frInv" data-n="${n}">Inviter</button>` : '';
+  return `<div class="frCard ${st}"><span class="frAv" aria-hidden="true">${escapeHtml((f.name || '?')[0].toUpperCase())}<i></i></span>
+    <div class="frTx"><b>${n}</b><span class="frSt">${status}</span>${D && D.map ? `<span class="frMap">${trackSvg(D.map.id)}<span>${mapLine(D.map)}</span></span>` : ''}${D && D.tag ? `<small class="frTag">${escapeHtml(D.tag)}</small>` : ''}</div>
+    <div class="frBt">${joinBtn}${invBtn}<button class="frX" data-act="frDel" data-n="${n}" title="Retirer ${n} de mes amis" aria-label="Retirer ${n}">✕</button></div></div>`;
+}
 async function renderFriends() {
   const body = $('frBody');
   if (!Acc.isLoggedIn()) { body.innerHTML = '<p class="sub">Crée un compte ou connecte-toi pour ajouter des amis.</p><div class="btns"><button class="primary" data-act="signin">Se connecter</button></div>'; return; }
-  body.innerHTML = `<p class="sub">Ton pseudo : <b>${escapeHtml(Acc.account.user.name)}</b> (donne-le à tes potes)</p>
-    <div class="row"><input id="frName" class="field" maxlength="16" placeholder="Pseudo d’un ami" aria-label="Pseudo d’un ami"><button data-act="frAdd">Ajouter</button></div>
-    <p class="err" id="frErr" role="alert"></p><div id="frList"><p class="sub">Chargement…</p></div>`;
+  body.innerHTML = `<div class="frHead"><p class="sub">Ton pseudo : <b>${escapeHtml(Acc.account.user.name)}</b> <small>(donne-le à tes potes)</small></p>
+    <div class="row frAdd"><input id="frName" class="field" maxlength="16" placeholder="Pseudo d’un ami" aria-label="Pseudo d’un ami"><button data-act="frAdd">Ajouter</button></div>
+    <p class="err" id="frErr" role="alert"></p></div><div id="frList" class="frList"><p class="sub">Chargement…</p></div>`;
   $('frName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriendFromInput(); });
-  const r = await Acc.friends();
-  if (!$('frList')) return;
+  await refreshFriendList();
+}
+// Liste seule (rafraîchie toutes les 10 s tant que le panneau est ouvert, sans toucher au champ de saisie)
+let frListBusy = false;
+async function refreshFriendList() {
+  if (frListBusy || !$('frList')) return;
+  frListBusy = true; const r = await Acc.friends(); frListBusy = false;
+  const el = $('frList'); if (!el || state !== 'friends') return;
+  const ae = document.activeElement, foc = ae && el.contains(ae) ? [ae.dataset.act, ae.dataset.n || ae.dataset.code] : null;
+  if (r.err) { el.innerHTML = `<p class="err">${escapeHtml(r.err)}</p>`; return; }
   const canInvite = !!(net && net.code && lobby);
-  const req = (r.requests || []).map((n) => `<div class="frow"><span>👋 ${escapeHtml(n)} <small style="opacity:.7">veut être ton ami</small></span><span style="display:flex;gap:6px"><button class="primary" data-act="frAcc" data-n="${escapeHtml(n)}">Accepter</button><button data-act="frDec" data-n="${escapeHtml(n)}">Refuser</button></span></div>`).join('');
-  $('frList').innerHTML = r.err ? `<p class="err">${escapeHtml(r.err)}</p>` : (req ? `<p class="lbl">Demandes reçues</p>${req}<p class="lbl">Mes amis</p>` : '') + (r.friends.length
-    ? r.friends.map((f) => `<div class="frow"><span><i class="dot ${f.online ? 'on' : ''}"></i>${escapeHtml(f.name)} <small style="opacity:.7">${!f.mutual ? 'demande envoyée' : f.online ? 'en ligne' : ago(f.seen)}</small></span><span style="display:flex;gap:6px">${canInvite && f.mutual && f.online ? `<button class="primary" data-act="frInv" data-n="${escapeHtml(f.name)}">Inviter</button>` : ''}<button data-act="frDel" data-n="${escapeHtml(f.name)}">Retirer</button></span></div>`).join('')
-    : '<p class="sub">Pas encore d’amis. Ajoute-les avec leur pseudo : ils recevront une demande.</p>');
+  const req = (r.requests || []).map((n) => `<div class="frCard req"><span class="frAv" aria-hidden="true">👋</span><div class="frTx"><b>${escapeHtml(n)}</b><span class="frSt">veut être ton ami</span></div><div class="frBt"><button class="primary" data-act="frAcc" data-n="${escapeHtml(n)}">Accepter</button><button data-act="frDec" data-n="${escapeHtml(n)}">Refuser</button></div></div>`).join('');
+  const F = r.friends || [], on = F.filter((f) => f.mutual && f.online), off = F.filter((f) => f.mutual && !f.online), pend = F.filter((f) => !f.mutual);
+  on.sort((a, b) => !!friendDoing(b)?.live - !!friendDoing(a)?.live || a.name.localeCompare(b.name));
+  off.sort((a, b) => (b.seen || 0) - (a.seen || 0));
+  const sec = (title, list) => (list.length ? `<p class="lbl frSec">${title} <span>${list.length}</span></p>${list.map((f) => friendCardHTML(f, canInvite)).join('')}` : '');
+  el.innerHTML = (req ? `<p class="lbl frSec">Demandes reçues <span>${r.requests.length}</span></p>${req}` : '')
+    + (F.length ? sec('En ligne', on) + sec('Hors ligne', off) + sec('Demandes envoyées', pend)
+      : '<p class="sub">Pas encore d’amis. Ajoute-les avec leur pseudo : ils recevront une demande.</p>');
+  if (foc) { const b = [...el.querySelectorAll(`[data-act="${foc[0]}"]`)].find((x) => (x.dataset.n || x.dataset.code) === foc[1]); if (b) padFocus(b); }
 }
 async function addFriendFromInput() {
   const n = $('frName').value.trim(); if (!n) return;

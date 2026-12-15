@@ -175,3 +175,21 @@ test('défi de la semaine : meilleur tour gardé, bandeau public, trophée uniqu
   A.defiDone = null; await call(A, 'GET', '/api/defi', {}, rb.token);
   assert.deepEqual((await A.store.get('user:' + rb.user.id)).trophies, [pw], 'pas de 2e trophée');
 });
+
+test('amis : activité en cours (mode et carte) visible seulement des amis réciproques', async () => {
+  const A = mk();
+  const a = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' })).body.token;
+  const b = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123' })).body.token;
+  await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a);
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'race', m: 'elim', t: 'corniche', k: 'career', l: 'expert' }) }, b);
+  await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b);
+  let f = (await call(A, 'GET', '/api/friends', {}, a)).body.friends[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(f.act)), { s: 'race', m: 'elim', t: 'corniche', k: 'career', l: 'expert' });
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'race', m: 'pirate', t: '<b>' }) }, b); // refusé : mode inconnu
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'menu', w: 'garage' }) }, b);
+  f = (await call(A, 'GET', '/api/friends', {}, a)).body.friends[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(f.act)), { s: 'menu', w: 'garage' });
+  await call(A, 'GET', '/api/notify', { a: JSON.stringify({ s: 'race', m: 'race', t: 'nexiste_pas', k: 'x' }) }, b);
+  f = (await call(A, 'GET', '/api/friends', {}, a)).body.friends[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(f.act)), { s: 'race', m: 'race', t: null, k: null, l: null });
+});
