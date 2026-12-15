@@ -24,7 +24,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, setAntimatter } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, garageFx, setAntimatter } from './carModel.js';
 import { rollFrame, rollObject } from './roll.js';
 import { buildDimFx } from './dimFx.js';
 import { THUMB_FILES } from './thumbFiles.js';
@@ -1401,15 +1401,17 @@ function renderCustom(open) {
 // Onglet Tuning (mise en page refaite 15/12, Adrien : « propre visuellement ») : 6 rubriques, une seule à la fois.
 // Chaque ligne a la même forme : nom à gauche, choix au centre (◀ ▶ ou pastilles), état et achat en dessous.
 const TUN_CATS = [
-  ['peinture', 'Peinture', ['paint', 'finish', 'tmat']],
-  ['roues', 'Roues', ['rim', 'stripe', 'camber', 'drop']],
-  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'canard', 'wing', 'hood', 'scoop', 'louvre', 'flare', 'pipes']],
-  ['effets', 'Néons et boost', ['neon', 'boost', 'smoke']],
+  ['peinture', 'Peinture', ['paint', 'finish', 'tmat', 'tint']],
+  ['roues', 'Roues', ['rim', 'brake', 'stripe', 'camber', 'drop']],
+  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'canard', 'wing', 'hood', 'scoop', 'louvre', 'fin', 'flare', 'pipes']],
+  ['accessoires', 'Accessoires', ['roof', 'lights', 'antenna', 'flaps', 'hook', 'sun']],
+  ['effets', 'Néons et boost', ['neon', 'neonfx', 'boost', 'pop', 'smoke']],
   ['stickers', 'Stickers', ['sticker', 'perso']],
   ['moteur', 'Moteur', ['engine']],
 ];
 let tunCat = 'peinture';
-const SWATCH_KINDS = ['neon', 'stripe', 'smoke', 'boost'];
+const SWATCH_KINDS = ['neon', 'stripe', 'smoke', 'boost', 'flaps', 'hook', 'brake', 'tint', 'pop'];
+const TINT_CSS = { fume: '#1a1d22', limo: '#050506', bleu: '#2a5cff', or: '#ffa81a', rose: '#ff2bd6' };
 function tunRow(k) {
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const cr = prof.profile.credits;
@@ -1441,7 +1443,7 @@ function tunRow(k) {
   const list = CUSTOM_PARTS[k], p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
   if (SWATCH_KINDS.includes(k)) {
     // boost : pastille en dégradé (début → couleur → fin de la traînée)
-    const bg = (q) => (k === 'boost' ? `linear-gradient(135deg,${hexCss(q.a)},${hexCss(q.b ?? q.v)} 55%,${hexCss(q.c)})` : q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v));
+    const bg = (q) => (k === 'boost' ? `linear-gradient(135deg,${hexCss(q.a)},${hexCss(q.b ?? q.v)} 55%,${hexCss(q.c)})` : k === 'pop' ? (q.v ? `linear-gradient(135deg,#fff3c0,${hexCss(BOOST_PAL[q.v].b.getHex())})` : '#2a2233') : k === 'tint' ? (q.v ? `linear-gradient(135deg,${TINT_CSS[q.v]},#cfe3ff 140%)` : '#2a2233') : q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v));
     const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" style="background:${bg(q)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${label} ${q.name}">${q.v == null ? (k === 'smoke' || k === 'boost' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
     return `<div class="tRow pk"><span class="tL">${label}</span><div class="sws">${sws}</div>${state(p, ok, k === 'boost' ? ' · flammes, traînées et halo, visibles en ligne' : '')}${ok ? '' : buy(k, p)}</div>`;
   }
@@ -1495,11 +1497,13 @@ function persoAct(a, b) {
 // Choix de la couleur du boost : l'aperçu montre les flammes 2 s
 const boostDemo = { until: 0 };
 function previewBoost() { boostDemo.until = time + 2; }
+const popDemo = { until: 0 }; // pétarades : 2,5 s de démo au choix de la couleur
 async function tuneChanged() {
   { const M = await import('./carModel.js'); for (const pm of previewCars()) M.setTune(pm, tuneOf(garCust)); }
 }
 function tunPick(k, id) {
-  if ((k === 'neon' || k === 'stripe' || k === 'smoke' || k === 'boost') && id === garCust[k]) id = 'aucun';
+  if (SWATCH_KINDS.includes(k) && k !== 'neonfx' && id === garCust[k]) id = 'aucun';
+  if (k === 'pop' && id !== 'aucun') popDemo.until = time + 2.5;
   garCust[k] = id;
   if (partOpen(prof.profile, k, id)) prof.setCustom(garCust.car, k, id); // l'aperçu montre aussi les pièces verrouillées
   renderCustom(true); tuneChanged();
@@ -2359,6 +2363,7 @@ function frame() {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6; if (previewShown) previewShown.root.rotation.y = time * 0.6;
+      for (const pm of previewCars()) garageFx(pm, dt, time, time < popDemo.until);
       if (boostDemo.until > 0) { const on = time < boostDemo.until; for (const pm of previewCars()) demoBoost(pm, on, dt, time); if (!on && time > boostDemo.until + 0.5) boostDemo.until = 0; }
       const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
       // salon en ligne (Adrien 15/12) : voiture au centre de la zone vide de gauche (.lgStage), à la taille de cette zone

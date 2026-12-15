@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- Mesure de la carrosserie ----------
 const scanCache = new Map();
-const NZ = 72, NX = 28;
+const NZ = 72, NX = 28, HZ = 110, HX = 44;
 /** Mesures de la carrosserie dans le repère de la voiture (m.root). Mises en cache par modèle. */
 export function scanBody(m) {
   const key = (m.geoKey || '') + '|' + (m.model?.userData?.rfLift || 0).toFixed(3);
@@ -16,9 +16,10 @@ export function scanBody(m) {
   m.root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(m.root.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3();
   const isWheel = (n) => { for (let p = n; p && p !== o; p = p.parent) if (/wheel|roue|tire|tyre|rim/i.test(p.name)) return true; return false; };
-  const pts = [];
+  const pts = [], gpts = [];
   o.traverse((n) => {
-    if (!n.isMesh || isWheel(n) || n.material?.name === 'rf-vitre') return;
+    if (!n.isMesh || isWheel(n)) return;
+    const glass = n.material?.name === 'rf-vitre', into = glass ? gpts : pts; // vitres : seulement pour la carte des hauteurs
     M.multiplyMatrices(inv, n.matrixWorld);
     // échantillonnage des TRIANGLES (pas seulement des sommets) : les modèles légers ont de grands panneaux sans sommet au milieu
     const pos = n.geometry.attributes.position, ix = n.geometry.index, T = ix ? ix.count / 3 : pos.count / 3;
@@ -29,7 +30,7 @@ export function scanBody(m) {
       const e = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), k = Math.min(24, Math.ceil(e / 0.06));
       for (let u = 0; u <= k; u++) for (let w = 0; w <= k - u; w++) {
         const fu = u / k || 0, fw = w / k || 0, fv = 1 - fu - fw;
-        pts.push(a.x * fv + b.x * fu + c.x * fw, a.y * fv + b.y * fu + c.y * fw, a.z * fv + b.z * fu + c.z * fw);
+        into.push(a.x * fv + b.x * fu + c.x * fw, a.y * fv + b.y * fu + c.y * fw, a.z * fv + b.z * fu + c.z * fw);
       }
     }
   });
@@ -53,6 +54,20 @@ export function scanBody(m) {
   // trous (tranches vides) : on reprend la voisine
   const fill = (a, bad) => { for (let k = 0; k < 3; k++) for (let i = 0; i < a.length; i++) if (bad(a[i])) a[i] = !bad(a[i - 1]) && i > 0 ? a[i - 1] : (i < a.length - 1 && !bad(a[i + 1]) ? a[i + 1] : a[i]); };
   fill(sill, (q) => !isFinite(q)); fill(top, (q) => !isFinite(q)); fill(front, (q) => !isFinite(q)); fill(rear, (q) => !isFinite(q)); fill(side, (q) => q <= 0);
+  // carte des hauteurs du dessus (vitres comprises) : HZ × HX cases, point le plus haut de chacune
+  const hmap = new Float32Array(HZ * HX).fill(-Infinity);
+  for (const P of [pts, gpts]) for (let i = 0; i < P.length; i += 3) {
+    const a = Math.min(HZ - 1, Math.max(0, Math.floor(((P[i + 2] - z0) / L) * HZ))), b = Math.min(HX - 1, Math.max(0, Math.floor(((P[i] + hw) / (2 * hw)) * HX)));
+    if (P[i + 1] > hmap[a * HX + b]) hmap[a * HX + b] = P[i + 1];
+  }
+  for (let k = 0; k < 4; k++) for (let a = 0; a < HZ; a++) for (let b = 0; b < HX; b++) { // trous : moyenne des voisines
+    if (hmap[a * HX + b] > -Infinity) continue; let s = 0, c = 0;
+    for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = hmap[(a + da) * HX + b + db]; if (a + da >= 0 && a + da < HZ && b + db >= 0 && b + db < HX && v > -Infinity) { s += v; c++; } }
+    if (c >= 2) hmap[a * HX + b] = s / c;
+  }
+  // dessus « robuste » par tranche : 4e case la plus haute (une antenne fine ou un rétro ne comptent pas)
+  const rtop = new Float32Array(HZ);
+  for (let a = 0; a < HZ; a++) { const row = Array.from(hmap.subarray(a * HX, a * HX + HX)).filter((v) => v > -Infinity).sort((x, y) => y - x); rtop[a] = row.length ? row[Math.min(row.length - 1, 3)] : y0; }
   // roues : centres et rayon dans le repère de la voiture
   const wheels = [];
   for (const w of m.wheels) {
@@ -66,6 +81,12 @@ export function scanBody(m) {
   const zr = wheels.filter((w) => w.z <= 0).reduce((s, w, _, a) => s + w.z / a.length, 0) || z0 + L * 0.22;
   const R = wheels.length ? wheels.reduce((s, w) => s + w.r, 0) / wheels.length : 0.34;
   const res = { wheels, x0, x1, y0, y1, z0, z1, L, hw, H, sill, side, top, front, rear, zi, xi, zf, zr, R,
+    rtop, rt: (z) => { const f = ((z - z0) / L) * HZ - 0.5, i = Math.max(0, Math.min(HZ - 2, Math.floor(f))), t = Math.min(1, Math.max(0, f - i)); return rtop[i] * (1 - t) + rtop[i + 1] * t; },
+    hmap, // hauteur du dessus en (x, z), interpolée ; -Infinity hors de la voiture
+    hAt: (x, z) => { const fa = ((z - z0) / L) * HZ - 0.5, fb = ((x + hw) / (2 * hw)) * HX - 0.5;
+      const a = Math.max(0, Math.min(HZ - 2, Math.floor(fa))), b = Math.max(0, Math.min(HX - 2, Math.floor(fb))), ta = Math.min(1, Math.max(0, fa - a)), tb = Math.min(1, Math.max(0, fb - b));
+      const v = (i, j) => hmap[i * HX + j], q = [v(a, b), v(a, b + 1), v(a + 1, b), v(a + 1, b + 1)]; if (q.some((y) => y === -Infinity)) return Math.max(...q);
+      return (q[0] * (1 - tb) + q[1] * tb) * (1 - ta) + (q[2] * (1 - tb) + q[3] * tb) * ta; },
     at: (a, z) => { const f = ((z - z0) / L) * NZ - 0.5, i = Math.max(0, Math.min(NZ - 2, Math.floor(f))), t = Math.min(1, Math.max(0, f - i)); return a[i] * (1 - t) + a[i + 1] * t; } };
   scanCache.set(key, res);
   return res;
@@ -155,9 +176,11 @@ function wing(S, style) {
   // hayon (compacte, break, SUV, fourgon) : l'arrière monte presque jusqu'au toit → aileron de toit, au bord du pavillon
   let rearTop = -Infinity; for (let z = zEdge; z < S.z0 + S.L * 0.22; z += 0.02) rearTop = Math.max(rearTop, S.at(S.top, z));
   const hatch = rearTop > S.y0 + S.H * 0.85;
-  if (hatch && style >= 4) style = style === 4 ? 1 : 3; // hayon : queue de canard → becquet de toit, double étage → grand
+  if (hatch && style >= 4) style = style === 4 ? 1 : 3; // hayon (col de cygne, drift → grand) : queue de canard → becquet de toit, double étage → grand
   if (!hatch && style === 4) return ducktail(S);
   if (!hatch && style === 5) return doubleWing(S, zDeck, yDeck, yEdge, zEdge);
+  if (!hatch && style === 6) return swanWing(S, zDeck, yDeck, yEdge, zEdge, Math.min(2 * S.hw * 0.9, 1.8));
+  if (!hatch && style === 7) return driftWing(S, zDeck, yDeck, yEdge, zEdge, Math.min(2 * S.hw * 0.98, 2.0));
   if (hatch) {
     let zt = zEdge + 0.1;
     for (let z = zEdge + 0.03; z < S.z0 + S.L * 0.5; z += 0.02) if (S.at(S.top, z) > rearTop - 0.05) { zt = z; break; }
@@ -196,6 +219,8 @@ function hood(S, style) {
   const zc = (zA * 0.65 + zB * 0.35), yc = S.at(S.top, zc);
   const slope = Math.atan2(S.at(S.top, zc + 0.2) - S.at(S.top, zc - 0.2), 0.4); // pente du capot
   if (Math.abs(slope) > 0.45 || yc > S.y0 + S.H * 0.7) return r; // pas de vrai capot (fourgon, avant plongeant)
+  if (style === 4) return blower(S, yc, zc, slope);
+  if (style === 5) return bulge(S, zA, zB);
   if (style === 1) {
     const g = sweep([new THREE.Vector3(-0.22, yc, zc - 0.25), new THREE.Vector3(0.22, yc, zc - 0.25)], [[0, -0.01], [0, 0.05], [0.5, 0.0], [0.5, -0.01]], () => new THREE.Vector3(0, 0, 1));
     g.translate(0, 0, -zc + 0.25); g.rotateX(-slope); g.translate(0, 0, zc - 0.25); r.paint.push(g);
@@ -318,6 +343,233 @@ function flares(S, style) {
   return r;
 }
 
+// ---------- Pièces ajoutées le 15/12 au soir (« plein de tuning », planche 2) ----------
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const cyl = (r0, r1, h, seg, x, y, z, rx = 0, ry = 0, rz = 0) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); g.deleteAttribute('uv'); return g; };
+/** Toit pour les pièces du 15/12 au soir : sur le dessus robuste (antennes ignorées) ; zr0 = arrière, zr1 = avant. */
+function roofZone(S) {
+  // hauteur lissée (médiane sur 50 cm) : un lumineux de taxi, une écope ou une barre courte ne font pas « le toit »
+  const med = (z) => { const v = []; for (let d = -0.25; d <= 0.25; d += 0.05) v.push(S.rt(z + d)); v.sort((a, b) => a - b); return v[v.length >> 1]; };
+  let yT = -Infinity, zT = 0; for (let z = S.z0 + 0.3; z < S.z1 - 0.3; z += 0.02) { const y = med(z); if (y > yT) { yT = y; zT = z; } }
+  let zr0 = zT, zr1 = zT; const lim = yT - S.H * 0.07;
+  while (zr0 > S.z0 + 0.05 && med(zr0 - 0.02) > lim) zr0 -= 0.02;
+  while (zr1 < S.z1 - 0.05 && med(zr1 + 0.02) > lim) zr1 += 0.02;
+  return zr1 - zr0 < 0.3 ? null : { zr0, zr1, y: yT };
+}
+/** Demi-largeur du toit en z : là où le dessus reste à moins de 5 cm du point le plus haut de la tranche. */
+function roofHalf(S, z) { const yt = S.rt(z); let w = 0.2; for (let x = 0.2; x < S.hw; x += 0.02) { if (S.hAt(x, z) > yt - 0.05 && S.hAt(-x, z) > yt - 0.05) w = x; else break; } return w; }
+/** Toit : 1 barres de toit, 2 galerie + roue de secours, 3 rampe à LED, 4 coffre de toit. */
+function roofRack(S, style) {
+  const r = P(); r.glow = []; const roof = roofZone(S); if (!roof || roof.zr1 - roof.zr0 < 0.45) return r;
+  const za = roof.zr0 + 0.06, zb = roof.zr1 - 0.04, len = zb - za, zm = (za + zb) / 2, w = roofHalf(S, zm) * 0.86;
+  const yAt = (z) => S.rt(z);
+  // rails longitudinaux sur le toit (toutes les versions)
+  for (const sx of [1, -1]) {
+    const path = [0, 0.25, 0.5, 0.75, 1].map((t) => V3(sx * w, yAt(za + t * len) + 0.025, za + t * len));
+    r.dark.push(sweep(path, round([[-0.018, -0.02], [0.018, -0.02], [0.018, 0.02], [-0.018, 0.02]]), () => V3(1, 0, 0)));
+  }
+  const bar = (z, h, span = w) => { const y = yAt(z) + h; r.dark.push(sweep([V3(-span, y, z), V3(span, y, z)], round([[-0.04, -0.012], [0.04, -0.012], [0.05, 0.0], [0.035, 0.014], [-0.04, 0.012]].map(([a, b]) => [-a, b]).reverse()), () => V3(0, 0, 1)));
+    for (const sx of [1, -1]) r.dark.push(box(0.04, h, 0.06, sx * span * 0.98, yAt(z) + h / 2 + 0.02, z)); return y; };
+  if (style === 1 || style === 4) { bar(za + len * 0.18, 0.07); bar(zb - len * 0.18, 0.07); }
+  if (style === 4) { // coffre de toit fuselé, noir brillant
+    const L2 = Math.min(1.5, len * 0.82), z0 = zm - L2 / 2, y = Math.max(yAt(za + len * 0.18), yAt(zb - len * 0.18)) + 0.085;
+    const path = []; for (let i = 0; i <= 10; i++) path.push(V3(0, y, z0 + (L2 * i) / 10));
+    r.dark.push(sweep(path, round([[-0.36, 0], [-0.33, 0.16], [0.33, 0.16], [0.36, 0]], 0.3), () => V3(1, 0, 0), { taper: 0.22 }));
+  }
+  if (style === 2) { // galerie tubulaire + roue de secours couchée
+    const h = 0.11, ys = (z) => yAt(z) + h;
+    for (const sx of [1, -1]) r.dark.push(sweep([0, 0.5, 1].map((t) => V3(sx * w, ys(za + t * len), za + t * len)), [[-0.015, -0.015], [0.015, -0.015], [0.015, 0.015], [-0.015, 0.015]], () => V3(1, 0, 0)));
+    const nb = Math.max(4, Math.round(len / 0.16));
+    for (let i = 0; i <= nb; i++) { const z = za + (len * i) / nb; r.dark.push(box(2 * w, i === 0 || i === nb ? 0.03 : 0.012, i === 0 || i === nb ? 0.03 : 0.04, 0, ys(z) - (i === 0 || i === nb ? 0 : 0.03), z)); }
+    for (const t of [0, 0.5, 1]) for (const sx of [1, -1]) r.dark.push(box(0.025, h, 0.025, sx * w, yAt(za + t * len) + h / 2, za + t * len));
+    const tr = Math.min(0.3, w * 0.55), tz = za + len * 0.3, tg = new THREE.TorusGeometry(tr, 0.085, 10, 28); tg.rotateX(Math.PI / 2); tg.translate(0, ys(tz) + 0.05, tz); r.dark.push(strip(tg));
+    r.chrome = [cyl(tr * 0.62, tr * 0.62, 0.12, 20, 0, ys(tz) + 0.05, tz)];
+  }
+  if (style === 3) { // rampe à LED au bord avant du toit
+    const z = zb - 0.06, y = bar(z, 0.1, w * 1.02);
+    r.dark.push(box(2 * w * 0.92, 0.075, 0.07, 0, y + 0.03, z + 0.03));
+    r.glow.push(box(2 * w * 0.88, 0.045, 0.01, 0, y + 0.03, z + 0.068));
+    for (let k = 1; k < 8; k++) r.dark.push(box(0.008, 0.05, 0.012, -w * 0.88 + (2 * w * 0.88 * k) / 8, y + 0.03, z + 0.07));
+  }
+  return r;
+}
+/** Phares additionnels : 1 quatre longues-portées sur barre (rallye), 2 antibrouillards jaunes ronds. */
+function extraLights(S, style) {
+  const r = P(); r.glow = []; r.amber = []; r.chrome = [];
+  if (style === 1) {
+    const wx = Math.min(S.hw * 0.62, 0.62), xs = [-1, -1 / 3, 1 / 3, 1].map((t) => t * wx), y = S.y0 + Math.min(0.42, S.H * 0.32);
+    let zf = -Infinity; for (const x of xs) zf = Math.max(zf, S.front[S.xi(x)]);
+    const z = zf + 0.07;
+    r.dark.push(sweep([V3(-wx - 0.1, y - 0.1, z - 0.05), V3(wx + 0.1, y - 0.1, z - 0.05)], round([[-0.02, -0.02], [0.02, -0.02], [0.02, 0.02], [-0.02, 0.02]]), () => V3(0, 0, 1)));
+    for (const sx of [1, -1]) r.dark.push(box(0.03, 0.03, Math.max(0.04, z - 0.05 - S.front[S.xi(sx * wx)] + 0.04), sx * (wx + 0.06), y - 0.1, (z - 0.05 + S.front[S.xi(sx * wx)]) / 2));
+    for (const x of xs) {
+      r.dark.push(cyl(0.085, 0.07, 0.08, 20, x, y, z, Math.PI / 2));
+      r.dark.push(box(0.025, 0.08, 0.03, x, y - 0.06, z - 0.03));
+      r.chrome.push(cyl(0.088, 0.088, 0.012, 20, x, y, z + 0.04, Math.PI / 2));
+      r.glow.push(cyl(0.074, 0.074, 0.008, 20, x, y, z + 0.046, Math.PI / 2));
+    }
+  } else {
+    for (const sx of [1, -1]) {
+      const x = sx * Math.min(S.hw * 0.66, 0.66), y = S.y0 + 0.13, z = S.front[S.xi(x)] - 0.005;
+      r.dark.push(cyl(0.07, 0.06, 0.07, 20, x, y, z, Math.PI / 2));
+      r.chrome.push(cyl(0.072, 0.072, 0.01, 20, x, y, z + 0.035, Math.PI / 2));
+      r.amber.push(cyl(0.06, 0.06, 0.008, 20, x, y, z + 0.04, Math.PI / 2));
+    }
+  }
+  return r;
+}
+/** Bavettes derrière chaque roue (rallye), couleur au choix. */
+function mudFlaps(S, color) {
+  const r = P(); r.col = [];
+  for (const W of S.wheels) {
+    const z = W.z - W.r * 1.1, sx = Math.sign(W.x) || 1; if (z < S.z0 + 0.04) continue;
+    const top = Math.min(W.y + W.r * 0.15, S.at(S.sill, z) + 0.06), bot = Math.max(0.06, W.y - W.r + 0.07), h = top - bot; if (h < 0.1) continue;
+    const wd = Math.min(0.3, Math.max(0.18, W.r * 0.75)), x = sx * (Math.abs(W.x) + 0.01);
+    r.col.push([color, box(wd, h, 0.01, x, bot + h / 2, z, 0.06)]);
+    r.dark.push(box(wd * 0.9, 0.025, 0.014, x, bot + 0.03, z - 0.003, 0.06));
+  }
+  return r;
+}
+/** Crochets de remorquage : boucle colorée à l'avant (côté droit) et à l'arrière (côté gauche). */
+function towHooks(S, color) {
+  const r = P(); r.col = [];
+  for (const [front, sx] of [[true, 1], [false, -1]]) {
+    const x = sx * S.hw * 0.42, y = S.y0 + Math.min(0.3, S.H * 0.2), z = front ? S.front[S.xi(x)] : S.rear[S.xi(x)], dir = front ? 1 : -1;
+    const tg = new THREE.TorusGeometry(0.05, 0.013, 8, 20); tg.rotateY(Math.PI / 2); tg.translate(x, y, z + dir * 0.035); r.col.push([color, strip(tg)]);
+    r.col.push([color, box(0.04, 0.03, 0.05, x, y - 0.045, z + dir * 0.005)]);
+  }
+  return r;
+}
+/** Antenne : 1 aileron de requin sur l'arrière du toit, 2 antenne fouet avec fanion. */
+function antenna(S, style) {
+  const r = P(); r.col = [];
+  if (style === 1) {
+    const roof = roofZone(S); if (!roof) return r;
+    const z = roof.zr0 + 0.28, y = S.rt(z + 0.08) - 0.005;
+    const sh = new THREE.Shape(); sh.moveTo(0.2, 0); sh.quadraticCurveTo(0.06, 0.01, -0.02, 0.075); sh.lineTo(-0.035, 0.07); sh.quadraticCurveTo(-0.03, 0.03, -0.04, 0); sh.lineTo(0.2, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2, curveSegments: 8 });
+    g.translate(0, 0, -0.025); g.rotateY(-Math.PI / 2); g.translate(0, y, z); r.paint.push(strip(g));
+  } else {
+    const z = S.z0 + 0.22, x = -(S.at(S.side, z) - 0.16), y = S.hAt(x, z) - 0.01, H = 1.15, tilt = 0.12;
+    const pole = new THREE.CylinderGeometry(0.004, 0.008, H, 6); pole.translate(0, H / 2, 0); pole.rotateX(-tilt); pole.translate(x, y, z); r.dark.push(strip(pole));
+    r.dark.push(cyl(0.02, 0.025, 0.04, 10, x, y + 0.01, z));
+    const ty = y + H * Math.cos(tilt), tz = z - H * Math.sin(tilt);
+    const fl = new THREE.Shape(); fl.moveTo(0, 0); fl.lineTo(-0.3, -0.06); fl.lineTo(0, -0.14); fl.lineTo(0, 0);
+    const fg = new THREE.ShapeGeometry(fl); fg.rotateY(Math.PI / 2); fg.rotateX(-tilt); fg.translate(x, ty - 0.01, tz); r.col.push([0xff6a1a, strip(fg)]);
+  }
+  return r;
+}
+/** Dérive arrière (type prototype d'endurance) : lame verticale dans l'axe, du toit jusqu'au bord du coffre. */
+function sharkFin(S) {
+  const r = P(), roof = roofZone(S); if (!roof) return r;
+  const za = roof.zr0 + 0.05, zb = S.z0 + 0.12; if (za - zb < 0.5 || S.rt(zb + 0.1) > roof.y - 0.3) return r; // hayon : pas de dérive
+  const N = 14, pts = [], top = [];
+  for (let i = 0; i <= N; i++) { const z = za + ((zb - za) * i) / N, t = i / N; pts.push([z, S.hAt(0, z) - 0.02]); top.push([z, Math.max(S.hAt(0, z) + 0.02, roof.y - 0.02 + (S.rt(zb) + 0.24 - roof.y + 0.02) * t)]); } // arête droite, du toit au bord arrière
+  const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
+  for (const p of pts.slice(1)) sh.lineTo(p[0], p[1]);
+  for (const p of top.slice().reverse()) sh.lineTo(p[0], p[1]);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 });
+  g.rotateY(-Math.PI / 2); g.translate(0.009, 0, 0); r.paint.push(strip(g));
+  return r;
+}
+/** Bandeau de pare-brise (« sun strip ») : bande collée en haut du pare-brise avec le lettrage RETROFURY. */
+function sunStrip(S, look) {
+  const r = P(); r.strip = null; const roof = roofZone(S); if (!roof) return r;
+  const yR = S.rt(roof.zr1), za = roof.zr1 - 0.02;
+  let zb = za; for (let z = za; z < S.z1; z += 0.01) { if (S.hAt(0, z) < yR - 0.13) break; zb = z; }
+  if (zb - za < 0.06) return r;
+  const w = roofHalf(S, za) * 0.97, NXs = 24, NZs = 6, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NZs; j++) for (let i = 0; i <= NXs; i++) {
+    const x = -w + (2 * w * i) / NXs, z = za + ((zb - za) * j) / NZs;
+    pos.push(x, S.hAt(x, z) + 0.008, z); uv.push(i / NXs, 1 - j / NZs);
+  }
+  for (let j = 0; j < NZs; j++) for (let i = 0; i < NXs; i++) { const a = j * (NXs + 1) + i, b = a + 1, c = a + NXs + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  r.strip = [look, g];
+  return r;
+}
+const STRIP_MATS = new Map();
+function stripTex(look) {
+  if (STRIP_MATS.has(look.id)) return STRIP_MATS.get(look.id);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = look.bg; g.fillRect(0, 0, 1024, 128);
+  g.font = 'italic 900 86px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (look.glow) { g.shadowColor = look.fg; g.shadowBlur = 18; }
+  g.fillStyle = look.fg; g.fillText('RETROFURY', 512, 68);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, emissive: look.glow ? 0xffffff : 0x000000, emissiveMap: look.glow ? tex : null, emissiveIntensity: look.glow ? 0.6 : 0 });
+  m.userData.shared = true; tex.userData.shared = true; STRIP_MATS.set(look.id, m); return m;
+}
+/** Compresseur apparent (« blower ») : carter chromé qui traverse le capot, deux cornets et un papillon noir. */
+function blower(S, yc, zc, slope) {
+  const r = P(); r.chrome = [];
+  r.chrome.push(box(0.34, 0.14, 0.42, 0, yc + 0.05, zc, -slope));
+  for (let k = 0; k < 6; k++) r.dark.push(box(0.36, 0.012, 0.02, 0, yc + 0.02 + k * 0.02, zc - 0.22 + 0.0, -slope));
+  r.chrome.push(box(0.3, 0.05, 0.3, 0, yc + 0.145, zc, -slope));
+  for (const dz of [-0.08, 0.08]) { r.chrome.push(cyl(0.07, 0.085, 0.11, 18, 0, yc + 0.225, zc + dz)); r.dark.push(cyl(0.06, 0.06, 0.112, 18, 0, yc + 0.226, zc + dz)); }
+  r.dark.push(box(0.26, 0.06, 0.34, 0, yc + 0.31, zc + 0.02, -0.08)); r.dark.push(box(0.24, 0.07, 0.015, 0, yc + 0.32, zc + 0.19));
+  return r;
+}
+/** Bossage de capot (« power bulge ») : longue bosse couleur caisse. */
+function bulge(S, zA, zB) {
+  const r = P(), L2 = Math.min(0.9, zB - zA - 0.05), z0 = zA + 0.02, path = [];
+  for (let i = 0; i <= 10; i++) { const z = z0 + (L2 * i) / 10; path.push(V3(0, S.hAt(0, z) - 0.015, z)); }
+  r.paint.push(sweep(path, round([[-0.32, 0], [-0.22, 0.06], [0.22, 0.06], [0.32, 0]], 0.35), () => V3(1, 0, 0), { taper: 0.18 }));
+  return r;
+}
+/** Aileron col de cygne : le plan est tenu PAR LE DESSUS par deux pieds recourbés. */
+function swanWing(S, zDeck, yDeck, yEdge, zEdge, span) {
+  const r = P(), chord = 0.32, zc = Math.max(zEdge + chord * 0.4, zDeck - 0.04), y = Math.max(yDeck, yEdge) + 0.2;
+  const foil = [[0.0, 0.0], [0.05, 0.03], [0.14, 0.04], [0.26, 0.02], [0.34, 0.06], [0.36, 0.05], [0.25, 0.0], [0.12, -0.008], [0.03, -0.01]].map(([a, b]) => [a * chord / 0.34, b]);
+  r.dark.push(sweep([-1, 1].map((t) => V3(t * span / 2, y, zc + chord * 0.5)), foil.map(([a, b]) => [-a, b]).reverse(), () => V3(0, 0, 1)));
+  for (const sx of [1, -1]) {
+    const x = sx * span * 0.24, yb = S.at(S.top, zc + 0.12), path = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12, a = t * Math.PI; path.push(V3(x, yb + (y + 0.07 - yb) * Math.sin(Math.min(Math.PI / 2, a)) + (t > 0.5 ? -(y + 0.07 - (y + 0.03)) * Math.sin((t - 0.5) * Math.PI) : 0), zc + 0.12 - 0.18 * (1 - Math.cos(a)) / 2)); }
+    r.dark.push(sweep(path, [[-0.012, -0.03], [0.012, -0.03], [0.012, 0.03], [-0.012, 0.03]], () => V3(1, 0, 0), { up: (i) => { const p = path[Math.max(0, i - 1)], q = path[Math.min(12, i + 1)], d = q.clone().sub(p).normalize(); return V3(0, -d.z, d.y); } }));
+    r.paint.push(box(0.012, 0.16, chord * 1.2, sx * (span / 2 + 0.006), y + 0.02, zc + chord * 0.45));
+  }
+  return r;
+}
+/** Grand aileron de drift : très haut, grand plan, flancs immenses, pieds inclinés. */
+function driftWing(S, zDeck, yDeck, yEdge, zEdge, span) {
+  const r = P(), chord = 0.4, zc = Math.max(zEdge + 0.1, zDeck - 0.06), y = Math.max(yDeck, yEdge) + 0.42;
+  const foil = [[0.0, 0.0], [0.05, 0.03], [0.14, 0.04], [0.26, 0.02], [0.34, 0.07], [0.36, 0.06], [0.25, 0.0], [0.12, -0.008], [0.03, -0.01]].map(([a, b]) => [a * chord / 0.34, b]);
+  r.dark.push(sweep([-1, 1].map((t) => V3(t * span / 2, y, zc + chord * 0.3)), foil.map(([a, b]) => [-a, b]).reverse(), () => V3(0, 0, 1)));
+  for (const sx of [1, -1]) {
+    const x = sx * span * 0.3, yb = S.at(S.top, zc);
+    const h = y - yb; r.dark.push(box(0.03, h / Math.cos(0.25), 0.1, x, (y + yb) / 2, zc - 0.03, -0.25));
+    r.paint.push(box(0.014, 0.26, chord * 1.2, sx * (span / 2 + 0.007), y + 0.03, zc - 0.03 + chord * 0.15));
+  }
+  return r;
+}
+/** Pare-buffle tubulaire (tout-terrain) devant la calandre. */
+function bullBar(S) {
+  const r = P(); r.chrome = [];
+  const wx = Math.min(S.hw * 0.62, 0.66), yb = S.y0 + 0.1, yt = S.y0 + Math.min(0.62, S.H * 0.48);
+  let zf = -Infinity; for (let x = -wx; x <= wx; x += 0.05) zf = Math.max(zf, S.front[S.xi(x)]);
+  const z = zf + 0.1, tube = (pts) => r.dark.push(sweep(pts, [...Array(10)].map((_, i) => [Math.cos((i / 10) * Math.PI * 2) * 0.025, Math.sin((i / 10) * Math.PI * 2) * 0.025]), (i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = b.clone().sub(a).normalize(); return Math.abs(d.y) > 0.7 ? V3(1, 0, 0) : V3(0, 0, 1); }, { up: (i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = b.clone().sub(a).normalize(); return Math.abs(d.y) > 0.7 ? V3(0, 0, 1) : V3(0, 1, 0); } }));
+  // arceau en U inversé
+  const arc = []; for (let i = 0; i <= 16; i++) { const a = Math.PI * (i / 16), x = -Math.cos(a) * wx * 0.55; arc.push(V3(x, yb + (yt - yb) * (i === 0 || i === 16 ? 0 : 0.75 + 0.25 * Math.sin(a)), z + 0.03)); }
+  arc[0].y = yb; arc[16].y = yb;
+  const L = []; for (let i = 0; i <= 8; i++) L.push(V3(-wx * 0.55, yb + ((yt - yb) * 0.75 * i) / 8, z + 0.03)); for (let i = 1; i <= 12; i++) { const a = Math.PI * (i / 12); L.push(V3(-Math.cos(a) * wx * 0.55, yb + (yt - yb) * (0.75 + 0.25 * Math.sin(a)), z + 0.03)); } for (let i = 7; i >= 0; i--) L.push(V3(wx * 0.55, yb + ((yt - yb) * 0.75 * i) / 8, z + 0.03));
+  tube(L);
+  tube([V3(-wx, yb + 0.12, z - 0.04), V3(-wx * 0.55, yb + 0.14, z + 0.03), V3(wx * 0.55, yb + 0.14, z + 0.03), V3(wx, yb + 0.12, z - 0.04)]);
+  tube([V3(-wx * 0.55, yb + (yt - yb) * 0.45, z + 0.03), V3(wx * 0.55, yb + (yt - yb) * 0.45, z + 0.03)]);
+  r.dark.push(box(wx * 1.3, 0.04, 0.06, 0, yb + 0.03, z - 0.01));
+  return r;
+}
+/** Échappement arrière : 2 grosse double sortie centrale, 3 quatre sorties. */
+function rearPipes(S, style) {
+  const r = P(); r.chrome = [];
+  const y = S.y0 + 0.11, xs = style === 2 ? [-0.09, 0.09] : [-0.5, -0.36, 0.36, 0.5].map((t) => t * Math.min(1, S.hw / 0.95)), rr = style === 2 ? 0.065 : 0.045;
+  for (const x of xs) {
+    const z = S.rear[S.xi(x)] + 0.02;
+    r.chrome.push(cyl(rr, rr, 0.2, 20, x, y, z, Math.PI / 2));
+    r.dark.push(cyl(rr * 0.8, rr * 0.8, 0.202, 16, x, y, z, Math.PI / 2));
+  }
+  return r;
+}
+
 // ---------- Néons sous caisse ----------
 let NEON_TEX = null;
 function neonTex() {
@@ -340,6 +592,7 @@ function neons(S, color) {
   pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.035, (S.z0 + S.z1) / 2); pl.renderOrder = 2; grp.add(pl);
   // tubes lumineux sous les bas de caisse (vus de côté)
   const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), toneMapped: false }); mat.userData.neon = tm.userData.neon = true;
+  grp.userData.mats = [mat, tm]; grp.userData.base = new THREE.Color(color);
   const za = S.zr + S.R * 1.1, zb = S.zf - S.R * 1.1;
   for (const sx of [1, -1]) {
     const cg = new THREE.CylinderGeometry(0.014, 0.014, Math.max(0.3, zb - za), 6); cg.userData.own = true;
@@ -347,6 +600,78 @@ function neons(S, color) {
     t.rotation.x = Math.PI / 2; t.position.set(sx * (S.at(S.side, (za + zb) / 2) - 0.12), S.at(S.sill, (za + zb) / 2) - 0.015, (za + zb) / 2); grp.add(t);
   }
   return grp;
+}
+
+
+// ---------- Lumières, vitres teintées, étriers, néons animés (15/12 soir) ----------
+const GLOW_MATS = new Map();
+function glowMat(c) { if (!GLOW_MATS.has(c)) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), toneMapped: false }); m.userData.shared = true; GLOW_MATS.set(c, m); } return GLOW_MATS.get(c); }
+// Teintes : verre partagé par teinte (les vitres d'origine sont remises au retrait du tuning)
+export const TINTS = { fume: { color: 0x020305, opacity: 0.8, metalness: 0.2 }, limo: { color: 0x000000, opacity: 0.94, metalness: 0.3 },
+  bleu: { color: 0x0f2a8a, opacity: 0.88, metalness: 0.9, roughness: 0.04 }, or: { color: 0x8a5a0c, opacity: 0.9, metalness: 0.95, roughness: 0.05 }, rose: { color: 0x7a1060, opacity: 0.86, metalness: 0.85, roughness: 0.05 } };
+const TINT_MATS = new Map();
+function tintMat(k) {
+  if (!TINT_MATS.has(k)) { const d = TINTS[k] || TINTS.fume; const m = new THREE.MeshStandardMaterial({ name: 'rf-vitre', color: d.color, roughness: d.roughness ?? 0.03, metalness: d.metalness, envMapIntensity: 2.6, transparent: true, opacity: d.opacity, depthWrite: false }); m.userData.shared = true; TINT_MATS.set(k, m); }
+  return TINT_MATS.get(k);
+}
+const isGlassMat = (mt) => mt?.name === 'rf-vitre'; // vitres d'habitacle reconnues au chargement (pas les verres de phares)
+/** Vitres teintées : seulement les voitures qui ont de vraies vitres (verre séparé) ; les autres n'ont rien à teinter. */
+export function hasWindows(m) { let ok = false; m.model?.traverse((n) => { if (n.isMesh && (Array.isArray(n.material) ? n.material : [n.material]).some(isGlassMat)) ok = true; }); return ok; }
+function tintWindows(m, k, S) {
+  const tm = tintMat(k); m.tintSave = [];
+  const inv = new THREE.Matrix4().copy(m.root.matrixWorld).invert(), belt = S.y0 + S.H * 0.45;
+  m.model.traverse((n) => {
+    if (!n.isMesh) return;
+    if (boxIn(n, inv).getCenter(_p).y < belt) return; // verres de phares classés « vitre » : sous la ceinture de caisse
+    if (Array.isArray(n.material)) { if (n.material.some(isGlassMat)) { m.tintSave.push([n, n.material]); n.material = n.material.map((x) => (isGlassMat(x) ? tm : x)); } }
+    else if (isGlassMat(n.material)) { m.tintSave.push([n, n.material]); n.material = tm; }
+  });
+}
+/** Étriers de frein colorés : dans chaque roue, derrière les rayons, fixes (ne tournent pas avec la roue mais braquent). */
+const CALIPER = new Map();
+function caliperGeo(R) {
+  const k = R.toFixed(3); if (CALIPER.has(k)) return CALIPER.get(k);
+  // arc de ~60° entre 0,5 et 0,8 R, dans le plan (y, z) de la roue, épaisseur selon x
+  const sh = new THREE.Shape(), a0 = Math.PI * 0.64, a1 = Math.PI * 0.88, r0 = 0.56 * R, r1 = 0.76 * R;
+  sh.absarc(0, 0, r1, a0, a1, false); sh.lineTo(Math.cos(a1) * r0, Math.sin(a1) * r0); sh.absarc(0, 0, r0, a1, a0, true); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -0.025); g.rotateY(Math.PI / 2); g.deleteAttribute('uv'); // forme (y, z) : z de la forme → x
+  // forme : x de la forme = z (avant), y = haut ; l'arc est donc vers l'arrière et le haut de la roue
+  g.userData.shared = true; CALIPER.set(k, g); return g;
+}
+function brakeCalipers(m, S, color) {
+  m.root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(m.root.matrixWorld).invert();
+  m.calipers = [];
+  for (const w of m.wheels) {
+    if (!w.parent) continue;
+    const b = boxIn(w, inv), c = b.getCenter(new THREE.Vector3()), side = c.x >= 0 ? 1 : -1, R = (b.max.y - b.min.y) / 2, hw = (b.max.x - b.min.x) / 2;
+    const o = new THREE.Vector3(1, 0, 0).applyMatrix4(w.matrixWorld).applyMatrix4(inv), o0 = new THREE.Vector3().applyMatrix4(w.matrixWorld).applyMatrix4(inv);
+    const outward = Math.sign(o.x - o0.x) === side ? 1 : -1;
+    const P = wheelProfile(w, outward); let rr = P ? rimEdge(P) : null; if (!rr || rr < 0.5 * R || rr > 0.9 * R) rr = 0.72 * R;
+    // face des rayons : la surface la plus enfoncée vue de côté vers 0,6 de la jante ; l'étrier se cache juste derrière
+    const mesh = new THREE.Mesh(caliperGeo(rr), stripeMat(color)); mesh.name = 'rf-etrier';
+    const xIn = c.x - side * hw * 0.15; // derrière le voile de la jante
+    // repère du parent de la roue (pivot de braquage ou nœud du modèle)
+    const pinv = new THREE.Matrix4().copy(w.parent.matrixWorld).invert().multiply(m.root.matrixWorld);
+    const p = new THREE.Vector3(xIn, c.y, c.z).applyMatrix4(pinv);
+    const q = new THREE.Quaternion().setFromRotationMatrix(pinv);
+    mesh.position.copy(p); mesh.quaternion.copy(q);
+    const sc = new THREE.Vector3(); pinv.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc); mesh.scale.copy(sc);
+    if (side < 0) mesh.scale.x *= -1;
+    w.parent.add(mesh); m.calipers.push(mesh);
+  }
+}
+/** Effets animés du tuning (néons qui pulsent, arc-en-ciel, gyrophare) : appelé à chaque image (course et garage). */
+const _hsl = new THREE.Color();
+export function tuneFx(m, time) {
+  const fx = m.tune?.neonfx; if (!fx || !m.neon) return;
+  const mats = m.neon.userData.mats, base = m.neon.userData.base; if (!mats) return;
+  let k = 1, col = base;
+  if (fx === 1) k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 4.2));
+  else if (fx === 2) col = _hsl.setHSL((time * 0.18) % 1, 1, 0.55);
+  else if (fx === 3) { const ph = Math.floor(time * 6) % 4; col = _hsl.set(ph < 2 ? 0xff1a2a : 0x2a5aff); k = ph % 2 ? 0.35 : 1; }
+  mats[0].color.copy(col).multiplyScalar(k); mats[1].color.copy(col).multiplyScalar(2.2 * k);
 }
 
 // ---------- Matériaux ----------
@@ -374,12 +699,14 @@ export function applyTuning(m, t = {}) {
   clearTuning(m);
   if (!m.model) return;
   // rabaissement : la caisse descend, les roues restent au sol
-  const drop = [0, 0.025, 0.05][t.drop] || 0;
+  const drop = [0, 0.025, 0.05, -0.07][t.drop] || 0; // 3 = surélevée (tout-terrain)
   m.model.position.y -= drop; m.model.userData.rfDrop = drop;
   const S = scanBody(m); if (!S) return;
-  const parts = [skirts(S, t.skirt), t.front ? lip(S, t.front, false) : null, t.rear ? lip(S, t.rear, true) : null,
+  const parts = [skirts(S, t.skirt), t.front === 4 ? bullBar(S) : t.front ? lip(S, t.front, false) : null,
+    t.roof ? roofRack(S, t.roof) : null, t.lights ? extraLights(S, t.lights) : null, t.flaps != null ? mudFlaps(S, t.flaps) : null, t.hook != null ? towHooks(S, t.hook) : null,
+    t.antenna ? antenna(S, t.antenna) : null, t.fin ? sharkFin(S) : null, t.sun ? sunStrip(S, t.sun) : null, t.pipes >= 2 ? rearPipes(S, t.pipes) : null, t.rear ? lip(S, t.rear, true) : null,
     t.wing ? wing(S, t.wing) : null, t.hood ? hood(S, t.hood) : null, t.flare ? flares(S, t.flare) : null,
-    t.louvre ? louvres(S) : null, t.scoop ? roofScoop(S) : null, t.canard ? canards(S) : null, t.pipes ? sidePipes(S) : null].filter(Boolean);
+    t.louvre ? louvres(S) : null, t.scoop ? roofScoop(S) : null, t.canard ? canards(S) : null, t.pipes === 1 ? sidePipes(S) : null].filter(Boolean);
   if (!t.skirt) parts.shift();
   const grp = new THREE.Group(); grp.name = 'rf-tuning';
   grp.position.y = -drop;
@@ -391,7 +718,16 @@ export function applyTuning(m, t = {}) {
   if (dg) { const me = new THREE.Mesh(dg, t.mat === 'paint' ? carbonMat() : darkMat()); me.castShadow = true; grp.add(me); }
   const cg = merge(parts.flatMap((p) => p.chrome || []));
   if (cg) { cg.userData.own = true; const me = new THREE.Mesh(cg, chromeMat()); me.castShadow = true; grp.add(me); }
+  // pièces lumineuses, colorées et bandeau de pare-brise
+  const gl = merge(parts.flatMap((p) => p.glow || [])), am = merge(parts.flatMap((p) => p.amber || []));
+  if (gl) { gl.userData.own = true; grp.add(new THREE.Mesh(gl, glowMat(0xfff4d8))); }
+  if (am) { am.userData.own = true; grp.add(new THREE.Mesh(am, glowMat(0xffb81a))); }
+  const byCol = new Map(); for (const p of parts) for (const [c, g] of p.col || []) (byCol.get(c) || byCol.set(c, []).get(c)).push(g);
+  for (const [c, l] of byCol) { const g = merge(l); g.userData.own = true; const me = new THREE.Mesh(g, stripeMat(c)); me.castShadow = true; grp.add(me); }
+  for (const p of parts) if (p.strip) { p.strip[1].userData.own = true; grp.add(new THREE.Mesh(p.strip[1], stripTex(p.strip[0]))); }
   m.body.add(grp); m.tuning = grp;
+  if (t.tint) tintWindows(m, t.tint, S);
+  if (t.brake != null) brakeCalipers(m, S, t.brake);
   if (t.neon != null) { const n = neons(S, t.neon); n.position.y = 0; m.root.add(n); m.neon = n; }
   wheelsTune(m, S, t);
 }
@@ -615,5 +951,7 @@ export function clearTuning(m) {
   if (m.neon) { m.neon.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } }); m.neon.parent?.remove(m.neon); m.neon = null; }
   for (const r of m.stripes || []) { r.parent?.remove(r); r.geometry.dispose(); } m.stripes = [];
   for (const w of m.wheels) { delete w.userData.cq; if (w.parent?.userData.rfCamber) { w.parent.rotation.z = 0; w.parent.userData.rfCamber = false; } }
+  for (const [n, mt] of m.tintSave || []) n.material = mt; m.tintSave = null;
+  for (const c of m.calipers || []) c.parent?.remove(c); m.calipers = null;
   if (m.model?.userData.rfDrop) { m.model.position.y += m.model.userData.rfDrop; m.model.userData.rfDrop = 0; }
 }
