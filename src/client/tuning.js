@@ -154,7 +154,11 @@ function wing(S, style) {
   const span = Math.min(2 * S.hw * (style === 1 ? 0.8 : 0.92), 1.9);
   // hayon (compacte, break, SUV, fourgon) : l'arrière monte presque jusqu'au toit → aileron de toit, au bord du pavillon
   let rearTop = -Infinity; for (let z = zEdge; z < S.z0 + S.L * 0.22; z += 0.02) rearTop = Math.max(rearTop, S.at(S.top, z));
-  if (rearTop > S.y0 + S.H * 0.85) {
+  const hatch = rearTop > S.y0 + S.H * 0.85;
+  if (hatch && style >= 4) style = style === 4 ? 1 : 3; // hayon : queue de canard → becquet de toit, double étage → grand
+  if (!hatch && style === 4) return ducktail(S);
+  if (!hatch && style === 5) return doubleWing(S, zDeck, yDeck, yEdge, zEdge);
+  if (hatch) {
     let zt = zEdge + 0.1;
     for (let z = zEdge + 0.03; z < S.z0 + S.L * 0.5; z += 0.02) if (S.at(S.top, z) > rearTop - 0.05) { zt = z; break; }
     const yt = S.at(S.top, zt + 0.05), ch = style === 1 ? 0.26 : 0.34;
@@ -207,6 +211,89 @@ function hood(S, style) {
     const path = [0, 0.25, 0.5, 0.75, 1].map((t) => new THREE.Vector3(0, y + (S.at(S.top, zc - 0.2 + t * L2) - yc), zc - 0.2 + t * L2));
     r.paint.push(sweep(path, prof.map(([a, b]) => [a, b * (1.0 - 0.0)]), () => new THREE.Vector3(1, 0, 0), { taper: 0.0 }));
     r.dark.push(box(0.3, 0.1, 0.03, 0, path[4].y + 0.075, zc - 0.2 + L2 + 0.005));
+  }
+  return r;
+}
+/** Queue de canard : becquet intégré qui prolonge le coffre et remonte au bord. */
+function ducktail(S) {
+  const r = P(), zEdge = S.z0 + 0.04, zDeck = zEdge + Math.min(0.42, S.L * 0.09);
+  const span = Math.min(2 * S.hw * 0.86, 1.8), y = Math.max(S.at(S.top, zDeck), S.at(S.top, zEdge + 0.08)), z = zEdge + 0.1;
+  const path = []; for (let i = 0; i <= 12; i++) { const t = -1 + i / 6; path.push(new THREE.Vector3(t * span / 2, y - 0.01 - t * t * 0.025, z)); }
+  const prof = [[0.22, -0.012], [0.22, 0.006], [0.1, 0.02], [0.0, 0.045], [-0.05, 0.075], [-0.065, 0.072], [-0.03, 0.03], [0.06, -0.006]];
+  r.paint.push(sweep(path, prof, () => new THREE.Vector3(0, 0, 1)));
+  return r;
+}
+/** Aileron double étage : deux plans superposés, grands flancs, pieds noirs. */
+function doubleWing(S, zDeck, yDeck, yEdge, zEdge) {
+  const r = P(), zc = Math.max(zEdge + 0.12, zDeck - 0.1), yb = Math.max(yDeck, yEdge), span = Math.min(2 * S.hw * 0.86, 1.7);
+  const foil = (ch) => [[0, 0], [0.05, 0.025], [0.14, 0.035], [ch, 0.02], [ch, 0.005], [0.12, -0.008], [0.03, -0.008]];
+  for (const [h, ch, dz] of [[0.11, 0.26, 0], [0.21, 0.17, -0.06]])
+    r.dark.push(sweep([new THREE.Vector3(-span / 2, yb + h, zc + 0.16 + dz), new THREE.Vector3(span / 2, yb + h, zc + 0.16 + dz)], foil(ch), () => new THREE.Vector3(0, 0, -1)));
+  for (const sx of [1, -1]) { r.paint.push(box(0.012, 0.2, 0.34, sx * (span / 2 + 0.006), yb + 0.15, zc + 0.04)); r.dark.push(box(0.025, 0.12, 0.08, sx * span * 0.28, yb + 0.05, zc + 0.08)); }
+  return r;
+}
+/** Toit : zone où le dessus de la caisse est presque au plus haut (avant = zr1, arrière = zr0). */
+function roofOf(S) {
+  let zr0 = null, zr1 = null;
+  for (let z = S.z0 + 0.05; z < S.z1 - 0.05; z += 0.02) if (S.at(S.top, z) > S.y1 - S.H * 0.08) { if (zr0 == null) zr0 = z; zr1 = z; }
+  return zr0 == null ? null : { zr0, zr1 };
+}
+/** Persiennes de lunette arrière : lamelles noires sur la vitre arrière inclinée (coupés, fastbacks). */
+function louvres(S) {
+  const r = P(), roof = roofOf(S); if (!roof) return r;
+  const yR = S.at(S.top, roof.zr0);
+  // dessus du coffre = point le plus bas du dessus entre l'arrière et la lunette (un aileron d'origine ne compte pas)
+  let yDeck = Infinity; for (let z = S.z0 + 0.06; z < roof.zr0 - 0.25; z += 0.02) yDeck = Math.min(yDeck, S.at(S.top, z));
+  if (!isFinite(yDeck) || yR - yDeck < 0.15) return r;
+  // lunette : depuis l'arrière du toit, le dessus descend ; elle s'arrête là où il ne descend plus (coffre, aileron d'origine)
+  let zD = roof.zr0, yD = yR;
+  for (let z = roof.zr0 - 0.02; z > S.z0 + 0.05; z -= 0.02) { const y = S.at(S.top, z); if (y > yD - 0.004 && yR - yD > 0.3 * (yR - yDeck)) break; if (y < yD) { yD = y; zD = z; } }
+  const k = (yR - yD) / Math.max(0.01, roof.zr0 - zD);
+  if (roof.zr0 - zD < 0.25 || yR - yD < Math.max(0.12, 0.2 * S.H) || k > 1.0 || k < 0.2) return r; // lunette trop droite (hayon, fourgon), trop courte ou à plat : rien
+  const a = zD + 0.05, b = roof.zr0 - 0.03, w = Math.min(S.hw * 0.95, 1.05), N = 7;
+  // lamelles posées sur la droite de la lunette (pas sur un aileron ou un becquet d'origine)
+  const lineY = (z) => yD + ((yR - yD) * (z - zD)) / (roof.zr0 - zD), sl = Math.atan2(yR - yD, roof.zr0 - zD);
+  const yOn = (z) => Math.min(Math.max(S.at(S.top, z), lineY(z) - 0.03), lineY(z) + 0.03) + 0.025;
+  for (let i = 0; i < N; i++) { const z = a + ((b - a) * (i + 0.5)) / N; r.dark.push(box(w, 0.01, ((b - a) / N) * 0.55, 0, yOn(z), z, -sl + 0.25)); }
+  for (const sx of [1, -1]) r.dark.push(sweep([a, (a + b) / 2, b].map((z) => new THREE.Vector3((sx * w) / 2, yOn(z), z)), [[-0.02, -0.015], [0.02, -0.015], [0.02, 0.015], [-0.02, 0.015]], () => new THREE.Vector3(1, 0, 0)));
+  return r;
+}
+/** Écope de toit : prise d'air couleur caisse, bouche noire vers l'avant. */
+function roofScoop(S) {
+  const r = P(), roof = roofOf(S); if (!roof || roof.zr1 - roof.zr0 < 0.5) return r;
+  const zc = roof.zr0 + (roof.zr1 - roof.zr0) * 0.6, L2 = 0.4;
+  const path = [0, 1 / 3, 2 / 3, 1].map((t) => new THREE.Vector3(0, S.at(S.top, zc - 0.25 + t * L2) - 0.01, zc - 0.25 + t * L2));
+  r.paint.push(sweep(path, [[-0.16, 0], [-0.14, 0.09], [-0.1, 0.11], [0.1, 0.11], [0.14, 0.09], [0.16, 0]], () => new THREE.Vector3(1, 0, 0)));
+  r.dark.push(box(0.24, 0.07, 0.02, 0, path[3].y + 0.055, path[3].z + 0.002));
+  return r;
+}
+/** Canards avant : deux ailettes noires de chaque côté, plaquées au coin du pare-chocs et qui débordent sur le côté. */
+function canards(S) {
+  const r = P();
+  for (const sx of [1, -1]) {
+    for (const [k, dy] of [[0, 0.15], [1, 0.25]]) {
+      const y = S.y0 + dy + 0.04, xf = S.hw * 0.9;
+      // juste devant le passage de roue avant (sinon l'aile, plus large, les cache), sur le coin du pare-chocs
+      const zc = Math.min(S.zf + S.R * 1.15 + 0.16, S.z1 - 0.14, S.front[S.xi(sx * xf)] - 0.05) + k * 0.04;
+      let xs = 0; for (const dz of [-0.08, 0, 0.08]) xs = Math.max(xs, S.at(S.side, zc + dz)); xs -= 0.03; // flanc du pare-chocs
+      // ailette vue de dessus : base de 24 cm collée au flanc, pointe qui sort de 9 cm en arrière
+      const sh = new THREE.Shape(); sh.moveTo(0, 0.15); sh.lineTo(0.13, -0.08); sh.lineTo(0.13, -0.12); sh.lineTo(0, -0.15);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.016, bevelEnabled: false }); // plan (x, y) → on le couche : y devient z
+      g.rotateX(Math.PI / 2); if (sx < 0) g.scale(-1, 1, 1);
+      g.rotateZ(sx * 0.16); g.translate(sx * xs, y, zc); r.dark.push(strip(g));
+    }
+  }
+  return r;
+}
+/** Sorties d'échappement latérales : deux pots chromés sous la portière, juste devant la roue arrière. */
+function sidePipes(S) {
+  const r = P(); r.chrome = [];
+  for (const sx of [1, -1]) {
+    const z = S.zr + S.R * 1.55, x = sx * (S.at(S.side, z) - 0.02), y = S.at(S.sill, z) + 0.02;
+    for (const dz of [0, 0.11]) {
+      const c = new THREE.CylinderGeometry(0.042, 0.048, 0.16, 18, 1, false); c.rotateZ(Math.PI / 2); c.translate(x, y, z + dz); r.chrome.push(strip(c));
+      const d = new THREE.CylinderGeometry(0.034, 0.034, 0.17, 14, 1, false); d.rotateZ(Math.PI / 2); d.translate(x + sx * 0.001, y, z + dz); r.dark.push(strip(d));
+    }
   }
   return r;
 }
@@ -263,7 +350,8 @@ function neons(S, color) {
 }
 
 // ---------- Matériaux ----------
-let DARK = null, CARBON = null;
+let DARK = null, CARBON = null, CHROME = null;
+function chromeMat() { if (!CHROME) { CHROME = new THREE.MeshStandardMaterial({ name: 'rf-tun-chrome', color: 0xdfe4ea, roughness: 0.12, metalness: 1, envMapIntensity: 1.5 }); CHROME.userData.shared = true; } return CHROME; }
 function darkMat() { if (!DARK) { DARK = new THREE.MeshStandardMaterial({ name: 'rf-tun-noir', color: 0x141418, roughness: 0.55, metalness: 0.2 }); DARK.userData.shared = true; } return DARK; }
 function carbonMat() {
   if (CARBON) return CARBON;
@@ -290,7 +378,8 @@ export function applyTuning(m, t = {}) {
   m.model.position.y -= drop; m.model.userData.rfDrop = drop;
   const S = scanBody(m); if (!S) return;
   const parts = [skirts(S, t.skirt), t.front ? lip(S, t.front, false) : null, t.rear ? lip(S, t.rear, true) : null,
-    t.wing ? wing(S, t.wing) : null, t.hood ? hood(S, t.hood) : null, t.flare ? flares(S, t.flare) : null].filter(Boolean);
+    t.wing ? wing(S, t.wing) : null, t.hood ? hood(S, t.hood) : null, t.flare ? flares(S, t.flare) : null,
+    t.louvre ? louvres(S) : null, t.scoop ? roofScoop(S) : null, t.canard ? canards(S) : null, t.pipes ? sidePipes(S) : null].filter(Boolean);
   if (!t.skirt) parts.shift();
   const grp = new THREE.Group(); grp.name = 'rf-tuning';
   grp.position.y = -drop;
@@ -300,6 +389,8 @@ export function applyTuning(m, t = {}) {
   for (const g of [pg, dg]) if (g) g.userData.own = true;
   if (pg) { const me = new THREE.Mesh(pg, bodyMat); me.castShadow = true; grp.add(me); }
   if (dg) { const me = new THREE.Mesh(dg, t.mat === 'paint' ? carbonMat() : darkMat()); me.castShadow = true; grp.add(me); }
+  const cg = merge(parts.flatMap((p) => p.chrome || []));
+  if (cg) { cg.userData.own = true; const me = new THREE.Mesh(cg, chromeMat()); me.castShadow = true; grp.add(me); }
   m.body.add(grp); m.tuning = grp;
   if (t.neon != null) { const n = neons(S, t.neon); n.position.y = 0; m.root.add(n); m.neon = n; }
   wheelsTune(m, S, t);
@@ -335,7 +426,7 @@ function wheelsTune(m, S, t) {
       } else if (w.parent && w.parent !== m.root) { w.parent.rotation.z = side * camb; w.parent.userData.rfCamber = true; }
     }
     // liseré coloré sur le flanc extérieur du pneu
-    if (t.stripe != null) { const ring = stripeRing(w, inv, c, side, t.stripe); if (ring) (m.stripes || (m.stripes = [])).push(ring); }
+    if (t.stripe != null) for (const ring of stripeRing(w, inv, c, side, t.stripe, t.stripeStyle)) (m.stripes || (m.stripes = [])).push(ring);
   });
 }
 // Liseré : bande peinte qui épouse le flanc du pneu. On relève le profil réel de la roue (dans son repère propre,
@@ -453,11 +544,11 @@ export function rimEdge(P) {
   for (let k = kb; k > kOf(P, 0.5 * R); k--) if (Math.abs(prof[k] - prof[k - 1]) > 0.04 * R) return rOf(P, k) - 0.5 * (0.7 / P.N) * R;
   return null;
 }
-function stripeRing(w, inv, c, side, color) {
+function stripeRing(w, inv, c, side, color, style) {
   // côté extérieur : l'axe X de la roue pointe-t-il vers l'extérieur de la voiture ?
   const o = new THREE.Vector3(1, 0, 0).applyMatrix4(w.matrixWorld).applyMatrix4(inv), o0 = new THREE.Vector3().applyMatrix4(w.matrixWorld).applyMatrix4(inv);
   const outward = Math.sign(o.x - o0.x) === side ? 1 : -1;
-  const P = wheelProfile(w, outward); if (!P) return null;
+  const P = wheelProfile(w, outward); if (!P) return [];
   const R = P.R;
   let rr = rimEdge(P); if (!rr || rr < 0.5 * R || rr > 0.9 * R) rr = 0.72 * R; // repli : proportion moyenne d'une roue
   // surface du flanc au rayon r (interpolée entre tranches : sur un flanc très bombé, la bande reste collée)
@@ -467,14 +558,51 @@ function stripeRing(w, inv, c, side, color) {
   const h = R - rr, slope = (r) => Math.abs(at(r + 0.02 * R) - at(r - 0.02 * R)) / (0.04 * R);
   let mid = rr + h * 0.45; while (mid > rr + h * 0.18 && slope(mid) > 0.6) mid -= 0.01 * R;
   const half = Math.max(0.018 * R, Math.min(0.035 * R, h * 0.09));
-  const pts = []; const S = 8;
-  for (let i = 0; i <= S; i++) { const r = mid - half + (2 * half * i) / S; pts.push(new THREE.Vector2(r, at(r) + 0.006 * R)); }
-  const g = new THREE.LatheGeometry(pts, 48); g.userData.own = true;
-  // le tour tourne autour de Y : Y devient l'essieu X (vers l'extérieur), puis centrage sur la roue
-  g.rotateZ(-Math.PI / 2 * outward); g.translate(0, P.cy, P.cz);
-  const mat = stripeMat(color);
-  const ring = new THREE.Mesh(g, mat); ring.name = 'rf-liseré';
-  w.add(ring); return ring;
+  // bandes : liseré simple, double néon (deux anneaux lumineux) ou lettrage (bande plus large, texte en texture)
+  const bands = style === 'neon' ? [[Math.max(rr + 0.15 * h, mid - 0.16 * h), half * 0.8], [Math.min(R - 0.12 * h, mid + 0.16 * h), half * 0.8]]
+    : style === 'text' ? [[Math.min(mid + 0.05 * h, R - 0.3 * h), Math.min(h * 0.24, 0.09 * R)]] : [[mid, half]];
+  const out = [];
+  for (const [mR, hw] of bands) {
+    const pts = [], S = 8;
+    for (let i = 0; i <= S; i++) { const r = mR - hw + (2 * hw * i) / S; pts.push(new THREE.Vector2(r, at(r) + 0.006 * R)); }
+    const g = new THREE.LatheGeometry(pts, style === 'text' ? 96 : 48); g.userData.own = true;
+    // le tour tourne autour de Y : Y devient l'essieu X (vers l'extérieur), puis centrage sur la roue
+    g.rotateZ(-Math.PI / 2 * outward); g.translate(0, P.cy, P.cz);
+    let hand = 1;
+    if (style === 'text') { // sens du texte vu de l'extérieur : il doit tourner dans le sens des aiguilles d'une montre (lisible en haut)
+      const pa = g.attributes.position, n = pts.length, c0 = new THREE.Vector3(0, P.cy, P.cz).applyMatrix4(w.matrixWorld);
+      const v0 = new THREE.Vector3().fromBufferAttribute(pa, 0).applyMatrix4(w.matrixWorld).sub(c0), v1 = new THREE.Vector3().fromBufferAttribute(pa, n).applyMatrix4(w.matrixWorld).sub(c0);
+      const outW = new THREE.Vector3(side, 0, 0).transformDirection(m0World(w, inv));
+      hand = v0.cross(v1).dot(outW) > 0 ? -1 : 1;
+    }
+    const ring = new THREE.Mesh(g, style === 'text' ? letterMat(color, hand) : style === 'neon' ? neonStripeMat(color) : stripeMat(color)); ring.name = 'rf-liseré';
+    w.add(ring); out.push(ring);
+  }
+  return out;
+}
+// matrice monde de la voiture (inv = son inverse)
+const m0World = (w, inv) => new THREE.Matrix4().copy(inv).invert();
+// Lettrage des pneus : « RETROFURY · RACING » deux fois sur le tour, texture partagée (une par couleur et par côté)
+const LETTER_MATS = new Map();
+function letterMat(color, hand) {
+  const key = color + ':' + hand;
+  if (LETTER_MATS.has(key)) return LETTER_MATS.get(key);
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.textBaseline = 'middle'; g.textAlign = 'center';
+  for (let i = 0; i < 2; i++) {
+    g.font = 'italic 900 50px "Arial Black", Arial, sans-serif'; g.fillText('RETROFURY', 512 + i * 1024 - 140, 34);
+    g.font = '700 30px Arial, sans-serif'; g.fillText('· RACING ·', 512 + i * 1024 + 240, 34);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping;
+  if (hand < 0) t.repeat.x = -1; // tour dans l'autre sens vu de l'extérieur : texte retourné pour se lire à l'endroit
+  t.userData.shared = true;
+  const mt = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.6, side: THREE.DoubleSide }); mt.userData.shared = true;
+  LETTER_MATS.set(key, mt); return mt;
+}
+const NEON_STRIPE = new Map();
+function neonStripeMat(color) {
+  if (!NEON_STRIPE.has(color)) { const mt = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), toneMapped: false, side: THREE.DoubleSide }); mt.userData.shared = mt.userData.neon = true; NEON_STRIPE.set(color, mt); }
+  return NEON_STRIPE.get(color);
 }
 const STRIPE_MATS = new Map();
 function stripeMat(color) {
