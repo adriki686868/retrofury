@@ -1,7 +1,7 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
-import { paint2Color, tuneOf, unlockedOnly } from '../shared/custom.js';
+import { paint2Color, tuneOf, unlockedOnly, TUNING } from '../shared/custom.js';
 import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -178,8 +178,12 @@ function sharedGeo(id) {
 }
 // Flammes de boost néon (refonte 15/12) : cône extérieur magenta qui vire au violet, cœur blanc-cyan,
 // bords adoucis et scintillement dans le shader. Géométrie et matériau partagés par toutes les voitures.
-let flameG = null, flameM = null;
-const FLAME_T = { value: 0 }, BOOST_GLOW = new THREE.Color(1.0, 0.2, 0.85);
+let flameG = null;
+const FLAME_T = { value: 0 };
+// Couleurs du boost (onglet Tuning, Adrien 15/12) : a = cœur chaud, b = couleur principale, c = fin ; toutes dans [0, 1].
+const col01 = (h) => new THREE.Color().setRGB(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+export const BOOST_PAL = TUNING.boost.map((x) => ({ a: col01(x.a), b: col01(x.b ?? x.v), c: col01(x.c) }));
+export const boostIndex = (i) => (Number.isInteger(i) && i > 0 && i < BOOST_PAL.length ? i : 0);
 function flameGeo() {
   if (flameG) return flameG;
   const outer = new THREE.ConeGeometry(0.21, 1.6, 10, 4, true), core = new THREE.ConeGeometry(0.1, 0.9, 8, 2, true);
@@ -192,22 +196,25 @@ function flameGeo() {
   });
   return (flameG = mergeGeometries(parts));
 }
-function flameMat() {
-  if (flameM) return flameM;
-  flameM = new THREE.ShaderMaterial({
+const flameMs = [];
+function flameMat(i = 0) {
+  i = boostIndex(i);
+  if (flameMs[i]) return flameMs[i];
+  const P = BOOST_PAL[i], hot = P.b.clone().lerp(new THREE.Color(1, 1, 1), 0.12);
+  const flameM = (flameMs[i] = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { uTime: FLAME_T },
+    uniforms: { uTime: FLAME_T, uA: { value: P.a }, uB: { value: hot }, uC: { value: P.c } }, // même programme pour toutes les couleurs
     vertexShader: `attribute vec2 fl; varying vec2 vF; varying float vE; varying float vS;
       void main(){ vF = fl; vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vec3 n = normalize(normalMatrix * normal); vE = abs(dot(n, normalize(-mv.xyz)));
         vS = position.x * 7.0 + position.y * 5.0; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uTime; varying vec2 vF; varying float vE; varying float vS;
+    fragmentShader: `uniform float uTime; uniform vec3 uA, uB, uC; varying vec2 vF; varying float vE; varying float vS;
       void main(){ float L = clamp(vF.y, 0.0, 1.0), core = vF.x, e = clamp(vE, 0.0, 1.0); // bornés : pas de NaN (carrés noirs dans la lueur, Adrien 15/12)
         float flick = 0.78 + 0.22 * sin(L * 26.0 - uTime * 48.0 + vS) * sin(L * 9.0 - uTime * 23.0);
-        vec3 hot = core > 0.5 ? mix(vec3(1.0, 1.0, 1.0), vec3(0.35, 1.0, 1.0), L) : mix(vec3(1.0, 0.35, 0.95), vec3(0.45, 0.12, 1.0), L);
+        vec3 hot = core > 0.5 ? mix(vec3(1.0), uA, L) : mix(uB, uC, L); // couleurs du boost : bornées [0, 1] côté JS
         float a = pow(1.0 - L, core > 0.5 ? 1.2 : 1.7) * pow(e, 1.3) * flick * (core > 0.5 ? 1.6 : 1.15);
         gl_FragColor = vec4(clamp(hot * a * 1.6, 0.0, 4.0), 1.0); }`,
-  });
+  }));
   flameM.userData.shared = true;
   return flameM;
 }
@@ -270,10 +277,10 @@ export function createCarModel(color, { ghost = false, id = 'solstice', custom =
 
 let flames = [];
   if (!ghost) {
-    const fm = flameMat();
+    const fm = flameMat(tuneOf(custom)?.boost);
     flames = [0.45, -0.45].map((x) => { const f = new THREE.Mesh(G.flame, fm); f.renderOrder = 3; f.frustumCulled = false; f.position.set(x, 0.45, S.tailZ + 0.1); f.visible = false; root.add(f); return f; });
   }
-  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, underGlow, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
+  const m = { hd, finish: custom?.finish || null, color2: custom ? (custom.color2 ?? paint2Color(custom)) : null, root, body, wheels, fronts, flames, underGlow, tail, paint, hood: S.hood, color, rim: custom && custom.rim !== 'auto' ? custom.rim : null, sticker: custom?.sticker || 'aucun', tune: tuneOf(custom), boostI: boostIndex(tuneOf(custom)?.boost), perso: custom?.pstk ? { id: custom.pstk, zone: custom.pzone || 'side', size: custom.psize || 2, owner: custom.powner || '' } : null };
   if (!ghost && CARS[id]?.space && SPACE_CARS[id]) attachSpaceCar(m, id, color);
   else if (!ghost && CARS[id]?.space && !CAR_MODELS[id] && SPACE_STANDIN[id]) attachSpaceCar(m, SPACE_STANDIN[id], color); // modèle pas encore livré
   else if (!ghost && modelSpec(id)) {
@@ -581,7 +588,12 @@ export function setFinish(m, id, color2) {
 /** Change la jante d'une voiture déjà affichée (garage). 'auto' = jante d'origine. */
 export async function setRim(m, rimId) { if (!m.model) return; const A = await import('./assets.js'); await attachRims(m, A, rimId === 'auto' ? m.defaultRim : rimId); }
 /** Change le tuning d'une voiture déjà affichée (garage). t = tuneOf(personnalisation), null = d'origine. */
-export function setTune(m, t) { m.tune = t; if (!m.model || m.root.userData.silhouette) return; if (t) applyTuning(m, t); else clearTuning(m); }
+export function setTune(m, t) { m.tune = t; setBoostColor(m, t?.boost); if (!m.model || m.root.userData.silhouette) return; if (t) applyTuning(m, t); else clearTuning(m); }
+/** Couleur du boost d'une voiture déjà affichée (garage) : flammes, halo et traînées. */
+export function setBoostColor(m, i) {
+  m.boostI = boostIndex(i); const fm = flameMat(m.boostI);
+  for (const f of m.flames || []) f.material = fm;
+}
 /** Change la peinture d'une voiture déjà affichée. */
 export function setPaint(m, color) {
   m.color = color;
@@ -738,6 +750,9 @@ export function animateCar(m, c, vf, dt, time) {
   if (c.boosting && !(m.boostOn)) m.boostAt = time;
   m.boostOn = !!c.boosting;
   const burst = m.boostOn ? Math.max(0, 1 - (time - (m.boostAt || 0)) / 0.35) : 0;
+  boostVisual(m, time, burst, bk0);
+}
+function boostVisual(m, time, burst, bk0) {
   for (const f of m.flames) {
     f.visible = m.bk > 0.01;
     if (f.visible) {
@@ -747,10 +762,18 @@ export function animateCar(m, c, vf, dt, time) {
   }
   if (m.underGlow) {
     const g = m.underGlow.material.color, b = m.underGlow.userData.base;
-    if (m.bk > 0.01) g.copy(b).lerp(BOOST_GLOW, m.bk * 0.8); else if (bk0 > 0) g.copy(b);
+    if (m.bk > 0.01) g.copy(b).lerp(BOOST_PAL[m.boostI || 0].b, m.bk * 0.8); else if (bk0 > 0) g.copy(b);
   }
 }
-
+/** Aperçu du garage : la voiture montre son boost (flammes + halo) pendant qu'on choisit la couleur. */
+export function demoBoost(m, on, dt, time) {
+  FLAME_T.value = time;
+  const bk0 = m.bk || 0;
+  m.bk = on ? Math.min(1, bk0 + dt * 9) : Math.max(0, bk0 - dt * 7);
+  if (on && !m.boostOn) m.boostAt = time;
+  m.boostOn = on;
+  boostVisual(m, time, on ? Math.max(0, 1 - (time - (m.boostAt || 0)) / 0.35) : 0, bk0);
+}
 /** Choc reçu par la voiture (vitesse perdue/gagnée dans le monde, m/s) : la caisse tangue et roule sur ses suspensions.
  *  Avant enfoncé = le nez plonge ; poussée de côté = la caisse penche à l'opposé ; plus c'est violent, plus ça bouge. */
 export function joltCar(m, dvx, dvz, h) {
