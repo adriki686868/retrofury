@@ -12,6 +12,7 @@ import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
+import { WatchNet, Streamer } from './watch.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { DRIFT_TRACK, setupDrift, castVote, driftView, activeCar, bestOf } from '../shared/drift.js';
@@ -695,6 +696,7 @@ document.addEventListener('click', (e) => {
   if (a === 'lPickCar' && canDrive(b.dataset.id)) { settings.car = b.dataset.id; saveSettings(); renderGarage(); lobbyCarChanged(); }
   if (a === 'lGarage' && net) { garageCar = settings.car; garCust = null; garReturn = 'lobby'; garView = 'det'; setState('garage'); }
   if (a === 'frJoin' && b.dataset.code) joinFriendRoom(b.dataset.code);
+  if (a === 'frWatch' && b.dataset.n) watchFriend(b.dataset.n, b);
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -1652,10 +1654,12 @@ function goOnline(code) {
   window.__retrofuryNet = net; // diagnostic (écarts de prédiction)
 }
 function leaveOnline() {
+  const wasWatching = !!watching;
   if (net) { net.close(); net = null; }
+  watching = null;
   if (mode === 'online') { clearRaceModels(); mode = 'race'; }
   lobby = null;
-  setState('menu');
+  setState(wasWatching && Acc.isLoggedIn() ? 'friends' : 'menu');
 }
 function onNet(m) {
   if (m.t === 'err') { $('mpErr').textContent = m.msg; net && net.close(); net = null; return; }
@@ -1665,6 +1669,7 @@ function onNet(m) {
     if (pendingSave) { net.send({ t: 'saveLoad', id: pendingSave }); pendingSave = null; }
   }
   if (m.t === 'note') { toast(m.msg); $('lInfo').textContent = m.msg; }
+  if (m.t === 'watcher' && (state === 'race' || state === 'paused')) notify(`👀 <b>${escapeHtml(cleanName(m.name))}</b> vous regarde !`, 'ok', [], 4500);
   if (m.t === 'view' && !isHost()) {
     if (m.c === false) { if (state === 'tour') { onlineGlobe = false; setState('lobby'); } }
     else { if (state !== 'tour') { onlineGlobe = true; setState('tour'); } m.c ? openCountry(m.c) : closeCountry(); }
@@ -1900,7 +1905,7 @@ function friendRoomsHTML() {
     const st = r.state === 'racing' ? `En course${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''} · regarder` : r.n >= r.max ? 'Complet' : 'Dans le salon · rejoindre';
     return `<button class="fr${openR ? ' open' : ''}" data-act="frJoin" data-code="${r.code}"${r.n >= r.max ? ' disabled' : ''}><span class="n">${r.n} / ${r.max}</span><b>Salon de ${escapeHtml(r.host || r.friends[0])}</b><div>${escapeHtml(what(r))}${r.save ? ' · groupe' : ''}</div><div>${r.friends.map(escapeHtml).join(', ')}</div><em>${st}</em></button>`;
   }).join('') : '<p class="none">Aucun ami dans un salon pour l’instant.</p>')
-    + (free.length ? `<p class="lbl lHead frFreeH">En ligne sans salon${state === 'lobby' ? ' <small>· « Inviter un ami » en haut</small>' : ''}</p>` + free.slice(0, 8).map((f) => { const D = friendDoing(f); return `<div class="frFree${D && D.live ? ' live' : ''}"><b>${escapeHtml(f.name)}</b><span>${escapeHtml(D ? D.top : 'En ligne')}${D && D.map ? ` · ${escapeHtml(D.map.name || '')}` : ''}</span></div>`; }).join('') : '');
+    + (free.length ? `<p class="lbl lHead frFreeH">En ligne sans salon${state === 'lobby' ? ' <small>· « Inviter un ami » en haut</small>' : ''}</p>` + free.slice(0, 8).map((f) => { const D = friendDoing(f), live = D && D.live && f.act, tx = `<b>${escapeHtml(f.name)}</b><span>${escapeHtml(D ? D.top : 'En ligne')}${D && D.map ? ` · ${escapeHtml(D.map.name || '')}` : ''}</span>`; return live ? `<button class="fr open frLive" data-act="frWatch" data-n="${escapeHtml(f.name)}">${tx}<em>👀 Regarder</em></button>` : `<div class="frFree">${tx}</div>`; }).join('') : '');
 }
 function drawFriendRooms() {
   const el = state === 'lobby' ? $('lFriends') : state === 'mp' ? $('mpFriends') : null;
@@ -1951,7 +1956,7 @@ $('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
   mode = 'online';
-  loadTrack(m.track);
+  loadTrack(m.track, m.weather || undefined);
   const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCfgLook(e.base || e.car, e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
   R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant' });
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
@@ -2293,8 +2298,59 @@ function drawVeils() {
 // tourne à vide et la file d'images peut se remplir jusqu'à figer l'écran (gels de Hundsruk à 220 img/s).
 const FPS_CAP = 144;
 let lastFrameAt = 0;
+// ---- Regarder un ami en course (solo : relais en direct ; dans un salon : on rejoint le salon en spectateur) ----
+let watching = null; // { name, key, over } pendant que je regarde un ami
+async function watchFriend(name, btn) {
+  if (state === 'race' || state === 'paused') return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Connexion…'; }
+  const r = await Acc.watchFriend(name);
+  if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '👀 Regarder'; }
+  if (r.err) { notify(escapeHtml(r.err), 'bad'); refreshFriendList(); return; }
+  if (r.room) { joinFriendRoom(r.room); return; }
+  if (net) { net.close(); net = null; lobby = null; }
+  watching = { name: cleanName(r.name || name), key: r.key, over: false };
+  const w = new WatchNet(r.key, {
+    onMessage: (m) => { if (net === w) onWatch(m); },
+    onClose: (msg) => { if (net !== w) return; const was = watching; net = null; watching = null; if (mode === 'online') { clearRaceModels(); mode = 'race'; } if (state === 'race' || state === 'paused' || state === 'friends') { notify(escapeHtml(was ? `${was.name} : ${msg}` : msg)); setState(Acc.isLoggedIn() ? 'friends' : 'menu'); } },
+  });
+  net = w; w.connect();
+  notify(`Connexion à la course de <b>${escapeHtml(watching.name)}</b>…`, '', [], 4000);
+}
+function onWatch(m) {
+  if (!watching) return;
+  if (m.t === 'wwait' && !m.live) notify(`<b>${escapeHtml(watching.name)}</b> va être prévenu, sa course s’affiche dans quelques secondes…`, '', [], 6000);
+  if (m.t === 'wend') { if (m.why === 'off' || m.why === 'menu') { notify(`<b>${escapeHtml(watching.name)}</b> a quitté la course`); leaveOnline(); } else watching.over = true; return; }
+  if (m.t === 'start' && Array.isArray(m.entrants)) {
+    watching.over = false;
+    if (R) clearRaceModels();
+    myId = '__watch';
+    const ents = m.entrants.slice(0, 24).filter((e) => e && typeof e.id === 'string').map((e) => ({ id: e.id.slice(0, 12), name: cleanName(e.name), color: Number.isFinite(e.color) ? e.color : 0xffffff, car: CARS[e.car] ? e.car : 'solstice', ai: !!e.ai, base: CARS[e.base] ? e.base : undefined, look: e.look }));
+    startOnlineRace({ track: TRACKS[m.track] ? m.track : 'corniche', weather: typeof m.weather === 'string' ? m.weather : undefined, mode: m.mode, laps: Math.max(1, Math.min(99, m.laps | 0 || 3)), rushL: m.rushL || null, entrants: ents, wait: false });
+    const alive = R.cars.filter((c) => !c.out), i = alive.findIndex((c) => !c.isAI && c.id === 'p1');
+    specIdx = Math.max(0, i);
+    return;
+  }
+  if (m.t === 'snap' && Array.isArray(m.c)) onNet(m);
+}
+// Diffuseur : seulement en course solo ou en écran partagé (les salons ont leur propre mode spectateur)
+function myLook(carId) {
+  const cu = customOf(prof.profile, carId), look = {};
+  for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex', ...Object.keys(TUNING), 'pzone', 'psize']) look[k] = cu[k];
+  if (cu.pstk && Acc.account.user) { look.pstk = cu.pstk; look.powner = Acc.account.user.name; }
+  return look;
+}
+const streamer = new Streamer(() => {
+  if (!R || mode === 'online' || watching || !Acc.isLoggedIn() || !(state === 'race' || state === 'paused' || state === 'results')) return null;
+  if (!R._wEnt) R._wEnt = R.cars.map((c) => ({ id: c.id, name: c === me && !local ? Acc.account.user.name : c.name, color: c.cfg.color, car: c.cfg.id, ai: !!c.isAI, ...(c.isAI ? { base: c.cfg.aiBase || 'solstice' } : {}), ...(c === me ? { look: myLook(c.cfg.id) } : {}) }));
+  return { R, trackId: track.def.id, weather: track.def.weather || null, mode: R.drift ? 'race' : R.mode, entrants: R._wEnt, live: state !== 'results' };
+}, (n, names) => {
+  let el = $('watchBadge');
+  if (!el) { el = document.createElement('div'); el.id = 'watchBadge'; el.className = 'hud'; document.body.appendChild(el); }
+  el.textContent = n ? `👀 ${names.length ? names.join(', ') : n} ${n > 1 ? 'te regardent' : 'te regarde'}` : '';
+});
 function frame() {
   requestAnimationFrame(frame);
+  streamer.tick();
   const now = performance.now();
   if (now - lastFrameAt < 1000 / FPS_CAP - 1) return;
   lastFrameAt = now;
@@ -2950,7 +3006,8 @@ function renderRace(dt) {
   setHUD('time', fmt(Math.max(0, me.finished ? me.finishTime : R.t)));
   setHUD('laptime', fmt(me.lap >= 1 && !me.finished ? R.t - me.lapStart : 0));
   setHUD('best', ghostBest ? fmt(ghostBest.time) : '--');
-  if (spectating && view !== me && !R.drift) setHUD('spec', `Spectateur · ${view.name} (${view.place}e) · ← → pour changer`);
+  if (watching) setHUD('spec', watching.over ? `👀 ${watching.name} a terminé · sa prochaine course s’affichera ici · Échap pour quitter` : `👀 Tu regardes ${view.name}${view.place ? ` (${view.place}e)` : ''}${R.cars.length > 1 ? ' · ← → pour changer' : ''}`);
+  else if (spectating && view !== me && !R.drift) setHUD('spec', `Spectateur · ${view.name} (${view.place}e) · ← → pour changer`);
   else setHUD('spec', '');
   if (mode !== 'tt') {
     setHUD('place', ord(me.place) + `<span class="lbl"> / ${R.cars.length}</span>`, true);
@@ -3496,6 +3553,7 @@ Acc.setNotifyHandler((r) => {
     if (n.k === 'friend') notify(`✓ <b>${escapeHtml(n.name)}</b> a accepté : vous êtes amis`, 'ok');
     if (n.k === 'defiBeat') { notify(`⚔️ <b>${escapeHtml(n.name)}</b> t’a pris la 1re place du défi de la semaine`, '', [{ label: 'Reprendre la tête', primary: true, run: () => openDefi() }, { label: 'Plus tard', run: () => {} }], 15000); defiTopCache = null; renderDefiBanner(); }
     if (n.k === 'defiWin') { notify(`${DEFI_ICO} Tu es le meilleur de la ${weekLabel(n.week)} ! Trophée unique <b>S${+n.week.split('-')[1]}</b> au garage (stickers) · +${(n.cr || 0).toLocaleString('fr-FR')} crédits`, 'ok', [], 20000); Acc.pushProfileNow?.(); }
+    if (n.k === 'watch' && n.key) { streamer.want(n.key, n.name); notify(`👀 <b>${escapeHtml(n.name)}</b> te regarde !`, 'ok', [], 5000); }
     if (n.k === 'invite') {
       if (inviteToastEl) inviteToastEl.close();
       inviteToastEl = notify(`🏁 <b>${escapeHtml(n.name)}</b> t’invite dans son salon`, '', [
@@ -3513,6 +3571,7 @@ Acc.setNotifyHandler((r) => {
 // Ce que je fais, pour mes amis (envoyé avec les notifications) : écran du menu, ou mode + carte de la course en cours
 const ACT_SCREEN = { garage: 'garage', selCar: 'garage', shop: 'shop', tour: 'tour', space: 'space', dim: 'dim', lobby: 'lobby', career: 'career', lvl: 'career', endLen: 'career', selTrack: 'career', daily: 'career', ranks: 'ranks', opts: 'opts', binds: 'opts', friends: 'friends', stats: 'stats', ach: 'stats' };
 function myActivity() {
+  if (watching) return { s: 'menu', w: 'watch' };
   if ((state === 'race' || state === 'paused' || state === 'results') && R) {
     const online = mode === 'online';
     const k = local ? 'local' : online ? 'online' : tourEv?.dim ? 'dim' : tourEv?.space ? 'space' : tourEv ? 'tour' : champ ? 'champ' : lastOpts?.daily ? 'defi' : careerRun ? 'career' : null;
@@ -3522,7 +3581,7 @@ function myActivity() {
   return { s: 'menu', w: ACT_SCREEN[state] || 'menu' };
 }
 Acc.setActivityProvider(myActivity);
-const ACT_WHERE = { menu: 'Au menu', garage: 'Au garage', shop: 'À la boutique', tour: 'Sur le globe du Tour du monde', space: 'Dans l’ère spatiale', dim: 'Dans l’ère dimensionnelle', lobby: 'Dans un salon', career: 'Choisit une épreuve', ranks: 'Regarde les classements', opts: 'Dans les réglages', friends: 'Regarde ses amis', stats: 'Regarde ses statistiques' };
+const ACT_WHERE = { watch: 'Regarde la course d’un ami', menu: 'Au menu', garage: 'Au garage', shop: 'À la boutique', tour: 'Sur le globe du Tour du monde', space: 'Dans l’ère spatiale', dim: 'Dans l’ère dimensionnelle', lobby: 'Dans un salon', career: 'Choisit une épreuve', ranks: 'Regarde les classements', opts: 'Dans les réglages', friends: 'Regarde ses amis', stats: 'Regarde ses statistiques' };
 const ACT_KIND = { local: 'écran partagé', online: 'en ligne', tour: 'Tour du monde', space: 'Ère spatiale', dim: 'Ère dimensionnelle', champ: 'Championnat', defi: 'Défi de la semaine', career: 'Carrière' };
 // Ligne « que fait mon ami » : { top : l'action (mode), map : la carte et son pays, tag : le cadre (carrière, niveau…) }
 function friendDoing(f) {
@@ -3545,10 +3604,11 @@ function friendCardHTML(f, canInvite) {
   const st = !f.mutual ? 'pending' : D ? (D.live ? 'live' : 'on') : 'off';
   const status = !f.mutual ? 'Demande envoyée · en attente' : D ? escapeHtml(D.top) : ago(f.seen).replace(/^vu/, 'Vu');
   const joinBtn = r && r.code !== net?.code ? (r.state === 'racing' ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Regarder</button>` : r.n < r.max ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Rejoindre</button>` : '') : '';
+  const watchBtn = !r && D && D.live && f.act ? `<button class="primary" data-act="frWatch" data-n="${n}">👀 Regarder</button>` : '';
   const invBtn = canInvite && f.mutual && f.online && !(r && r.code === net?.code) ? `<button class="primary" data-act="frInv" data-n="${n}">Inviter</button>` : '';
   return `<div class="frCard ${st}"><span class="frAv" aria-hidden="true">${escapeHtml((f.name || '?')[0].toUpperCase())}<i></i></span>
     <div class="frTx"><b>${n}</b><span class="frSt">${status}</span>${D && D.map ? `<span class="frMap">${trackSvg(D.map.id)}<span>${mapLine(D.map)}</span></span>` : ''}${D && D.tag ? `<small class="frTag">${escapeHtml(D.tag)}</small>` : ''}</div>
-    <div class="frBt">${joinBtn}${invBtn}<button class="frX" data-act="frDel" data-n="${n}" title="Retirer ${n} de mes amis" aria-label="Retirer ${n}">✕</button></div></div>`;
+    <div class="frBt">${joinBtn}${watchBtn}${invBtn}<button class="frX" data-act="frDel" data-n="${n}" title="Retirer ${n} de mes amis" aria-label="Retirer ${n}">✕</button></div></div>`;
 }
 async function renderFriends() {
   const body = $('frBody');
