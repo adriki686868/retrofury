@@ -358,7 +358,7 @@ function setupRace() {
     ttGain = { xp: 0, cr: 0, laps: 0 }; setDefiTarget();
     Acc.defiTop().then((r) => { if (r && !r.err) { defiTopCache = r; defiTopAt = Date.now(); } if (lastOpts === dOpts && !me.finished) setDefiTarget(); });
     // Fantôme = le tour du meilleur de la semaine (Adrien 15/12), sinon ton propre meilleur tour
-    Acc.defiGhost().then((g) => { if (g && g.pts?.length && g.week === dOpts.daily && lastOpts === dOpts && !me.finished && (!ghostBest || g.t <= ghostBest.time)) { ghostBest = { time: g.t, pts: g.pts, name: g.name }; setHUD('best', fmt(g.t)); } });
+    Acc.defiGhost().then((g) => { if (g && g.pts?.length && g.week === dOpts.daily && (!g.k || g.k === track.def.id) && lastOpts === dOpts && !me.finished && (!ghostBest || g.t <= ghostBest.time)) { ghostBest = { time: g.t, pts: g.pts, name: g.name }; setHUD('best', fmt(g.t)); } });
   } else if (m === 'tt') { // chronos de référence bronze / argent / or
     $('ttLbl').textContent = 'Chronos de référence · meilleur tour';
     ttT = ((tourEv && tourEv.targets) || ttTargets(track.def.id)).map((t) => +(t * TT_LEVEL_K[settings.aiLevel || 'intermediaire']).toFixed(2)); ttGain = { xp: 0, cr: 0, laps: 0 };

@@ -257,7 +257,8 @@ export class Accounts {
     // Fantôme du meilleur de la semaine (seulement s'il est toujours en tête)
     if (method === 'GET' && path === '/api/defi/ghost') {
       const week = weekOf(), g = await this.store.get(`defig:${week}`), lead = (await this.defiEntries(week)).list[0];
-      return g && lead && lead.uid === g.uid && Math.abs(lead.t - g.t) < 0.002 ? { week, name: g.name, t: g.t, pts: g.pts } : { week, none: true };
+      // 16/12 : le fantôme doit avoir été fait sur le circuit de la semaine (sinon il roule hors de la piste)
+      return g && g.k === weeklyChallenge(week).track && lead && lead.uid === g.uid && Math.abs(lead.t - g.t) < 0.002 ? { week, name: g.name, t: g.t, k: g.k, pts: g.pts } : { week, none: true };
     }
     const u = await this.userFromToken(auth);
     if (!u) return { status: 401, body: { err: 'Non connecté.' } };
@@ -499,7 +500,7 @@ export class Accounts {
         // l'ancien meilleur de la semaine est prévenu qu'il vient d'être battu
         // Fantôme du défi (Adrien 15/12) : la trajectoire du tour du meilleur de la semaine, rejouée par les autres
         const pts = cleanGhost(b.pts, t);
-        if (list[0].uid === u.id && pts) await this.store.put(`defig:${ch.week}`, { uid: u.id, name: u.name, t: +t.toFixed(3), pts });
+        if (list[0].uid === u.id && pts) await this.store.put(`defig:${ch.week}`, { uid: u.id, name: u.name, t: +t.toFixed(3), k: ch.track, pts });
         if (lead0 && lead0 !== u.id && list[0].uid === u.id) { const f = await this.store.get('user:' + lead0); if (f) { note(f, { k: 'defiBeat', name: u.name }); await this.store.put('user:' + f.id, f); } }
       }
       const r = list.findIndex((e) => e.uid === u.id);
