@@ -134,7 +134,8 @@ export function stepCar(c, inp, T, dt = DT) {
   c.boosting = !anti && inp.boost && c.boost > 0 && vf > 2;
   if (c.boosting) c.boost = Math.max(0, c.boost - k.boostDrain * dt);
 
-  let top = k.maxSpeed * (anti ? k.boostMax * ANTI.speed : c.boosting ? k.boostMax : 1) * (1 - (1 - k.offroadMax) * gk);
+  // aiTop : IA poussée par le niveau dynamique (ai.js, rubberBand) ; 1 pour les joueurs
+  let top = k.maxSpeed * (c.aiTop || 1) * (anti ? k.boostMax * ANTI.speed : c.boosting ? k.boostMax : 1) * (1 - (1 - k.offroadMax) * gk);
 
   // Adhérence latérale. Après un drift, l'adhérence revient progressivement : la voiture continue de glisser
   // et l'essentiel du glissement est rendu en vitesse (on ne « plante » pas en sortie).

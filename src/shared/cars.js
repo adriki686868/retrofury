@@ -299,7 +299,12 @@ for (const id of Object.keys(CARS)) if (!CARS[id].sVer && !CARS[id].aiOnly) { CA
 // Voitures des IA figées (équilibrage 15/12, Adrien : « chaque voiture déverrouillée dans l'ordre est meilleure ») :
 // les IA gardent ces réglages (chronos des IA et du contre-la-montre inchangés), tandis que la Lynx S et la Tempête GT
 // du JOUEUR sont relevées pour être meilleures que la voiture de départ, puis l'une que l'autre (PLAYER_TUNE).
-export const AI_CFG = Object.fromEntries(AI_CAR_IDS.map((id) => [id, { ...CARS[id], stats: { ...CARS[id].stats } }]));
+// Drift des IA (Adrien 16/12) : elles driftent pour de vrai, avec un peu plus d'adhérence en glisse qu'un joueur
+// (elles ne savent pas doser au contre-braquage) ; sans ça, chaque drift les envoyait dans l'herbe.
+// Ne change rien hors drift : les chronos des niveaux restent ceux d'avant.
+export const AI_DRIFT_GRIP = 2.5, AI_DRIFT_RECOVER = 0.5;
+export const AI_CFG = Object.fromEntries(AI_CAR_IDS.map((id) => [id, { ...CARS[id], stats: { ...CARS[id].stats },
+  driftGrip: CARS[id].driftGrip * AI_DRIFT_GRIP, driftRecoverMin: CARS[id].driftRecoverMin * AI_DRIFT_RECOVER, driftRecoverMax: CARS[id].driftRecoverMax * AI_DRIFT_RECOVER }]));
 export const aiCarCfg = (id, color) => ({ ...(AI_CFG[id] || AI_CFG.solstice), ...(color != null ? { color } : {}) });
 export const PLAYER_TUNE = { lynx: 0.16, tempete: 0.81 }; // recalculé par tools/calibrate.mjs
 for (const [id, t] of Object.entries(PLAYER_TUNE)) {
