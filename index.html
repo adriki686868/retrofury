@@ -97,6 +97,7 @@ body.local #boostFx,body.minimal #boostFx{display:none}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:18px;pointer-events:none;opacity:0;transition:opacity .3s;padding:6px 16px;border-radius:999px;background:rgba(42,20,51,.6);white-space:nowrap}
 body.racing #toast{top:66px}
 #toast.show{opacity:1}
+#radioNow{position:fixed;left:18px;bottom:18px;z-index:25;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s;padding:8px 14px;border-radius:10px;background:rgba(42,20,51,.55);font-size:15px;color:#fff;text-shadow:0 0 8px #ff4fd8}#radioNow small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7ef9ff}#radioNow.show{opacity:1;transform:none}body:not(.racing) #radioNow{display:none}
 .panel{position:fixed;inset:0;display:none;place-items:center;background:none;z-index:5;padding:16px}
 .panel.show{display:grid}
 .card{width:min(560px,100%);max-height:100%;overflow:auto;background:rgba(42,20,51,.9);border:2px solid rgba(255,243,224,.25);border-radius:18px;padding:26px 28px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
@@ -1257,11 +1258,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button data-act="garFromSel">Choisir au garage</button><button class="backBtn" data-act="toTrack">Retour</button></div>
 </div></div>
 
+<div id="radioNow" aria-live="polite"></div>
 <div class="panel" id="pause"><div class="card">
   <h2>Pause</h2>
   <div class="btns">
     <button class="primary" data-act="resume">Reprendre</button>
     <button data-act="restart" id="pRestart">Recommencer</button>
+    <button data-act="radioNext" id="pRadio">Morceau suivant<small id="pRadioNow"></small></button>
     <button data-act="opts">Réglages</button>
     <button data-act="quit">Menu principal</button>
   </div>
@@ -1298,6 +1301,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   </div>
   <div class="optSec" data-k="snd">
   <div class="row"><span>Volume global</span><span class="rng"><input type="range" id="oVol" min="0" max="1" step="0.05"><b class="num" id="vVol"></b></span></div>
+  <div class="row"><span>Radio en course</span><select id="oRadio"></select></div>
   <div class="row"><span>Musique</span><span class="rng"><input type="range" id="oMus" min="0" max="1" step="0.05"><b class="num" id="vMus"></b></span></div>
   <div class="row"><span>Effets</span><span class="rng"><input type="range" id="oSfx" min="0" max="1" step="0.05"><b class="num" id="vSfx"></b></span></div>
   <div class="row"><span>Bruit du moteur</span><span class="rng"><input type="range" id="oEng" min="0" max="1" step="0.05"><b class="num" id="vEng"></b></span></div>
