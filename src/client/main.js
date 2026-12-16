@@ -946,7 +946,7 @@ function renderTour() {
   { const ok = !onlineGlobe && spaceUnlocked(); $('bSpace').classList.toggle('hidden', !ok); if (ok) $('bSpaceSub').textContent = `Ère spatiale · ★ ${spaceStars(prof.profile.tourL?.[ERA_L])}/${SPACE_MAX}`; }
   // Niveau du Tour choisi à gauche du globe (Adrien 16/12)
   $('tourLvls').classList.toggle('hidden', !!onlineGlobe);
-  if (!onlineGlobe) $('tourLvls').innerHTML = '<p class="lbl">Niveau</p>' + TOUR_LEVELS.map((l) => {
+  if (!onlineGlobe) $('tourLvls').innerHTML = '<p class="lbl">Niveau <i class="padK">L2</i><i class="padK">R2</i></p>' + TOUR_LEVELS.map((l) => {
     const open = tourLevelOpen(prof.profile.tourL, l), on = l === (settings.aiLevel || 'intermediaire');
     return `<button data-act="tourLvl" data-l="${l}" class="${on ? 'primary' : ''}${open ? '' : ' locked'}" ${open ? '' : `disabled title="Termine d’abord le Tour du monde en ${LEVEL_NAMES[TOUR_LEVELS[TOUR_LEVELS.indexOf(l) - 1]]}"`}>${open ? '' : '🔒 '}${LEVEL_NAMES[l]}${lvlBat(tourLevelProgress(prof.profile, l))}</button>`;
   }).join('');
@@ -1034,7 +1034,7 @@ function renderSpace() {
   if (!spaceMap) { spaceMap = createSpaceMap(); spaceMap.resize(innerWidth, innerHeight); }
   const T = prof.profile.tour;
   if (spaceDeepWant && !dimUnlocked()) spaceDeepWant = false;
-  if (spaceDeepWant !== spaceMap.deep) { spaceAstre = null; spaceSel = 0; spaceMap.setDeep(spaceDeepWant, fresh); }
+  if (spaceDeepWant !== spaceMap.deep) { spaceAstre = null; spaceMap.setDeep(spaceDeepWant, fresh); }
   else if (!spaceDeepWant && (fresh || !spaceAstre)) spaceMap.startIntro();
   $('space').classList.toggle('deep', spaceDeepWant);
   $('spaceTitle').textContent = spaceDeepWant ? 'Ère dimensionnelle' : 'Ère spatiale';
@@ -1044,7 +1044,7 @@ function renderSpace() {
     $('spaceLabels').innerHTML = DESTS.map((d, i) => {
       const open = destOpen(T, d), got = destStars(T, d), done = d.events.every((e) => starsOf(T, e.id) === 3);
       return `<button class="clabel ${open ? (done ? 'done' : '') : 'locked'}" style="--dc:${DEST_COL[d.id]};border-color:${open ? DEST_COL[d.id] : ''}" data-act="astre" data-a="${d.id}">${open ? '' : '🔒 '}${i + 1}. ${d.name} <small>${open ? `★ ${got}/${d.events.length * 3}` : `${d.need} ★`}</small></button>`;
-    }).join('') + `<button class="clabel done" data-act="toSystem" data-a="systeme">Système solaire <small>Ère spatiale ★ ${spaceStars(T)}/${SPACE_MAX}</small></button>`;
+    }).join('') + `<button class="clabel done" data-act="toSystem" data-a="systeme"><i class="padK">L1</i>Système solaire <small>Ère spatiale ★ ${spaceStars(T)}/${SPACE_MAX}</small></button>`;
   } else {
     spaceMap.setRoute(1 + ASTRES.filter((a) => astreOpen(T, a)).length);
     spaceMap.setStates(Object.fromEntries(ASTRES.map((a) => [a.id, astreState(T, a)])));
@@ -1052,13 +1052,21 @@ function renderSpace() {
     $('spaceLabels').innerHTML = ASTRES.map((a, i) => {
       const st = astreState(T, a), got = astreStars(T, a);
       return `<button class="clabel ${st}" data-act="astre" data-a="${a.id}">${st === 'locked' ? '🔒 ' : ''}${i + 1}. ${a.name} <small>${st === 'locked' ? `${a.need} ★` : `★ ${got}/${a.events.length * 3}`}</small></button>`;
-    }).join('') + `<button class="clabel done" data-act="toGlobe" data-a="terre">Terre <small>Tour du monde</small></button>`
-      + (dimUnlocked() ? `<button class="clabel deepBtn" data-act="toDeep" data-a="deep" data-fixed="1">Ère dimensionnelle ↗ <small>dézoome pour aller plus loin · ★ ${dimStars(T)}/${DIM_MAX}</small></button>` : '');
+    }).join('') + `<button class="clabel done" data-act="toGlobe" data-a="terre"><i class="padK">L1</i>Terre <small>Tour du monde</small></button>`
+      + (dimUnlocked() ? `<button class="clabel deepBtn" data-act="toDeep" data-a="deep" data-fixed="1"><i class="padK">R1</i>Ère dimensionnelle ↗ <small>dézoome pour aller plus loin · ★ ${dimStars(T)}/${DIM_MAX}</small></button>` : '');
   }
-  if (spaceAstre) openAstre(spaceAstre); else renderAstrePop();
+  if (spaceAstre) openAstre(spaceAstre); else { renderAstrePop(); padSpaceStart(); }
 }
 // Passage d'une ère à l'autre sur la même carte : dézoom vers l'ère dimensionnelle, zoom vers le système solaire
 var eraSwitchT = 0;
+// Manette : nœuds de la vue, dans l'ordre du voyage ; la sélection part de l'étape en cours
+function spaceNodes() { return spaceMap?.deep ? ['systeme', ...DESTS.map((d) => d.id)] : ['terre', ...ASTRES.map((a) => a.id), ...(dimUnlocked() ? ['deep'] : [])]; }
+function padSpaceStart() {
+  const T = prof.profile.tour, nodes = spaceNodes();
+  const cur = spaceMap?.deep ? DESTS.find((x) => destOpen(T, x) && x.events.some((e) => starsOf(T, e.id) < 3)) : ASTRES.find((x) => astreOpen(T, x) && x.events.some((e) => starsOf(T, e.id) < 3));
+  spaceSel = Math.max(0, nodes.indexOf(cur ? cur.id : nodes[1]));
+}
+function padEra(d) { if (d > 0) { if (spaceMap?.deep) return; setSpaceDeep(true); } else if (spaceMap?.deep) setSpaceDeep(false); else { setState('tour'); return; } padSpaceStart(); }
 function setSpaceDeep(on) { if (!!on === spaceDeepWant || (on && !dimUnlocked())) return; spaceDeepWant = !!on; eraSwitchT = performance.now() + 1500; spaceAstre = null; $('spaceLabels').classList.remove('focus'); renderSpace(); }
 function renderAstrePop() {
   const pop = $('spacePop'), a = spaceAstre && ASTRES.find((x) => x.id === spaceAstre), d = spaceAstre && DESTS.find((x) => x.id === spaceAstre);
@@ -2652,9 +2660,13 @@ function menuPad(dt) {
   if (m.prevTab || m.nextTab) {
     const d = m.nextTab ? 1 : -1;
     if (panel.id === 'lb') { lbStep(d); return; }
-    // Globe : L/R = niveau du Tour ; espace : L = ère plus proche (Terre, système solaire), R = plus loin (dimensionnelle)
-    if (panel.id === 'tour' && !onlineGlobe && !tourCountry) { const open = TOUR_LEVELS.filter((l) => tourLevelOpen(prof.profile.tourL, l)), i = Math.max(0, open.indexOf(settings.aiLevel)); setTourLvl(open[(i + d + open.length) % open.length]); return; }
-    if (panel.id === 'space' && spaceMap && !spaceAstre) { if (d > 0) setSpaceDeep(true); else if (spaceMap.deep) setSpaceDeep(false); else setState('tour'); spaceSel = 0; return; }
+    // Ères (Adrien 16/12) : L1 = ère plus proche (zoom), R1 = ère plus lointaine (dézoom) ; L2/R2 = niveau du Tour sur le globe
+    if (panel.id === 'tour' && !onlineGlobe && !tourCountry) {
+      if (m.l2 || m.r2) { const open = TOUR_LEVELS.filter((l) => tourLevelOpen(prof.profile.tourL, l)), i = Math.max(0, open.indexOf(settings.aiLevel)); setTourLvl(open[(i + (m.r2 ? 1 : -1) + open.length) % open.length]); return; }
+      if (d > 0 && spaceUnlocked()) { goToSpace(); return; }
+      if (d < 0) return;
+    }
+    if (panel.id === 'space' && spaceMap && !spaceAstre) { padEra(d); return; }
     const tabs = [...panel.querySelectorAll('.tabs button')].filter((b) => b.offsetParent !== null);
     if (tabs.length) { const i = Math.max(0, tabs.findIndex((b) => b.classList.contains('on'))); tabs[(i + d + tabs.length) % tabs.length].click(); return; }
     // Carrousels (voiture, circuit) : L/R font défiler
@@ -2704,16 +2716,17 @@ function menuPad(dt) {
   // Système solaire : ◀ ▶ (ou stick) pour passer d'un astre à l'autre, Croix pour ouvrir, Rond pour revenir
   if (panel.id === 'space' && spaceMap && !spaceAstre) {
     // nœuds de la vue : Terre + astres (ère spatiale, + « Ère dimensionnelle » si ouverte) ou destinations + système solaire
-    const nodes = spaceMap.deep ? [...DESTS.map((d) => d.id), 'systeme'] : [...ASTRES.map((a) => a.id), 'terre', ...(dimUnlocked() ? ['deep'] : [])];
+    const nodes = spaceNodes();
     if (m.rx || m.ry) spaceMap.drag(-m.rx * 900 * dt, -m.ry * 600 * dt);
     if (m.left || m.up) spaceSel = (spaceSel + nodes.length - 1) % nodes.length;
     if (m.right || m.down) spaceSel = (spaceSel + 1) % nodes.length;
     spaceSel %= nodes.length; const id = nodes[spaceSel];
     document.querySelectorAll('#spaceLabels .clabel').forEach((b) => b.classList.toggle('padSel', b.dataset.a === id));
+    if (m.y && dimUnlocked()) { padEra(spaceMap.deep ? -1 : 1); return; } // Triangle : bascule entre les deux ères de l'espace
     if (m.ok) {
       if (id === 'terre') { setState('tour'); return; }
-      if (id === 'deep') { spaceSel = 0; setSpaceDeep(true); return; }
-      if (id === 'systeme') { spaceSel = 0; setSpaceDeep(false); return; }
+      if (id === 'deep') { padEra(1); return; }
+      if (id === 'systeme') { padEra(-1); return; }
       openAstre(id); setTimeout(() => { const bs = [...$('spacePop').querySelectorAll('button')]; padFocus(bs.find((b) => !b.disabled) || bs[0]); }, 80); return;
     }
     if (m.back) { const b = visibleBack(); if (b) b.click(); }
@@ -4597,3 +4610,6 @@ function renderCamPreview() {
 }
 // diagnostic (#debug) : lancer une épreuve du Tour et lire l'état de la course (tests du navigateur)
 if (location.hash === '#debug') Object.assign(window.__rf || (window.__rf = {}), { tourEvent: (id) => { tourEv = EVENTS[id]; startEvent(EVENTS[id]); }, race: () => R && { n: R.cars.length, laps: R.laps, mode: R.mode, out: R.cars.filter((c) => c.out).length, t: R.t } });
+
+// Repères des gâchettes (L1/R1…) affichés seulement quand une manette est branchée
+{ const upd = () => document.body.classList.toggle('padOn', [...(navigator.getGamepads?.() || [])].some(Boolean)); addEventListener('gamepadconnected', upd); addEventListener('gamepaddisconnected', upd); }
