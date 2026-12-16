@@ -1,0 +1,63 @@
+// Listes FIGÉES du défi de la semaine (16/12) : le circuit et la voiture de la semaine ne doivent jamais changer en cours de semaine.
+// Avant, le tirage se faisait dans la liste de tous les circuits : en ajouter un (PR 126, 15/12 vers 21 h) a changé le circuit
+// de la semaine 51 (Favela Express -> Forêt sans fin) et mélangé des temps de deux circuits. Ne JAMAIS modifier ni réordonner
+// ces listes ; pour ajouter des circuits au défi, créer une nouvelle liste qui s'applique à partir d'une semaine future (POOLS).
+export const DEFI_TRACKS_V1 = [
+  'autobahn', 'c_anneau_des_vignes', 'c_arene_des_dunes', 'c_autodrome_des_andes', 'c_autodrome_des_pinedes',
+  'c_autodrome_samba', 'c_boucle_du_lagon', 'c_boulevard_des_casinos', 'c_canyon_de_cuivre', 'c_carrefour_des_taxis',
+  'c_ceinture_des_volcans', 'c_chaos_urbain', 'c_chicane_des_pins', 'c_circuit_des_maharajas',
+  'c_circuit_des_sakuras', 'c_circuit_du_soleil', 'c_circuit_imperial', 'c_cirque_de_granit',
+  'c_corniche_des_flamants', 'c_cote_des_baleines', 'c_couloir_de_glace', 'c_crete_du_condor', 'c_dernier_survivant',
+  'c_desert_ecarlate', 'c_echangeur_neon', 'c_epingle_du_phare', 'c_escaliers_de_pierre', 'c_faubourg_electrique',
+  'c_favela_express', 'c_fil_du_rasoir', 'c_foret_sans_fin', 'c_fosse_aux_lions', 'c_gorge_du_dragon',
+  'c_gorges_rouges', 'c_grand_prix_de_l_outback', 'c_grand_prix_des_cotes', 'c_grand_prix_des_couronnes',
+  'c_grand_prix_du_nil', 'c_grande_plaine_doree', 'c_jardin_zen', 'c_labyrinthe_des_lanternes', 'c_lacets_du_moulin',
+  'c_lagune_turquoise', 'c_longue_corniche', 'c_marche_flottant', 'c_nuit_blanche', 'c_ovale_de_la_savane',
+  'c_parking_du_port', 'c_piste_des_caravanes', 'c_place_des_arenes', 'c_plaine_aux_moulins', 'c_port_des_lanternes',
+  'c_quai_des_conteneurs', 'c_quartier_des_docks', 'c_riviere_des_tigres', 'c_route_des_agrumes',
+  'c_route_des_vergers', 'c_rues_de_la_medina', 'c_serpentin_des_thes', 'c_spirale_de_basalte', 'c_tour_des_iles',
+  'c_tunnel_du_diable', 'c_vallon_des_oliviers', 'c_volcan_noir', 'c_zone_industrielle', 'carnaval', 'corniche',
+  'cristal', 'fjord', 'givre', 'l_alpes_du_sud', 'l_anneau_des_apennins', 'l_boucle_du_karoo', 'l_carrera_del_sol',
+  'l_circuit_de_l_amazonie', 'l_grand_circuit_de_provence', 'l_grand_prix_d_amerique',
+  'l_grand_prix_des_landes_ecossaises', 'l_grand_raid_de_l_ile_rouge', 'l_grand_ring_de_honshu',
+  'l_grand_trunk_road', 'l_nullarbor_infini', 'l_ring_des_forets', 'l_route_circulaire', 'l_route_de_la_soie',
+  'l_route_des_andes', 'l_route_du_cap_nord', 'l_ruta_de_la_meseta', 'l_transcanadienne', 'l_traversee_du_desert',
+  'm_anneau_de_vitesse', 'm_arene_rouge', 'm_autodrome_de_la_rade', 'm_autoroute_rouge', 'm_baie_des_mouettes',
+  'm_boucle_des_cols', 'm_boulevard_du_chaos', 'm_carrefours_fous', 'm_chicanes_en_folie', 'm_chrono_express',
+  'm_circuit_des_pins', 'm_circuit_du_grand_phare', 'm_corso_neon', 'm_dedale_des_docks', 'm_epingles_du_col',
+  'm_grand_anneau', 'm_grand_prix_des_neiges', 'm_grand_slalom', 'm_grande_ceinture', 'm_labyrinthe_neon',
+  'm_lac_gele_du_nord', 'm_lacets_de_corail', 'm_ligne_droite_d_or', 'm_marathon_des_dunes', 'm_petit_port',
+  'm_plateau_venteux', 'm_rocade_des_glaces', 'm_route_des_sommets', 'm_serpentin_infernal',
+  'm_tortillard_des_neiges', 'm_ville_haute', 'm_zigzag_du_diable', 'neon', 'oktoberfest', 'pointe', 'pyramides',
+  's_anneau_de_glace', 's_arches_de_plasma', 's_bandes_d_orage', 's_canyon_valles', 's_coeur_de_l_etoile',
+  's_couronne', 's_cratere_copernic', 's_division_de_cassini', 's_europe_gelee', 's_face_cachee', 's_grande_tache',
+  's_hexagone_polaire', 's_mer_de_la_tranquillite', 's_plaines_d_utopia', 's_tempete_rouge', 'toit_drift',
+  'w_allee_des_baobabs', 'w_aurore_boreale', 'w_baie_de_sydney', 'w_bazar_de_delhi', 'w_bazar_du_caire',
+  'w_berlin_neon', 'w_brouillard_de_londres', 'w_canaux_de_venise', 'w_cap_des_tempetes', 'w_carrefour_de_tokyo',
+  'w_cerisiers_de_kyoto', 'w_champs_de_lavande', 'w_champs_de_lave', 'w_christ_du_corcovado', 'w_chutes_d_iguacu',
+  'w_chutes_du_niagara', 'w_cite_maya', 'w_col_du_mont_blanc', 'w_colisee_express', 'w_collines_de_toscane',
+  'w_collines_vertes', 'w_contreforts_de_l_himalaya', 'w_copacabana', 'w_costa_brava', 'w_cote_amalfitaine',
+  'w_delta_du_nil', 'w_dia_de_los_muertos', 'w_docks_de_liverpool', 'w_dunes_du_sinai', 'w_falaises_blanches',
+  'w_fjords_du_sud', 'w_foret_des_lemuriens', 'w_foret_noire', 'w_geysers', 'w_glaciers_bleus', 'w_glaciers_du_sud',
+  'w_golden_gate', 'w_grande_barriere', 'w_grande_muraille', 'w_lacs_des_highlands', 'w_lagon_de_cancun',
+  'w_lagon_fumant', 'w_las_vegas_strip', 'w_manhattan', 'w_mont_fuji', 'w_montagne_de_la_table', 'w_outback_rouge',
+  'w_palais_de_marbre', 'w_pampa_infinie', 'w_patagonie', 'w_pics_de_guilin', 'w_piste_du_safari', 'w_plages_de_goa',
+  'w_plages_de_nosy_be', 'w_plages_noires', 'w_plaza_flamenca', 'w_ramblas_de_minuit', 'w_rizieres_en_terrasses',
+  'w_rocher_sacre', 'w_rocheuses', 'w_route_66', 'w_route_des_chateaux', 'w_route_des_vins', 'w_shanghai_de_nuit',
+  'w_sierra_andalouse', 'w_tango_de_buenos_aires', 'w_terre_des_volcans', 'w_toundra_polaire', 'w_tsingy_de_pierre',
+  'w_vieux_quebec', 'w_volcan_de_feu',
+];
+export const DEFI_CARS_V1 = [
+  'solstice', 'tempete', 'lynx', 'mistral', 'kodiak', 'phenix', 'comete', 'orbite', 'saphir', 'vortex', 'tournee',
+  'taxi90', 'corbeau', 'patrouille', 'intercepteur', 'etincelle', 'fleche', 'zenith', 'vivace', 'milano', 'ace',
+  'kiri', 'asti', 'saba', 'colby', 'fairheaven', 'negotiator', 'duke', 'phoenix455', 'tetard', 'navette', 'stampede',
+  'kiri94', 'sanremo', 'tiara', 'hazer', 'libeccio', 'bokaroo', 'lasley', 'canyon', 'rancher', 'elalamo', 'cheetah',
+  'exterminator', 'lightbody', 'conquer', 'rempart', 'belier', 'titan', 'seconde', 'chrono', 'metronome', 'laurier',
+  'podium', 'couronne', 'globetrotter', 'escale', 'meridien', 'equateur', 'marathon', 'relais', 'sentinelle',
+  'infini', 'riviera', 'vesuvio', 'sierra', 'brume', 'bahn', 'polaris', 'scarabee', 'baobab', 'springbok', 'samba',
+  'pampa', 'cactus', 'erable', 'kaze', 'jade', 'mousson', 'dingo', 'kiwi', 'geysir', 'liberty', 'fulgur', 'vespera',
+  'monolithe', 'aerolys', 'prisme', 'seraphin',
+];
+/** Listes par semaine de départ (format ISO 2026-51), de la plus ancienne à la plus récente. */
+export const POOLS = [{ from: '0000-00', tracks: DEFI_TRACKS_V1, cars: DEFI_CARS_V1 }];
+export const poolFor = (week) => POOLS.filter((p) => p.from <= week).pop() || POOLS[0];

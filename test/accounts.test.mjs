@@ -163,10 +163,10 @@ test('défi de la semaine : meilleur tour gardé, bandeau public, trophée uniqu
   const pw = prevWeek(); // semaine passée : Bob était premier -> trophée + crédits, une seule fois
   await A.store.put('defiw:' + pw, [{ uid: rb.user.id, name: 'Bob', t: 100 }, { uid: ra.user.id, name: 'Adri', t: 101 }]);
   assert.equal((await call(A, 'POST', '/api/defi', { time: lap, date: '2026-12-15' }, ra.token)).status, 400, 'ancien client (défi du jour) refusé');
-  assert.equal((await call(A, 'POST', '/api/defi', { time: lap, week: ch.week }, ra.token)).body.lead, true);
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap, week: ch.week, track: ch.track }, ra.token)).body.lead, true);
   const u = await A.store.get('user:' + ra.user.id); u.lastDefi = 0; await A.store.put('user:' + u.id, u);
-  assert.equal((await call(A, 'POST', '/api/defi', { time: lap + 5, week: ch.week }, ra.token)).body.best, false, 'un tour plus lent ne remplace pas le meilleur');
-  assert.equal((await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week }, rb.token)).body.lead, true);
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap + 5, week: ch.week, track: ch.track }, ra.token)).body.best, false, 'un tour plus lent ne remplace pas le meilleur');
+  assert.equal((await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week, track: ch.track }, rb.token)).body.lead, true);
   const top = (await call(A, 'GET', '/api/defi/top', {})).body; // sans compte
   assert.equal(top.leader.name, 'Bob'); assert.equal(top.count, 2); assert.equal(top.week, weekOf());
   assert.ok((await call(A, 'GET', '/api/notify', {}, ra.token)).body.notes.some((n) => n.k === 'defiBeat' && n.name === 'Bob'), 'Adri prévenu qu’il a été battu');
@@ -207,19 +207,19 @@ test('défi de la semaine : le fantôme est le tour du meilleur, remplacé quand
   const ra = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123', profile: { xp: 0 } })).body;
   const rb = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123', profile: { xp: 0 } })).body;
   assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.none, true, 'pas encore de fantôme');
-  await call(A, 'POST', '/api/defi', { time: lap, week: ch.week, pts: pts(lap * 20, 1) }, ra.token);
+  await call(A, 'POST', '/api/defi', { time: lap, week: ch.week, track: ch.track, pts: pts(lap * 20, 1) }, ra.token);
   let g = (await call(A, 'GET', '/api/defi/ghost', {})).body; // sans compte
   assert.equal(g.name, 'Adri'); assert.equal(g.t, lap); assert.equal(g.pts.length, lap * 60); assert.equal(g.pts[1], 1.123);
   // Bob plus lent : le fantôme reste celui d'Adri ; trajectoire invalide refusée
-  await call(A, 'POST', '/api/defi', { time: lap + 1, week: ch.week, pts: pts(10, 5) }, rb.token);
+  await call(A, 'POST', '/api/defi', { time: lap + 1, week: ch.week, track: ch.track, pts: pts(10, 5) }, rb.token);
   assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.name, 'Adri');
   const u = await A.store.get('user:' + rb.user.id); u.lastDefi = 0; await A.store.put('user:' + u.id, u);
-  await call(A, 'POST', '/api/defi', { time: lap - 2, week: ch.week, pts: pts(lap * 20, 2) }, rb.token);
+  await call(A, 'POST', '/api/defi', { time: lap - 2, week: ch.week, track: ch.track, pts: pts(lap * 20, 2) }, rb.token);
   g = (await call(A, 'GET', '/api/defi/ghost', {})).body;
   assert.equal(g.name, 'Bob'); assert.equal(g.t, lap - 2);
   // meilleur sans trajectoire (ancien client) : l'ancien fantôme n'est plus servi
   const v = await A.store.get('user:' + ra.user.id); v.lastDefi = 0; await A.store.put('user:' + v.id, v);
-  await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week }, ra.token);
+  await call(A, 'POST', '/api/defi', { time: lap - 3, week: ch.week, track: ch.track }, ra.token);
   assert.equal((await call(A, 'GET', '/api/defi/ghost', {})).body.none, true);
 });
 
@@ -262,4 +262,17 @@ test('compte de test Adrien : jeu à 100 % puis progression remise', async () =>
   // un autre navigateur resté à 100 % ne remet pas le profil de test
   const again = (await call(A, 'PUT', '/api/profile', { profile: full.profile }, t)).body.profile;
   assert.equal((again.tourL?.allstar || {})['horizon.2'] || 0, 0); assert.equal(again.xp, before.profile.xp);
+});
+
+test('défi de la semaine : circuit figé, temps d’un autre circuit refusés, anciens temps de la semaine 51 gardés', async () => {
+  const { weeklyChallenge } = await import('../src/shared/daily.js');
+  assert.equal(weeklyChallenge('2026-51').track, 'c_favela_express', 'circuit d’origine de la semaine 51');
+  assert.equal(weeklyChallenge('2026-51').car, 'fairheaven');
+  const A = mk(), ch = weeklyChallenge();
+  const ra = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123', profile: { xp: 0 } })).body;
+  assert.equal((await call(A, 'POST', '/api/defi', { time: 120, week: ch.week }, ra.token)).status, 400, 'page sans circuit (ancienne version) refusée');
+  assert.equal((await call(A, 'POST', '/api/defi', { time: 120, week: ch.week, track: 'autobahn' === ch.track ? 'corniche' : 'autobahn' }, ra.token)).status, 400, 'autre circuit refusé');
+  await A.store.put('defiw:2026-51', [{ uid: 'x', name: 'Ancien', t: 50 }, { uid: 'y', name: 'Bon', t: 60, k: 'c_favela_express' }, { uid: 'z', name: 'Forêt', t: 40, k: 'c_foret_sans_fin' }]);
+  const e = await A.defiEntries('2026-51');
+  assert.deepEqual(e.list.map((x) => x.name), ['Ancien', 'Bon'], 'anciens temps gardés (choix d’Adrien)'); assert.equal(e.rest.length, 1, 'autre circuit écarté mais gardé');
 });

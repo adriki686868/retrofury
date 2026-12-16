@@ -63,6 +63,10 @@ const minLap = (track) => (TRACKS[track] ? Math.max(20, (REF[track] || 60) * 0.5
 const recoveryCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => A[x % A.length] + (i % 4 === 3 && i < 11 ? '-' : '')).join(''); };
 const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+// Semaine 51 (2026) : le circuit a changé en cours de semaine (Favela Express -> Forêt sans fin, 15/12 ~21 h, réparé le 16/12).
+// Les temps d'avant ne disent pas sur quel circuit ils ont été faits. Choix d'Adrien (16/12) : les garder tous.
+// Mettre une semaine ici écarterait (sans les supprimer) ses temps sans circuit.
+export const DEFI_LEGACY_HIDDEN = new Set();
 /** Trajectoire d'un tour (x, z, cap tous les 3 pas de physique, ~20 points/s) : nombres finis, taille cohérente avec le temps. null sinon. */
 export function cleanGhost(pts, t) {
   if (!Array.isArray(pts) || pts.length % 3 || pts.length < 30 || pts.length > 9000 || pts.length > (Math.ceil(t * 20) + 60) * 3) return null;
@@ -88,8 +92,15 @@ export class Accounts {
   publicSave(sv) { return { id: sv.id, name: sv.name, owner: sv.owner, members: sv.members.map((id) => ({ id, name: sv.names[id] || '?' })), tour: sv.tour, endur: sv.endur || {}, endurDone: sv.endurDone || {}, started: sv.started, played: sv.played }; }
   // ---- Accès interne pour les salons (jamais exposé sur /api) ----
   /** Bandeau du défi de la semaine : meilleur du moment, nombre de pilotes, fin de semaine, gagnant de la semaine passée. */
+  /** Temps du défi d'une semaine : seuls ceux faits sur le circuit de la semaine comptent (e.k = circuit, ajouté le 16/12).
+   *  Les temps sans circuit (avant le 16/12) comptent, sauf pour les semaines de DEFI_LEGACY_HIDDEN. Les autres restent stockés (rest). */
+  async defiEntries(week) {
+    const all = (await this.store.get(`defiw:${week}`)) || [], tr = weeklyChallenge(week).track;
+    const ok = (e) => (e.k ? e.k === tr : !DEFI_LEGACY_HIDDEN.has(week));
+    return { list: all.filter(ok), rest: all.filter((e) => !ok(e)) };
+  }
   async defiTop() {
-    const week = weekOf(), list = (await this.store.get(`defiw:${week}`)) || [], last = await this.store.get(`defiwin:${prevWeek()}`);
+    const week = weekOf(), list = (await this.defiEntries(week)).list, last = await this.store.get(`defiwin:${prevWeek()}`);
     return { week, endsAt: weekEnd(), count: list.length, leader: list[0] ? { name: list[0].name, t: list[0].t } : null,
       champion: last?.uid ? { name: last.name, t: last.t, week: last.week } : null };
   }
@@ -98,7 +109,7 @@ export class Accounts {
     const pw = prevWeek();
     if (this.defiDone === pw) return false;
     if (await this.store.get(`defiwin:${pw}`)) { this.defiDone = pw; return false; }
-    const win = ((await this.store.get(`defiw:${pw}`)) || [])[0];
+    const win = (await this.defiEntries(pw)).list[0];
     await this.store.put(`defiwin:${pw}`, win ? { uid: win.uid, name: win.name, t: win.t, week: pw } : { week: pw });
     this.defiDone = pw;
     if (!win) return false;
@@ -245,8 +256,9 @@ export class Accounts {
     if (method === 'GET' && path === '/api/defi/top') { await this.defiFinalize(); return await this.defiTop(); }
     // Fantôme du meilleur de la semaine (seulement s'il est toujours en tête)
     if (method === 'GET' && path === '/api/defi/ghost') {
-      const week = weekOf(), g = await this.store.get(`defig:${week}`), lead = ((await this.store.get(`defiw:${week}`)) || [])[0];
-      return g && lead && lead.uid === g.uid && Math.abs(lead.t - g.t) < 0.002 ? { week, name: g.name, t: g.t, pts: g.pts } : { week, none: true };
+      const week = weekOf(), g = await this.store.get(`defig:${week}`), lead = (await this.defiEntries(week)).list[0];
+      // 16/12 : le fantôme doit avoir été fait sur le circuit de la semaine (sinon il roule hors de la piste)
+      return g && g.k === weeklyChallenge(week).track && lead && lead.uid === g.uid && Math.abs(lead.t - g.t) < 0.002 ? { week, name: g.name, t: g.t, k: g.k, pts: g.pts } : { week, none: true };
     }
     const u = await this.userFromToken(auth);
     if (!u) return { status: 401, body: { err: 'Non connecté.' } };
@@ -472,23 +484,23 @@ export class Accounts {
     // tentatives illimitées, du lundi 0 h UTC au lundi suivant. Le meilleur gagne un trophée unique + des crédits.
     if (method === 'POST' && path === '/api/defi') {
       const ch = weeklyChallenge(weekOf()), t = +b.time;
-      if (b.week !== ch.week) return { status: 400, body: { err: 'Le défi a changé, recharge la page.' } };
+      if (b.week !== ch.week || b.track !== ch.track) return { status: 400, body: { err: 'Le défi a changé, recharge la page.' } }; // 16/12 : circuit vérifié (ancienne page = autre circuit)
       if (!(t >= minLap(ch.track)) || t > 600) return { status: 400, body: { err: 'Temps refusé.' } };
       const now = Date.now();
       if (u.lastDefi && now - u.lastDefi < t * 900) return { status: 429, body: { err: 'Trop de tours envoyés.' } };
       u.lastDefi = now; await this.store.put('user:' + u.id, u);
-      const key = `defiw:${ch.week}`, list = (await this.store.get(key)) || [];
+      const key = `defiw:${ch.week}`, { list, rest } = await this.defiEntries(ch.week);
       const lead0 = list[0]?.uid;
       const i = list.findIndex((e) => e.uid === u.id), best = i < 0 || t < list[i].t;
       if (best) {
         if (i >= 0) list.splice(i, 1);
-        list.push({ uid: u.id, name: u.name, t: +t.toFixed(3) });
+        list.push({ uid: u.id, name: u.name, t: +t.toFixed(3), k: ch.track });
         list.sort((a, b2) => a.t - b2.t);
-        await this.store.put(key, list.slice(0, 300));
+        await this.store.put(key, [...list.slice(0, 300), ...rest.slice(0, 300)]); // les temps écartés (autre circuit) sont gardés à part
         // l'ancien meilleur de la semaine est prévenu qu'il vient d'être battu
         // Fantôme du défi (Adrien 15/12) : la trajectoire du tour du meilleur de la semaine, rejouée par les autres
         const pts = cleanGhost(b.pts, t);
-        if (list[0].uid === u.id && pts) await this.store.put(`defig:${ch.week}`, { uid: u.id, name: u.name, t: +t.toFixed(3), pts });
+        if (list[0].uid === u.id && pts) await this.store.put(`defig:${ch.week}`, { uid: u.id, name: u.name, t: +t.toFixed(3), k: ch.track, pts });
         if (lead0 && lead0 !== u.id && list[0].uid === u.id) { const f = await this.store.get('user:' + lead0); if (f) { note(f, { k: 'defiBeat', name: u.name }); await this.store.put('user:' + f.id, f); } }
       }
       const r = list.findIndex((e) => e.uid === u.id);
@@ -496,7 +508,7 @@ export class Accounts {
     }
     if (method === 'GET' && path === '/api/defi') {
       await this.defiFinalize();
-      const ch = weeklyChallenge(weekOf()), list = (await this.store.get(`defiw:${ch.week}`)) || [];
+      const ch = weeklyChallenge(weekOf()), list = (await this.defiEntries(ch.week)).list;
       const fr = new Set([u.id, ...(u.friends || [])]);
       const row = (e, k) => ({ rank: k + 1, name: e.name, t: e.t, me: e.uid === u.id });
       const mi = list.findIndex((e) => e.uid === u.id);

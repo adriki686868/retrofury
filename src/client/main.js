@@ -80,7 +80,7 @@ const DEFI_ICO = '<svg class="defiIco" viewBox="0 0 64 64" aria-hidden="true">'
   + '<path fill="none" stroke="#ffc93c" stroke-width="3.4" d="M19 15c-7 0-7 10 2 11M45 15c7 0 7 10-2 11"/>'
   + '<path fill="#2a1433" d="M32 14l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/><rect x="20" y="49" width="24" height="4" rx="1" fill="#ff4fd8"/></svg>';
 let defiTopCache = null, defiTopAt = 0; // bandeau du défi de la semaine (menu)
-const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defiw.${lastOpts.daily}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
+const ghostKey = () => lastOpts?.daily ? `retrofury.ghost.defiw.${lastOpts.daily}.${track.def.id}.v2` : `retrofury.ghost.${track.def.id}.${settings.car}.v2`;
 
 // ---------- Rendu ----------
 // Démarrage de secours : certains Mac refusent le contexte WebGL avec l'anticrénelage ou la carte graphique « haute performance »
@@ -358,7 +358,7 @@ function setupRace() {
     ttGain = { xp: 0, cr: 0, laps: 0 }; setDefiTarget();
     Acc.defiTop().then((r) => { if (r && !r.err) { defiTopCache = r; defiTopAt = Date.now(); } if (lastOpts === dOpts && !me.finished) setDefiTarget(); });
     // Fantôme = le tour du meilleur de la semaine (Adrien 15/12), sinon ton propre meilleur tour
-    Acc.defiGhost().then((g) => { if (g && g.pts?.length && g.week === dOpts.daily && lastOpts === dOpts && !me.finished && (!ghostBest || g.t <= ghostBest.time)) { ghostBest = { time: g.t, pts: g.pts, name: g.name }; setHUD('best', fmt(g.t)); } });
+    Acc.defiGhost().then((g) => { if (g && g.pts?.length && g.week === dOpts.daily && (!g.k || g.k === track.def.id) && lastOpts === dOpts && !me.finished && (!ghostBest || g.t <= ghostBest.time)) { ghostBest = { time: g.t, pts: g.pts, name: g.name }; setHUD('best', fmt(g.t)); } });
   } else if (m === 'tt') { // chronos de référence bronze / argent / or
     $('ttLbl').textContent = 'Chronos de référence · meilleur tour';
     ttT = ((tourEv && tourEv.targets) || ttTargets(track.def.id)).map((t) => +(t * TT_LEVEL_K[settings.aiLevel || 'intermediaire']).toFixed(2)); ttGain = { xp: 0, cr: 0, laps: 0 };
@@ -4466,14 +4466,15 @@ function raceInfoTop() { const el = $('raceInfo'); el.innerHTML = `<b>${el.datas
 
 // ---------- Défi du jour : même épreuve pour tous (circuit, voiture, météo), meilleur tour, classement entre potes ----------
 const WX_LABEL = { clear: 'Temps clair', snow: 'Neige', rain: 'Pluie · route glissante', storm: 'Orage · rafales de vent', blizzard: 'Tempête de neige' };
-const dailyBest = () => { const d = loadJSON('rf_defiw', null); return d && d.week === weekOf() ? d.best : 0; };
+// record perso : seulement s'il a été fait sur le circuit de la semaine (16/12 : le circuit de la semaine 51 avait changé en cours de route)
+const dailyBest = () => { const d = loadJSON('rf_defiw', null), ch = weeklyChallenge(); return d && d.week === ch.week && d.track === ch.track ? d.best : 0; };
 function dailyLap(t, pts) {
   const week = lastOpts.daily, b = dailyBest(), pb = !b || t < b;
   if (week !== weekOf()) return;
-  if (pb) { localStorage.setItem('rf_defiw', JSON.stringify({ week, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
+  if (pb) { localStorage.setItem('rf_defiw', JSON.stringify({ week, track: track.def.id, best: t })); toast(`Défi de la semaine : nouveau record ${fmt(t)}`, 'good'); }
   // la trajectoire part avec un record perso : le serveur la garde comme fantôme si ce tour devient le meilleur de la semaine
-  if (Acc.account.user) Acc.defiTime(t, week, pb && pts?.length ? pts.slice() : null).then((r) => {
-    if (!r || !r.rank) return;
+  if (Acc.account.user) Acc.defiTime(t, week, track.def.id, pb && pts?.length ? pts.slice() : null).then((r) => {
+    if (r?.err) toast(r.err, 'bad'); if (!r || !r.rank) return;
     defiLast = r; if (state === 'results' && $('resDefi')) showDefiRank();
     if (!r.best) return;
     defiTopCache = null;
