@@ -112,7 +112,8 @@ export const declineFriend = (name) => api('POST', '/api/friends/decline', { nam
 export const invite = (name, code) => api('POST', '/api/invite', { name, code });
 export const leaderboard = (track) => api('GET', '/api/leaderboard', { track });
 export const defiBoard = () => api('GET', '/api/defi');
-export const defiTime = (time, week) => api('POST', '/api/defi', { time, week });
+export const defiTime = (time, week, pts) => api('POST', '/api/defi', pts ? { time, week, pts } : { time, week });
+export const defiGhost = () => api('GET', '/api/defi/ghost');
 export const defiTop = () => api('GET', '/api/defi/top');
 export function submitLap(track, time, mode) { if (account.user) api('POST', '/api/laptime', { track, time, mode }); }
 // Classements permanents : score d'Heure de pointe (sub = niveau) ou de concours de drift (sub = circuit)
