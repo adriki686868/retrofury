@@ -823,7 +823,7 @@ function syncOpts() {
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
   { const rs = availableRadios(), sel = $('oRadio'); // radios jouables (une radio sans morceau reste cachée)
-    if (sel.options.length !== rs.length) sel.innerHTML = rs.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+    if (sel.options.length !== rs.length) sel.innerHTML = rs.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}${r.style ? " · " + escapeHtml(r.style) : ""}</option>`).join('');
     sel.value = rs.some((r) => r.id === settings.radio) ? settings.radio : rs[0]?.id || ''; }
   $('oVol').value = settings.volume ?? 1; $('vVol').textContent = Math.round((settings.volume ?? 1) * 100) + ' %';
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %'; $('oEng').value = settings.engine ?? 0.15; $('vEng').textContent = Math.round((settings.engine ?? 0.15) * 100) + ' %';
