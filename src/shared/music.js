@@ -48,7 +48,7 @@ export const MAP_MUSIC = {};
 // au hasard les morceaux de sa playlist, sans en rejouer un avant d'avoir passé tous les autres.
 // Une radio vide (fichiers pas encore ajoutés) est cachée du choix ; « mix » = toutes les radios réunies.
 export const RADIOS = [
-  { id: 'outrun', name: 'Néon FM', style: 'Outrun / synthwave', tracks: RACE_MUSIC },
+  { id: 'outrun', name: 'Néon FM', style: 'Outrun / synthwave', tracks: [MENU_MUSIC, ...RACE_MUSIC] }, // Neon Owl (ex-thème du menu) compris
   { id: 'dnb', name: 'Turbo Breaks', style: 'Drum & bass énergique', tracks: ['final_hour', 'escp_banger', 'escp_foggy_day', 'escp_long_distance_runner', 'escp_ride_that_train'] },
   { id: 'liquid', name: 'Liquid Horizon', style: 'Drum & bass mélodique', tracks: ['escp_rush_hour', 'escp_in_the_air', 'escp_fata_morgana', 'hyper_ultra'] },
   { id: 'jungle', name: 'Radio 32 Bits', style: 'Jungle rétro façon années 90', tracks: ['jg_sunset_relay', 'jg_midnight_trial', 'jg_activez_les_plaisir', 'jg_jungle_jargon', 'jg_short_circuit'] },
