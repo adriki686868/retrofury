@@ -107,9 +107,11 @@ test('duel : il faut gagner ; le Reflet tient le rythme imposÃ© (meilleur tour â
   assert.equal(eventStars(duel, { place: 1 }), 3); assert.equal(eventStars(duel, { place: 2 }), 0);
   assert.ok(reflet.reflet && reflet.guard.style === 'reflet');
   const T5 = buildTrack(TRACKS[reflet.track]);
+  let seed = 7; const rnd = Math.random; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // tirages fixes : test reproductible
   const R = createRace(T5, 'race', [{ id: 'r', name: 'Reflet', cfg: carCfg('solstice'), ai: true, skill: 1.1, guard: { style: 'reflet', paceLap: 58 } }, { id: 'o', name: 'O', cfg: carCfg('solstice'), ai: true, skill: 0.9 }]);
   R.laps = 3;
   for (let f = 0; f < 60 * 400 && !R.cars[0].finished; f++) { stepRace(R, new Map()); R.events.length = 0; }
+  Math.random = rnd;
   const laps = R.cars[0].lapTimes.slice(1);
   for (const t of laps) assert.ok(Math.abs(t - 58) < 1.5, 'tour ' + t);
 });

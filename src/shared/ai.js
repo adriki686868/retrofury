@@ -130,9 +130,13 @@ export function guardBrain(b, g) {
   if (g.style === 'reflet' && g.paceLap > 0) { b.paceLap = g.paceLap; b.corner = 1.03; }
 }
 export const AI_SPREAD = { top: 0.035, bottom: -0.065 };
+// Adrien 15/12 : course à 20 voitures. Les 9 premières IA gardent l'étalement d'avant (la tête de course reste aussi dure
+// qu'à 10 voitures) ; les suivantes forment le milieu et la queue de peloton (moitié basse de l'étalement), à doubler en route.
+export const AI_FRONT = 9;
 export function aiSkills(base, n) {
-  const out = [];
-  for (let i = 0; i < n; i++) out.push(base + (n < 2 ? AI_SPREAD.top : AI_SPREAD.top + (AI_SPREAD.bottom - AI_SPREAD.top) * i / (n - 1)));
+  const out = [], f = Math.min(n, AI_FRONT), { top, bottom } = AI_SPREAD, mid = (top + bottom) / 2;
+  for (let i = 0; i < f; i++) out.push(base + (f < 2 ? top : top + (bottom - top) * i / (f - 1)));
+  for (let i = 0; i < n - f; i++) out.push(base + mid + (bottom - mid) * (n - f < 2 ? 0.5 : i / (n - f - 1)));
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out.map((v) => +v.toFixed(4));
 }

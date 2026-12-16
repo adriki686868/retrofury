@@ -216,7 +216,8 @@ export const AI_CAR_IDS = ['solstice', 'tempete', 'lynx'];
 export const carCfg = (id, color) => ({ ...(CARS[id] || CARS.solstice), ...(color != null ? { color } : {}) });
 
 // Couleurs des adversaires IA.
-export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0xff7b00, 0x80ffdb, 0xb5179e, 0xe0e1dd];
+export const AI_LIVERIES = [0x2ec4b6, 0xffc93c, 0x6a4cff, 0xf72585, 0x3a86ff, 0xff7b00, 0x80ffdb, 0xb5179e, 0xe0e1dd,
+  0x06d6a0, 0xef476f, 0x118ab2, 0xffd166, 0x8338ec, 0xfb5607, 0x00f5d4, 0xff006e, 0x9ef01a, 0xc77dff];
 // Niveaux des IA (habileté de base ; chaque IA a un petit écart en plus)
 export const AI_LEVELS = {
   debutant: { name: 'Débutant', skill: 0.995, reward: 0.7 }, // 0,97 → 0,995 (Adrien 13/12 : Débutant plus dur, ≈ 1:41 à Oktoberfest)
@@ -224,8 +225,10 @@ export const AI_LEVELS = {
   expert: { name: 'Expert', skill: 1.12, reward: 1.25 },
   allstar: { name: 'All Star', skill: 1.28, reward: 1.5 },
 };
-// 9 adversaires par défaut hors ligne (voulu par Adrien) ; en ligne, l'hôte en ajoute jusqu'à 5
-export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco'];
+// Adrien 15/12 : course contre les IA = 20 voitures (19 IA) ; élimination et Fracas hors ligne gardent 9 IA (les 9 premiers noms)
+export const AI_NAMES = ['Nova', 'Brisa', 'Kito', 'Mara', 'Oskar', 'Zéphyr', 'Lina', 'Tao', 'Rocco',
+  'Iris', 'Bastien', 'Yuki', 'Selma', 'Dario', 'Ondine', 'Malik', 'Pia', 'Soren', 'Talia'];
+export const RACE_AI = 19, OTHER_AI = 9;
 
 // top : vitesse max de référence figée (15/12), pour que recaler une voiture rapide ne change pas le boost de toutes les autres (IA comprises)
 export const BOOST_COMP = { max: 0.04, accel: 2.5, top: 71.73 };

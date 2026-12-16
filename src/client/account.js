@@ -105,6 +105,7 @@ function stopHeartbeat() { clearInterval(hb); hb = null; }
 
 export const friends = () => api('GET', '/api/friends');
 export const addFriend = (name) => api('POST', '/api/friends/add', { name });
+export const watchFriend = (name) => api('POST', '/api/watch', { name });
 export const removeFriend = (name) => api('POST', '/api/friends/remove', { name });
 export const acceptFriend = (name) => api('POST', '/api/friends/accept', { name });
 export const declineFriend = (name) => api('POST', '/api/friends/decline', { name });
