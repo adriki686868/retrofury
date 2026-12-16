@@ -196,6 +196,21 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .arow .ic{font-size:22px;width:28px;text-align:center}.arow .tx{flex:1}.arow .tx small{display:block;opacity:.7}
 .arow .rw{font-size:13px;text-align:right;color:#ffd27a;white-space:nowrap}.arow.done{opacity:.6}
 .arow .pg{height:5px;border-radius:3px;background:#ffffff22;margin-top:5px;overflow:hidden}.arow .pg i{display:block;height:100%;background:#3ddc84}
+#radioBar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 720px));min-width:300px;background:rgba(18,16,40,.88);border:1px solid rgba(255,79,216,.35);border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35),0 0 14px rgba(255,79,216,.18)}
+#radioBar .rbIco{width:18px;height:18px;flex:none;color:#ff4fd8;filter:drop-shadow(0 0 4px #ff4fd8)}
+#radioBar select{min-height:34px;padding:4px 8px;font-size:14px;border-radius:8px;max-width:150px;flex:none;background:rgba(255,243,224,.1);color:var(--cream);border:1px solid rgba(255,243,224,.25)}
+#radioBar select option{color:var(--plum);background:var(--cream)}
+#radioBar button{min-height:34px;width:34px;padding:0;display:grid;place-items:center;border-radius:8px;flex:none;background:rgba(255,243,224,.1);color:var(--cream)}
+#radioBar button:hover,#radioBar button:focus-visible,#radioBar select:focus-visible{background:rgba(255,79,216,.35)}
+#radioBar button svg{width:16px;height:16px;fill:currentColor}
+#radioBar .rbNow{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;line-height:1.25;mask-image:linear-gradient(90deg,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#radioBar .rbNow b{color:#7ef9ff;font-weight:700}
+#radioBar .rbNow span{display:inline-block;padding-right:28px}
+#radioBar .rbNow.scroll span{animation:rbScroll 14s linear infinite}
+@keyframes rbScroll{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--rbShift,0))}}
+#radioBar.paused .rbNow{opacity:.5}
+body.racing #radioBar,body.resState #radioBar{display:none}
+@media (max-width:1100px){#radioBar{top:auto;bottom:14px;max-width:calc(100vw - 90px)}}
 #fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
 #fsBtn:hover,#fsBtn:focus{opacity:1}
 body.racing #fsBtn{display:none}
@@ -965,6 +980,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <button id="backFab" aria-label="Retour">◀ Retour</button>
 <div class="acctBar" id="acct"></div>
 <div class="prof" id="prof"></div>
+<div id="radioBar" role="group" aria-label="Radio">
+  <svg class="rbIco" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.2 7.6 17.6 2l.7 1.9L8.6 7.6H20a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.6c0-.9.5-1.6 1.2-2ZM4 11v9h16v-9H4Zm4 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm6 .5h4v1.6h-4V13Zm0 3h4v1.6h-4V16Z"/></svg>
+  <select id="rbSel" aria-label="Choix de la radio"></select>
+  <button id="rbPlay" aria-label="Pause" title="Lecture / pause"><svg viewBox="0 0 24 24"><path id="rbPlayIco" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+  <button id="rbNext" aria-label="Morceau suivant" title="Morceau suivant"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7V5zm10 0h3v14h-3z"/></svg></button>
+  <div class="rbNow" id="rbNowBox"><span id="rbNow">Radio prête</span></div>
+</div>
 <button id="fsBtn" data-act="fullscreen" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
 <button id="rkBtn" data-act="ranks" aria-label="Classement">🏆 Classement</button>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>

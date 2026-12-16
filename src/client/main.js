@@ -827,9 +827,7 @@ function syncOpts() {
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
-  { const rs = availableRadios(), sel = $('oRadio'); // radios jouables (une radio sans morceau reste cachée)
-    if (sel.options.length !== rs.length) sel.innerHTML = rs.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}${r.style ? " · " + escapeHtml(r.style) : ""}</option>`).join('');
-    sel.value = rs.some((r) => r.id === settings.radio) ? settings.radio : rs[0]?.id || ''; }
+  fillRadioSel($('oRadio'), true);
   $('oVol').value = settings.volume ?? 1; $('vVol').textContent = Math.round((settings.volume ?? 1) * 100) + ' %';
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %'; $('oEng').value = settings.engine ?? 0.15; $('vEng').textContent = Math.round((settings.engine ?? 0.15) * 100) + ' %';
   $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
@@ -854,7 +852,29 @@ $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value;
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
-$('oRadio').addEventListener('change', (e) => { settings.radio = e.target.value; saveSettings(); audio.setRadio(settings.radio); });
+// Radio (Adrien 16/12) : Réglages > Son et lecteur en haut au milieu de tous les menus
+const escR = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); // (escapeHtml est défini plus bas)
+function fillRadioSel(sel, long) {
+  const rs = availableRadios(); // radios jouables (une radio sans morceau reste cachée)
+  if (sel.options.length !== rs.length) sel.innerHTML = rs.map((r) => `<option value="${r.id}">${escR(r.name)}${long && r.style ? ' · ' + escR(r.style) : ''}</option>`).join('');
+  sel.value = rs.some((r) => r.id === settings.radio) ? settings.radio : rs[0]?.id || '';
+}
+function pickRadio(id) { settings.radio = id; saveSettings(); audio.initAudio(settings); audio.setRadio(id); audio.ensureMusic(); fillRadioSel($('oRadio'), true); fillRadioSel($('rbSel')); }
+$('oRadio').addEventListener('change', (e) => pickRadio(e.target.value));
+$('rbSel').addEventListener('change', (e) => pickRadio(e.target.value));
+$('rbPlay').addEventListener('click', () => { audio.initAudio(settings); audio.radioToggle(); });
+$('rbNext').addEventListener('click', () => { audio.initAudio(settings); audio.radioNext(0.6); });
+fillRadioSel($('rbSel'));
+audio.onRadioChange((st) => {
+  const bar = $('radioBar'), t = st.track;
+  bar.classList.toggle('paused', st.paused);
+  $('rbPlayIco').setAttribute('d', st.paused ? 'M7 4.5v15l12-7.5z' : 'M6 5h4v14H6zM14 5h4v14h-4z');
+  $('rbPlay').setAttribute('aria-label', st.paused ? 'Lecture' : 'Pause');
+  const now = $('rbNow');
+  now.innerHTML = t ? `<b>${escR(t.title)}</b> · ${escR(t.author)}` : st.paused ? 'En pause' : 'Radio prête';
+  if ($('rbSel').value !== st.radio && [...$('rbSel').options].some((o) => o.value === st.radio)) $('rbSel').value = st.radio;
+  requestAnimationFrame(() => { const box = $('rbNowBox'), over = now.scrollWidth - box.clientWidth; box.classList.toggle('scroll', over > 4); box.style.setProperty('--rbShift', -Math.max(0, over + 24) + 'px'); });
+});
 // Radio : à chaque nouveau morceau en course, son titre s'affiche (et il est rappelé dans la pause)
 let radioTimer = 0;
 audio.onRadioTrack((title, author, radio) => {
@@ -2748,7 +2768,7 @@ function menuPad(dt) {
   const scope = panel.id === 'tour' ? $('tourPop') : panel.id === 'space' ? $('spacePop') : panel;
   const items = [...scope.querySelectorAll('button, select, input:not([type=hidden]), .field')].filter((el) => el.offsetParent !== null && !el.disabled && el.tabIndex !== -1);
   // Boutons fixes hors panneau (compte, amis, plein écran, invitations) : atteignables aussi au stick / à la croix
-  const extras = state === 'race' ? [] : [...document.querySelectorAll('#acct button, #prof button, #rkBtn, #frBtn, #fsBtn, #toasts button')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !items.includes(el));
+  const extras = state === 'race' ? [] : [...document.querySelectorAll('#acct button, #prof button, #rkBtn, #frBtn, #fsBtn, #radioBar select, #radioBar button, #toasts button')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !items.includes(el));
   const inPanel = items.slice(); items.push(...extras);
   let cur = items.includes(document.activeElement) ? document.activeElement : null;
   const first = items.find((e) => e.classList.contains('primary')) || items[0]; // par défaut : l'action principale (ex. épreuve suivante)
