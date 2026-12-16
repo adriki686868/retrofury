@@ -651,7 +651,7 @@ document.addEventListener('click', (e) => {
   if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'ranks') { ranksFrom = state === 'lobby' ? 'lobby' : state === 'ranks' ? ranksFrom : 'menu'; setState('ranks'); }
   if (a === 'rkMode') { rk.mode = b.dataset.m; rk.sub = ''; loadRanks(); }
-  if (a === 'rkView') { rk.view = b.dataset.v; drawRanks(); }
+  if (a === 'rkView') { rk.view = b.dataset.v; if (rk.mode === 'tour' && rk.view === 'friends' && rk.sub) { rk.sub = ''; loadRanks(); } else drawRanks(); }
   if (a === 'rkBack') setState(ranksFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'frAcc') answerRequest(b.dataset.n, true);
   if (a === 'frDec') answerRequest(b.dataset.n, false);
@@ -3700,7 +3700,8 @@ function drawRanks() {
   if (m === 'rush' || m === 'tour') subs.sort((a, b) => LEVEL_IDS.indexOf(a.id) - LEVEL_IDS.indexOf(b.id));
   else subs.sort((a, b) => rkSubName(m, a.id).localeCompare(rkSubName(m, b.id), 'fr'));
   if (rk.sub && !subs.some((x) => x.id === rk.sub)) subs.unshift({ id: rk.sub, n: 0 });
-  sel.parentElement.style.display = m === 'drift' ? 'none' : '';
+  const tourFr = m === 'tour' && rk.view === 'friends'; // Amis du Tour du monde : tous niveaux confondus, sans choix de niveau
+  sel.parentElement.style.display = m === 'drift' || tourFr ? 'none' : '';
   const genName = m === 'tour' ? 'Général · étoiles des 4 niveaux' : m === 'rush' ? 'Général · points de tous les niveaux' : 'Général du mode · points de toutes les cartes';
   sel.innerHTML = `<option value="">${genName}</option>` + subs.map((x) => `<option value="${x.id}">${escapeHtml(rkSubName(m, x.id))}${x.n ? ` · ${x.n} pilote${x.n > 1 ? 's' : ''}` : ''}</option>`).join('');
   sel.value = rk.sub;
@@ -3712,8 +3713,8 @@ function drawRanks() {
   const list = rk.view === 'friends' ? d.friends : d.top;
   const row = (e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank || '–'}</td><td>${escapeHtml(e.name)}</td><td class="num">${val(e)}</td></tr>`;
   const meLine = d.me && rk.view === 'world' && !(d.me.rank && d.me.rank <= list.length) ? `<tr class="me sep"><td class="num">${d.me.rank || '100+'}</td><td>${escapeHtml(d.me.name)}</td><td class="num">${val(d.me)}</td></tr>` : '';
-  const what = rk.sub || m === 'drift' ? (m === 'rush' || m === 'tour' ? `niveau ${rkSubName(m, rk.sub)}` : rkSubName(m, m === 'drift' ? DRIFT_TRACK : rk.sub)) : m === 'rush' || m === 'tour' ? 'tous les niveaux' : 'toutes les cartes';
-  $('rkHead').textContent = `${RK_MODES.find((x) => x[0] === m)[1]} · ${what} · ${d.count} pilote${d.count > 1 ? 's' : ''}`;
+  const what = tourFr ? 'amis · tous niveaux confondus' : rk.sub || m === 'drift' ? (m === 'rush' || m === 'tour' ? `niveau ${rkSubName(m, rk.sub)}` : rkSubName(m, m === 'drift' ? DRIFT_TRACK : rk.sub)) : m === 'rush' || m === 'tour' ? 'tous les niveaux' : 'toutes les cartes';
+  $('rkHead').textContent = `${RK_MODES.find((x) => x[0] === m)[1]} · ${what} · ${tourFr ? d.friends.length : d.count} pilote${(tourFr ? d.friends.length : d.count) > 1 ? 's' : ''}`;
   $('rkBody').innerHTML = list.length || meLine
     ? `<table class="lbt"><tr><td class="lbl num">#</td><td class="lbl">Pilote</td><td class="lbl num">${head}</td></tr>${list.map(row).join('')}${meLine}</table>` +
       (d.kind === 'pts' ? `<p class="sub rkNote">Chaque ${m === 'rush' ? 'niveau' : 'carte'} donne 25, 18, 15, 12, 10, 8, 6, 4, 2 et 1 points aux 10 meilleurs.</p>` : '')

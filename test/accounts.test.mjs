@@ -141,6 +141,12 @@ test('classements permanents par mode et par carte (général à points, amis, s
   const tour = (await call(A, 'GET', '/api/ranks', { mode: 'tour' }, a)).body;
   assert.deepEqual(tour.top.map((e) => [e.name, e.v]), [['Bob', 5]]);
   assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'tour', sub: 'debutant' }, a)).body.top[0].v, 5);
+  // vue Amis du Tour : total des 4 niveaux, lu dans le profil (même sans nouvelle sauvegarde), numéroté entre amis, sans Cleo
+  { const uid = await A.store.get('name:bob'), u = await A.store.get('user:' + uid); u.profile.tourL.intermediaire = { 'ambre.0': 2 }; await A.store.put('user:' + uid, u); }
+  for (const sub of ['', 'debutant']) {
+    const fr = (await call(A, 'GET', '/api/ranks', { mode: 'tour', sub }, a)).body.friends;
+    assert.deepEqual(fr.map((e) => [e.rank, e.name, e.v, !!e.me]), [[1, 'Bob', 7, false], [2, 'Adri', 0, true]]);
+  }
   // le pseudo suit partout
   await call(A, 'POST', '/api/rename', { name: 'Bobby' }, b);
   assert.equal((await call(A, 'GET', '/api/ranks', { mode: 'race', sub: 'corniche' }, a)).body.top[0].name, 'Bobby');
