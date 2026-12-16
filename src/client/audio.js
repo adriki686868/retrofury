@@ -2,7 +2,7 @@
 // Moteur : synthétisé cylindre par cylindre (engineWorklet.js, réglages dans engineSounds.js), mêlé à de vraies
 // boucles enregistrées (assets/sfx, CC0 / CC-BY) ; crissements, chocs et tôle à partir d'enregistrements libres ;
 // boost, vent, roulement, ambiances et musique synthétisés ; morceaux libres en fichiers (src/shared/music.js).
-import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE } from '../shared/music.js';
+import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE, radioTracks, availableRadios } from '../shared/music.js';
 import { ENGINE_SOUNDS, engineCfg, realRpm } from './engineSounds.js';
 let ctx = null, warpLp = null, master, mainBus, musicBus, sfxBus, synBus, engBus;
 let eng = null, skidG, grassG, boostG, boostBus, windG, rollG;
@@ -29,6 +29,7 @@ function loopSrc(buf, dest) {
 }
 
 export function initAudio(vol) {
+  if (vol?.radio && !ctx) radioId = vol.radio; // radio choisie (Réglages > Son)
   if (ctx) { ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
@@ -493,7 +494,9 @@ function fileVoice(id, loop) {
     const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.3, left));
   });
   el.addEventListener('ended', () => {
-    if (fileCur !== v || !loop) return;
+    if (fileCur !== v) return;
+    if (loop === 'radio') { radioNext(0.3); return; } // radio : morceau suivant au hasard dans la playlist
+    if (!loop) return;
     v.endFade = false; el.currentTime = 0;
     el.play().then(() => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v.vol, t + 2); }).catch(() => {});
   });
@@ -527,18 +530,54 @@ export function menuMusic() {
   const go = () => { if (where !== 'menu') return; if (MENU_MUSIC && MUSIC_FILES[MENU_MUSIC]) playFile(MENU_MUSIC, true, 1.2, () => synthNow('menu', 1)); else synthNow('menu', 1); };
   if (fileCur || seq) fadeAll(0.8, go); else { clearTimeout(fadeTimer); fading = false; go(); }
 }
-/** Départ d'une course : la musique du menu part en fondu, puis un morceau tiré au hasard démarre. */
+// ---------- Radio : la playlist choisie, tirée au hasard sans répétition ----------
+let radioId = 'outrun', bag = [], onTrack = null;
+/** Radio choisie par le joueur (Réglages) ; si elle est vide, retombe sur la première radio jouable. */
+export function setRadio(id) { if (id === radioId) return; radioId = id; bag = []; if (where === 'race' && radioPool().length) radioNext(1.2); }
+/** Appelé à chaque nouveau morceau de radio : (titre, auteur, nom de la radio) pour l'affichage en course. */
+export function onRadioTrack(fn) { onTrack = fn; }
+function radioPool() {
+  let ids = radioTracks(radioId);
+  if (!ids.length) ids = radioTracks(availableRadios()[0]?.id);
+  return ids.length ? ids : RACE_MUSIC.filter((id) => MUSIC_FILES[id]);
+}
+function radioPick() {
+  const pool = radioPool();
+  if (!pool.length) return null;
+  bag = bag.filter((id) => pool.includes(id));
+  if (!bag.length) { bag = pool.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag[0] === lastRace) bag.push(bag.shift()); }
+  return bag.shift();
+}
+function radioPlay(id, fadeIn) {
+  lastRace = id;
+  playFile(id, 'radio', fadeIn, () => synthNow('nuit', 2));
+  const m = MUSIC_FILES[id], r = availableRadios().find((x) => x.id === radioId) || availableRadios()[0];
+  onTrack?.(m.title, m.author, r?.name || '');
+}
+/** Morceau suivant de la radio (touche ou bouton « Morceau suivant », et fin d'un morceau). */
+export function radioNext(fade = 1.2) {
+  if (!ctx || where !== 'race') return;
+  const id = radioPick();
+  if (!id) return;
+  const go = () => { if (where === 'race') radioPlay(id, 0.4); };
+  if (fileCur || seq) fadeAll(fade, go); else go();
+}
+/** Départ d'une course : la musique du menu part en fondu, puis la radio démarre sur un morceau au hasard. */
 export function raceMusic(trackId, onlyIfIdle = false) {
   if (!ctx) return;
   if (onlyIfIdle && where === 'race') return;
   where = 'race';
-  const pool = MAP_MUSIC[trackId]?.length ? MAP_MUSIC[trackId].map((id) => ({ id })) :
-    [...RACE_MUSIC.filter((id) => MUSIC_FILES[id]).map((id) => ({ id })), ...COMPOSED_RACE.map((s) => ({ syn: s }))];
-  const choices = pool.length > 1 ? pool.filter((p) => (p.id || p.syn) !== lastRace) : pool;
-  const pick = choices[Math.floor(Math.random() * choices.length)];
-  lastRace = pick.id || pick.syn;
-  const go = () => { if (where !== 'race') return; if (pick.id) playFile(pick.id, true, 0.4, () => synthNow('nuit', 2)); else synthNow(pick.syn, 2); };
-  if (fileCur || seq) fadeAll(FADE_OUT, go); else go();
+  if (MAP_MUSIC[trackId]?.length || COMPOSED_RACE.length) { // cartes à musique imposée, morceaux composés (vides pour l'instant)
+    const pool = MAP_MUSIC[trackId]?.length ? MAP_MUSIC[trackId].map((id) => ({ id })) :
+      [...radioPool().map((id) => ({ id })), ...COMPOSED_RACE.map((s) => ({ syn: s }))];
+    const choices = pool.length > 1 ? pool.filter((p) => (p.id || p.syn) !== lastRace) : pool;
+    const pick = choices[Math.floor(Math.random() * choices.length)];
+    lastRace = pick.id || pick.syn;
+    const go = () => { if (where !== 'race') return; if (pick.id) radioPlay(pick.id, 0.4); else synthNow(pick.syn, 2); };
+    if (fileCur || seq) fadeAll(FADE_OUT, go); else go();
+    return;
+  }
+  radioNext(FADE_OUT);
 }
 // ---------- Univers miroir (Ère dimensionnelle, Horizon Noir) : la musique joue à rebours ----------
 // Le morceau en cours est décodé une fois (seulement sur ces circuits) ; à l'entrée du miroir on joue à l'envers
@@ -599,4 +638,4 @@ export function setWarp(w) {
 }
 
 /** Relance la musique si rien ne joue (premier clic : le navigateur n'autorise le son qu'après une action). */
-export function ensureMusic() { if (ctx && !fileCur && !seq && !fading) { if (where === 'race') synthNow(lastRace && SONGS[lastRace] ? lastRace : 'nuit', 2); else { where = null; menuMusic(); } } }
+export function ensureMusic() { if (ctx && !fileCur && !seq && !fading) { if (where === 'race') { if (lastRace && SONGS[lastRace]) synthNow(lastRace, 2); else radioNext(0.1); } else { where = null; menuMusic(); } } }

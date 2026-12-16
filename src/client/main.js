@@ -53,7 +53,7 @@ import { ENDUR_LEVELS, endurCount, endurTracks, endurAiLevel, endurAiSkill, endu
 import { CAREER_MODES, careerMaps, cevKey, cupsOf, mapDone, careerCount, careerLevelDone, careerLevelOpen, careerLevels, careerEvMode, COURSE_STEPS, isStepMode } from '../shared/career.js';
 import * as Acc from './account.js';
 import { TREE_MODELS, LANDMARK_MODELS, OTHER_CREDITS, CAR_CREDITS, SFX_CREDITS } from '../shared/credits.js';
-import { musicCredits } from '../shared/music.js';
+import { musicCredits, availableRadios } from '../shared/music.js';
 import { weeklyChallenge, weekOf, weekEnd, weekLabel, WEEK_CREDITS } from '../shared/daily.js';
 import { ASTRES, SPACE_EVENTS, SPACE_MAX, spaceStars, astreStars, astreOpen, spaceOpen } from '../shared/space.js';
 import { DESTS, DIM_EVENTS, DIM_MAX, dimStars, destStars, destOpen, dimOpen, REFLET_GAP, mirrorK, guardBeaten, PF_TITLE } from '../shared/dim.js';
@@ -686,6 +686,7 @@ document.addEventListener('click', (e) => {
   if ((a === 'carPrev' || a === 'carNext') && state === 'lobby') lobbyCarChanged();
   if (a === 'trkPrev' || a === 'trkNext') { const L = tracksFor(pendingMode); settings.track = L[(Math.max(0, L.indexOf(settings.track)) + (a === 'trkNext' ? 1 : L.length - 1)) % L.length]; saveSettings(); loadTrack(settings.track); renderGarage(); }
   if (a === 'resume') setState('race');
+  if (a === 'radioNext') { audio.radioNext(); return; }
   // En pause pendant un championnat : on recommence seulement la course en cours (les points déjà gagnés restent)
   if (a === 'restart' && champ && (state === 'paused' || b.id === 'pRestart')) { startRace('race', { track: champ.tracks[champ.idx], laps: champ.laps, ai: champAi(), local: champ.def.local }); return; }
   if (a === 'restart') { if (champ) startChamp(champ.def, champ.ev); else startRace(mode === 'online' ? 'race' : mode, lastOpts); }
@@ -821,6 +822,9 @@ function syncOpts() {
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
+  { const rs = availableRadios(), sel = $('oRadio'); // radios jouables (une radio sans morceau reste cachée)
+    if (sel.options.length !== rs.length) sel.innerHTML = rs.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+    sel.value = rs.some((r) => r.id === settings.radio) ? settings.radio : rs[0]?.id || ''; }
   $('oVol').value = settings.volume ?? 1; $('vVol').textContent = Math.round((settings.volume ?? 1) * 100) + ' %';
   $('oMus').value = settings.music; $('oSfx').value = settings.sfx; $('vMus').textContent = Math.round(settings.music * 100) + ' %'; $('vSfx').textContent = Math.round(settings.sfx * 100) + ' %'; $('oEng').value = settings.engine ?? 0.15; $('vEng').textContent = Math.round((settings.engine ?? 0.15) * 100) + ' %';
   $('oSun').value = settings.sun ?? 0.6; $('vSun').textContent = Math.round((settings.sun ?? 0.6) * 100) + ' %';
@@ -845,6 +849,14 @@ $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value;
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
 $('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
+$('oRadio').addEventListener('change', (e) => { settings.radio = e.target.value; saveSettings(); audio.setRadio(settings.radio); });
+// Radio : à chaque nouveau morceau en course, son titre s'affiche (et il est rappelé dans la pause)
+let radioTimer = 0;
+audio.onRadioTrack((title, author, radio) => {
+  $('pRadioNow').textContent = radio ? `${radio} : ${title}` : title;
+  const el = $('radioNow'); el.innerHTML = `<small>${escapeHtml(radio)}</small>♪ ${escapeHtml(title)} · ${escapeHtml(author)}`;
+  el.classList.add('show'); clearTimeout(radioTimer); radioTimer = setTimeout(() => el.classList.remove('show'), 5000);
+});
 for (const [id, key] of [['oVol', 'volume'], ['oMus', 'music'], ['oSfx', 'sfx'], ['oEng', 'engine']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); audio.setVolumes(settings.music, settings.sfx, settings.engine, settings.volume ?? 1); syncOpts(); });
 
 // Garage : choix de la voiture et du circuit, avec la fiche de la voiture
