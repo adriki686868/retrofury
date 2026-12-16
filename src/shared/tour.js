@@ -61,12 +61,13 @@ export const REGIONS = COUNTRY_LIST.map(([id, country, countryName, list], i) =>
     need: i * 4,                       // étoiles nécessaires pour ouvrir le pays (15/12 : 12 étoiles par pays au lieu de 15, sans Championnat)
     aiOff: +(-0.03 + i * 0.003).toFixed(3), // ajouté à la force du niveau choisi : un peu plus forts à chaque pays
     events: [
-      { mode: 'race', track: maps[0].track, name: maps[0].name, laps },
+      // Adrien 15/12 : Course = 20 voitures ; Élimination = 8 voitures, 2 sortent à chaque tour, puis duel final
+      { mode: 'race', track: maps[0].track, name: maps[0].name, laps, cars: 20 },
       { ...tt(maps[1].track), name: maps[1].name },
-      { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: Math.min(6, 4 + Math.floor(i / 5)) },
+      { mode: 'elim', track: maps[2].track, name: maps[2].name, cars: 8, elimPer: 2 },
       // Adrien 15/12 : plus d'épreuve Championnat dans le Tour (le mode Championnat hors ligne reste). Son numéro (.3) n'est
       // pas réattribué : la course longue garde l'identifiant .4, donc les étoiles déjà gagnées restent à leur place.
-      ...(maps[4] ? [{ mode: 'race', track: maps[4].track, name: maps[4].name, laps: 2, long: true, slot: 4 }] : []),
+      ...(maps[4] ? [{ mode: 'race', track: maps[4].track, name: maps[4].name, laps: 2, long: true, cars: 20, slot: 4 }] : []),
     ],
   };
 });

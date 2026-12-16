@@ -8,7 +8,7 @@ import { TRACKS, TRACK_IDS, tracksFor as tracksForAll, buildTrack, queryTrack, M
 const dimTest = () => location.hash === '#debug' || localStorage.getItem('retrofury.dim') === '1';
 const tracksFor = (m) => [...tracksForAll(m), ...(dimTest() && ['race', 'tt', 'elim', undefined].includes(m) ? [DIM_TEST_ID] : [])];
 import { CAR_PERF, perfRank, PERF_COUNT } from '../shared/carPerf.js';
-import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, spaceAiLook, aiLooks, aiCfgLook, levelOfSkill } from '../shared/cars.js';
+import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI_NAMES, RACE_AI, OTHER_AI, spaceAiLook, aiLooks, aiCfgLook, levelOfSkill } from '../shared/cars.js';
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
@@ -294,7 +294,8 @@ function startRaceNow(m, opts = {}) {
   const player = { id: 'p1', name: local ? local.names?.[0] || 'Joueur 1' : 'Toi', cfg: carCfg(pc, paintColor(pcu.paint, pcu)), ai: false };
   const entrants = [];
   if (m === 'race' || m === 'elim' || m === 'fracas') {
-    const nAI = local ? local.ai : opts.cars ? opts.cars - 1 : AI_NAMES.length, base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
+    const nAI = local ? local.ai : opts.cars ? Math.min(AI_NAMES.length, opts.cars - 1) : m === 'race' ? RACE_AI : OTHER_AI, // Adrien 15/12 : course contre les IA = 20 voitures
+      base = opts.ai || (AI_LEVELS[settings.aiLevel] || AI_LEVELS.intermediaire).skill;
     const sk = aiSkills(base, nAI), looks = aiLooks(opts.ai ? levelOfSkill(opts.ai) : settings.aiLevel, sk); // peloton éparpillé, voitures variées selon le niveau
     if (opts.guard) { // Ère dimensionnelle : duel contre un gardien ou contre le Reflet (ton double en antimatière, dans ta voiture)
       const g = opts.guard, gc = CARS[g.car] || {};
@@ -305,7 +306,7 @@ function startRaceNow(m, opts = {}) {
     entrants.push(player); // le joueur part en dernière ligne
   } else entrants.push(player);
   if (local) { local.ids = ['p1']; local.cars.slice(1, local.n).forEach((car, i) => { const id = 'p' + (i + 2); local.ids.push(id); entrants.push({ id, name: local.names?.[i + 1] || 'Joueur ' + (i + 2), cfg: carCfg(car, LOCAL_COLORS[i + 1]), ai: false }); }); }
-  R = createRace(track, m, entrants, { rushL: opts.rushL });
+  R = createRace(track, m, entrants, { rushL: opts.rushL, elimPer: opts.elimPer });
   if (m === 'drift') { setupDrift(R, opts.rounds || 3); R.drift.judges = R.cars.length > 1; } // solo : note auto seule ; écran partagé : les autres notent
   else if (opts.laps && m !== 'elim' && m !== 'rush') R.laps = opts.laps;
   if (m === 'tt') R.laps = opts.laps || TT_LAPS;
@@ -872,7 +873,7 @@ let tourEv = null, champ = null; // épreuve du Tour du monde en cours, champion
 function startEvent(ev) {
   const ai = levelSkill() + (ev.dim ? ev.aiOff : 0); // même force d'IA que les autres modes ; Ère dimensionnelle : IA plus fortes
   if (ev.mode === 'champ') return startChamp({ tracks: ev.tracks, laps: ev.laps, ai }, ev);
-  startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars, guard: ev.guard && (ev.reflet ? { ...ev.guard, paceLap: refletPace(ev) } : ev.guard) });
+  startRace(ev.mode, { track: ev.track, laps: ev.laps, ai, cars: ev.cars, elimPer: ev.elimPer, guard: ev.guard && (ev.reflet ? { ...ev.guard, paceLap: refletPace(ev) } : ev.guard) });
 }
 const ENDUR_MIN_AI = 3; // Endurance : la victoire ne débloque rien sans au moins 3 IA (sinon gagnée d'office entre amis)
 function startChamp(def, ev = null, resume = null) {
@@ -952,7 +953,7 @@ function renderTourPop() {
   $('tpEvents').innerHTML = r.events.map((e) => {
     const where = e.track ? e.name || TRACKS[e.track].name : `${e.tracks.length} courses`;
     const temp = e.track && r.maps && r.maps.find((m) => m.track === e.track && m.name === e.name)?.temp;
-    const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
+    const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? elimLabel(e) : `${e.laps} tours${e.tracks ? ' chacune' : ''}${e.cars ? ` · ${e.cars} voitures` : ''}`;
     return `<button data-act="ev" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${e.long ? 'Course longue' : MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}${temp ? ' · tracé provisoire' : ''}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
   }).join('');
 }
@@ -1018,7 +1019,7 @@ function renderAstrePop() {
   $('spSum').textContent = open ? `★ ${got} étoiles sur ${a.events.length * 3}${a.id === 'soleil' ? ' · étape finale' : ''}` : `🔒 Il te faut ${a.need} étoiles de l’espace pour l’ouvrir (tu en as ${spaceStars(T)}).`;
   $('spEvents').innerHTML = a.events.map((e, k) => {
     const where = e.track ? e.name : `${e.tracks.length} courses`;
-    const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours${e.tracks ? ' chacune' : ''}`;
+    const extra = e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? elimLabel(e) : `${e.laps} tours${e.tracks ? ' chacune' : ''}${e.cars ? ` · ${e.cars} voitures` : ''}`;
     return `<button data-act="spEv" data-id="${e.id}" ${open ? '' : 'disabled'}><b>${k === 4 ? 'Grande course' : MODE_NAMES[e.mode]}</b>${where}<br><small>${extra}</small><div class="st">${starTxt(starsOf(T, e.id))}</div></button>`;
   }).join('');
 }
@@ -1692,6 +1693,7 @@ function onNet(m) {
   if (m.t === 'dr' && R && R.drift) R.driftV = m.d; // concours de drift : phase, pilote, score, notes
   if (m.t === 'results') { if (m.group && lobby && lobby.save) lobby.save.tour = m.group.tour; showOnlineResults(m.res, m.champ, m.group); }
 }
+const elimLabel = (e) => `${e.cars} voitures${e.elimPer > 1 ? ` · ${e.elimPer} éliminées par tour, puis duel` : ''}`;
 const evLabel = (e) => `${MODE_NAMES[e.mode] || e.mode} · ${e.mode === 'champ' ? '4 circuits' : e.name}`;
 const isHost = () => !!(lobby && lobby.players.find((p) => p.id === myId)?.host);
 // Salon en ligne (refonte 14/12, choix d'Adrien) : 0 = salon (mode en grand + options, pilotes, salons des amis),
@@ -1958,7 +1960,7 @@ function startOnlineRace(m) {
   mode = 'online';
   loadTrack(m.track, m.weather || undefined);
   const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCfgLook(e.base || e.car, e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
-  R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant' });
+  R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant', elimPer: m.elimPer || 1 });
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
   else if (m.mode !== 'elim' && m.mode !== 'rush') R.laps = m.laps;
   onlineChamp = m.champ || null;
@@ -2146,7 +2148,7 @@ function handleEvent(ev) {
   }
   if (ev.type === 'elim') {
     const c = R.cars.find((x) => x.id === ev.car);
-    if (ev.car === myId) { spectating = true; specIdx = 0; audio.sfx('hit'); toast(`Éliminé ! Tu regardes la course (${ev.left} restants)`, 'bad'); showPlace(ev.left + 1, R.cars.length); }
+    if (ev.car === myId) { spectating = true; specIdx = 0; audio.sfx('hit'); toast(`Éliminé ! Tu regardes la course (${ev.left} restants)`, 'bad'); showPlace(ev.place || ev.left + 1, R.cars.length); }
     else { audio.sfx('lap'); toast(`${c ? c.name : 'Un pilote'} est éliminé · ${ev.left} restants`); }
     if (c) { c.out = true; c.finished = true; }
     return;
@@ -3800,7 +3802,7 @@ function renderDim() {
   $('dimGrid').innerHTML = DESTS.map((d, i) => {
     const open = destOpen(T, d), got = destStars(T, d);
     const evs = d.events.map((e) => {
-      const extra = e.reflet ? (refletBest(e) < Infinity ? `Il vise ${fmt(refletPace(e))} au tour` : 'Ton meilleur tour − 3 %') : e.duel ? `Duel · ${e.guard.desc}` : e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? `${e.cars} voitures` : `${e.laps} tours`;
+      const extra = e.reflet ? (refletBest(e) < Infinity ? `Il vise ${fmt(refletPace(e))} au tour` : 'Ton meilleur tour − 3 %') : e.duel ? `Duel · ${e.guard.desc}` : e.mode === 'tt' ? `Or : ${fmt(+(e.targets[2] * (TT_LEVEL_K[settings.aiLevel || 'intermediaire'] || 1)).toFixed(2))}` : e.mode === 'elim' ? elimLabel(e) : `${e.laps} tours${e.cars ? ` · ${e.cars} voitures` : ''}`;
       const title = e.reflet ? 'Boss : le Reflet' : e.duel ? `Gardien : ${e.guard.name}` : MODE_NAMES[e.mode];
       return `<button data-act="dimEv" data-id="${e.id}" class="${e.duel ? 'duel' : ''}" ${open ? '' : 'disabled'}>${trackSvg(e.track)}<span><b>${title}</b>${e.name}<br><small>${extra}</small> <span class="st">${starTxt(starsOf(T, e.id))}</span></span></button>`;
     }).join('');
@@ -4505,3 +4507,5 @@ function renderCamPreview() {
   const out = $('camPrev'), g = out.getContext('2d'), ww = Math.min(c.width, c.height * 16 / 9), hh = ww * 9 / 16;
   g.drawImage(c, (c.width - ww) / 2, (c.height - hh) / 2, ww, hh, 0, 0, out.width, out.height);
 }
+// diagnostic (#debug) : lancer une épreuve du Tour et lire l'état de la course (tests du navigateur)
+if (location.hash === '#debug') Object.assign(window.__rf || (window.__rf = {}), { tourEvent: (id) => { tourEv = EVENTS[id]; startEvent(EVENTS[id]); }, race: () => R && { n: R.cars.length, laps: R.laps, mode: R.mode, out: R.cars.filter((c) => c.out).length, t: R.t } });
