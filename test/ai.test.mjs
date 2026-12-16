@@ -20,3 +20,28 @@ test('rattrapage : rien sans joueur humain, poussée pour l\'IA à la traîne, f
   assert.ok(R.cars[1].brain.rb > 0.05);
   assert.ok(R.cars[2].brain.rb < -0.02);
 });
+
+test('drift : plus le niveau est haut, plus les IA driftent (plus souvent, dès des virages plus doux)', async () => {
+  const { driftStyle, driftLevel } = await import('../src/shared/ai.js');
+  const { AI_LEVELS } = await import('../src/shared/cars.js');
+  const st = Object.values(AI_LEVELS).map((l) => driftStyle(driftLevel(l.skill)));
+  for (let i = 1; i < st.length; i++) {
+    assert.ok(st[i].prob > st[i - 1].prob);
+    assert.ok(st[i].bend < st[i - 1].bend);
+  }
+});
+
+test('niveau dynamique : course trop facile -> les IA montent peu à peu ; joueur distancé -> elles redescendent', async () => {
+  const { DYN } = await import('../src/shared/ai.js');
+  const T = { length: 1000 };
+  const mk = (id, ai, lap, s) => ({ id, isAI: ai, lap, s, brain: ai ? createBrain(1, 0, true) : null });
+  const R = { T, t: 10, cars: [mk('p', false, 2, 300), mk('a', true, 2, 0), mk('b', true, 1, 900)] };
+  for (let i = 0; i < 10; i++) rubberBand(R);
+  assert.ok(R.dyn > 0 && R.dyn < DYN.max);
+  for (let i = 0; i < 200; i++) rubberBand(R);
+  assert.equal(R.dyn, DYN.max);
+  assert.ok(R.cars[1].brain.rb > DYN.max * 0.9 && R.cars[1].aiTop > 1);
+  R.cars[0].s = 0; R.cars[0].lap = 1; // le joueur se fait distancer
+  for (let i = 0; i < 400; i++) rubberBand(R);
+  assert.equal(R.dyn, 0);
+});

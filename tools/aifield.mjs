@@ -15,7 +15,7 @@ export function run(lvl, sd) {
   const base = AI_LEVELS[lvl].skill, ent = [], sk = process.env.OLD ? AI_NAMES.map((_, i) => base + i * 0.006) : aiSkills(base, +process.env.NAI || 19);
   const looks0 = aiLooks(lvl, sk), looks = process.env.OLD || process.env.NOLOOK ? [] : looks0;
   AI_NAMES.slice(0, +process.env.NAI || 19).forEach((n, i) => ent.push({ id: 'ai' + i, name: n, cfg: aiCfgLook(AI_CAR_IDS[(i + 1) % 3], looks[i], AI_LIVERIES[i]), ai: true, skill: sk[i] }));
-  if (pSkill) ent.push({ id: 'p1', name: 'Joueur', cfg: carCfg('solstice'), ai: false });
+  if (pSkill) ent.push({ id: 'p1', name: 'Joueur', cfg: carCfg(process.env.PCAR || 'solstice'), ai: false });
   const R = createRace(T, 'race', ent); R.laps = laps;
   const pb = pSkill ? createBrain(pSkill, 0) : null, me = R.cars.find((c) => c.id === 'p1');
   for (let f = 0; f < 60 * 900 && !R.cars.every((c) => c.finished); f++) {
@@ -23,9 +23,9 @@ export function run(lvl, sd) {
     stepRace(R, inp); R.events.length = 0;
   }
   const ai = R.cars.filter((c) => c.isAI).map((c) => c.finishTime || 999).sort((a, b) => a - b);
-  return { win: ai[0], last: ai[ai.length - 1], med: ai[4], player: me ? me.finishTime : 0, place: me ? me.place : 0 };
+  return { dyn: R.dyn || 0, win: ai[0], last: ai[ai.length - 1], med: ai[4], player: me ? me.finishTime : 0, place: me ? me.place : 0 };
 }
 for (const lvl of Object.keys(AI_LEVELS)) {
   const rs = (process.env.N ? [...Array(+process.env.N).keys()].map((i) => i + 1) : [1, 2, 3, 4, 5, 6]).map((s) => run(lvl, s)), av = (k) => rs.reduce((a, r) => a + r[k], 0) / rs.length;
-  console.log(lvl.padEnd(14), 'vainqueur', fmt(av('win')), ' médiane', fmt(av('med')), ' dernière', fmt(av('last')), ' écart', av('last') - av('win') | 0, 's', pSkill ? ` joueur ${fmt(av('player'))} place ${rs.map((r) => r.place).join('/')}` : '');
+  console.log(lvl.padEnd(14), 'vainqueur', fmt(av('win')), ' médiane', fmt(av('med')), ' dernière', fmt(av('last')), ' écart', av('last') - av('win') | 0, 's', pSkill ? ` joueur ${fmt(av('player'))} place ${rs.map((r) => r.place).join('/')} dyn +${(av('dyn') * 100).toFixed(1)} %` : '');
 }
