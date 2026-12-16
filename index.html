@@ -238,6 +238,9 @@ body.racing #fsBtn{display:none}
 #dimGrid .dest button svg{width:42px;height:42px;flex:none}#dimGrid .dest button svg polygon{stroke:var(--dc)}
 #dimGrid .dest button b{display:block;font-size:13px}#dimGrid .dest button.duel{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,210,122,.35)}#dimGrid .dest .st{color:#ffd27a;letter-spacing:2px}
 #space.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#space.dragging{cursor:grabbing}#spaceLabels{position:absolute;inset:0;pointer-events:none}#spaceLabels .clabel{padding:4px 11px;font-size:13px}#spaceLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}
+#tourLvls{position:absolute;left:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;width:190px;z-index:2}#tourLvls.hidden{display:none}#tourLvls .lbl{margin:0 0 2px;opacity:.8}#tourLvls button{width:100%;margin:0;padding:8px 10px;font-size:14px;text-align:left}#tourLvls button .bat{margin-top:4px}#tourLvls button.locked{opacity:.55}
+#tour.leaving #tourLvls{opacity:0;transition:opacity .4s}
+#spaceLabels .deepBtn{position:absolute;top:22px;right:24px;transform:none;left:auto;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55);padding:8px 14px;font-size:15px}#spaceLabels .deepBtn small{display:block}#spaceLabels.focus .deepBtn{opacity:0;pointer-events:none}
 .spaceBtn{position:absolute;top:22px;right:24px;width:auto;margin:0;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55)}.spaceBtn small{display:block}.spaceBtn.hidden{display:none}
 #tour.leaving .tourHead,#tour.leaving #tourLabels,#tour.leaving .tourPop,#tour.leaving .tourHint,#tour.leaving .backBtn,#tour.leaving .spaceBtn{opacity:0;transition:opacity .4s}
 body.local .hud{display:none}body.local #banner{display:block}
@@ -1135,9 +1138,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <div class="panel" id="offline"><div class="card">
   <h2>Hors ligne</h2>
   <div class="btns">
-    <button class="primary hidden" id="bEre" data-act="ere">Ère spatiale<small>Lune, Mars, Saturne, Jupiter, Soleil</small></button>
-    <button class="primary hidden" id="bDim" data-act="dim">Ère dimensionnelle<small>Oort, Proxima, Nébuleuse, Pulsar, Horizon Noir</small></button>
-    <button class="primary" data-act="tour">Tour du monde<small id="tourBtnSub">20 pays à conquérir</small></button>
+            <button class="primary" id="bEra" data-act="era">Tour du monde<small>20 pays à conquérir</small></button>
     <button data-act="champ">Championnat<small>Points sur plusieurs courses</small></button>
     <button data-act="race">Course<small>Le premier gagne</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
@@ -1218,8 +1219,9 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
     <button class="backBtn" data-act="globeBack">Retour au globe</button>
   </div>
   <button class="backBtn" data-act="toOffline">Retour</button>
-  <button class="spaceBtn primary hidden" id="bSpace" data-act="toSpace">Vers l’espace<small id="bSpaceSub"></small></button>
-  <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, Croix pour ouvrir, Rond pour revenir</p>
+  <button class="spaceBtn primary hidden" id="bSpace" data-act="toSpace">Vers l’espace ↗<small id="bSpaceSub"></small></button>
+  <div id="tourLvls" class="hidden"></div>
+  <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, L/R pour le niveau, Select vers l’espace, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel" id="dim"><div class="card wide">
@@ -1231,17 +1233,17 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <button class="backBtn" data-act="dimBack">Retour</button>
 </div></div>
 <div class="panel" id="space">
-  <div class="tourHead"><h2>Étape spatiale</h2><p class="sub" id="spaceSum"></p></div>
+  <div class="tourHead"><h2 id="spaceTitle">Ère spatiale</h2><p class="sub" id="spaceSum"></p></div>
   <div id="spaceLabels"></div>
   <div class="card tourPop hidden" id="spacePop">
     <p class="lbl" id="spRegion"></p>
     <h2 id="spName"></h2>
     <p class="sub" id="spSum"></p>
     <div class="evs" id="spEvents"></div>
-    <button class="backBtn" data-act="spaceBack">Retour au système solaire</button>
+    <button class="backBtn" id="spaceBackBtn" data-act="spaceBack">Retour au système solaire</button>
   </div>
-  <button class="backBtn" data-act="toGlobe">Retour à la Terre</button>
-  <p class="tourHint">Souris : glisser pour tourner, clic sur un astre · Manette : ◀ ▶ pour changer d’astre, Croix pour ouvrir, Rond pour revenir</p>
+  <button class="backBtn" data-act="toOffline">Retour</button>
+  <p class="tourHint">Souris : glisser pour tourner, molette pour zoomer (dézoome à fond pour changer d’ère), clic sur un astre · Manette : ◀ ▶ pour changer d’astre, L/R pour changer d’ère, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel side" id="selCar"><div class="card">
