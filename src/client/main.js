@@ -4446,7 +4446,9 @@ let shopSel = null;
 function shopPreview() { if (previewOn) setPreviewCar(); else showPreview(true); } // même article : rien n'est rechargé
 function shopPick(kind, id) {
   shopSel = { k: kind, id };
-  if (kind === 'engine') { audio.initAudio(settings); const e = engineFor(garCust.car || prof.profile.car, id); audio.previewEngine(e.id, e.pitch); }
+  // son joué sur la voiture montrée dans l'aperçu (ta voiture). garCust est vide tant que le garage n'a pas été ouvert :
+  // l'ancien garCust.car plantait ici, et le bouton d'achat n'apparaissait jamais (bug des sons moteur, Adrien 15/12)
+  if (kind === 'engine') { try { audio.initAudio(settings); const e = engineFor(settings.car, id); audio.previewEngine(e.id, e.pitch); } catch (err) { console.warn('aperçu du son moteur', err); } }
   shopPreview(); shopSelUI();
 }
 function shopBuy(kind, id) {
