@@ -643,7 +643,8 @@ document.addEventListener('click', (e) => {
   if (a === 'wBack') welcomeView('choice');
   if (a === 'wForgot') welcomeView('forgot');
   if (a === 'recOk') setState('menu');
-  if (a === 'myAcc') { $('myAccMsg').textContent = ''; $('myAccMsg').classList.remove('good'); $('nameNew').value = Acc.account.user?.name || ''; setState('myAcc'); }
+  if (a === 'myAcc') { const du = Acc.account.user; $('devBox').style.display = du?.dev ? '' : 'none'; if (du?.dev) { $('devBox').querySelector('[data-act=devFull]').disabled = !!du.devFull; $('devBox').querySelector('[data-act=devRestore]').disabled = !du.devFull; } $('myAccMsg').textContent = ''; $('myAccMsg').classList.remove('good'); $('nameNew').value = Acc.account.user?.name || ''; setState('myAcc'); }
+  if (a === 'devFull' || a === 'devRestore') Acc.devProfile(a === 'devFull').then((r) => { if (r.err) { $('myAccMsg').textContent = r.err; return; } $('myAccMsg').textContent = a === 'devFull' ? 'Jeu à 100 % : rechargement…' : 'Progression remise : rechargement…'; $('myAccMsg').classList.add('good'); setTimeout(() => location.reload(), 600); });
   if (a === 'newRecov') Acc.newRecovery().then((r) => { if (r.recovery) { $('recCode').textContent = r.recovery; setState('recov'); } else $('myAccMsg').textContent = r.err || 'Échec.'; });
   if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }

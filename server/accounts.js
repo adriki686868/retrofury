@@ -14,6 +14,8 @@ import { TRACKS } from '../src/shared/track.js';
 import { weeklyChallenge, weekOf, prevWeek, weekEnd, WEEK_CREDITS } from '../src/shared/daily.js';
 import { Ranks, RANK_MODES, checkRecord } from './ranks.js';
 import { guardProfile, CAP } from './profileGuard.js';
+import { buildFullProfile, DEV_ACCOUNTS } from '../src/shared/fullProfile.js';
+import { dimStars, DIM_MAX } from '../src/shared/dim.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -152,7 +154,7 @@ export class Accounts {
     }
     return { ok: true };
   }
-  publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile ? { ...u.profile, trophies: u.trophies || [] } : null }; }
+  publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, ...(DEV_ACCOUNTS.includes(String(u.name || '').toLowerCase()) ? { dev: true, devFull: !!u.devBackup } : {}), profile: u.profile ? { ...u.profile, trophies: u.trophies || [] } : null }; }
   async newSession(u) {
     const token = rand(32);
     await this.store.put('sess:' + await sha(token), { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 });
@@ -312,7 +314,24 @@ export class Accounts {
       const inc = sanitizeProfile(b.profile);
       // crédits donnés par le serveur (gagnant du défi de la semaine) : ajoutés au profil reçu, que le jeu ne connaissait pas encore
       if (u.bonusCr > 0 && u.profile && inc) { u.profile.credits = (u.profile.credits || 0) + u.bonusCr; inc.credits += u.bonusCr; u.bonusCr = 0; }
-      const g = guardProfile(u.profile, mergeProfile(u.profile, inc), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); await this.ranks.syncTour(u); return { profile: { ...u.profile, trophies: u.trophies || [] } }; }
+      // compte de test remis à sa progression d'avant : un autre navigateur qui garde le profil « 100 % » ne le renvoie pas
+      const incP = u.devRestored && Date.now() - u.devRestored < 30 * 864e5 && looksFull(inc, u.profile) ? null : inc;
+      const g = guardProfile(u.profile, mergeProfile(u.profile, incP), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); if (!u.devBackup) await this.ranks.syncTour(u); return { profile: { ...u.profile, trophies: u.trophies || [] } }; }
+    // Compte de test (Adrien 16/12, compte Tang) : jeu à 100 % pour tester les ères, puis retour à la progression gardée à part.
+    // Hors classements tant que le 100 % est actif (syncTour sauté ci-dessus).
+    if (method === 'POST' && (path === '/api/dev/full' || path === '/api/dev/restore')) {
+      if (!DEV_ACCOUNTS.includes(String(u.name || '').toLowerCase())) return { status: 403, body: { err: 'Réservé aux comptes de test.' } };
+      if (path === '/api/dev/full') {
+        if (!u.devBackup) u.devBackup = { profile: u.profile || null, pmeta: u.pmeta || null, t: Date.now() };
+        u.profile = buildFullProfile(u.profile || {}); delete u.devRestored;
+      } else {
+        if (!u.devBackup) return { status: 400, body: { err: 'Aucune progression gardée à remettre.' } };
+        u.profile = u.devBackup.profile; u.pmeta = u.devBackup.pmeta; delete u.devBackup; u.devRestored = Date.now();
+      }
+      await this.store.put('user:' + u.id, u);
+      if (path === '/api/dev/restore') await this.ranks.syncTour(u);
+      return { profile: u.profile ? { ...u.profile, trophies: u.trophies || [] } : null, full: !!u.devBackup };
+    }
 
     // Stickers importés par le joueur (choix d'Adrien 14/12 : visibles par lui et ses amis seulement)
     // stk:<uid> -> [{ id, data }] (4 au plus, image 256 px au plus, envoyée déjà réduite par le jeu)
@@ -574,6 +593,11 @@ function cleanStats(st) {
 // Nouveau compte : le profil du navigateur (partie en invité) est repris, mais vérifié comme une synchro
 // avec une réserve pleine (3 h de jeu) : pas de compte créé avec des millions de crédits tapés dans la console.
 function newProfile(raw) { const p = sanitizeProfile(raw); if (!p) return null; return guardProfile(sanitizeProfile({ xp: 0 }), p, { ...CAP, t: Date.now() }); }
+// Profil envoyé qui contient l'ère dimensionnelle finie en All Star alors que le compte ne l'a pas (reste du profil de test)
+function looksFull(inc, prev) {
+  const n = (p) => dimStars(p?.tourL?.allstar);
+  return !!inc && n(inc) >= DIM_MAX && n(prev) < DIM_MAX;
+}
 function mergeProfile(a, b) {
   if (!a) return b; if (!b) return a;
   const tour = { ...a.tour };

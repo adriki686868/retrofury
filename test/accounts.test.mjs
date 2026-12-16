@@ -240,3 +240,26 @@ test('regarder un ami en course : clé de diffusion, notification « te regarde 
   const nb = (await call(A, 'GET', '/api/notify', {}, b)).body;
   assert.deepEqual(nb.notes.filter((n) => n.k === 'watch').map((n) => [n.name, n.key]), [['Adri', w.key]]);
 });
+
+test('compte de test Tang : jeu à 100 % puis progression remise', async () => {
+  const A = mk();
+  const t = (await call(A, 'POST', '/api/register', { name: 'Tang', password: 'secret123', profile: { xp: 5000, credits: 1234, owned: { car: [], track: [] }, done: { 'cev:race:debutant:w_patagonie': 1 } } })).body.token;
+  const o = (await call(A, 'POST', '/api/register', { name: 'Autre', password: 'secret123' })).body.token;
+  assert.equal((await call(A, 'POST', '/api/dev/full', {}, o)).status, 403);
+  assert.equal((await call(A, 'POST', '/api/dev/restore', {}, t)).status, 400);
+  const before = (await call(A, 'GET', '/api/me', {}, t)).body.user;
+  assert.equal(before.dev, true); assert.equal(before.devFull, false);
+  const full = (await call(A, 'POST', '/api/dev/full', {}, t)).body;
+  assert.equal(full.full, true); assert.ok(full.profile.owned.car.includes('fulgur'));
+  assert.equal(full.profile.tourL.allstar['horizon.2'], 3);
+  // une 2e demande ne remplace pas la sauvegarde par le profil 100 %
+  await call(A, 'POST', '/api/dev/full', {}, t);
+  const put = (await call(A, 'PUT', '/api/profile', { profile: full.profile }, t)).body.profile;
+  assert.equal(put.tourL.allstar['horizon.2'], 3);
+  const back = (await call(A, 'POST', '/api/dev/restore', {}, t)).body;
+  assert.equal(back.full, false); assert.equal(back.profile.xp, before.profile.xp); assert.equal(back.profile.credits, before.profile.credits);
+  assert.deepEqual(back.profile.done, before.profile.done);
+  // un autre navigateur resté à 100 % ne remet pas le profil de test
+  const again = (await call(A, 'PUT', '/api/profile', { profile: full.profile }, t)).body.profile;
+  assert.equal((again.tourL?.allstar || {})['horizon.2'] || 0, 0); assert.equal(again.xp, before.profile.xp);
+});

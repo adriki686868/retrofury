@@ -120,3 +120,13 @@ export function submitLap(track, time, mode) { if (account.user) api('POST', '/a
 export function submitScore(mode, sub, v) { if (account.user && v > 0) api('POST', '/api/score', { mode, sub, v }); }
 export const ranks = (mode, sub = '') => api('GET', '/api/ranks', sub ? { mode, sub } : { mode });
 export const config = () => api('GET', '/api/config');
+
+// Compte de test (Adrien 16/12, compte Tang) : jeu à 100 % puis retour à la progression d'avant, gardée par le serveur.
+export async function devProfile(full) {
+  clearTimeout(pushTimer);
+  const r = await api('POST', full ? '/api/dev/full' : '/api/dev/restore');
+  if (r.err) return r;
+  if (account.user) account.user.devFull = r.full;
+  if (r.profile) prof.replaceProfile(r.profile);
+  return r;
+}
