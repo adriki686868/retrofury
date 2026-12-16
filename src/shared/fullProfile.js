@@ -1,4 +1,4 @@
-// Profil « jeu fini à 100 % » pour les comptes de test (demande d'Adrien 16/12 : tester les 2 ères sur le compte Tang).
+// Profil « jeu fini à 100 % » pour les comptes de test (demande d'Adrien 16/12 : tester les 2 ères sur son compte Adrien).
 // Construit côté serveur (route /api/dev/full) ; la progression d'avant est gardée à part et remise par /api/dev/restore.
 import { UNLOCKS, LEVEL_IDS, xpForLevel } from './progression.js';
 import { CUSTOM_PARTS } from './custom.js';
@@ -9,7 +9,7 @@ import { DIM_EVENTS } from './dim.js';
 import { CAREER_MODES, careerLevels, careerMaps, cevKey, isStepMode } from './career.js';
 
 /** Comptes autorisés à passer en mode « 100 % » (pseudo en minuscules). */
-export const DEV_ACCOUNTS = ['tang'];
+export const DEV_ACCOUNTS = ['adrien'];
 
 export function buildFullProfile(cur = {}) {
   const done = { ...(cur.done || {}) };

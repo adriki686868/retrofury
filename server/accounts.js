@@ -317,7 +317,7 @@ export class Accounts {
       // compte de test remis à sa progression d'avant : un autre navigateur qui garde le profil « 100 % » ne le renvoie pas
       const incP = u.devRestored && Date.now() - u.devRestored < 30 * 864e5 && looksFull(inc, u.profile) ? null : inc;
       const g = guardProfile(u.profile, mergeProfile(u.profile, incP), u.pmeta); u.profile = g.profile; u.pmeta = g.meta; await this.store.put('user:' + u.id, u); if (!u.devBackup) await this.ranks.syncTour(u); return { profile: { ...u.profile, trophies: u.trophies || [] } }; }
-    // Compte de test (Adrien 16/12, compte Tang) : jeu à 100 % pour tester les ères, puis retour à la progression gardée à part.
+    // Compte de test (Adrien 16/12, son compte Adrien) : jeu à 100 % pour tester les ères, puis retour à la progression gardée à part.
     // Hors classements tant que le 100 % est actif (syncTour sauté ci-dessus).
     if (method === 'POST' && (path === '/api/dev/full' || path === '/api/dev/restore')) {
       if (!DEV_ACCOUNTS.includes(String(u.name || '').toLowerCase())) return { status: 403, body: { err: 'Réservé aux comptes de test.' } };
