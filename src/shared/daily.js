@@ -28,15 +28,16 @@ export function dailyChallenge(date = todayUTC()) {
 // (lundi 0 h UTC = 1 h à Paris en hiver), tentatives illimitées, on garde le meilleur tour.
 // Le meilleur de la semaine gagne un trophée unique : un sticker propre à cette semaine (+ crédits et couronne).
 import { weekOf } from './week.js';
+import { poolFor } from './defiPool.js';
 export { weekOf, prevWeek, weekEnd, weekStart, weekLabel, WEEK_RE } from './week.js';
 export const WEEK_CREDITS = 3000; // crédits du gagnant, en plus du trophée
 
 export function weeklyChallenge(week = weekOf()) {
-  const r = rng('defiw-' + week);
-  const tracks = Object.keys(TRACKS).filter((id) => !id.endsWith('_inv') && !TRACKS[id].endurOnly).sort();
-  const track = tracks[Math.floor(r() * tracks.length)];
-  const cars = CAR_IDS.filter((id) => !CARS[id].sVer && id !== 'apex');
-  const car = cars[Math.floor(r() * cars.length)];
+  const r = rng('defiw-' + week), P = poolFor(week);
+  // listes figées (defiPool.js) : ajouter un circuit ou une voiture au jeu ne change plus l'épreuve d'une semaine en cours
+  const pick = (list, ok, x) => { const i = Math.floor(x * list.length); for (let k = 0; k < list.length; k++) { const id = list[(i + k) % list.length]; if (ok(id)) return id; } return list[i]; };
+  const track = pick(P.tracks, (id) => !!TRACKS[id], r());
+  const car = pick(P.cars, (id) => !!CARS[id], r());
   const def = TRACKS[track], x = r();
   const weather = def.theme === 'snow' ? (x < 0.5 ? 'blizzard' : 'snow') : x < 0.5 ? 'clear' : x < 0.8 ? 'rain' : 'storm';
   return { week, track, car, weather, laps: DAILY_LAPS };
