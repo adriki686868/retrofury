@@ -3,7 +3,7 @@
 // S'ouvre quand l'ère spatiale est à 100 % dans un niveau ; étoiles rangées avec celles du Tour (ids « oort.0 », « horizon.2 »…).
 import { DIM_MAPS } from './dimGen.js';
 import { ttTargets, TT_LAPS, starsOf, TOUR_LEVELS } from './tour.js';
-import { spaceStars, SPACE_MAX } from './space.js';
+import { spaceStars, SPACE_MAX, SPACE_EVENTS } from './space.js';
 
 export const DIM_LIST = [
   ['oort', 'Lisière d\'Oort', 'Glace noire : les plaques bleues ne tiennent pas', ['Traîne de Comète', 'Banquise Noire', 'Le Grand Froid']],
@@ -42,6 +42,16 @@ export const DIM_MAX = DESTS.reduce((s, d) => s + d.events.length * 3, 0);
 export const dimStars = (tour) => Object.entries(tour || {}).reduce((s, [id, v]) => s + (DIM_EVENTS[id] ? Math.min(3, v || 0) : 0), 0);
 export const destStars = (tour, d) => d.events.reduce((s, e) => s + Math.min(3, starsOf(tour, e.id)), 0);
 export const destOpen = (tour, d) => dimStars(tour) >= d.need;
+// Niveau unique des deux ères (Adrien 16/12) : All Star, puisqu'elles s'ouvrent après le Tour All Star.
+// Les étoiles déjà gagnées dans un autre niveau sont reprises (meilleur résultat) par mergeEraStars.
+export const ERA_L = 'allstar';
+export const isEraEv = (id) => !!(SPACE_EVENTS[id] || DIM_EVENTS[id]);
+export function mergeEraStars(tourL) {
+  if (!tourL || typeof tourL !== 'object') return false;
+  const E = (tourL[ERA_L] = tourL[ERA_L] || {}); let changed = false;
+  for (const L of TOUR_LEVELS) if (L !== ERA_L) for (const [id, v] of Object.entries(tourL[L] || {})) if (isEraEv(id) && (v || 0) > (E[id] || 0)) { E[id] = v; changed = true; }
+  return changed;
+}
 export const PF_TITLE = 'Passeur de Faille'; // titre gagné en battant le Reflet
 /** Gardien de la destination battu en duel (3 étoiles au duel dans au moins un niveau). reflet = le boss final. */
 export const guardBeaten = (profile, dest, reflet = false) => TOUR_LEVELS.some((L) => starsOf(profile?.tourL?.[L], `${dest}.${reflet ? 4 : 3}`) >= 3);

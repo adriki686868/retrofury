@@ -2,6 +2,7 @@
 import { levelOf, xpForLevel, UNLOCKS, isUnlocked, grandfatherShopCars } from '../shared/progression.js';
 import { modeStars } from '../shared/tour.js';
 import { newAchievements } from '../shared/achievements.js';
+import { ERA_L, isEraEv, mergeEraStars } from '../shared/dim.js';
 const KEY = 'retrofury.profile.v1';
 export const profile = (() => {
   try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && typeof p.xp === 'number') return (p.tourL ? (x) => x : legacy)({ owned: { car: [], track: [] }, tour: {}, stats: {}, done: {}, ...p }); } catch {}
@@ -21,6 +22,7 @@ let tourLvl = (() => { try { return JSON.parse(localStorage.getItem('retrofury.s
 function pointTour(p) {
   if (!p.tourL || typeof p.tourL !== 'object') p.tourL = { [tourLvl]: p.tour || {} }; // ancienne progression -> niveau en cours
   for (const l of TL) p.tourL[l] = p.tourL[l] || {};
+  mergeEraStars(p.tourL); // ères spatiale et dimensionnelle : un seul niveau (All Star)
   p.tour = p.tourL[tourLvl];
 }
 export function setTourLevel(l) { if (TL.includes(l)) { tourLvl = l; pointTour(profile); } }
@@ -81,6 +83,7 @@ const openCars = () => Object.keys(UNLOCKS.car).filter((id) => unlocked('car', i
 // level : niveau réel de l'épreuve (en ligne = niveau du salon, pas celui des Réglages) ; sans lui, niveau courant.
 export function recordStars(evId, stars, level) {
   const before = openCars();
+  if (isEraEv(evId)) level = ERA_L; // les ères n'ont qu'un niveau
   const T = TL.includes(level) ? (profile.tourL[level] = profile.tourL[level] || {}) : profile.tour;
   const prev = T[evId] || 0;
   if (stars > prev) { T[evId] = stars; save(); }
