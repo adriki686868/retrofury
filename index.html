@@ -97,6 +97,7 @@ body.local #boostFx,body.minimal #boostFx{display:none}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:18px;pointer-events:none;opacity:0;transition:opacity .3s;padding:6px 16px;border-radius:999px;background:rgba(42,20,51,.6);white-space:nowrap}
 body.racing #toast{top:66px}
 #toast.show{opacity:1}
+#radioNow{position:fixed;left:18px;bottom:18px;z-index:25;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s;padding:8px 14px;border-radius:10px;background:rgba(42,20,51,.55);font-size:15px;color:#fff;text-shadow:0 0 8px #ff4fd8}#radioNow small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7ef9ff}#radioNow.show{opacity:1;transform:none}body:not(.racing) #radioNow{display:none}
 .panel{position:fixed;inset:0;display:none;place-items:center;background:none;z-index:5;padding:16px}
 .panel.show{display:grid}
 .card{width:min(560px,100%);max-height:100%;overflow:auto;background:rgba(42,20,51,.9);border:2px solid rgba(255,243,224,.25);border-radius:18px;padding:26px 28px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
@@ -195,6 +196,21 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .arow .ic{font-size:22px;width:28px;text-align:center}.arow .tx{flex:1}.arow .tx small{display:block;opacity:.7}
 .arow .rw{font-size:13px;text-align:right;color:#ffd27a;white-space:nowrap}.arow.done{opacity:.6}
 .arow .pg{height:5px;border-radius:3px;background:#ffffff22;margin-top:5px;overflow:hidden}.arow .pg i{display:block;height:100%;background:#3ddc84}
+#radioBar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 720px));min-width:300px;background:rgba(18,16,40,.88);border:1px solid rgba(255,79,216,.35);border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35),0 0 14px rgba(255,79,216,.18)}
+#radioBar .rbIco{width:18px;height:18px;flex:none;color:#ff4fd8;filter:drop-shadow(0 0 4px #ff4fd8)}
+#radioBar select{min-height:34px;padding:4px 8px;font-size:14px;border-radius:8px;max-width:150px;flex:none;background:rgba(255,243,224,.1);color:var(--cream);border:1px solid rgba(255,243,224,.25)}
+#radioBar select option{color:var(--plum);background:var(--cream)}
+#radioBar button{min-height:34px;width:34px;padding:0;display:grid;place-items:center;border-radius:8px;flex:none;background:rgba(255,243,224,.1);color:var(--cream)}
+#radioBar button:hover,#radioBar button:focus-visible,#radioBar select:focus-visible{background:rgba(255,79,216,.35)}
+#radioBar button svg{width:16px;height:16px;fill:currentColor}
+#radioBar .rbNow{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;line-height:1.25;mask-image:linear-gradient(90deg,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#radioBar .rbNow b{color:#7ef9ff;font-weight:700}
+#radioBar .rbNow span{display:inline-block;padding-right:28px}
+#radioBar .rbNow.scroll span{animation:rbScroll 14s linear infinite}
+@keyframes rbScroll{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--rbShift,0))}}
+#radioBar.paused .rbNow{opacity:.5}
+body.racing #radioBar,body.resState #radioBar{display:none}
+@media (max-width:1100px){#radioBar{top:auto;bottom:14px;max-width:calc(100vw - 90px)}}
 #fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
 #fsBtn:hover,#fsBtn:focus{opacity:1}
 body.racing #fsBtn{display:none}
@@ -238,6 +254,10 @@ body.racing #fsBtn{display:none}
 #dimGrid .dest button svg{width:42px;height:42px;flex:none}#dimGrid .dest button svg polygon{stroke:var(--dc)}
 #dimGrid .dest button b{display:block;font-size:13px}#dimGrid .dest button.duel{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,210,122,.35)}#dimGrid .dest .st{color:#ffd27a;letter-spacing:2px}
 #space.show{display:block;background:none;padding:0;cursor:grab;touch-action:none}#space.dragging{cursor:grabbing}#spaceLabels{position:absolute;inset:0;pointer-events:none}#spaceLabels .clabel{padding:4px 11px;font-size:13px}#spaceLabels.focus .clabel:not(.sel){opacity:0;pointer-events:none}
+#tourLvls{position:absolute;left:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;width:190px;z-index:2}#tourLvls.hidden{display:none}#tourLvls .lbl{margin:0 0 2px;opacity:.8}#tourLvls button{width:100%;margin:0;padding:8px 10px;font-size:14px;text-align:left}#tourLvls button .bat{margin-top:4px}#tourLvls button.locked{opacity:.55}
+i.padK{display:none;font-style:normal;font-size:11px;font-weight:700;padding:1px 5px;margin-right:6px;border-radius:4px;background:#ffd23f;color:#2a1433;vertical-align:middle}body.padOn i.padK{display:inline-block}
+#tour.leaving #tourLvls{opacity:0;transition:opacity .4s}
+#spaceLabels .deepBtn{position:absolute;top:22px;right:24px;transform:none;left:auto;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55);padding:8px 14px;font-size:15px}#spaceLabels .deepBtn small{display:block}#spaceLabels.focus .deepBtn{opacity:0;pointer-events:none}
 .spaceBtn{position:absolute;top:22px;right:24px;width:auto;margin:0;border-color:#9b7bff;box-shadow:0 0 18px rgba(155,123,255,.55)}.spaceBtn small{display:block}.spaceBtn.hidden{display:none}
 #tour.leaving .tourHead,#tour.leaving #tourLabels,#tour.leaving .tourPop,#tour.leaving .tourHint,#tour.leaving .backBtn,#tour.leaving .spaceBtn{opacity:0;transition:opacity .4s}
 body.local .hud{display:none}body.local #banner{display:block}
@@ -960,6 +980,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <button id="backFab" aria-label="Retour">◀ Retour</button>
 <div class="acctBar" id="acct"></div>
 <div class="prof" id="prof"></div>
+<div id="radioBar" role="group" aria-label="Radio">
+  <svg class="rbIco" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.2 7.6 17.6 2l.7 1.9L8.6 7.6H20a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.6c0-.9.5-1.6 1.2-2ZM4 11v9h16v-9H4Zm4 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm6 .5h4v1.6h-4V13Zm0 3h4v1.6h-4V16Z"/></svg>
+  <select id="rbSel" aria-label="Choix de la radio"></select>
+  <button id="rbPlay" aria-label="Pause" title="Lecture / pause"><svg viewBox="0 0 24 24"><path id="rbPlayIco" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+  <button id="rbNext" aria-label="Morceau suivant" title="Morceau suivant"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7V5zm10 0h3v14h-3z"/></svg></button>
+  <div class="rbNow" id="rbNowBox"><span id="rbNow">Radio prête</span></div>
+</div>
 <button id="fsBtn" data-act="fullscreen" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
 <button id="rkBtn" data-act="ranks" aria-label="Classement">🏆 Classement</button>
 <button id="frBtn" data-act="friends" aria-label="Amis">👥 Amis<span id="frOn"></span><b id="frBadge"></b></button>
@@ -1135,9 +1162,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <div class="panel" id="offline"><div class="card">
   <h2>Hors ligne</h2>
   <div class="btns">
-    <button class="primary hidden" id="bEre" data-act="ere">Ère spatiale<small>Lune, Mars, Saturne, Jupiter, Soleil</small></button>
-    <button class="primary hidden" id="bDim" data-act="dim">Ère dimensionnelle<small>Oort, Proxima, Nébuleuse, Pulsar, Horizon Noir</small></button>
-    <button class="primary" data-act="tour">Tour du monde<small id="tourBtnSub">20 pays à conquérir</small></button>
+            <button class="primary" id="bEra" data-act="era">Tour du monde<small>20 pays à conquérir</small></button>
     <button data-act="champ">Championnat<small>Points sur plusieurs courses</small></button>
     <button data-act="race">Course<small>Le premier gagne</small></button>
     <button data-act="elim">Élimination<small>Le dernier de chaque tour sort</small></button>
@@ -1218,8 +1243,9 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
     <button class="backBtn" data-act="globeBack">Retour au globe</button>
   </div>
   <button class="backBtn" data-act="toOffline">Retour</button>
-  <button class="spaceBtn primary hidden" id="bSpace" data-act="toSpace">Vers l’espace<small id="bSpaceSub"></small></button>
-  <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, Croix pour ouvrir, Rond pour revenir</p>
+  <button class="spaceBtn primary hidden" id="bSpace" data-act="toSpace"><i class="padK">R1</i>Vers l’espace ↗<small id="bSpaceSub"></small></button>
+  <div id="tourLvls" class="hidden"></div>
+  <p class="tourHint">Souris : glisser pour tourner, clic sur un pays · Manette : stick pour tourner, ◀ ▶ pour changer de pays, L2/R2 pour le niveau, R1 vers l’espace, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel" id="dim"><div class="card wide">
@@ -1231,17 +1257,17 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <button class="backBtn" data-act="dimBack">Retour</button>
 </div></div>
 <div class="panel" id="space">
-  <div class="tourHead"><h2>Étape spatiale</h2><p class="sub" id="spaceSum"></p></div>
+  <div class="tourHead"><h2 id="spaceTitle">Ère spatiale</h2><p class="sub" id="spaceSum"></p></div>
   <div id="spaceLabels"></div>
   <div class="card tourPop hidden" id="spacePop">
     <p class="lbl" id="spRegion"></p>
     <h2 id="spName"></h2>
     <p class="sub" id="spSum"></p>
     <div class="evs" id="spEvents"></div>
-    <button class="backBtn" data-act="spaceBack">Retour au système solaire</button>
+    <button class="backBtn" id="spaceBackBtn" data-act="spaceBack">Retour au système solaire</button>
   </div>
-  <button class="backBtn" data-act="toGlobe">Retour à la Terre</button>
-  <p class="tourHint">Souris : glisser pour tourner, clic sur un astre · Manette : ◀ ▶ pour changer d’astre, Croix pour ouvrir, Rond pour revenir</p>
+  <button class="backBtn" data-act="toOffline">Retour</button>
+  <p class="tourHint">Souris : glisser pour tourner, molette pour zoomer (dézoome à fond pour changer d’ère), clic sur un astre · Manette : ◀ ▶ pour changer d’astre, L1/R1 ou Triangle pour changer d’ère, Croix pour ouvrir, Rond pour revenir</p>
 </div>
 
 <div class="panel side" id="selCar"><div class="card">
@@ -1254,11 +1280,13 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <div class="btns"><button class="primary" data-act="buyCar" id="bBuyCar"></button><button class="primary" data-act="go" id="bGo">C’est parti !</button><button data-act="garFromSel">Choisir au garage</button><button class="backBtn" data-act="toTrack">Retour</button></div>
 </div></div>
 
+<div id="radioNow" aria-live="polite"></div>
 <div class="panel" id="pause"><div class="card">
   <h2>Pause</h2>
   <div class="btns">
     <button class="primary" data-act="resume">Reprendre</button>
     <button data-act="restart" id="pRestart">Recommencer</button>
+    <button data-act="radioNext" id="pRadio">Morceau suivant<small id="pRadioNow"></small></button>
     <button data-act="opts">Réglages</button>
     <button data-act="quit">Menu principal</button>
   </div>
@@ -1295,6 +1323,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   </div>
   <div class="optSec" data-k="snd">
   <div class="row"><span>Volume global</span><span class="rng"><input type="range" id="oVol" min="0" max="1" step="0.05"><b class="num" id="vVol"></b></span></div>
+  <div class="row"><span>Radio en course</span><select id="oRadio"></select></div>
   <div class="row"><span>Musique</span><span class="rng"><input type="range" id="oMus" min="0" max="1" step="0.05"><b class="num" id="vMus"></b></span></div>
   <div class="row"><span>Effets</span><span class="rng"><input type="range" id="oSfx" min="0" max="1" step="0.05"><b class="num" id="vSfx"></b></span></div>
   <div class="row"><span>Bruit du moteur</span><span class="rng"><input type="range" id="oEng" min="0" max="1" step="0.05"><b class="num" id="vEng"></b></span></div>

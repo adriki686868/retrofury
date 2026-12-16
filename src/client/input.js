@@ -184,14 +184,14 @@ export function clearPresses() { pressed.clear(); touch.presses.clear(); }
 // Navigation des menus à la manette : croix ou stick, A valider, B retour (fixes, non reconfigurables).
 let menuPrev = {}, menuHold = 0, menuRep = 0;
 export function readMenuPad(dt) {
-  const out = { up: false, down: false, left: false, right: false, ok: false, back: false, select: false, prevTab: false, nextTab: false, sx: 0, sy: 0, rx: 0, ry: 0 };
+  const out = { up: false, down: false, left: false, right: false, ok: false, back: false, select: false, prevTab: false, nextTab: false, l2: false, r2: false, y: false, sx: 0, sy: 0, rx: 0, ry: 0 };
   if (!pad || capture) { menuPrev = { ok: true, back: true }; return out; }
   const b = (i) => (padNow[i] || 0) > 0.5;
   const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
   const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
   out.sx = dz(ax); out.sy = dz(ay); out.rx = dz(pad.axes[2] || 0); out.ry = dz(pad.axes[3] || 0);
   // seuil bas (0,45) pour le stick et répétition rapide quand on maintient une direction
-  const cur = { up: b(12) || ay < -0.45, down: b(13) || ay > 0.45, left: b(14) || ax < -0.45, right: b(15) || ax > 0.45, ok: b(0), back: b(1), select: b(8), prevTab: b(4) || b(6), nextTab: b(5) || b(7) }; // L1/L2 et R1/R2 : onglets
+  const cur = { up: b(12) || ay < -0.45, down: b(13) || ay > 0.45, left: b(14) || ax < -0.45, right: b(15) || ax > 0.45, ok: b(0), back: b(1), select: b(8), prevTab: b(4) || b(6), nextTab: b(5) || b(7), l2: b(6), r2: b(7), y: b(3) }; // l2/r2 à part : niveau du Tour sur le globe // L1/L2 et R1/R2 : onglets
   const dir = cur.up || cur.down || cur.left || cur.right;
   const sameDir = dir && ['up', 'down', 'left', 'right'].every((k) => cur[k] === !!menuPrev[k]);
   menuHold = sameDir ? menuHold + dt : 0;
