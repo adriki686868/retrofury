@@ -11,7 +11,8 @@ export const TREE_MODELS = {
   bananier:   { name: 'Banana Plant', author: 'evolveduk', lic: 'CC-BY 4.0', uid: '85695b82c7ba4b3497a663616cc3bf25', h: 5 },
   cocotier:   { name: 'Coconut Palm', author: 'evolveduk', lic: 'CC-BY 4.0', uid: '26e787f2ff2e4c0fb004c3b0210805a3', h: 10 },
   saule:      { name: 'Willow', author: 'evolveduk', lic: 'CC-BY 4.0', uid: '422de2372f3d46dfb314a0cd5da512fe', h: 8 },
-  cactus:     { name: 'Cacti (un saguaro extrait du pack)', author: 'evolveduk', lic: 'Free Standard', uid: 'e4b031f9ad75497986a28d59ced81f2c', h: 5 },
+  // saguaro : le modèle Sketchfab « Cacti » (licence Free Standard, redistribution interdite) est remplacé par le cactus du projet (Meshy, audit du 16/12)
+  cactus:     { name: 'Saguaro', author: 'Retrofury', lic: 'Propriété du projet', own: true, file: 'assets/props/cactus.glb', h: 5 },
   erable:     { name: 'Maple Tree', author: 'evolveduk', lic: 'CC-BY 4.0', uid: 'b5e945e7abcc471da6547c04e314774c', h: 9 },
   cerisier:   { name: 'Sakura Tree 01', author: 'thejogoss9', lic: 'CC-BY 4.0', uid: '147ae7d0d332456a99ec6195e9b0cd4f', h: 7 },
   bambou:     { name: 'bamboo', author: 'evolveduk', lic: 'CC-BY 4.0', uid: 'a02bf0e3ffe44617ad49daf3cd94fe59', h: 9 },
@@ -21,9 +22,8 @@ export const TREE_MODELS = {
   baobab:     { name: 'Baobab', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 14 },
   banian:     { name: 'Banian', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 10 },
   olivier:    { name: 'Olivier', author: 'Retrofury', lic: 'Propriété du projet', own: true, h: 6 },
-  josue:      { name: 'Joshua Trees (un arbre extrait du pack)', author: 'evolveduk', lic: 'Free Standard', uid: '22192813de6447848532f110d22d3ec3', h: 6 },
 };
-for (const [k, t] of Object.entries(TREE_MODELS)) { t.file = `assets/props/arbres/${k}.glb`; t.link = t.uid ? SF + t.uid : 'https://sketchfab.com/evolveduk'; }
+for (const [k, t] of Object.entries(TREE_MODELS)) { t.file = t.file || `assets/props/arbres/${k}.glb`; t.link = t.uid ? SF + t.uid : 'https://sketchfab.com/evolveduk'; }
 
 // Pays → arbre de bord de route (tree) et arbre de l'intérieur (bush ; par défaut le même)
 export const COUNTRY_TREES = {
@@ -32,7 +32,7 @@ export const COUNTRY_TREES = {
   allemagne: { tree: 'sapin', bush: 'hetre' }, boreal: { tree: 'sapin', bush: 'bouleau' }, egypte: { tree: 'dattier', bush: null }, afriquesud: { tree: 'acacia' },
   bresil: { tree: 'cocotier', bush: 'bananier' }, argentine: { tree: 'saule' }, mexique: { tree: 'cactus' }, canada: { tree: 'erable', bush: 'sapin' },
   lumiere: { tree: 'cerisier' }, chine: { tree: 'bambou' }, australie: { tree: 'eucalyptus' },
-  nz: { tree: 'fougere' }, islande: { tree: 'bouleau', bush: null }, final: { tree: 'cocotier', bush: 'josue' },
+  nz: { tree: 'fougere' }, islande: { tree: 'bouleau', bush: null }, final: { tree: 'cocotier', bush: 'cactus' },
   madagascar: { tree: 'baobab' }, inde: { tree: 'banian' }, // style maison (tools/blender/monuments.py)
 };
 

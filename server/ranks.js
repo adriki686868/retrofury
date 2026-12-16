@@ -70,6 +70,25 @@ export class Ranks {
     if (gen[u.id]?.p === all && gen[u.id]?.n === u.name) return;
     gen[u.id] = { n: u.name, p: all, w: 0 }; await this.store.put('rkgen:tour', gen);
   }
+  // Suppression de compte (RGPD) : le joueur disparaît de tous les classements, les points du général sont recalculés
+  async remove(u) {
+    const me = (await this.store.get('rkme:' + u.id)) || {};
+    for (const mk of Object.keys(me)) {
+      const i = mk.indexOf(':'), mode = mk.slice(0, i), sub = mk.slice(i + 1), M = RANK_MODES[mode];
+      const key = 'rk:' + mk, l = await this.store.get(key);
+      if (!Array.isArray(l) || !l.some((e) => e.uid === u.id)) continue;
+      const kept = l.filter((e) => e.uid !== u.id);
+      await this.store.put(key, kept);
+      if (M && M.kind !== 'stars') await this.applyPoints(mode, ptsOf(l), ptsOf(kept));
+      const idx = (await this.store.get('rkidx:' + mode)) || {};
+      if (idx[sub] > 0) { idx[sub]--; if (!idx[sub]) delete idx[sub]; await this.store.put('rkidx:' + mode, idx); }
+    }
+    for (const mode of Object.keys(RANK_MODES)) {
+      const gen = await this.store.get('rkgen:' + mode);
+      if (gen && gen[u.id]) { delete gen[u.id]; await this.store.put('rkgen:' + mode, gen); }
+    }
+    await this.store.delete('rkme:' + u.id);
+  }
   // Changement de pseudo : recopié partout où il apparaît
   async rename(u) {
     const me = (await this.store.get('rkme:' + u.id)) || {};

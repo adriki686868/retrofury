@@ -80,6 +80,12 @@ export async function rename(name) {
   if (r.user) account.user = { ...account.user, ...r.user };
   return r;
 }
+export const exportData = () => api('GET', '/api/export');
+export async function deleteAccount(secret) {
+  const r = await api('POST', '/api/delete', { password: secret, confirm: secret });
+  if (r.ok) { setToken(''); account.user = null; prof.setSaveHook(null); stopHeartbeat(); }
+  return r;
+}
 export async function newRecovery() { return api('POST', '/api/recovery'); }
 export async function logout() {
   await api('POST', '/api/logout');
@@ -88,7 +94,8 @@ export async function logout() {
 
 // Présence « en ligne » pour les amis
 let hb = null;
-// Notifications : interrogées toutes les 5 s (sert aussi de signal « en ligne »).
+// Notifications : interrogées toutes les 30 s (sert aussi de signal « en ligne », périmé après 90 s côté serveur),
+// et tout de suite quand on revient sur l'onglet. Avant : 5 s = 720 requêtes/h par joueur, le quota Cloudflare gratuit fondait.
 let onNotify = null;
 export const setNotifyHandler = (fn) => { onNotify = fn; };
 // Ce que je fais en ce moment (mode, carte…), montré à mes amis : fourni par main.js
@@ -100,7 +107,11 @@ async function poll() {
   const r = await api('GET', '/api/notify', a ? { a: JSON.stringify(a) } : undefined);
   if (!r.err && onNotify) onNotify(r);
 }
-function startHeartbeat() { stopHeartbeat(); poll(); hb = setInterval(poll, 5000); }
+export const NOTIFY_MS = 30000;
+let lastPoll = 0;
+const pollSoon = () => { if (Date.now() - lastPoll > 3000) { lastPoll = Date.now(); poll(); } };
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && hb) pollSoon(); });
+function startHeartbeat() { stopHeartbeat(); pollSoon(); hb = setInterval(() => { lastPoll = Date.now(); poll(); }, NOTIFY_MS); }
 function stopHeartbeat() { clearInterval(hb); hb = null; }
 
 export const friends = () => api('GET', '/api/friends');

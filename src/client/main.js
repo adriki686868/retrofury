@@ -639,6 +639,12 @@ document.addEventListener('click', (e) => {
   if (a === 'wForgot') welcomeView('forgot');
   if (a === 'recOk') setState('menu');
   if (a === 'myAcc') { $('myAccMsg').textContent = ''; $('myAccMsg').classList.remove('good'); $('nameNew').value = Acc.account.user?.name || ''; setState('myAcc'); }
+  if (a === 'exportData') Acc.exportData().then((r) => {
+    if (r.err) { $('myAccMsg').textContent = r.err; return; }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' }));
+    const l = document.createElement('a'); l.href = url; l.download = `retrofury-mes-donnees-${r.account?.name || 'compte'}.json`; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  });
   if (a === 'newRecov') Acc.newRecovery().then((r) => { if (r.recovery) { $('recCode').textContent = r.recovery; setState('recov'); } else $('myAccMsg').textContent = r.err || 'Échec.'; });
   if (a === 'wGuest') { try { localStorage.setItem('retrofury.guest', '1'); } catch {} setState('menu'); }
   if (a === 'signin') { welcomeView('choice'); setState('welcome'); }
@@ -3454,6 +3460,13 @@ $('pwForm').addEventListener('submit', async (e) => {
   const r = await Acc.changePassword($('pwOld').value, $('pwNew').value);
   $('myAccMsg').textContent = r.ok ? 'Mot de passe changé.' : (r.err || 'Échec.');
   if (r.ok) { $('pwOld').value = ''; $('pwNew').value = ''; }
+});
+$('delForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('myAccMsg').classList.remove('good'); $('myAccMsg').textContent = 'Suppression…';
+  const r = await Acc.deleteAccount($('delConfirm').value);
+  $('delConfirm').value = '';
+  if (!r.ok) { $('myAccMsg').textContent = r.err || 'Échec.'; return; }
+  renderAcct(); setState('menu'); toast('Compte supprimé. Tes données ont été effacées du serveur.');
 });
 $('nameForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('myAccMsg').textContent = '…'; $('myAccMsg').classList.remove('good');

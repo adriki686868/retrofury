@@ -146,10 +146,37 @@ export class Accounts {
     }
     return { ok: true };
   }
+  /** Efface un compte et toutes ses traces : identifiants, sessions (refusées car le compte n'existe plus), records, stickers,
+   *  amis et demandes, classements du jour et du défi, sauvegardes de groupe (retiré des membres ; supprimée s'il n'en reste aucun). */
+  async deleteUser(u) {
+    const del = (k) => this.store.delete(k);
+    for (const fid of new Set([...(u.friends || []), ...(u.requests || [])])) {
+      const f = await this.store.get('user:' + fid); if (!f) continue;
+      f.friends = (f.friends || []).filter((x) => x !== u.id); f.requests = (f.requests || []).filter((x) => x !== u.id);
+      await this.store.put('user:' + f.id, f);
+    }
+    const strip = async (key) => { const l = await this.store.get(key); if (Array.isArray(l) && l.some((e) => e.uid === u.id)) await this.store.put(key, l.filter((e) => e.uid !== u.id)); };
+    const d = today();
+    for (const track of Object.keys(TRACKS)) await strip(`day:${d}:${track}`);
+    await strip(`defiw:${weekOf()}`); await strip(`defiw:${prevWeek()}`);
+    for (const w of u.trophies || []) { const win = await this.store.get(`defiwin:${w}`); if (win?.uid === u.id) await this.store.put(`defiwin:${w}`, { week: win.week, t: win.t, name: 'Pilote supprimé' }); }
+    await this.ranks.remove(u);
+    for (const id of u.saves || []) {
+      const sv = await this.store.get('save:' + id); if (!sv) continue;
+      sv.members = (sv.members || []).filter((x) => x !== u.id); if (sv.names) delete sv.names[u.id];
+      if (!sv.members.length) await del('save:' + id);
+      else { if (sv.owner === u.id) sv.owner = sv.members[0]; await this.store.put('save:' + id, sv); }
+    }
+    await del('name:' + u.name.toLowerCase());
+    if (u.email) await del('email:' + u.email);
+    if (u.google) await del('google:' + u.google);
+    for (const k of ['pb:', 'stk:', 'room:']) await del(k + u.id);
+    await del('user:' + u.id);
+  }
   publicUser(u) { return { id: u.id, name: u.name, email: u.email || '', google: !!u.google, profile: u.profile ? { ...u.profile, trophies: u.trophies || [] } : null }; }
   async newSession(u) {
     const token = rand(32);
-    await this.store.put('sess:' + await sha(token), { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 });
+    await this.store.put('sess:' + await sha(token), { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5, sv: u.sv || 0 });
     u.seen = Date.now(); await this.store.put('user:' + u.id, u);
     return { token, user: this.publicUser(u) };
   }
@@ -157,7 +184,9 @@ export class Accounts {
     if (typeof token !== 'string' || token.length !== 64) return null;
     const s = await this.store.get('sess:' + await sha(token));
     if (!s || s.exp < Date.now()) return null;
-    return (await this.store.get('user:' + s.uid)) || null;
+    const u = await this.store.get('user:' + s.uid);
+    // sessions ouvertes avant un changement de mot de passe (ou un code de secours) : refusées
+    return u && (s.sv || 0) === (u.sv || 0) ? u : null;
   }
   async uniqueName(base) {
     let n = (base || 'Pilote').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) || 'Pilote';
@@ -204,7 +233,7 @@ export class Accounts {
       const u = uid && (await this.store.get('user:' + uid));
       if (!u || !u.recov || !sameHex(await sha(normCode(b.code)), u.recov)) { this.fail(ip); return { status: 401, body: { err: 'Pseudo ou code de récupération incorrect.' } }; }
       if (pw.length < 8 || pw.length > 72) return { status: 400, body: { err: 'Mot de passe : 8 caractères minimum.' } };
-      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt);
+      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt); u.sv = (u.sv || 0) + 1; // déconnecte tous les autres appareils
       const recovery = recoveryCode(); u.recov = await sha(normCode(recovery));
       return { ...(await this.newSession(u)), recovery };
     }
@@ -243,12 +272,33 @@ export class Accounts {
       if (u.hash && !sameHex(await hashPassword(String(b.old || ''), u.salt), u.hash)) { this.fail(ip); return { status: 401, body: { err: 'Mot de passe actuel incorrect.' } }; }
       const pw = String(b.password || '');
       if (pw.length < 8 || pw.length > 72) return { status: 400, body: { err: 'Mot de passe : 8 caractères minimum.' } };
-      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt); await this.store.put('user:' + u.id, u);
+      u.salt = rand(16); u.hash = await hashPassword(pw, u.salt);
+      // déconnecte les autres appareils, garde celui-ci
+      u.sv = (u.sv || 0) + 1; await this.store.put('user:' + u.id, u);
+      const sk = 'sess:' + await sha(auth), cur = await this.store.get(sk); if (cur) await this.store.put(sk, { ...cur, sv: u.sv });
       return { ok: true };
     }
     if (method === 'POST' && path === '/api/recovery') {
       const recovery = recoveryCode(); u.recov = await sha(normCode(recovery)); await this.store.put('user:' + u.id, u);
       return { recovery };
+    }
+    // Mon compte : mes données (RGPD, droit d'accès) — tout ce que le serveur garde sur moi, en JSON
+    if (method === 'GET' && path === '/api/export') {
+      const names = async (ids) => { const out = []; for (const id of ids || []) { const f = await this.store.get('user:' + id); if (f) out.push(f.name); } return out; };
+      const saves = [];
+      for (const id of u.saves || []) { const sv = await this.store.get('save:' + id); if (sv) saves.push(this.publicSave(sv)); }
+      return { exported: new Date().toISOString(), account: { name: u.name, email: u.email || '', google: !!u.google, created: u.created, seen: u.seen, renamed: u.renamed || null },
+        profile: u.profile || null, trophies: u.trophies || [], friends: await names(u.friends), requests: await names(u.requests),
+        bestLaps: (await this.store.get('pb:' + u.id)) || {}, records: (await this.store.get('rkme:' + u.id)) || {},
+        stickers: ((await this.store.get('stk:' + u.id)) || []).map((x) => x.data), saves };
+    }
+    // Mon compte : supprimer mon compte (RGPD, droit à l'effacement). Définitif : mot de passe demandé (ou le pseudo pour un compte Google).
+    if (method === 'POST' && path === '/api/delete') {
+      if (u.hash ? !sameHex(await hashPassword(String(b.password || ''), u.salt), u.hash) : String(b.confirm || '') !== u.name) {
+        this.fail(ip); return { status: 401, body: { err: u.hash ? 'Mot de passe incorrect.' : 'Tape ton pseudo exact pour confirmer.' } };
+      }
+      await this.deleteUser(u);
+      return { ok: true };
     }
     // Mon compte : changer de pseudo (unique, insensible à la casse ; 1 changement par 24 h sauf la casse)
     if (method === 'POST' && path === '/api/rename') {

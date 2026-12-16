@@ -10,7 +10,7 @@ import { simplifyIndex, lodGeometry, LOD_OF, shadowOnly } from './lod.js';
 
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
-let dracoPath = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
+let dracoPath = 'src/client/vendor/three/examples/jsm/libs/draco/gltf/';
 try { dracoPath = import.meta.resolve('three/addons/libs/draco/gltf/'); } catch { /* navigateur ancien */ }
 draco.setDecoderPath(dracoPath);
 loader.setDRACOLoader(draco);

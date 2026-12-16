@@ -8,8 +8,13 @@
 <title>Retrofury</title>
 <meta name="claude:search" content="Retrofury est un jeu de course arcade en 3D jouable dans le navigateur. On pilote une sportive sur un circuit en bord de mer au coucher du soleil, contre des adversaires IA ou contre le fantôme de son meilleur tour, avec drift et boost. Style low-poly coloré, proche des jeux de course rétro modernes.">
 <link rel="preload" href="assets/fonts/sarpanch-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Russo+One&display=swap" rel="stylesheet">
+<!-- Polices hébergées dans le jeu (OFL) : aucune adresse IP envoyée à Google -->
+<style>@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:500;font-display:swap;src:url(assets/fonts/chakra-petch-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:500;font-display:swap;src:url(assets/fonts/chakra-petch-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/chakra-petch-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/chakra-petch-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Russo One";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/russo-one-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Russo One";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/russo-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}</style>
 <style>
 /*
 VOICE: arcade de bord de mer, chaleureux et nerveux, comme une borne au soleil couchant.
@@ -860,10 +865,11 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 #carLoading.show{opacity:.9;transition-delay:.05s}
 #carLoading i{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#3ae0ff;animation:carSpin .7s linear infinite}
 @keyframes carSpin{to{transform:rotate(360deg)}}
+.legalLinks{text-align:center;margin:10px 0 0;font:500 13px "Chakra Petch",sans-serif}.legalLinks a{color:#9fe8ff}
+#delForm button.danger{background:#7a1830;color:#fff3e0}
 </style>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- anciens Safari (< 16.4) : prise en charge de l'importmap -->
-<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script async src="src/client/vendor/es-module-shims/es-module-shims.js"></script>
 <script>
 // Si le chargement échoue (navigateur trop ancien, erreur), on l'affiche au lieu de charger à l'infini
 (function () {
@@ -874,9 +880,9 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   setTimeout(function () { if (document.getElementById('loading')) show('le chargement prend trop de temps (connexion lente ou navigateur incompatible)'); }, 45000);
 })();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<script type="importmap">{"imports":{"three":"./src/client/vendor/three/build/three.module.js","three/addons/":"./src/client/vendor/three/examples/jsm/"}}</script>
+<link rel="modulepreload" href="src/client/vendor/three/build/three.module.js">
+<link rel="modulepreload" href="src/client/vendor/three/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="src/client/account.js">
 <link rel="modulepreload" href="src/client/audio.js">
 <link rel="modulepreload" href="src/client/carModel.js">
@@ -1021,6 +1027,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
     <div class="btns"><button class="primary" type="submit">Créer mon compte</button><button type="button" class="backBtn" data-act="wBack">Retour</button></div>
   </form>
   <p class="err" id="wErr" role="alert"></p>
+  <p class="legalLinks"><small>En créant un compte, tu acceptes les <a href="legal.html#conditions" target="_blank" rel="noopener">conditions</a> et la <a href="legal.html#confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</small></p>
 </div></div>
 
 <div class="panel" id="recov"><div class="card">
@@ -1041,7 +1048,12 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
     <label>Nouveau mot de passe<input class="field" id="pwNew" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
     <div class="btns"><button type="submit">Changer le mot de passe</button></div>
   </form>
-  <div class="btns"><button data-act="newRecov">Nouveau code de secours<small>L’ancien ne marchera plus</small></button></div>
+  <div class="btns"><button data-act="newRecov">Nouveau code de secours<small>L’ancien ne marchera plus</small></button><button data-act="exportData">Télécharger mes données<small>Tout ce que le serveur garde sur toi (JSON)</small></button></div>
+  <form id="delForm" class="wform" autocomplete="off">
+    <label>Supprimer mon compte <small>(définitif : compte, records, stickers, amis. Tape ton mot de passe, ou ton pseudo si compte Google)</small><input class="field" id="delConfirm" type="password" autocomplete="current-password" maxlength="72" required></label>
+    <div class="btns"><button type="submit" class="danger">Supprimer définitivement</button></div>
+  </form>
+  <p class="legalLinks"><a href="legal.html" target="_blank" rel="noopener">Confidentialité, conditions et mentions légales</a></p>
   <p class="err" id="myAccMsg" role="alert"></p>
   <button class="backBtn" data-act="toMenu">Retour</button>
 </div></div>
@@ -1302,7 +1314,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   <p class="lbl" style="margin:6px 0 14px">Le stick gauche tourne toujours. Dans les menus : croix ou stick, A pour valider, B pour revenir.</p>
   <div class="btns"><button data-act="bindReset">Remettre les commandes par défaut</button></div>
   </div>
-  <div class="optSec" data-k="cred"><div class="scroll credScroll" id="credList"></div></div>
+  <div class="optSec" data-k="cred"><div class="scroll credScroll" id="credList"></div><p class="legalLinks"><a href="legal.html" target="_blank" rel="noopener">Confidentialité, conditions et mentions légales</a></p></div>
   <div class="btns" style="margin-top:16px"><button class="backBtn" data-act="back">Retour</button></div>
 </div></div>
 

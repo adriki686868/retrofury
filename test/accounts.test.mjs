@@ -217,3 +217,32 @@ test('regarder un ami en course : clé de diffusion, notification « te regarde 
   const nb = (await call(A, 'GET', '/api/notify', {}, b)).body;
   assert.deepEqual(nb.notes.filter((n) => n.k === 'watch').map((n) => [n.name, n.key]), [['Adri', w.key]]);
 });
+
+test('audit 16/12 : changer de mot de passe déconnecte les autres appareils, garde celui-ci', async () => {
+  const A = mk();
+  const t1 = (await call(A, 'POST', '/api/register', { name: 'Adri', password: 'secret123' })).body.token;
+  const t2 = (await call(A, 'POST', '/api/login', { login: 'adri', password: 'secret123' })).body.token;
+  assert.equal((await call(A, 'POST', '/api/password', { old: 'secret123', password: 'nouveau123' }, t1)).status, 200);
+  assert.equal((await call(A, 'GET', '/api/me', {}, t1)).status, 200);
+  assert.equal((await call(A, 'GET', '/api/me', {}, t2)).status, 401);
+  const t3 = (await call(A, 'POST', '/api/login', { login: 'adri', password: 'nouveau123' })).body.token;
+  assert.equal((await call(A, 'GET', '/api/me', {}, t3)).status, 200);
+});
+
+test('audit 16/12 : export puis suppression complète du compte', async () => {
+  const A = mk();
+  const r = await call(A, 'POST', '/api/register', { name: 'Adri', email: 'a@ex.fr', password: 'secret123' });
+  const a = r.body.token;
+  const b = (await call(A, 'POST', '/api/register', { name: 'Bob', password: 'secret123' })).body.token;
+  await call(A, 'POST', '/api/friends/add', { name: 'bob' }, a); await call(A, 'POST', '/api/friends/accept', { name: 'adri' }, b);
+  const ex = (await call(A, 'GET', '/api/export', {}, a)).body;
+  assert.equal(ex.account.name, 'Adri'); assert.equal(ex.account.email, 'a@ex.fr'); assert.deepEqual(ex.friends, ['Bob']);
+  assert.equal(ex.salt, undefined); assert.equal(JSON.stringify(ex).includes('hash'), false);
+  assert.equal((await call(A, 'POST', '/api/delete', { password: 'faux' }, a)).status, 401);
+  assert.equal((await call(A, 'POST', '/api/delete', { password: 'secret123' }, a)).status, 200);
+  assert.equal((await call(A, 'GET', '/api/me', {}, a)).status, 401);
+  assert.equal((await call(A, 'POST', '/api/login', { login: 'a@ex.fr', password: 'secret123' })).status, 401);
+  assert.deepEqual((await call(A, 'GET', '/api/friends', {}, b)).body.friends, []);
+  // pseudo et e-mail libérés
+  assert.equal((await call(A, 'POST', '/api/register', { name: 'Adri', email: 'a@ex.fr', password: 'secret123', }, '', '2.2.2.2')).status, 200);
+});
