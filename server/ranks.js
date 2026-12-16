@@ -98,6 +98,17 @@ export class Ranks {
     const mi = rows.findIndex((e) => e.uid === u.id);
     let me = mi >= 0 ? pub(rows[mi], mi) : null;
     if (!me && sub) { const mine = ((await this.store.get('rkme:' + u.id)) || {})[`${mode}:${sub}`]; if (mine != null) me = { rank: 0, name: u.name, v: mine, me: true }; }
+    // Tour du monde, vue Amis (demande d'Adrien 15/12) : toujours le total des étoiles des 4 niveaux réunis,
+    // lu directement dans le profil de chaque ami (même s'il n'a rien sauvegardé depuis l'ouverture des classements),
+    // et numéroté entre amis.
+    if (mode === 'tour') {
+      const all = (p) => LEVEL_IDS.reduce((s, L) => s + totalStars(p?.tourL?.[L]), 0);
+      const fl = [{ name: u.name, v: all(u.profile), me: true }];
+      for (const fid of u.friends || []) { const f = await this.store.get('user:' + fid); if (f) fl.push({ name: f.name, v: all(f.profile) }); }
+      fl.sort((a, b) => b.v - a.v || (a.me ? -1 : b.me ? 1 : 0));
+      fl.forEach((e, k) => { e.rank = k + 1; });
+      return { mode, sub: sub || '', kind: 'stars', subs, count: rows.length, top: rows.slice(0, 50).map(pub), me, friends: fl };
+    }
     // Amis : ceux du top, plus les records perso des autres (hors top 100) sur une carte
     const friends = rows.map(pub).filter((e, k) => fr.has(rows[k].uid));
     if (sub) {
