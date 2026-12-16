@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CARS } from '../shared/cars.js';
 import { paint2Color, tuneOf, unlockedOnly, TUNING } from '../shared/custom.js';
-import { applyTuning, clearTuning, setTuningPaint } from './tuning.js';
+import { applyTuning, clearTuning, setTuningPaint , tuneFx } from './tuning.js';
 import { CAR_MODELS, RIMS, DEFAULT_RIM } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildSpaceCar, SPACE_CARS } from './spaceCars.js';
@@ -806,6 +806,31 @@ export function animateCar(m, c, vf, dt, time) {
   m.boostOn = !!c.boosting;
   const burst = m.boostOn ? Math.max(0, 1 - (time - (m.boostAt || 0)) / 0.35) : 0;
   boostVisual(m, time, burst, bk0);
+  // pétarades : on lâche l'accélérateur à bonne vitesse (la voiture ralentit) → petites flammes à l'échappement
+  const dec = (m.vfPrev ?? vf) - vf; m.vfPrev = vf;
+  if (m.tune?.pop) popVisual(m, dt, vf > 14 && dec > dt * 3 && !c.boosting && Math.random() < dt * 7);
+  if (m.tune?.neonfx) tuneFx(m, time);
+}
+function ensurePops(m) {
+  const i = m.tune?.pop || 0;
+  if (!i || !m.flames?.length) { for (const p of m.pops || []) p.visible = false; return null; }
+  if (!m.pops) m.pops = m.flames.map((f) => { const p = new THREE.Mesh(f.geometry, flameMat(i)); p.renderOrder = 3; p.frustumCulled = false; p.visible = false; m.root.add(p); return p; });
+  for (const p of m.pops) p.material = flameMat(i);
+  return m.pops;
+}
+function popVisual(m, dt, trigger) {
+  const P = ensurePops(m); if (!P) return;
+  if (trigger) m.popT = 0.06 + Math.random() * 0.07;
+  m.popT = (m.popT || 0) - dt;
+  P.forEach((p, k) => {
+    const f = m.flames[k]; p.position.copy(f.position); p.visible = m.popT > 0 && !f.visible;
+    if (p.visible) { const s = 0.3 + Math.random() * 0.2; p.scale.set(s, s, 0.12 + Math.random() * 0.18); }
+  });
+}
+/** Aperçu du garage : néons animés, et pétarades pendant la démo (choix de la couleur). */
+export function garageFx(m, dt, time, popOn) {
+  if (m.tune?.neonfx) tuneFx(m, time);
+  if (m.tune?.pop || m.pops) { FLAME_T.value = time; popVisual(m, dt, popOn && Math.random() < dt * 5); }
 }
 function boostVisual(m, time, burst, bk0) {
   for (const f of m.flames) {

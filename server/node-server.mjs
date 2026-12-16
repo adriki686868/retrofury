@@ -9,6 +9,7 @@ import { Room, makeCode } from './room.js';
 import { DT } from '../src/shared/physics.js';
 import { CODE_ALPHABET, CODE_LENGTH } from '../src/shared/protocol.js';
 import { Accounts, verifyGoogleToken } from './accounts.js';
+import { WatchHub, WATCH_KEY_RE } from './watch.js';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -57,6 +58,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const rooms = new Map();
+const hubs = new Map(); // clé de diffusion -> WatchHub (regarder un ami en course solo)
 const perIp = new Map(); // ip -> { sockets, creates: [timestamps] }
 const ipInfo = (ip) => perIp.get(ip) || (perIp.set(ip, { sockets: 0, creates: [] }), perIp.get(ip));
 let nextId = 1;
@@ -67,12 +69,23 @@ const transport = {
   close(id, reason) { const ws = sockets.get(id); if (ws) ws.close(4000, reason); },
 };
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 49152 });
 wss.on('connection', (ws, req) => {
   const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
   const info = ipInfo(ip);
   if (info.sockets >= 24) { ws.close(4001, 'Trop de connexions'); return; }
   info.sockets++;
+  const q = new URL(req.url, 'http://x').searchParams, wk = q.get('watch') ?? q.get('stream');
+  if (wk != null) { // regarder un ami : relais seul, pas de salon
+    const wid = 'w' + (nextId++).toString(36);
+    if (!WATCH_KEY_RE.test(wk)) { info.sockets--; ws.close(4001, 'Clé invalide'); return; }
+    const hub = hubs.get(wk) || (hubs.set(wk, new WatchHub()), hubs.get(wk));
+    const send = (s) => { if (ws.readyState === 1) ws.send(s); }, close = (c, r) => ws.close(c, r);
+    if (q.get('stream') != null) hub.addStreamer(wid, send, close); else hub.addViewer(wid, send, close);
+    ws.on('message', (d, bin) => { if (!bin) hub.onMessage(wid, d.toString()); });
+    ws.on('close', () => { info.sockets--; hub.remove(wid); if (hub.isEmpty() && hubs.get(wk) === hub) hubs.delete(wk); });
+    return;
+  }
   let id = 'p' + (nextId++).toString(36);
   sockets.set(id, ws);
   let room = null;

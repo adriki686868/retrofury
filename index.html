@@ -151,7 +151,7 @@ button small{display:block;font-weight:500;font-size:13px;opacity:.75}
 .frBt .frX{padding:6px 9px;background:none!important;color:rgba(255,243,224,.55)!important;box-shadow:none!important;border:1px solid rgba(255,243,224,.18)}.frBt .frX:hover,.frBt .frX:focus-visible,.frBt .frX.padf{color:#ffb3a7!important;border-color:#ffb3a7}
 .frAdd{gap:8px;align-items:stretch}.frAdd .field{flex:1}.frAdd button{width:auto;flex:0 0 auto}#frErr:empty{display:none}.frHead{border-bottom:1px solid rgba(255,243,224,.12);padding-bottom:10px}.frHead small{opacity:.7}
 .friendRooms .frFreeH{margin-top:14px}.friendRooms .frFreeH small{text-transform:none;letter-spacing:0;opacity:.75}
-.friendRooms .frFree{display:flex;flex-direction:column;padding:6px 12px;margin-top:6px;border-left:4px solid #3ddc84;background:linear-gradient(90deg,rgba(20,6,30,.5),rgba(20,6,30,.1));font-size:14px}.friendRooms .frFree.live{border-left-color:var(--sun)}.friendRooms .frFree span{opacity:.85}
+.friendRooms .frFree{display:flex;flex-direction:column;padding:6px 12px;margin-top:6px;border-left:4px solid #3ddc84;background:linear-gradient(90deg,rgba(20,6,30,.5),rgba(20,6,30,.1));font-size:14px}.friendRooms .frFree.live{border-left-color:var(--sun)}.friendRooms .frFree span{opacity:.85}.friendRooms .fr.frLive{border-left-color:var(--sun)}.friendRooms .fr.frLive span{display:block;font-size:14px;opacity:.9}.friendRooms .fr.frLive em{color:var(--sun)}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.tabs button{min-height:0;padding:8px 4px;font-size:13px}.tabs button.on{background:var(--cor);color:#fff}
 .lbIcon{position:absolute;top:14px;right:14px;width:auto;min-height:0;padding:6px 10px;font-size:20px;z-index:2}#results .card{position:relative}
 .lbt{width:100%;border-collapse:collapse}.lbt td{padding:6px 4px;border-bottom:1px solid rgba(255,243,224,.1)}.lbt tr.me td{color:#ffd23f;font-weight:700}
@@ -330,7 +330,8 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 .carstat{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:10px 0 16px}
 .pick{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;margin:8px 0}.pick button{min-height:44px;padding:0;text-align:center;font-size:18px}.pick div{text-align:center;line-height:1.15}.pick small{display:block;font-size:12px;opacity:.75}
 #fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:9999;pointer-events:none;font-size:14px;font-weight:700;color:#fff;background:rgba(20,8,30,.72);padding:3px 10px;border-radius:6px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}#fps:empty{display:none}
-#spec{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
+#watchBadge{position:fixed;left:18px;bottom:18px;z-index:30;font-size:14px;font-weight:600;background:rgba(42,20,51,.72);border-left:3px solid var(--sun);padding:6px 12px;pointer-events:none}#watchBadge:empty{display:none}
+#spec{position:fixed;left:50%;top:46px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
 .panel.side{place-items:center start}.panel.side .card{width:min(460px,100%)}
 #trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
@@ -432,8 +433,8 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #garCustom .tunBuy:disabled{opacity:.45}
 #garCustom .paintRow .tunBuy{margin:4px 0 0;justify-self:start}
 /* Onglet Tuning, mise en page 15/12 : rubriques en pastilles, lignes de même forme */
-#garCustom .tunCats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 0 4px}
-#garCustom .tunCats button{display:grid;place-items:center;text-align:center;min-height:0;height:32px;width:100%;margin:0;padding:0 14px;border-radius:16px;font-size:13px;font-style:normal;text-transform:none;letter-spacing:0;transform:none;clip-path:none;background:rgba(255,255,255,.07);color:#f3e9ff;border:1px solid rgba(255,255,255,.14);box-shadow:none}
+#garCustom .tunCats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 0 4px}
+#garCustom .tunCats button{display:grid;place-items:center;text-align:center;min-height:0;height:32px;width:100%;margin:0;padding:0 6px;border-radius:16px;font-size:12.5px;font-style:normal;text-transform:none;letter-spacing:0;transform:none;clip-path:none;background:rgba(255,255,255,.07);color:#f3e9ff;border:1px solid rgba(255,255,255,.14);box-shadow:none}
 #garCustom .tunCats button.on{background:linear-gradient(90deg,#ff3fa4,#8f4dff);border-color:transparent;color:#fff;box-shadow:0 0 12px rgba(255,63,164,.45)}
 #garCustom .tunBody{display:grid;gap:8px}
 #garCustom .tRow{display:grid;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px}

@@ -62,7 +62,11 @@ export class Room {
     p.rj = token(); // jeton de reconnexion (connu de ce seul joueur)
     this.sendTo(id, { t: 'welcome', id, code: this.code, max: this.maxPlayers, rj: p.rj });
     this.broadcastLobby();
-    if (this.race) this.sendTo(id, this.startMsg()); // arrive en cours : spectateur
+    if (this.race) {
+      this.sendTo(id, this.startMsg()); // arrive en cours : spectateur
+      // les pilotes en piste sont prévenus : « X vous regarde ! »
+      if (this.state === 'racing') for (const o of this.players.values()) if (o.id !== id && !o.spectator) this.sendTo(o.id, { t: 'watcher', name: p.name });
+    }
     if (this.view && !this.race) this.sendTo(id, { t: 'view', ...this.view });
     return { ok: true };
   }

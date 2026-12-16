@@ -12,6 +12,7 @@ import { AI_LEVELS, CARS, CAR_IDS, AI_CAR_IDS, carCfg, aiCarCfg, AI_LIVERIES, AI
 import { DT, engineInfo, emptyInput } from '../shared/physics.js';
 import { wreckSlide } from '../shared/fracas.js';
 import { NetClient, applyState } from './net.js';
+import { WatchNet, Streamer } from './watch.js';
 import { cleanName } from '../shared/protocol.js';
 import { createRace, stepRace } from '../shared/race.js';
 import { DRIFT_TRACK, setupDrift, castVote, driftView, activeCar, bestOf } from '../shared/drift.js';
@@ -24,7 +25,7 @@ import { skyEnvironment, ROAD_GLARE, updateRoadLights } from './da.js';
 let createGlobe = null, globeP = null, createSpaceMap = null, spaceP = null;
 const loadSpace = () => (spaceP ||= import('./spaceMap.js').then((m) => { createSpaceMap = m.createSpaceMap; }));
 const loadGlobe = () => (globeP ||= import('./globe.js').then((m) => { createGlobe = m.createGlobe; }));
-import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, setAntimatter } from './carModel.js';
+import { createCarModel, animateCar, joltCar, disposeCarModel, carLod, carFileUrl, BOOST_PAL, demoBoost, garageFx, setAntimatter } from './carModel.js';
 import { rollFrame, rollObject } from './roll.js';
 import { buildDimFx } from './dimFx.js';
 import { THUMB_FILES } from './thumbFiles.js';
@@ -651,7 +652,7 @@ document.addEventListener('click', (e) => {
   if (a === 'frBack') setState(friendsFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'ranks') { ranksFrom = state === 'lobby' ? 'lobby' : state === 'ranks' ? ranksFrom : 'menu'; setState('ranks'); }
   if (a === 'rkMode') { rk.mode = b.dataset.m; rk.sub = ''; loadRanks(); }
-  if (a === 'rkView') { rk.view = b.dataset.v; drawRanks(); }
+  if (a === 'rkView') { rk.view = b.dataset.v; if (rk.mode === 'tour' && rk.view === 'friends' && rk.sub) { rk.sub = ''; loadRanks(); } else drawRanks(); }
   if (a === 'rkBack') setState(ranksFrom === 'lobby' && net ? 'lobby' : 'menu');
   if (a === 'frAcc') answerRequest(b.dataset.n, true);
   if (a === 'frDec') answerRequest(b.dataset.n, false);
@@ -696,6 +697,7 @@ document.addEventListener('click', (e) => {
   if (a === 'lPickCar' && canDrive(b.dataset.id)) { settings.car = b.dataset.id; saveSettings(); renderGarage(); lobbyCarChanged(); }
   if (a === 'lGarage' && net) { garageCar = settings.car; garCust = null; garReturn = 'lobby'; garView = 'det'; setState('garage'); }
   if (a === 'frJoin' && b.dataset.code) joinFriendRoom(b.dataset.code);
+  if (a === 'frWatch' && b.dataset.n) watchFriend(b.dataset.n, b);
   if (a === 'saves') setState('saves');
   if (a === 'savesBack') setState('mp');
   if (a === 'savePlay') { pendingSave = b.dataset.id; goOnline(''); }
@@ -1402,15 +1404,17 @@ function renderCustom(open) {
 // Onglet Tuning (mise en page refaite 15/12, Adrien : « propre visuellement ») : 6 rubriques, une seule à la fois.
 // Chaque ligne a la même forme : nom à gauche, choix au centre (◀ ▶ ou pastilles), état et achat en dessous.
 const TUN_CATS = [
-  ['peinture', 'Peinture', ['paint', 'finish', 'tmat']],
-  ['roues', 'Roues', ['rim', 'stripe', 'camber', 'drop']],
-  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'canard', 'wing', 'hood', 'scoop', 'louvre', 'flare', 'pipes']],
-  ['effets', 'Néons et boost', ['neon', 'boost', 'smoke']],
+  ['peinture', 'Peinture', ['paint', 'finish', 'tmat', 'tint']],
+  ['roues', 'Roues', ['rim', 'brake', 'stripe', 'camber', 'drop']],
+  ['caisse', 'Carrosserie', ['skirt', 'front', 'rear', 'canard', 'wing', 'hood', 'scoop', 'louvre', 'fin', 'flare', 'pipes']],
+  ['accessoires', 'Accessoires', ['roof', 'lights', 'antenna', 'flaps', 'hook', 'sun']],
+  ['effets', 'Néons et boost', ['neon', 'neonfx', 'boost', 'pop', 'smoke']],
   ['stickers', 'Stickers', ['sticker', 'perso']],
   ['moteur', 'Moteur', ['engine']],
 ];
 let tunCat = 'peinture';
-const SWATCH_KINDS = ['neon', 'stripe', 'smoke', 'boost'];
+const SWATCH_KINDS = ['neon', 'stripe', 'smoke', 'boost', 'flaps', 'hook', 'brake', 'tint', 'pop'];
+const TINT_CSS = { fume: '#1a1d22', limo: '#050506', bleu: '#2a5cff', or: '#ffa81a', rose: '#ff2bd6' };
 function tunRow(k) {
   const hexCss = (n) => '#' + n.toString(16).padStart(6, '0');
   const cr = prof.profile.credits;
@@ -1442,7 +1446,7 @@ function tunRow(k) {
   const list = CUSTOM_PARTS[k], p = list.find((x) => x.id === garCust[k]) || list[0], ok = partOpen(prof.profile, k, p.id);
   if (SWATCH_KINDS.includes(k)) {
     // boost : pastille en dégradé (début → couleur → fin de la traînée)
-    const bg = (q) => (k === 'boost' ? `linear-gradient(135deg,${hexCss(q.a)},${hexCss(q.b ?? q.v)} 55%,${hexCss(q.c)})` : q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v));
+    const bg = (q) => (k === 'boost' ? `linear-gradient(135deg,${hexCss(q.a)},${hexCss(q.b ?? q.v)} 55%,${hexCss(q.c)})` : k === 'pop' ? (q.v ? `linear-gradient(135deg,#fff3c0,${hexCss(BOOST_PAL[q.v].b.getHex())})` : '#2a2233') : k === 'tint' ? (q.v ? `linear-gradient(135deg,${TINT_CSS[q.v]},#cfe3ff 140%)` : '#2a2233') : q.v == null ? (k === 'smoke' ? '#e8e4dc' : '#2a2233') : hexCss(q.v));
     const sws = list.map((q) => { const o = partOpen(prof.profile, k, q.id); return `<button class="sw ${garCust[k] === q.id ? 'on' : ''} ${o ? '' : 'lk'}" data-act="tunPick" data-k="${k}" data-id="${q.id}" style="background:${bg(q)}" title="${q.name}${o ? '' : ` (${partHow(q)})`}" aria-label="${label} ${q.name}">${q.v == null ? (k === 'smoke' || k === 'boost' ? '' : '∅') : o ? '' : '🔒'}</button>`; }).join('');
     return `<div class="tRow pk"><span class="tL">${label}</span><div class="sws">${sws}</div>${state(p, ok, k === 'boost' ? ' · flammes, traînées et halo, visibles en ligne' : '')}${ok ? '' : buy(k, p)}</div>`;
   }
@@ -1496,11 +1500,13 @@ function persoAct(a, b) {
 // Choix de la couleur du boost : l'aperçu montre les flammes 2 s
 const boostDemo = { until: 0 };
 function previewBoost() { boostDemo.until = time + 2; }
+const popDemo = { until: 0 }; // pétarades : 2,5 s de démo au choix de la couleur
 async function tuneChanged() {
   { const M = await import('./carModel.js'); for (const pm of previewCars()) M.setTune(pm, tuneOf(garCust)); }
 }
 function tunPick(k, id) {
-  if ((k === 'neon' || k === 'stripe' || k === 'smoke' || k === 'boost') && id === garCust[k]) id = 'aucun';
+  if (SWATCH_KINDS.includes(k) && k !== 'neonfx' && id === garCust[k]) id = 'aucun';
+  if (k === 'pop' && id !== 'aucun') popDemo.until = time + 2.5;
   garCust[k] = id;
   if (partOpen(prof.profile, k, id)) prof.setCustom(garCust.car, k, id); // l'aperçu montre aussi les pièces verrouillées
   renderCustom(true); tuneChanged();
@@ -1649,10 +1655,12 @@ function goOnline(code) {
   window.__retrofuryNet = net; // diagnostic (écarts de prédiction)
 }
 function leaveOnline() {
+  const wasWatching = !!watching;
   if (net) { net.close(); net = null; }
+  watching = null;
   if (mode === 'online') { clearRaceModels(); mode = 'race'; }
   lobby = null;
-  setState('menu');
+  setState(wasWatching && Acc.isLoggedIn() ? 'friends' : 'menu');
 }
 function onNet(m) {
   if (m.t === 'err') { $('mpErr').textContent = m.msg; net && net.close(); net = null; return; }
@@ -1662,6 +1670,7 @@ function onNet(m) {
     if (pendingSave) { net.send({ t: 'saveLoad', id: pendingSave }); pendingSave = null; }
   }
   if (m.t === 'note') { toast(m.msg); $('lInfo').textContent = m.msg; }
+  if (m.t === 'watcher' && (state === 'race' || state === 'paused')) notify(`👀 <b>${escapeHtml(cleanName(m.name))}</b> vous regarde !`, 'ok', [], 4500);
   if (m.t === 'view' && !isHost()) {
     if (m.c === false) { if (state === 'tour') { onlineGlobe = false; setState('lobby'); } }
     else { if (state !== 'tour') { onlineGlobe = true; setState('tour'); } m.c ? openCountry(m.c) : closeCountry(); }
@@ -1898,7 +1907,7 @@ function friendRoomsHTML() {
     const st = r.state === 'racing' ? `En course${r.step ? ` · course ${r.step[0]}/${r.step[1]}` : ''} · regarder` : r.n >= r.max ? 'Complet' : 'Dans le salon · rejoindre';
     return `<button class="fr${openR ? ' open' : ''}" data-act="frJoin" data-code="${r.code}"${r.n >= r.max ? ' disabled' : ''}><span class="n">${r.n} / ${r.max}</span><b>Salon de ${escapeHtml(r.host || r.friends[0])}</b><div>${escapeHtml(what(r))}${r.save ? ' · groupe' : ''}</div><div>${r.friends.map(escapeHtml).join(', ')}</div><em>${st}</em></button>`;
   }).join('') : '<p class="none">Aucun ami dans un salon pour l’instant.</p>')
-    + (free.length ? `<p class="lbl lHead frFreeH">En ligne sans salon${state === 'lobby' ? ' <small>· « Inviter un ami » en haut</small>' : ''}</p>` + free.slice(0, 8).map((f) => { const D = friendDoing(f); return `<div class="frFree${D && D.live ? ' live' : ''}"><b>${escapeHtml(f.name)}</b><span>${escapeHtml(D ? D.top : 'En ligne')}${D && D.map ? ` · ${escapeHtml(D.map.name || '')}` : ''}</span></div>`; }).join('') : '');
+    + (free.length ? `<p class="lbl lHead frFreeH">En ligne sans salon${state === 'lobby' ? ' <small>· « Inviter un ami » en haut</small>' : ''}</p>` + free.slice(0, 8).map((f) => { const D = friendDoing(f), live = D && D.live && f.act, tx = `<b>${escapeHtml(f.name)}</b><span>${escapeHtml(D ? D.top : 'En ligne')}${D && D.map ? ` · ${escapeHtml(D.map.name || '')}` : ''}</span>`; return live ? `<button class="fr open frLive" data-act="frWatch" data-n="${escapeHtml(f.name)}">${tx}<em>👀 Regarder</em></button>` : `<div class="frFree">${tx}</div>`; }).join('') : '');
 }
 function drawFriendRooms() {
   const el = state === 'lobby' ? $('lFriends') : state === 'mp' ? $('mpFriends') : null;
@@ -1949,7 +1958,7 @@ $('lTourC').addEventListener('change', () => { const rg = REGIONS.find((r) => r.
 $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') goOnline($('mpCode').value.trim().toUpperCase()); });
 function startOnlineRace(m) {
   mode = 'online';
-  loadTrack(m.track);
+  loadTrack(m.track, m.weather || undefined);
   const entrants = m.entrants.map((e) => ({ id: e.id, name: e.name, cfg: { ...(e.ai ? aiCfgLook(e.base || e.car, e.car, e.color) : carCfg(e.car, e.color)), look: e.id !== myId ? cleanLook(e.look) : null }, ai: e.ai, skill: 0.9 }));
   R = createRace(track, ['elim', 'tt', 'fracas', 'drift', 'rush'].includes(m.mode) ? m.mode : 'race', entrants, { rushL: m.rushL || 'debutant', elimPer: m.elimPer || 1 });
   if (m.mode === 'drift') { setupDrift(R, m.dr ? m.dr.rds : 2); R.driftV = m.dr || driftView(R); }
@@ -2291,8 +2300,59 @@ function drawVeils() {
 // tourne à vide et la file d'images peut se remplir jusqu'à figer l'écran (gels de Hundsruk à 220 img/s).
 const FPS_CAP = 144;
 let lastFrameAt = 0;
+// ---- Regarder un ami en course (solo : relais en direct ; dans un salon : on rejoint le salon en spectateur) ----
+let watching = null; // { name, key, over } pendant que je regarde un ami
+async function watchFriend(name, btn) {
+  if (state === 'race' || state === 'paused') return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Connexion…'; }
+  const r = await Acc.watchFriend(name);
+  if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '👀 Regarder'; }
+  if (r.err) { notify(escapeHtml(r.err), 'bad'); refreshFriendList(); return; }
+  if (r.room) { joinFriendRoom(r.room); return; }
+  if (net) { net.close(); net = null; lobby = null; }
+  watching = { name: cleanName(r.name || name), key: r.key, over: false };
+  const w = new WatchNet(r.key, {
+    onMessage: (m) => { if (net === w) onWatch(m); },
+    onClose: (msg) => { if (net !== w) return; const was = watching; net = null; watching = null; if (mode === 'online') { clearRaceModels(); mode = 'race'; } if (state === 'race' || state === 'paused' || state === 'friends') { notify(escapeHtml(was ? `${was.name} : ${msg}` : msg)); setState(Acc.isLoggedIn() ? 'friends' : 'menu'); } },
+  });
+  net = w; w.connect();
+  notify(`Connexion à la course de <b>${escapeHtml(watching.name)}</b>…`, '', [], 4000);
+}
+function onWatch(m) {
+  if (!watching) return;
+  if (m.t === 'wwait' && !m.live) notify(`<b>${escapeHtml(watching.name)}</b> va être prévenu, sa course s’affiche dans quelques secondes…`, '', [], 6000);
+  if (m.t === 'wend') { if (m.why === 'off' || m.why === 'menu') { notify(`<b>${escapeHtml(watching.name)}</b> a quitté la course`); leaveOnline(); } else watching.over = true; return; }
+  if (m.t === 'start' && Array.isArray(m.entrants)) {
+    watching.over = false;
+    if (R) clearRaceModels();
+    myId = '__watch';
+    const ents = m.entrants.slice(0, 24).filter((e) => e && typeof e.id === 'string').map((e) => ({ id: e.id.slice(0, 12), name: cleanName(e.name), color: Number.isFinite(e.color) ? e.color : 0xffffff, car: CARS[e.car] ? e.car : 'solstice', ai: !!e.ai, base: CARS[e.base] ? e.base : undefined, look: e.look }));
+    startOnlineRace({ track: TRACKS[m.track] ? m.track : 'corniche', weather: typeof m.weather === 'string' ? m.weather : undefined, mode: m.mode, laps: Math.max(1, Math.min(99, m.laps | 0 || 3)), rushL: m.rushL || null, entrants: ents, wait: false });
+    const alive = R.cars.filter((c) => !c.out), i = alive.findIndex((c) => !c.isAI && c.id === 'p1');
+    specIdx = Math.max(0, i);
+    return;
+  }
+  if (m.t === 'snap' && Array.isArray(m.c)) onNet(m);
+}
+// Diffuseur : seulement en course solo ou en écran partagé (les salons ont leur propre mode spectateur)
+function myLook(carId) {
+  const cu = customOf(prof.profile, carId), look = {};
+  for (const k of ['paint', 'finish', 'rim', 'sticker', 'paint2', 'hex', ...Object.keys(TUNING), 'pzone', 'psize']) look[k] = cu[k];
+  if (cu.pstk && Acc.account.user) { look.pstk = cu.pstk; look.powner = Acc.account.user.name; }
+  return look;
+}
+const streamer = new Streamer(() => {
+  if (!R || mode === 'online' || watching || !Acc.isLoggedIn() || !(state === 'race' || state === 'paused' || state === 'results')) return null;
+  if (!R._wEnt) R._wEnt = R.cars.map((c) => ({ id: c.id, name: c === me && !local ? Acc.account.user.name : c.name, color: c.cfg.color, car: c.cfg.id, ai: !!c.isAI, ...(c.isAI ? { base: c.cfg.aiBase || 'solstice' } : {}), ...(c === me ? { look: myLook(c.cfg.id) } : {}) }));
+  return { R, trackId: track.def.id, weather: track.def.weather || null, mode: R.drift ? 'race' : R.mode, entrants: R._wEnt, live: state !== 'results' };
+}, (n, names) => {
+  let el = $('watchBadge');
+  if (!el) { el = document.createElement('div'); el.id = 'watchBadge'; el.className = 'hud'; document.body.appendChild(el); }
+  el.textContent = n ? `👀 ${names.length ? names.join(', ') : n} ${n > 1 ? 'te regardent' : 'te regarde'}` : '';
+});
 function frame() {
   requestAnimationFrame(frame);
+  streamer.tick();
   const now = performance.now();
   if (now - lastFrameAt < 1000 / FPS_CAP - 1) return;
   lastFrameAt = now;
@@ -2361,6 +2421,7 @@ function frame() {
       // caméra proche, voiture décalée à droite de l'écran (le panneau est à gauche)
       const P = previewModel.root.position, h = track.heading[0];
       previewModel.root.rotation.y = time * 0.6; if (previewShown) previewShown.root.rotation.y = time * 0.6;
+      for (const pm of previewCars()) garageFx(pm, dt, time, time < popDemo.until);
       if (boostDemo.until > 0) { const on = time < boostDemo.until; for (const pm of previewCars()) demoBoost(pm, on, dt, time); if (!on && time > boostDemo.until + 0.5) boostDemo.until = 0; }
       const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
       // salon en ligne (Adrien 15/12) : voiture au centre de la zone vide de gauche (.lgStage), à la taille de cette zone
@@ -2947,7 +3008,8 @@ function renderRace(dt) {
   setHUD('time', fmt(Math.max(0, me.finished ? me.finishTime : R.t)));
   setHUD('laptime', fmt(me.lap >= 1 && !me.finished ? R.t - me.lapStart : 0));
   setHUD('best', ghostBest ? fmt(ghostBest.time) : '--');
-  if (spectating && view !== me && !R.drift) setHUD('spec', `Spectateur · ${view.name} (${view.place}e) · ← → pour changer`);
+  if (watching) setHUD('spec', watching.over ? `👀 ${watching.name} a terminé · sa prochaine course s’affichera ici · Échap pour quitter` : `👀 Tu regardes ${view.name}${view.place ? ` (${view.place}e)` : ''}${R.cars.length > 1 ? ' · ← → pour changer' : ''}`);
+  else if (spectating && view !== me && !R.drift) setHUD('spec', `Spectateur · ${view.name} (${view.place}e) · ← → pour changer`);
   else setHUD('spec', '');
   if (mode !== 'tt') {
     setHUD('place', ord(me.place) + `<span class="lbl"> / ${R.cars.length}</span>`, true);
@@ -3493,6 +3555,7 @@ Acc.setNotifyHandler((r) => {
     if (n.k === 'friend') notify(`✓ <b>${escapeHtml(n.name)}</b> a accepté : vous êtes amis`, 'ok');
     if (n.k === 'defiBeat') { notify(`⚔️ <b>${escapeHtml(n.name)}</b> t’a pris la 1re place du défi de la semaine`, '', [{ label: 'Reprendre la tête', primary: true, run: () => openDefi() }, { label: 'Plus tard', run: () => {} }], 15000); defiTopCache = null; renderDefiBanner(); }
     if (n.k === 'defiWin') { notify(`${DEFI_ICO} Tu es le meilleur de la ${weekLabel(n.week)} ! Trophée unique <b>S${+n.week.split('-')[1]}</b> au garage (stickers) · +${(n.cr || 0).toLocaleString('fr-FR')} crédits`, 'ok', [], 20000); Acc.pushProfileNow?.(); }
+    if (n.k === 'watch' && n.key) { streamer.want(n.key, n.name); notify(`👀 <b>${escapeHtml(n.name)}</b> te regarde !`, 'ok', [], 5000); }
     if (n.k === 'invite') {
       if (inviteToastEl) inviteToastEl.close();
       inviteToastEl = notify(`🏁 <b>${escapeHtml(n.name)}</b> t’invite dans son salon`, '', [
@@ -3510,6 +3573,7 @@ Acc.setNotifyHandler((r) => {
 // Ce que je fais, pour mes amis (envoyé avec les notifications) : écran du menu, ou mode + carte de la course en cours
 const ACT_SCREEN = { garage: 'garage', selCar: 'garage', shop: 'shop', tour: 'tour', space: 'space', dim: 'dim', lobby: 'lobby', career: 'career', lvl: 'career', endLen: 'career', selTrack: 'career', daily: 'career', ranks: 'ranks', opts: 'opts', binds: 'opts', friends: 'friends', stats: 'stats', ach: 'stats' };
 function myActivity() {
+  if (watching) return { s: 'menu', w: 'watch' };
   if ((state === 'race' || state === 'paused' || state === 'results') && R) {
     const online = mode === 'online';
     const k = local ? 'local' : online ? 'online' : tourEv?.dim ? 'dim' : tourEv?.space ? 'space' : tourEv ? 'tour' : champ ? 'champ' : lastOpts?.daily ? 'defi' : careerRun ? 'career' : null;
@@ -3519,7 +3583,7 @@ function myActivity() {
   return { s: 'menu', w: ACT_SCREEN[state] || 'menu' };
 }
 Acc.setActivityProvider(myActivity);
-const ACT_WHERE = { menu: 'Au menu', garage: 'Au garage', shop: 'À la boutique', tour: 'Sur le globe du Tour du monde', space: 'Dans l’ère spatiale', dim: 'Dans l’ère dimensionnelle', lobby: 'Dans un salon', career: 'Choisit une épreuve', ranks: 'Regarde les classements', opts: 'Dans les réglages', friends: 'Regarde ses amis', stats: 'Regarde ses statistiques' };
+const ACT_WHERE = { watch: 'Regarde la course d’un ami', menu: 'Au menu', garage: 'Au garage', shop: 'À la boutique', tour: 'Sur le globe du Tour du monde', space: 'Dans l’ère spatiale', dim: 'Dans l’ère dimensionnelle', lobby: 'Dans un salon', career: 'Choisit une épreuve', ranks: 'Regarde les classements', opts: 'Dans les réglages', friends: 'Regarde ses amis', stats: 'Regarde ses statistiques' };
 const ACT_KIND = { local: 'écran partagé', online: 'en ligne', tour: 'Tour du monde', space: 'Ère spatiale', dim: 'Ère dimensionnelle', champ: 'Championnat', defi: 'Défi de la semaine', career: 'Carrière' };
 // Ligne « que fait mon ami » : { top : l'action (mode), map : la carte et son pays, tag : le cadre (carrière, niveau…) }
 function friendDoing(f) {
@@ -3542,10 +3606,11 @@ function friendCardHTML(f, canInvite) {
   const st = !f.mutual ? 'pending' : D ? (D.live ? 'live' : 'on') : 'off';
   const status = !f.mutual ? 'Demande envoyée · en attente' : D ? escapeHtml(D.top) : ago(f.seen).replace(/^vu/, 'Vu');
   const joinBtn = r && r.code !== net?.code ? (r.state === 'racing' ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Regarder</button>` : r.n < r.max ? `<button class="primary" data-act="frJoin" data-code="${r.code}">Rejoindre</button>` : '') : '';
+  const watchBtn = !r && D && D.live && f.act ? `<button class="primary" data-act="frWatch" data-n="${n}">👀 Regarder</button>` : '';
   const invBtn = canInvite && f.mutual && f.online && !(r && r.code === net?.code) ? `<button class="primary" data-act="frInv" data-n="${n}">Inviter</button>` : '';
   return `<div class="frCard ${st}"><span class="frAv" aria-hidden="true">${escapeHtml((f.name || '?')[0].toUpperCase())}<i></i></span>
     <div class="frTx"><b>${n}</b><span class="frSt">${status}</span>${D && D.map ? `<span class="frMap">${trackSvg(D.map.id)}<span>${mapLine(D.map)}</span></span>` : ''}${D && D.tag ? `<small class="frTag">${escapeHtml(D.tag)}</small>` : ''}</div>
-    <div class="frBt">${joinBtn}${invBtn}<button class="frX" data-act="frDel" data-n="${n}" title="Retirer ${n} de mes amis" aria-label="Retirer ${n}">✕</button></div></div>`;
+    <div class="frBt">${joinBtn}${watchBtn}${invBtn}<button class="frX" data-act="frDel" data-n="${n}" title="Retirer ${n} de mes amis" aria-label="Retirer ${n}">✕</button></div></div>`;
 }
 async function renderFriends() {
   const body = $('frBody');
@@ -3637,7 +3702,8 @@ function drawRanks() {
   if (m === 'rush' || m === 'tour') subs.sort((a, b) => LEVEL_IDS.indexOf(a.id) - LEVEL_IDS.indexOf(b.id));
   else subs.sort((a, b) => rkSubName(m, a.id).localeCompare(rkSubName(m, b.id), 'fr'));
   if (rk.sub && !subs.some((x) => x.id === rk.sub)) subs.unshift({ id: rk.sub, n: 0 });
-  sel.parentElement.style.display = m === 'drift' ? 'none' : '';
+  const tourFr = m === 'tour' && rk.view === 'friends'; // Amis du Tour du monde : tous niveaux confondus, sans choix de niveau
+  sel.parentElement.style.display = m === 'drift' || tourFr ? 'none' : '';
   const genName = m === 'tour' ? 'Général · étoiles des 4 niveaux' : m === 'rush' ? 'Général · points de tous les niveaux' : 'Général du mode · points de toutes les cartes';
   sel.innerHTML = `<option value="">${genName}</option>` + subs.map((x) => `<option value="${x.id}">${escapeHtml(rkSubName(m, x.id))}${x.n ? ` · ${x.n} pilote${x.n > 1 ? 's' : ''}` : ''}</option>`).join('');
   sel.value = rk.sub;
@@ -3649,8 +3715,8 @@ function drawRanks() {
   const list = rk.view === 'friends' ? d.friends : d.top;
   const row = (e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.rank || '–'}</td><td>${escapeHtml(e.name)}</td><td class="num">${val(e)}</td></tr>`;
   const meLine = d.me && rk.view === 'world' && !(d.me.rank && d.me.rank <= list.length) ? `<tr class="me sep"><td class="num">${d.me.rank || '100+'}</td><td>${escapeHtml(d.me.name)}</td><td class="num">${val(d.me)}</td></tr>` : '';
-  const what = rk.sub || m === 'drift' ? (m === 'rush' || m === 'tour' ? `niveau ${rkSubName(m, rk.sub)}` : rkSubName(m, m === 'drift' ? DRIFT_TRACK : rk.sub)) : m === 'rush' || m === 'tour' ? 'tous les niveaux' : 'toutes les cartes';
-  $('rkHead').textContent = `${RK_MODES.find((x) => x[0] === m)[1]} · ${what} · ${d.count} pilote${d.count > 1 ? 's' : ''}`;
+  const what = tourFr ? 'amis · tous niveaux confondus' : rk.sub || m === 'drift' ? (m === 'rush' || m === 'tour' ? `niveau ${rkSubName(m, rk.sub)}` : rkSubName(m, m === 'drift' ? DRIFT_TRACK : rk.sub)) : m === 'rush' || m === 'tour' ? 'tous les niveaux' : 'toutes les cartes';
+  $('rkHead').textContent = `${RK_MODES.find((x) => x[0] === m)[1]} · ${what} · ${tourFr ? d.friends.length : d.count} pilote${(tourFr ? d.friends.length : d.count) > 1 ? 's' : ''}`;
   $('rkBody').innerHTML = list.length || meLine
     ? `<table class="lbt"><tr><td class="lbl num">#</td><td class="lbl">Pilote</td><td class="lbl num">${head}</td></tr>${list.map(row).join('')}${meLine}</table>` +
       (d.kind === 'pts' ? `<p class="sub rkNote">Chaque ${m === 'rush' ? 'niveau' : 'carte'} donne 25, 18, 15, 12, 10, 8, 6, 4, 2 et 1 points aux 10 meilleurs.</p>` : '')
