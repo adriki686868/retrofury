@@ -360,8 +360,9 @@ export class Room {
         c.id, r2(c.x), r2(c.z), r3(c.h), r2(c.vx), r2(c.vz), r3(c.steer), r3(c.boost),
         (c.drifting ? 1 : 0) | (c.boosting ? 2 : 0) | (c.offroad ? 4 : 0) | (c.finished ? 8 : 0) | (c.driftDir < 0 ? 16 : 0) | (c.isAI ? 32 : 0) | (c.out ? 64 : 0),
         c.lap, c.place, r3(c.recover), r3(c.autoT), c.idx, r3(c.lapStart),
-        Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => +i),
+        Object.entries(c.pickupCd).filter(([, t]) => t > R.t).map(([i]) => (Number.isNaN(+i) ? i : +i)), // 'a3' = cristal d'antimatière
         r3(c.recoverDur), r3(c.driftAmt), r3(c.driftAxis), r2(c.driftV), r3(c.driftP), r3(c.spin), r3(c.stun), r3(c.grassT), r3(c.flipT || 0), r3(c.wreck || 0), r3(c.safe || 0),
+        r3(c.anti || 0), r3(c.antiT || 0), r3(c.annT || 0), r3(c.ghostT || 0), // Ère dimensionnelle : antimatière, annihilation
       ];
       // valeurs nulles en fin de liste retirées (le client les remet à 0) : -40 % sur une voiture qui roule normalement
       while (a.length > 16 && !a[a.length - 1]) a.pop();

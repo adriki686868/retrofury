@@ -294,4 +294,5 @@ export function applyState(car, s) {
   car.driftDir = f & 16 ? -1 : 1; car.isAI = !!(f & 32); car.out = !!(f & 64);
   car.lap = s[9]; car.place = s[10]; car.recover = s[11]; car.autoT = s[12]; car.idx = s[13]; car.lapStart = s[14];
   car.pickupList = s[15]; car.recoverDur = s[16] || 1; car.driftAmt = s[17] || 0; car.driftAxis = s[18] || 0; car.driftV = s[19] || 0; car.driftP = s[20] || 0; car.spin = s[21] || 0; car.stun = s[22] || 0; car.grassT = s[23] || 0; car.flipT = s[24] || 0; car.wreck = s[25] || 0; car.safe = s[26] || 0;
+  car.anti = s[27] || 0; car.antiT = s[28] || 0; car.annT = s[29] || 0; car.ghostT = s[30] || 0;
 }

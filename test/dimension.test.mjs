@@ -107,9 +107,11 @@ test('duel : il faut gagner ; le Reflet tient le rythme imposé (meilleur tour �
   assert.equal(eventStars(duel, { place: 1 }), 3); assert.equal(eventStars(duel, { place: 2 }), 0);
   assert.ok(reflet.reflet && reflet.guard.style === 'reflet');
   const T5 = buildTrack(TRACKS[reflet.track]);
+  let seed = 7; const rnd = Math.random; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // tirages fixes : test reproductible
   const R = createRace(T5, 'race', [{ id: 'r', name: 'Reflet', cfg: carCfg('solstice'), ai: true, skill: 1.1, guard: { style: 'reflet', paceLap: 58 } }, { id: 'o', name: 'O', cfg: carCfg('solstice'), ai: true, skill: 0.9 }]);
   R.laps = 3;
   for (let f = 0; f < 60 * 400 && !R.cars[0].finished; f++) { stepRace(R, new Map()); R.events.length = 0; }
+  Math.random = rnd;
   const laps = R.cars[0].lapTimes.slice(1);
   for (const t of laps) assert.ok(Math.abs(t - 58) < 1.5, 'tour ' + t);
 });
@@ -125,4 +127,33 @@ test('univers miroir : dernier secteur de chaque tour, seulement à l\'Horizon N
   assert.ok(mirrorK(H, L * 0.9995) < 0.1); // retour net à la ligne
   assert.equal(mirrorK(H, 0), 0);
   assert.equal(mirrorK(O, L * 0.9), 0);
+});
+
+import { warpAt, WARP_DEPTH } from '../src/shared/track.js';
+test('temps tordu : la voiture ralentit dans le puits (même règle pour tous), puis repart d\'un coup', () => {
+  const H = buildTrack(TRACKS[DESTS[4].events[0].track]), L = H.length, [a, b] = H.def.warp[0];
+  assert.equal(warpAt(H, L * (a - 0.01)), 1);
+  assert.ok(warpAt(H, L * (a + (b - a) * 0.3)) < 1 && warpAt(H, L * (a + (b - a) * 0.3)) > 1 - WARP_DEPTH);
+  assert.ok(Math.abs(warpAt(H, L * (b - 0.001)) - (1 - WARP_DEPTH)) < 1e-6);
+  assert.equal(warpAt(H, L * (b + 0.001)), 1);
+  for (const ev of DESTS[4].events) assert.ok(TRACKS[ev.track].warp, ev.track); // les 3 cartes de l'Horizon Noir
+  assert.equal(warpAt(buildTrack(TRACKS[DESTS[0].events[0].track]), 100), 1);
+  // même vitesse, mais moins de chemin parcouru par pas dans le puits
+  const run = (f) => { const i = Math.floor(f * H.N), p = pointAt(H, L * f, 0), c = createCar('w', carCfg('solstice'), p.x, p.z, Math.atan2(H.tx[i], H.tz[i]));
+    stepCar(c, emptyInput(), H); const x0 = c.x, z0 = c.z; c.vx = Math.sin(c.h) * 60; c.vz = Math.cos(c.h) * 60; stepCar(c, emptyInput(), H); return Math.hypot(c.x - x0, c.z - z0); };
+  assert.ok(run(b - 0.005) < run(a - 0.03) * 0.7);
+});
+
+import { guardBeaten } from '../src/shared/dim.js';
+import { FINISHES, partOpen, cleanLook } from '../src/shared/custom.js';
+test('récompenses : une peau par gardien battu, titre en battant le Reflet', () => {
+  const skins = FINISHES.filter((f) => f.dest);
+  assert.deepEqual(skins.map((f) => f.dest), DESTS.map((d) => d.id));
+  const P = { tourL: { expert: { 'proxima.3': 3, 'horizon.3': 2 } } };
+  assert.ok(partOpen(P, 'finish', 'lavegivre'));
+  assert.ok(!partOpen(P, 'finish', 'vide')); // 2 étoiles seulement : duel perdu
+  assert.ok(!partOpen(P, 'finish', 'cristal'));
+  assert.ok(!guardBeaten(P, 'horizon', true));
+  assert.ok(guardBeaten({ tourL: { debutant: { 'horizon.4': 3 } } }, 'horizon', true));
+  assert.equal(cleanLook({ pf: 1 }).pf, 1); assert.equal(cleanLook({ pf: 'oui' }), null);
 });

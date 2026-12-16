@@ -2,6 +2,7 @@
 // Chaque élément se débloque avec le nombre total de victoires (tous modes confondus), ou un niveau, ou un succès,
 // ou s'achète à la boutique (price > 0, sauf noShop).
 import { levelOf } from './progression.js';
+import { guardBeaten } from './dim.js';
 import { trophyWeeks, weekLabel } from './week.js';
 
 // 4 couleurs de base (noir, blanc, jaune, rouge, voulu par Adrien) ; les autres s'achètent en crédits à la boutique
@@ -87,6 +88,12 @@ export const FINISHES = [
   { id: 'carbone', name: 'Carbone', type: 11, wins: SHOP_ONLY, ach: 'exp', achName: 'Pilote expert', price: 0, noShop: true },
   { id: 'camo', name: 'Camo néon', type: 13, two: true, wins: SHOP_ONLY, ach: 'c5', achName: 'Globe-trotteur', price: 0, noShop: true },
   { id: 'cameleon', name: 'Caméléon néon', type: 10, wins: SHOP_ONLY, ach: 'star', achName: 'All Star', price: 0, noShop: true },
+  // Peaux de l'Ère dimensionnelle (doc validé par Adrien 15/12) : une par destination, gagnée en battant son gardien en duel
+  { id: 'cristal', name: 'Cristal givré', type: 14, wins: SHOP_ONLY, dest: 'oort', guard: 'Sentinelle Givre', price: 0, noShop: true },
+  { id: 'lavegivre', name: 'Lave et givre', type: 15, wins: SHOP_ONLY, dest: 'proxima', guard: 'Braise', price: 0, noShop: true },
+  { id: 'holo', name: 'Holographique', type: 16, wins: SHOP_ONLY, dest: 'nebuleuse', guard: 'Prisma', price: 0, noShop: true },
+  { id: 'plasma', name: 'Plasma', type: 17, wins: SHOP_ONLY, dest: 'pulsar', guard: 'Tempo', price: 0, noShop: true },
+  { id: 'vide', name: 'Vide absolu', type: 18, wins: SHOP_ONLY, dest: 'horizon', guard: 'Néant', price: 0, noShop: true },
 ];
 // Tuning (onglet Tuning du garage, voulu par Adrien 14/12) : pièces générées en code qui s'ajustent à TOUTES les voitures
 // (src/client/tuning.js). v = niveau de la pièce (0 = aucune) ; neon : couleur ; drop : rabaissement.
@@ -196,11 +203,12 @@ export const totalWins = (profile) => Object.values(profile?.stats || {}).reduce
 export const partKey = (kind, id) => `${kind}_${id}`;
 export const partOpen = (profile, kind, id) => {
   const p = CUSTOM_PARTS[kind]?.find((x) => x.id === id); if (!p) return false;
-  return totalWins(profile) >= p.wins || (p.level && levelOf(profile?.xp || 0) >= p.level) || (p.ach && !!profile?.ach?.[p.ach]) || (p.week && (profile?.trophies || []).includes(p.week)) || (!p.noShop && (profile?.owned?.part || []).includes(partKey(kind, id)));
+  return totalWins(profile) >= p.wins || (p.level && levelOf(profile?.xp || 0) >= p.level) || (p.ach && !!profile?.ach?.[p.ach]) || (p.dest && guardBeaten(profile, p.dest)) || (p.week && (profile?.trophies || []).includes(p.week)) || (!p.noShop && (profile?.owned?.part || []).includes(partKey(kind, id)));
 };
 /** Comment obtenir un élément (texte court). */
 export function partHow(p) {
   if (p.ach) return `succès « ${p.achName} »`;
+  if (p.dest) return `Ère dimensionnelle : bats ${p.guard} en duel`;
   if (p.week) return `meilleur de la ${weekLabel(p.week)}`;
   const a = [];
   if (p.wins < SHOP_ONLY) a.push(`${p.wins} victoire${p.wins > 1 ? 's' : ''}`);
@@ -245,6 +253,7 @@ export function cleanLook(c) {
   if (Number.isInteger(c.hex) && c.hex >= 0 && c.hex <= 0xffffff) out.hex = c.hex;
   if (typeof c.paint2 === 'string' && PAINT2.some((x) => x.id === c.paint2)) out.paint2 = c.paint2;
   Object.assign(out, cleanPerso(c));
+  if (c.pf === 1) out.pf = 1; // titre « Passeur de Faille » (cosmétique)
   if (out.pstk && typeof c.powner === 'string' && /^[\p{L}\p{N}_ .-]{2,24}$/u.test(c.powner)) out.powner = c.powner; else delete out.pstk;
   return Object.keys(out).length ? out : null;
 }

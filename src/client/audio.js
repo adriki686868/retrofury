@@ -4,7 +4,7 @@
 // boost, vent, roulement, ambiances et musique synthétisés ; morceaux libres en fichiers (src/shared/music.js).
 import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE } from '../shared/music.js';
 import { ENGINE_SOUNDS, engineCfg, realRpm } from './engineSounds.js';
-let ctx = null, master, mainBus, musicBus, sfxBus, synBus, engBus;
+let ctx = null, warpLp = null, master, mainBus, musicBus, sfxBus, synBus, engBus;
 let eng = null, skidG, grassG, boostG, boostBus, windG, rollG;
 let noiseBuf;
 
@@ -36,7 +36,8 @@ export function initAudio(vol) {
   master = ctx.createDynamicsCompressor();
   master.threshold.value = -14; master.ratio.value = 4;
   master.connect(ctx.destination);
-  mainBus = ctx.createGain(); mainBus.connect(master); // volume global (Réglages > Son), avant le compresseur
+  warpLp = ctx.createBiquadFilter(); warpLp.type = 'lowpass'; warpLp.frequency.value = 20000; warpLp.Q.value = 0.7; warpLp.connect(master); // temps tordu : son étouffé
+  mainBus = ctx.createGain(); mainBus.connect(warpLp); // volume global (Réglages > Son), avant le compresseur
   musicBus = ctx.createGain(); sfxBus = ctx.createGain();
   engBus = ctx.createGain(); // bruit du moteur : réglage à part (Réglages > Son)
   musicBus.connect(mainBus); sfxBus.connect(mainBus); engBus.connect(mainBus);
@@ -325,6 +326,7 @@ export function sfx(name, k) {
   if (name === 'go') tone(880, t, 0.6, 'square', 0.2);
   if (name === 'pickup') [72, 76, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.045, 0.14, 'triangle', 0.2));
   // Ère dimensionnelle : cristal d'antimatière (arpège descendant cristallin), allumage, annihilation, faille
+  if (name === 'warpOut') { noiseHit(t, 0.5, 300, 0.22, sfxBus, 'bandpass', 6000); tone(mtof(43), t, 0.4, 'sine', 0.3, sfxBus, 3); } // sortie du puits : tout repart d'un coup
   if (name === 'mirror') { noiseHit(t, 0.9, 600, 0.18, sfxBus, 'bandpass', 5000); [91, 86, 79, 74].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.3, 'sine', 0.07)); } // bascule dans l'univers miroir
   if (name === 'pulse') { tone(50, t, 0.3, 'sine', 0.3); tone(mtof(93), t, 0.08, 'sine', 0.05); } // battement du pulsar
   if (name === 'pulseOn') { tone(50, t, 0.35, 'sine', 0.36); [79, 86, 91].forEach((m, i) => tone(mtof(m), t + i * 0.04, 0.18, 'triangle', 0.12)); } // sur le faisceau : plein de boost
@@ -581,6 +583,19 @@ export function mirrorMusic(on) {
       v.el.play().then(() => { const t2 = ctx.currentTime; v.g.gain.cancelScheduledValues(t2); v.g.gain.setValueAtTime(0, t2); v.g.gain.linearRampToValueAtTime(v.vol, t2 + 0.4); }).catch(() => {});
     }
   }
+}
+
+// ---------- Temps tordu (Horizon Noir) : tout s'étouffe et la musique ralentit, puis repart d'un coup ----------
+let warpW = 0;
+/** w = profondeur du ralenti (0 normal → 1 au plus profond du puits). */
+export function setWarp(w) {
+  if (!ctx || Math.abs(w - warpW) < 0.005) return;
+  const t = ctx.currentTime, out = w < warpW - 0.3; // sortie du puits : retour immédiat
+  warpW = w;
+  warpLp.frequency.cancelScheduledValues(t);
+  warpLp.frequency.setTargetAtTime(20000 * Math.pow(0.045, w), t, out ? 0.01 : 0.08);
+  const v = fileCur;
+  if (v) { v.el.preservesPitch = false; v.el.playbackRate = 1 - 0.35 * w; }
 }
 
 /** Relance la musique si rien ne joue (premier clic : le navigateur n'autorise le son qu'après une action). */

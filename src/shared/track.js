@@ -241,10 +241,10 @@ export const tracksFor = (mode) => { const m = mode && mode !== 'online' ? mode 
 
 /** Multijoueur (Adrien 14/12) : toutes les cartes du jeu jouables en salon, sauf le toit du concours de drift et l'autoroute
  *  de l'Heure de pointe (réservés à leur mode). */
-export const MP_TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].drift && !TRACKS[id].straight && !TRACKS[id].modes?.includes('rush'));
+export const MP_TRACK_IDS = Object.keys(TRACKS).filter((id) => !TRACKS[id].drift && !TRACKS[id].straight && !TRACKS[id].modes?.includes('rush') && id !== 'x_faille_essai'); // circuit d'essai de l'Ère dimensionnelle : pas en salon
 /** Famille d'origine d'un circuit (tri « par mode » du salon). */
-export const TRACK_FAMILIES = [['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['classic', 'Classiques'], ['inv', 'Sens inverse']];
-export const trackFamily = (id) => { const d = TRACKS[id]; if (!d) return 'classic'; if (d.base) return 'inv'; if (d.modes?.[0]) return d.modes[0]; if (d.career) return d.career; if (d.world) return 'tour'; return 'classic'; };
+export const TRACK_FAMILIES = [['race', 'Course'], ['elim', 'Élimination'], ['tt', 'Contre-la-montre'], ['fracas', 'Fracas'], ['champ', 'Championnat'], ['endur', 'Endurance'], ['tour', 'Tour du monde'], ['space', 'Ère spatiale'], ['dim', 'Ère dimensionnelle'], ['classic', 'Classiques'], ['inv', 'Sens inverse']];
+export const trackFamily = (id) => { const d = TRACKS[id]; if (!d) return 'classic'; if (d.base) return 'inv'; if (d.dim) return 'dim'; if (d.space) return 'space'; if (d.modes?.[0]) return d.modes[0]; if (d.career) return d.career; if (d.world) return 'tour'; return 'classic'; };
 /** Pays d'un circuit (tri « par pays ») : les 1ers circuits portent le nom de leur région inventée. */
 const REGION_COUNTRY = { 'Côte d’Ambre': 'France', 'Port-Lumière': 'Japon', 'Monts Boréaux': 'Norvège' };
 export const trackCountry = (id) => { const r = TRACKS[id]?.region || 'Autres'; return REGION_COUNTRY[r] || r; };
@@ -398,6 +398,18 @@ function dimFields(def, N, ds) {
   return { roll, portals };
 }
 /** Rotation de la piste (rad) à la distance s : interpolée entre deux points. */
+// Temps tordu (Horizon Noir, Adrien 15/12) : près du trou noir, le temps ralentit de plus en plus pour toute voiture
+// qui traverse le puits (joueurs et IA, mêmes règles), puis tout repart d'un coup à la sortie.
+// def.warp = [[début, fin]] en fraction du tour. Renvoie l'échelle de temps (1 = normal, 1 − WARP_DEPTH au plus profond).
+export const WARP_DEPTH = 0.5;
+export function warpAt(T, s) {
+  const W = T.def?.warp;
+  if (!W || !(T.length > 0)) return 1;
+  const f = (((s % T.length) + T.length) % T.length) / T.length;
+  for (const [a, b] of W) if (f >= a && f < b) { const u = Math.min(1, (f - a) / ((b - a) * 0.8)); return 1 - WARP_DEPTH * u * u * (3 - 2 * u); }
+  return 1;
+}
+
 export function rollAt(T, s) {
   if (!T.roll) return 0;
   const f = (((s % T.length) + T.length) % T.length) / T.ds, i = Math.floor(f) % T.N;

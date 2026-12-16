@@ -537,6 +537,8 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 @media(prefers-reduced-motion:reduce){#loading *,#raceLoad *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 @media(max-width:700px){.big{font-size:32px}#speed{font-size:46px}#mini{width:120px;height:120px}.gauge{width:160px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
+#prof .pfT{color:#ffc861;font-weight:700;letter-spacing:.04em;text-shadow:0 0 10px rgba(255,180,60,.6)}
+#warpFx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 30%,rgba(40,0,70,.55) 62%,rgba(8,0,20,.95) 100%)}
 #speedLines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
 .camCust[hidden]{display:none}
 .optSec{display:none;min-height:300px}.optSec.on{display:block}.credScroll{max-height:min(46vh,460px);overflow-y:auto;font-size:14px;line-height:1.45}.credScroll h3{margin:10px 0 4px;font-size:15px;color:#ffd84a}.credScroll li{margin:2px 0}.credScroll a{color:#7fe0ff}.credScroll ul{margin:0;padding-left:18px}
@@ -917,7 +919,7 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
 <div id="carLoading" aria-hidden="true"><i></i>Chargement…</div>
 <div id="carSecret"><b>?</b><span>Voiture secrète</span><small>Termine le Tour du monde en Expert pour découvrir sa forme</small></div>
 
-<canvas id="speedLines"></canvas><div id="boostFx"></div>
+<canvas id="speedLines"></canvas><div id="boostFx"></div><div id="warpFx"></div>
 <div class="hud" id="hudTL">
   <div class="lbl">Position</div><div class="big num" id="place">1<sup>er</sup></div>
   <div class="lbl" style="margin-top:8px">Tour</div><div class="mid num" id="lap">1/3</div>
