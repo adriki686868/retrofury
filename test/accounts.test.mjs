@@ -241,9 +241,9 @@ test('regarder un ami en course : clé de diffusion, notification « te regarde 
   assert.deepEqual(nb.notes.filter((n) => n.k === 'watch').map((n) => [n.name, n.key]), [['Adri', w.key]]);
 });
 
-test('compte de test Tang : jeu à 100 % puis progression remise', async () => {
+test('compte de test Adrien : jeu à 100 % puis progression remise', async () => {
   const A = mk();
-  const t = (await call(A, 'POST', '/api/register', { name: 'Tang', password: 'secret123', profile: { xp: 5000, credits: 1234, owned: { car: [], track: [] }, done: { 'cev:race:debutant:w_patagonie': 1 } } })).body.token;
+  const t = (await call(A, 'POST', '/api/register', { name: 'Adrien', password: 'secret123', profile: { xp: 5000, credits: 1234, owned: { car: [], track: [] }, done: { 'cev:race:debutant:w_patagonie': 1 } } })).body.token;
   const o = (await call(A, 'POST', '/api/register', { name: 'Autre', password: 'secret123' })).body.token;
   assert.equal((await call(A, 'POST', '/api/dev/full', {}, o)).status, 403);
   assert.equal((await call(A, 'POST', '/api/dev/restore', {}, t)).status, 400);
