@@ -64,8 +64,9 @@ const recoveryCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = cr
 const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 // Semaine 51 (2026) : le circuit a changé en cours de semaine (Favela Express -> Forêt sans fin, 15/12 ~21 h, réparé le 16/12).
-// Les temps d'avant ne disent pas sur quel circuit ils ont été faits : ils sont écartés (pas supprimés) pour cette semaine.
-export const DEFI_LEGACY_HIDDEN = new Set(['2026-51']);
+// Les temps d'avant ne disent pas sur quel circuit ils ont été faits. Choix d'Adrien (16/12) : les garder tous.
+// Mettre une semaine ici écarterait (sans les supprimer) ses temps sans circuit.
+export const DEFI_LEGACY_HIDDEN = new Set();
 /** Trajectoire d'un tour (x, z, cap tous les 3 pas de physique, ~20 points/s) : nombres finis, taille cohérente avec le temps. null sinon. */
 export function cleanGhost(pts, t) {
   if (!Array.isArray(pts) || pts.length % 3 || pts.length < 30 || pts.length > 9000 || pts.length > (Math.ceil(t * 20) + 60) * 3) return null;

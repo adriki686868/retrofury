@@ -264,7 +264,7 @@ test('compte de test Adrien : jeu à 100 % puis progression remise', async () =>
   assert.equal((again.tourL?.allstar || {})['horizon.2'] || 0, 0); assert.equal(again.xp, before.profile.xp);
 });
 
-test('défi de la semaine : circuit figé, temps d’un autre circuit refusés, anciens temps de la semaine 51 écartés', async () => {
+test('défi de la semaine : circuit figé, temps d’un autre circuit refusés, anciens temps de la semaine 51 gardés', async () => {
   const { weeklyChallenge } = await import('../src/shared/daily.js');
   assert.equal(weeklyChallenge('2026-51').track, 'c_favela_express', 'circuit d’origine de la semaine 51');
   assert.equal(weeklyChallenge('2026-51').car, 'fairheaven');
@@ -274,5 +274,5 @@ test('défi de la semaine : circuit figé, temps d’un autre circuit refusés, 
   assert.equal((await call(A, 'POST', '/api/defi', { time: 120, week: ch.week, track: 'autobahn' === ch.track ? 'corniche' : 'autobahn' }, ra.token)).status, 400, 'autre circuit refusé');
   await A.store.put('defiw:2026-51', [{ uid: 'x', name: 'Ancien', t: 50 }, { uid: 'y', name: 'Bon', t: 60, k: 'c_favela_express' }, { uid: 'z', name: 'Forêt', t: 40, k: 'c_foret_sans_fin' }]);
   const e = await A.defiEntries('2026-51');
-  assert.deepEqual(e.list.map((x) => x.name), ['Bon']); assert.equal(e.rest.length, 2, 'écartés mais gardés');
+  assert.deepEqual(e.list.map((x) => x.name), ['Ancien', 'Bon'], 'anciens temps gardés (choix d’Adrien)'); assert.equal(e.rest.length, 1, 'autre circuit écarté mais gardé');
 });
