@@ -196,7 +196,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .arow .ic{font-size:22px;width:28px;text-align:center}.arow .tx{flex:1}.arow .tx small{display:block;opacity:.7}
 .arow .rw{font-size:13px;text-align:right;color:#ffd27a;white-space:nowrap}.arow.done{opacity:.6}
 .arow .pg{height:5px;border-radius:3px;background:#ffffff22;margin-top:5px;overflow:hidden}.arow .pg i{display:block;height:100%;background:#3ddc84}
-#radioBar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 720px));min-width:300px;background:rgba(18,16,40,.88);border:1px solid rgba(255,79,216,.35);border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35),0 0 14px rgba(255,79,216,.18)}
+#radioBar{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 960px));min-width:300px;background:rgba(18,16,40,.88);border:1px solid rgba(255,79,216,.35);border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35),0 0 14px rgba(255,79,216,.18)}
 #radioBar .rbIco{width:18px;height:18px;flex:none;color:#ff4fd8;filter:drop-shadow(0 0 4px #ff4fd8)}
 #radioBar select{min-height:34px;padding:4px 8px;font-size:14px;border-radius:8px;max-width:150px;flex:none;background:rgba(255,243,224,.1);color:var(--cream);border:1px solid rgba(255,243,224,.25)}
 #radioBar select option{color:var(--plum);background:var(--cream)}
@@ -210,7 +210,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes rbScroll{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--rbShift,0))}}
 #radioBar.paused .rbNow{opacity:.5}
 body.racing #radioBar,body.resState #radioBar{display:none}
-@media (max-width:1100px){#radioBar{top:auto;bottom:14px;max-width:calc(100vw - 90px)}}
+@media (max-width:1259px){#radioBar{top:auto;bottom:14px;max-width:calc(100vw - 90px)}}
 #fsBtn{position:fixed;bottom:14px;right:14px;z-index:20;width:auto;margin:0;padding:6px 10px;font-size:18px;line-height:1;opacity:.55;background:rgba(42,20,51,.7)}
 #fsBtn:hover,#fsBtn:focus{opacity:1}
 body.racing #fsBtn{display:none}
@@ -290,7 +290,7 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 .shopGrid button small{opacity:.85}.shopGrid button .pr{color:#ffd23f;font-weight:800}
 .shopGrid button.owned{opacity:.6}.shopGrid button.owned .pr{color:#6fe01c}
 #shop h2 small{font-size:16px;color:#ffd23f;margin-left:10px}
-#shop .card{width:min(520px,100%)}#shop .shopGrid{grid-template-columns:repeat(2,1fr);max-height:min(58vh,520px,calc(100vh - 340px))}
+#shop .card{width:min(520px,100%)}#shop .shopGrid{grid-template-columns:repeat(2,1fr);max-height:min(58vh,520px,calc(100vh - 380px))}
 .shopGrid button.sel{outline:2px solid #ff3c6e;background:rgba(255,60,110,.18)}.shopGrid button.poor .pr{color:#ff8a8a}
 #shopBuyBtn{width:100%;margin:0 0 6px}
 #shopTabs{display:flex;gap:8px}#shopTabs button{flex:1;margin:0}
@@ -353,6 +353,9 @@ body.local #raceInfo.top{top:calc(50% - 22px)}
 #watchBadge{position:fixed;left:18px;bottom:18px;z-index:30;font-size:14px;font-weight:600;background:rgba(42,20,51,.72);border-left:3px solid var(--sun);padding:6px 12px;pointer-events:none}#watchBadge:empty{display:none}
 #spec{position:fixed;left:50%;top:46px;transform:translateX(-50%);font-size:16px;background:rgba(42,20,51,.7);padding:6px 14px;border-radius:10px}#spec:empty{display:none}
 .panel.side{place-items:center start}.panel.side .card{width:min(460px,100%)}
+/* Bandeau du haut (Retour, niveau/XP/crédits, radio) : les fenêtres des menus commencent en dessous, jamais par-dessus (retour d'Adrien 16/12, titre Boutique caché) */
+.panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#space):not(#career):not(#dim):not(#welcome):not(#pause):not(#results){padding-top:86px;align-items:safe center}
+#shopCr{display:none} /* crédits déjà affichés dans le bandeau du haut */
 #trkPrev{width:100%;height:auto;display:block;margin:6px 0;border-radius:12px;background:rgba(255,243,224,.06)}.step{margin:0 0 4px;opacity:.8}
 .bar{height:8px;border-radius:4px;background:rgba(255,243,224,.18);align-self:center}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 /* Menus épurés : titres seuls, sans sous-titres */
@@ -618,6 +621,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 /* Fenêtres plus grandes sur les grands écrans (demande d'Adrien 13/12) */
 @media (min-width:1400px) and (min-height:860px){
   .panel:not(#menu):not(#garage):not(#selCar):not(#selTrack):not(#tour):not(#space):not(#lobby):not(#career)>.card{zoom:1.18}
+  #shop .shopGrid{max-height:min(520px,calc((100vh - 400px) / 1.18))} /* zoom ×1,18 : la grille garde la place du bouton Acheter sous le bandeau du haut */
 
 }
 
