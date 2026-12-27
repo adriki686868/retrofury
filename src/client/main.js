@@ -1470,7 +1470,7 @@ function perfLine(id, locked) {
   const p = perfOf(id), f = (v) => String(v).replace('.', ',');
   // Indice de performance (Adrien 15/12) : montré même verrouillée, pour savoir ce qu'on va gagner ou acheter
   const ix = CAR_PERF[id], rk = perfRank(id);
-  const perfBox = ix ? `<div title="Même pilote dans chaque voiture, sur 12 circuits : 1000 = Solstice R"><b>${ix}</b><small>indice · ${rk}${rk === 1 ? 're' : 'e'} sur ${PERF_COUNT}</small></div>` : '';
+  const perfBox = ix ? `<div title="Même bon pilote dans chaque voiture, sur 12 circuits : 1000 = Solstice R"><b>${ix}</b><small>indice · ${rk}${rk === 1 ? 're' : 'e'} sur ${PERF_COUNT}</small></div>` : '';
   return `<div class="perf"><div><b>${locked ? '?' : p.top}</b><small>km/h max</small></div><div><b>${locked || p.t100 == null ? '?' : f(p.t100) + ' s'}</b><small>0 à 100 km/h</small></div>${perfBox}</div>`;
 }
 function renderGarageScreen() {

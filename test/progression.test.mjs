@@ -81,7 +81,6 @@ test('boutique : chaque voiture plus chère est plus rapide (indice du garage), 
   const shop = Object.entries(UNLOCKS.car).filter(([, u]) => u.price > 0 && u.level == null).sort((a, b) => a[1].price - b[1].price).map(([id]) => id);
   assert.ok(shop.length >= 8);
   for (let i = 1; i < shop.length; i++) assert.ok(CAR_PERF[shop[i]] > CAR_PERF[shop[i - 1]], `${shop[i]} doit battre ${shop[i - 1]}`);
-  assert.ok(CAR_PERF.apex > Math.max(...Object.entries(CAR_PERF).filter(([id]) => id !== 'apex' && !/^(vespera|monolithe|aerolys|prisme|selene|orbiteur|rubis|fournaise|halo|cassini|orage|io|nova)$/.test(id)).map(([, v]) => v)));
   assert.equal(AI_CFG.lynx.boostAccel, 26.5); // IA inchangées
 });
 
@@ -98,4 +97,24 @@ test('Tour sans Championnat (15/12) : 12 étoiles par pays, voiture de pays à 1
   // mais l'ancien Championnat ne compte ni dans le total ni pour le 100 %
   assert.equal(totalStars({ 'ambre.3': 3, 'ambre.0': 2 }), 2);
   assert.equal(countryFull(L({ 'ambre.0': 3, 'ambre.1': 3, 'ambre.2': 3, 'ambre.3': 3, 'ambre.4': 2 }), 'ambre'), false);
+});
+
+test('équilibrage 27/12 : suites en ordre, S et SX au-dessus des voitures de pays, ères au-dessus du Tour, La flèche en tête', async () => {
+  const { CARS, CAR_IDS, COUNTRY_CARS, TOP_SPEED, AI_CFG } = await import('../src/shared/cars.js');
+  const { CAR_PERF: P } = await import('../src/shared/carPerf.js');
+  const { STEP_CARS, RUSH_CARS } = await import('../src/shared/progression.js');
+  const v = (ids) => ids.map((id) => P[id]), max = (ids) => Math.max(...v(ids)), min = (ids) => Math.min(...v(ids));
+  const up = (ids, tol = 0) => { for (let i = 1; i < ids.length; i++) assert.ok(P[ids[i]] >= P[ids[i - 1]] - tol, `${ids[i]} (${P[ids[i]]}) doit suivre ${ids[i - 1]} (${P[ids[i - 1]]})`); };
+  up(['solstice', 'lynx', 'tempete', 'vivace']);
+  for (const lv of Object.values(STEP_CARS)) up(Object.values(lv).flat());
+  up(Object.values(RUSH_CARS));
+  for (const ids of [['globetrotter', 'escale', 'meridien', 'equateur'], ['laurier', 'podium', 'comete', 'couronne'], ['marathon', 'relais', 'sentinelle', 'infini']]) up(ids);
+  const s = COUNTRY_CARS.map((id) => id + '_s'), sx = COUNTRY_CARS.map((id) => id + '_sx'), eres = ['vespera', 'monolithe', 'aerolys', 'prisme', 'seraphin'];
+  for (const ids of [COUNTRY_CARS, s, sx]) up(ids, 3); // voisins à 1 ou 2 points près : la mesure bouge d'autant
+  assert.ok(min(s) > max(COUNTRY_CARS)); assert.ok(min(sx) > max(s));
+  up(eres);
+  assert.ok(min(eres) > max(CAR_IDS.filter((id) => !CARS[id].space && id !== 'apex')), 'une voiture du Tour bat une voiture des ères');
+  assert.ok(P.apex > max(CAR_IDS.filter((id) => id !== 'apex')));
+  for (const id of CAR_IDS) if (id !== 'solstice') assert.equal(CARS[id].maxSpeed, TOP_SPEED[id], 'voiture non calée (tools/calibrate.mjs) : ' + id);
+  assert.deepEqual([AI_CFG.solstice.maxSpeed, AI_CFG.lynx.maxSpeed], [60, 57.5]); // IA inchangées
 });

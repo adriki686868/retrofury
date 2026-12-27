@@ -1,40 +1,54 @@
-// Calibrage des voitures à gagner (équilibrage 15/12) : pour chaque voiture qui a une cible, cherche le décalage de « tier »
-// (même formule que TUNE dans cars.js) qui donne l'indice de performance visé (tools/balance.mjs : 1 = Solstice, plus petit = plus rapide).
-// Les cibles suivent l'ordre où l'on gagne les voitures : chaque voiture d'une suite est un peu plus rapide que la précédente.
-// Les IA gardent leurs réglages figés (AI_CFG) ; Lynx et Tempête du joueur passent par PLAYER_TUNE, la Solstice ne bouge jamais.
-// Usage : node tools/calibrate.mjs  -> affiche les nouvelles valeurs de TUNE (à recopier dans cars.js)
-import { CARS, TUNE, PLAYER_TUNE, tierShift, COUNTRY_CARS } from '../src/shared/cars.js';
+// Calibrage de toutes les voitures du joueur (refait le 27/12). Avant, chaque voiture était calée sur une IA prudente en virage
+// (tools/balance.mjs) : à indice égal, les voitures lourdes et rapides en ligne droite (Geysir, Liberty) écrasaient les autres
+// dès qu'un bon joueur gardait le pied au plancher. Ici, on cherche la VITESSE MAX qui donne l'indice visé au banc
+// « bon joueur » (tools/probench.mjs ; 1000 = Solstice, plus haut = plus rapide). Accélération, tenue de route, drift et boost
+// ne bougent pas : chaque voiture garde son caractère. Les IA gardent leurs réglages figés (AI_CFG).
+// Usage : node tools/calibrate.mjs [ids...]  -> affiche TOP_SPEED (à recopier dans cars.js), puis lancer tools/genperf.mjs
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
+import { CARS, TOP_SPEED, COUNTRY_CARS } from '../src/shared/cars.js';
 import { STEP_CARS, RUSH_CARS } from '../src/shared/progression.js';
-import { perf } from './balance.mjs';
+import { proPerf } from './probench.mjs';
 
-// Indices visés par rang d'obtention : les 9 voitures d'un mode à épreuves (3 par niveau) reprennent la Course, déjà calée.
-const STEP9 = [0.9975, 0.9925, 0.988, 0.976, 0.9725, 0.968, 0.961, 0.9565, 0.954];
-export const TARGETS = {};
+// Règles d'Adrien : dans chaque suite, chaque voiture gagnée est meilleure que la précédente (15/12) ; toutes les voitures doivent
+// servir, S et SX comprises, et aucune voiture du Tour ne bat celles des ères (27/12) ; La flèche reste la plus rapide du jeu (15/12).
+export const TARGETS = { lynx: 1045, tempete: 1065, vivace: 1085 };
+const span = (ids, a, b) => ids.forEach((id, i) => { TARGETS[id] = Math.round(a + (b - a) * i / (ids.length - 1)); });
+const STEP9 = [1090, 1098, 1106, 1130, 1137, 1144, 1158, 1165, 1172]; // carrières : 3 voitures par niveau
 for (const lv of Object.values(STEP_CARS)) Object.values(lv).flat().forEach((id, i) => { TARGETS[id] = STEP9[i]; });
-// Heure de pointe : 1 voiture par niveau, gagnée en finissant les 20 épreuves = la 3e voiture du niveau
 Object.values(RUSH_CARS).forEach((id, i) => { TARGETS[id] = STEP9[3 * i + 2]; });
-// Tour du monde, Championnat, Endurance : 1 voiture par niveau (Débutant, Intermédiaire, Expert, All Star)
-const LVL4 = [0.99, 0.975, 0.961, 0.948];
 for (const ids of [['globetrotter', 'escale', 'meridien', 'equateur'], ['laurier', 'podium', 'comete', 'couronne'], ['marathon', 'relais', 'sentinelle', 'infini']])
-  ids.forEach((id, i) => { TARGETS[id] = LVL4[i]; });
-// Adrien 15/12 : 3 voitures de niveau (Lynx 3, Tempête 5, Vivace 6), puis la boutique (plus fortes, par prix croissant),
-// La flèche (Apex) au-dessus de tout, versions SX comprises.
-Object.assign(TARGETS, { lynx: 0.993, tempete: 0.986, vivace: 0.98,
-  orbite: 0.975, tournee: 0.97, saphir: 0.965, taxi90: 0.96, vortex: 0.955, corbeau: 0.951, patrouille: 0.948, intercepteur: 0.946, fulgur: 0.944, apex: 0.925 });
-// Voitures de pays : de plus en plus rapides de la France (1er pays) aux États-Unis (finale)
-COUNTRY_CARS.forEach((id, i) => { TARGETS[id] = +(0.99 - 0.038 * i / (COUNTRY_CARS.length - 1)).toFixed(4); });
+  ids.forEach((id, i) => { TARGETS[id] = [1100, 1140, 1168, 1195][i]; });
+Object.assign(TARGETS, { orbite: 1112, tournee: 1130, saphir: 1147, taxi90: 1161, vortex: 1171, corbeau: 1181, patrouille: 1190, intercepteur: 1198, fulgur: 1206 });
+span(COUNTRY_CARS, 1140, 1182); // France → États-Unis
+span(COUNTRY_CARS.map((id) => id + '_s'), 1190, 1216); // toute S bat toute voiture de pays normale
+span(COUNTRY_CARS.map((id) => id + '_sx'), 1221, 1241); // toute SX bat toute S
+span(['vespera', 'monolithe', 'aerolys', 'prisme', 'seraphin'], 1250, 1274); // voitures des ères : au-dessus de tout le Tour
+TARGETS.apex = 1283;
 
-const only = process.argv.slice(2);
-const out = { ...TUNE }, outP = { ...PLAYER_TUNE };
-for (const [id, goal] of Object.entries(TARGETS)) {
-  if (only.length && !only.includes(id)) continue;
-  const orig = CARS[id];
-  const at = (d) => { const c = { ...orig }; tierShift(c, d); CARS[id] = c; const p = perf(id); CARS[id] = orig; return p; };
-  let lo = -2, hi = 4; // perf décroît quand d augmente
-  for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (at(m) > goal) lo = m; else hi = m; }
-  const d = (lo + hi) / 2;
-  const dst = id in PLAYER_TUNE ? outP : out;
-  dst[id] = +(((id in PLAYER_TUNE ? PLAYER_TUNE : TUNE)[id] || 0) + d).toFixed(2);
-  console.error(id.padEnd(14), 'cible', goal, 'Δtier', d.toFixed(2), '→', dst[id]);
+function solve(id) {
+  const goal = TARGETS[id], pts = [];
+  const at = (v) => { v = +v.toFixed(2); const p = 1000 / proPerf({ ...CARS[id], maxSpeed: v }); pts.push([v, p]); return p; };
+  let v = TOP_SPEED[id] || CARS[id].maxSpeed;
+  for (let k = 0; k < 7; k++) {
+    const e = goal - at(v); if (Math.abs(e) < 1.5) break;
+    // au-dessus et en dessous de la cible : on interpole ; sinon on avance (≈ 13 points d'indice par m/s)
+    const lo = pts.filter((q) => q[1] < goal).sort((a, b) => b[1] - a[1])[0], hi = pts.filter((q) => q[1] >= goal).sort((a, b) => a[1] - b[1])[0];
+    v = lo && hi && hi[0] > lo[0] + 0.02 ? lo[0] + (hi[0] - lo[0]) * (goal - lo[1]) / (hi[1] - lo[1]) : v + e / 13;
+  }
+  return pts.sort((a, b) => Math.abs(a[1] - goal) - Math.abs(b[1] - goal))[0];
 }
-console.log(JSON.stringify({ TUNE: out, PLAYER_TUNE: outP }));
+if (!isMainThread) { parentPort.on('message', (id) => parentPort.postMessage([id, ...solve(id)])); }
+else {
+  const only = process.argv.slice(2), todo = Object.keys(TARGETS).filter((id) => !only.length || only.includes(id)), out = { ...TOP_SPEED };
+  let left = todo.length;
+  for (let n = Math.min(availableParallelism(), todo.length); n > 0; n--) {
+    const w = new Worker(new URL(import.meta.url), { workerData });
+    const next = () => { const id = todo.shift(); if (id) w.postMessage(id); else w.terminate(); };
+    w.on('message', ([id, v, p]) => {
+      out[id] = v; console.error(id.padEnd(14), 'cible', TARGETS[id], 'mesuré', p.toFixed(1), '→', v, 'm/s');
+      if (!--left) console.log(JSON.stringify(out)); next();
+    });
+    next();
+  }
+}

@@ -1,5 +1,7 @@
 // Banc d'équilibrage des voitures : meilleur tour d'une IA d'habileté fixe dans chaque voiture, sur quelques circuits variés.
 // Sert à vérifier que, dans chaque suite de voitures à gagner, chaque voiture est un peu plus rapide que la précédente.
+// Depuis le 27/12, le réglage des voitures se fait au banc « bon joueur » (probench.mjs) ; celui-ci reste pour vérifier
+// ce que ressent un joueur prudent, qui freine tôt.
 // Usage : node tools/balance.mjs [ids...]   (sans argument : toutes les voitures)
 import { TRACKS, buildTrack } from '../src/shared/track.js';
 import { CARS, CAR_IDS } from '../src/shared/cars.js';
