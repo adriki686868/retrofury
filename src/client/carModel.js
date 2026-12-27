@@ -1,5 +1,6 @@
 // Modèles low-poly originaux des voitures, construits en code.
 import * as THREE from 'three';
+import { ECO, ecoKey } from './eco.js';
 import { CARS } from '../shared/cars.js';
 import { paint2Color, tuneOf, unlockedOnly, TUNING } from '../shared/custom.js';
 import { applyTuning, clearTuning, setTuningPaint , tuneFx } from './tuning.js';
@@ -313,6 +314,7 @@ function attachSpaceCar(m, id, color) {
   }
   if (spin.length) { const b = new THREE.Box3().setFromObject(spin[0]); m.wheelR = (b.max.y - b.min.y) / 2; }
   for (const f of m.flames) f.position.y = m.hover ? 0.75 : 0.6;
+  if (ECO.on && !m.hd) prepCarLod(m).catch(() => {});
 }
 
 // Modèle externe (GLB) : remplace la carrosserie procédurale dès qu'il est chargé ; en cas d'échec on garde l'actuel.
@@ -442,6 +444,7 @@ function antimatterMats() {
   if (ANTI) return ANTI;
   const hull = new THREE.MeshStandardMaterial({ name: 'rf-antimatiere', color: 0x050309, metalness: 0.6, roughness: 0.22, envMapIntensity: 0.7 });
   hull.onBeforeCompile = (sh) => {
+    if (ECO.on) return;
     sh.uniforms.uT = ANTI_T;
     sh.vertexShader = 'varying vec3 vAp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAp = position;');
     sh.fragmentShader = 'uniform float uT; varying vec3 vAp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -451,7 +454,7 @@ function antimatterMats() {
         float vein = smoothstep(0.985, 1.0, abs(sin(w))) * (0.65 + 0.35 * sin(uT * 3.0 + vAp.z * 4.0));
         totalEmissiveRadiance += iri * fr * 0.55 + vec3(1.0, 0.58, 0.12) * vein * 2.6; }`);
   };
-  hull.customProgramCacheKey = () => 'rf-anti2';
+  hull.customProgramCacheKey = () => 'rf-anti2' + ecoKey();
   const light = new THREE.MeshStandardMaterial({ name: 'rf-anti-lumiere', color: 0xfff3d8, emissive: 0xffd27a, emissiveIntensity: 3.2, roughness: 0.4, metalness: 0 });
   // halo : sprite additif (dégradé doré → violet), très bon marché
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -614,6 +617,8 @@ function paintMaterial(src, color, dark = false) {
   const fin = finishUniforms(); mat.userData.fin = fin;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTint = tint; Object.assign(sh.uniforms, fin);
+    // ultra léger : la teinte seule, sans les motifs de finition (bruit et reflets calculés à chaque pixel)
+    const V0 = sh.vertexShader, F0 = sh.fragmentShader;
     sh.vertexShader = FINISH_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + FINISH_VERT);
     sh.fragmentShader = 'uniform vec3 uTint;\n' + FINISH_FRAG_HEAD + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 rfT = uTint; float rfK, lumS;
@@ -624,8 +629,9 @@ function paintMaterial(src, color, dark = false) {
       .replace('#include <lights_physical_fragment>', FINISH_FRAG + '#include <lights_physical_fragment>')
       // reflet du soleil sur la carrosserie plafonné : brillant, mais sans halo éblouissant
       .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>');
+    if (ECO.on) { sh.vertexShader = V0; sh.fragmentShader = sh.fragmentShader.replace(FINISH_FRAG_HEAD, ''); }
   };
-  mat.customProgramCacheKey = () => 'rf-paint2' + (dark ? '-d' : '');
+  mat.customProgramCacheKey = () => 'rf-paint2' + (dark ? '-d' : '') + ecoKey();
   return mat;
 }
 /** Repère de la voiture pour les motifs : à appeler une fois le modèle à l'échelle, avant de l'attacher. */
@@ -677,8 +683,42 @@ export async function applySticker(m, id = m.sticker) {
 // Au-delà de ~30 m, une voiture fait moins de 10 % de l'écran : version allégée (mêmes sommets, mêmes textures).
 const CAR_LOD_IN = 26, CAR_LOD_OUT = 32;
 const LOD_PENDING = new Map();
+// Rendu ultra léger : trois versions selon la distance (environ 5 000, 1 600 puis 700 triangles pour la voiture entière) ;
+// au loin, les petites pièces et l'habitacle ne sont plus dessinés du tout (un appel de dessin de moins chacun).
+const ECO_TRIS = [5000, 1600, 700], ECO_DIST = [13, 38];
+async function prepCarEco(m, L) {
+  const parts = [], sph = new THREE.Sphere(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
+  m.root.updateMatrixWorld(true); inv.copy(m.root.matrixWorld).invert();
+  m.root.traverse((n) => {
+    if (!n.isMesh || n.isSprite || !n.geometry?.attributes.position || n.material === INVISIBLE || n.userData.shadowProxy) return;
+    let vis = true; for (let p = n; p && p !== m.root; p = p.parent) if (!p.visible && !(m.flames || []).includes(p)) vis = false;
+    if (!vis || (m.flames || []).includes(n) || n === m.underGlow) return;
+    if (!n.geometry.boundingSphere) n.geometry.computeBoundingSphere();
+    sph.copy(n.geometry.boundingSphere).applyMatrix4(n.matrixWorld);
+    parts.push({ n, g: n.geometry, tris: (n.geometry.index ? n.geometry.index.count : n.geometry.attributes.position.count) / 3, r: sph.radius / (v.setFromMatrixScale(m.root.matrixWorld).x || 1),
+      inside: /interior|bottom|chassis|engine|seat|dash|under/i.test(n.name + (n.material?.name || '')) || n === m.driverMesh });
+  });
+  const total = parts.reduce((s, p) => s + p.tris, 0) || 1;
+  for (const p of parts) {
+    if (glassKind(p.n) === 'lens') { p.lv = [null, null, null]; continue; } // verres de feux : transparents, coûteux et invisibles à cette taille
+    p.lv = []; let wheel = false; for (let q = p.n; q && q !== m.root; q = q.parent) if (m.wheels.includes(q)) wheel = true;
+    for (let k = 0; k < 3; k++) {
+      if (k === 1 && p.r < 0.12) { p.lv.push(null, null); break; }
+      if (k === 2 && (p.r < 0.3 || p.inside)) { p.lv.push(null); break; }
+      if (p.g.userData.own) { const g = await L.budgetGeometry(p.g, Math.max(24, Math.round((p.tris * ECO_TRIS[k]) / total))); if (g !== p.g) g.userData.own = true; p.lv.push(g); continue; } // pièce propre à cette voiture : libérée avec elle
+      const key = p.g.uuid + k; // géométries partagées entre voitures identiques et entre les quatre roues
+      if (!ECO_GEO.has(key)) ECO_GEO.set(key, L.budgetGeometry(p.g, Math.max(k ? 8 : 24, Math.round((p.tris * ECO_TRIS[k]) / total)), wheel || !p.n.material?.map ? 2 : k ? 3 : 5));
+      p.lv.push(await ECO_GEO.get(key));
+      if (m.disposed) return;
+    }
+    await new Promise((r) => setTimeout(r)); // on rend la main : pas de gel pendant la préparation
+  }
+  m.ecoParts = parts; m.ecoLv = -1;
+}
+const ECO_GEO = new Map();
 async function prepCarLod(m) {
   const L = await import('./lod.js');
+  if (ECO.on) return prepCarEco(m, L);
   // un seul passage par voiture, quand le navigateur est libre (~30 ms par modèle de 50 000 triangles, puis en cache)
   await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 30)));
   if (m.disposed) return;
@@ -705,6 +745,11 @@ async function prepCarLod(m) {
 /** Choisit chaque image la version détaillée ou allégée des voitures selon la distance à la caméra. */
 export function carLod(list, cam) {
   for (const m of list) {
+    if (m && m.ecoParts && !m.disposed) {
+      const d = m.root.position.distanceTo(cam.position), lv = d < ECO_DIST[0] ? 0 : d < ECO_DIST[1] ? 1 : 2;
+      if (lv !== m.ecoLv) { m.ecoLv = lv; for (const p of m.ecoParts) { const g = p.lv[lv]; p.n.layers.mask = g ? 1 : 0; if (g) p.n.geometry = g; } if (m.underGlow) m.underGlow.layers.mask = lv ? 0 : 1; }
+      continue;
+    }
     if (!m || !m.lodMeshes || m.hd || m.disposed) continue;
     const d = m.root.position.distanceTo(cam.position), far = m.lodFar ? d > CAR_LOD_IN : d > CAR_LOD_OUT;
     if (far === m.lodFar) continue;
@@ -722,6 +767,7 @@ const KEEP = new Set([INVISIBLE, SLICK_MAT]);
 export function disposeCarModel(m) {
   if (!m || m.disposed) return; m.disposed = true;
   if (m._antiOn) setAntimatter(m, false); // rendre ses matériaux d'origine pour qu'ils soient libérés
+  if (m.ecoParts) for (const p of m.ecoParts) for (const g of [p.g, ...p.lv]) if (g?.userData.own) g.dispose();
   const free = () => m.root.traverse((o) => {
     if (o.geometry?.userData.own) o.geometry.dispose();
     for (const mt of [].concat(o.material || [])) {

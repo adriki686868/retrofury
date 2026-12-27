@@ -18,7 +18,7 @@ function floatPositions(a) {
  * Triangles simplifiés de g (par groupe de matériau). ratio = part des triangles gardée, err = erreur tolérée
  * (fraction de la taille de l'objet). null si l'objet est déjà léger ou si le gain est faible.
  */
-export async function simplifyIndex(g, ratio = 0.22, err = 0.015, minTris = 1000) {
+export async function simplifyIndex(g, ratio = 0.22, err = 0.015, minTris = 1000, flags = ['LockBorder']) {
   const S = await getSimplifier(); if (!S || !g.index || !g.attributes.position) return null;
   const idx = g.index.array, pos = floatPositions(g.attributes.position);
   const start = g.drawRange.start || 0, end = Math.min(idx.length, g.drawRange.count === Infinity ? idx.length : start + g.drawRange.count);
@@ -29,13 +29,39 @@ export async function simplifyIndex(g, ratio = 0.22, err = 0.015, minTris = 1000
     const part = new Uint32Array(idx.subarray(gr.start, gr.start + gr.count));
     const target = Math.max(3, Math.floor((part.length * ratio) / 3) * 3);
     // bords gardés (feuillages en cartes découpées, pièces ouvertes) ; sinon on relâche un peu
-    let [r] = S.simplify(part, pos, 3, target, err, ['LockBorder']);
+    let [r] = S.simplify(part, pos, 3, target, err, flags);
     if (r.length > part.length * 0.6) [r] = S.simplify(part, pos, 3, target, err * 2, []);
     outGroups.push({ start: out.length, count: r.length, materialIndex: gr.materialIndex });
     for (let i = 0; i < r.length; i++) out.push(r[i]);
   }
   if (out.length > (end - start) * 0.7) return null;
   return { index: out, groups: g.groups.length ? outGroups : [] };
+}
+const trisOf = (g) => { const n = g.index ? g.index.count : g.attributes.position.count, s = g.drawRange.start || 0; return Math.floor(Math.min(n - s, g.drawRange.count) / 3); };
+/** Géométrie d'au plus ~tris triangles (rendu ultra léger) : erreur tolérée de plus en plus grande. g si elle est déjà légère. */
+export async function budgetGeometry(g, tris, rough = 0) {
+  const n = trisOf(g); if (n <= tris * 1.25 || !g.index) return g;
+  let best = null;
+  for (const err of [0.02, 0.06, 0.15]) {
+    const r = await simplifyIndex(g, tris / n, err, 1, []).catch(() => null);
+    if (r && (!best || r.index.length < best.index.length)) best = r;
+    if (best && best.index.length / 3 <= tris * 1.5) break;
+  }
+  // Formes en dizaines de morceaux séparés (jantes) : la simplification fidèle bloque, on passe à la grossière (elle abîme les textures :
+  // seulement si le résultat fidèle dépasse `rough` fois l'objectif ; 0 = jamais)
+  if (rough && (!best || best.index.length / 3 > tris * rough)) {
+    const S = await getSimplifier(), k = g.index ? n : 0;
+    if (S?.simplifySloppy && k) {
+      const pos = floatPositions(g.attributes.position), idx = g.index.array, out = [], groups = [];
+      for (const gr of g.groups.length ? g.groups : [{ start: g.drawRange.start || 0, count: n * 3, materialIndex: 0 }]) {
+        const part = new Uint32Array(idx.subarray(gr.start, gr.start + gr.count));
+        const [r] = S.simplifySloppy(part, pos, 3, null, Math.min(part.length, Math.max(12, Math.floor((part.length * tris * 1.5) / n / 3) * 3)), 0.3);
+        groups.push({ start: out.length, count: r.length, materialIndex: gr.materialIndex }); for (let i = 0; i < r.length; i++) out.push(r[i]);
+      }
+      if (out.length > 30) best = { index: out, groups: g.groups.length ? groups : [] };
+    }
+  }
+  return best && best.index.length ? lodGeometry(g, best) : g;
 }
 /** géométrie d'origine → version allégée (voitures), libérée avec l'original (assets.release). */
 export const LOD_OF = new WeakMap();

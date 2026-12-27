@@ -1,6 +1,7 @@
 // Relief du décor : champ de hauteur tiré du profil de la route (T.py), qui s'estompe loin du circuit,
 // puis appliqué à tout le décor déjà construit (sommets des maillages, positions des instances).
 import * as THREE from 'three';
+import { ECO } from './eco.js';
 import { queryTrack } from '../shared/track.js';
 
 export function heightField(T) {
@@ -121,7 +122,7 @@ function groundGrid(meshes, H) {
 // Forêt des lémuriens, Adrien 15/12). Bande fine qui suit le relief au ras de la barrière puis redescend jusqu'au sol.
 function buildSkirt(H, G) {
   const T = H.T, L = T.limit, offs = [-0.4, 2, 5, 9, 14, 20, 28, 38, 50], pos = [], col = [], idx = [];
-  const step = 2, rows = Math.ceil(T.N / step), cols = offs.length;
+  const step = ECO.on ? 4 : 2, rows = Math.ceil(T.N / step), cols = offs.length;
   for (const s of [-1, 1]) {
     const base = pos.length / 3;
     for (let r = 0; r <= rows; r++) {
