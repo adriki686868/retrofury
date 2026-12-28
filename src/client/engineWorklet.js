@@ -1,4 +1,8 @@
-// Moteur synthétisé « cylindre par cylindre » (AudioWorklet).
+// Moteur du jeu (AudioWorklet). Deux façons de sonner :
+// 1. banque : moteur simulé à l'avance (cylindres, soupapes, ondes dans l'échappement : tools/sfx/engine_bank.cpp), relu cycle
+//    par cycle à la phase exacte du vilebrequin, en fondu entre les régimes voisins et entre gaz ouverts et gaz coupés ;
+// 2. synthèse directe, ci-dessous : l'électrique, et les autres moteurs tant que leur banque n'est pas chargée.
+// Synthèse « cylindre par cylindre » :
 // Chaque explosion envoie une impulsion de pression dans la ligne d'échappement de sa rangée de cylindres
 // (tubes résonants de longueurs différentes, comme un vrai collecteur), puis silencieux, caisse, admission,
 // bruits mécaniques, turbo et soupape de décharge, pétarades au lever de pied, cliquetis du diesel.
@@ -36,6 +40,15 @@ let seed = 22222;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const noise = () => rnd() * 2 - 1;
 
+/** Banques reçues du jeu, communes à tous les moteurs : id -> { t: tables, n: régimes, pops, d: échantillons }. */
+const BANKS = new Map();
+const BANK_LEVEL = 0.19, POP_LEVEL = 0.75;
+/** Lecture entre deux échantillons (cubique). */
+function read(d, p) {
+  const i = Math.floor(p), f = p - i, a = d[i > 0 ? i - 1 : 0], b = d[i], c = d[i + 1], e = d[i + 2];
+  return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - e + f * (3 * (b - c) + e - a)));
+}
+
 class Engine extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -46,13 +59,15 @@ class Engine extends AudioWorkletProcessor {
     this.refl = new Float32Array(2048); this.rw = 0;
     this.f = { body: [], lp1: new BQ(), lp2: new BQ(), dc: new BQ().set('hp', 22, 0.7), intake: new BQ(), mech: new BQ().set('hp', 3500, 0.7),
       knock: new BQ().set('bp', 3300, 1.4), pop: new BQ().set('lp', 1800, 0.7), whoosh: new BQ().set('bp', 5200, 0.8), bov: new BQ().set('bp', 2600, 1.1), elec: new BQ() };
+    this.bank = null; this.ph = 0; this.cutG = 1; this.lift = 9; this.wraps = 0; this.fade = 1; this.pops = []; this.lastPop = 0; this.warm = 1;
     this.port.onmessage = (e) => this.msg(e.data);
     if (options?.processorOptions) this.msg(options.processorOptions);
   }
   msg(m) {
+    if (m.bank) { const { id, meta, data } = m.bank; BANKS.set(id, { t: meta.t, n: meta.t.length / 2, pops: meta.pops, d: data }); return; }
     if (m.cfg) {
       const c = m.cfg;
-      this.cfg = c;
+      this.cfg = c; this.bank = null;
       this.f.body = c.body.map(([f, q, g]) => ({ bq: new BQ().set('bp', f, q), g }));
       this.f.intake.set('bp', c.intakeF || 1700, 0.8);
       this.f.elec.set('lp', 9000, 0.7);
@@ -67,7 +82,70 @@ class Engine extends AudioWorkletProcessor {
     if (m.pop) this.pop(m.pop);
     if (m.shift) { this.cut = 0.075; if (this.cfg && rnd() < this.cfg.crackle) this.pop(1.2); }
   }
-  pop(a) { this.popE = Math.max(this.popE, a); }
+  pop(a) {
+    if (!this.bank) { this.popE = Math.max(this.popE, a); return; }
+    if (this.pops.length >= 4 || this.t - this.lastPop < 0.03) return; // jamais deux claquements l'un sur l'autre
+    const P = this.bank.pops; let k = Math.floor(rnd() * P.length); if (k === this.popK) k = (k + 1) % P.length;
+    this.popK = k; this.lastPop = this.t;
+    this.pops.push({ o: P[k][0], n: P[k][1], p: 0, v: 0.88 + rnd() * 0.24, a: a * (0.55 + 0.45 * rnd()) * POP_LEVEL });
+  }
+  useBank(B) {
+    this.bank = B; this.warm = 0; this.ph = rnd(); this.fade = 1; this.pops = [];
+    this.heads = B.t.map(() => ({ g: 0, on: false, c: 0, o: 0 })); // g = volume, c = cycle lu, o = cycle quitté (fondu)
+  }
+  /** Un bloc lu dans la banque : la phase du vilebrequin est commune à toutes les tables. */
+  bankBlock(y, N) {
+    const B = this.bank, H = this.heads, c = this.cfg, sr = sampleRate, d = B.d, n = B.n, pitch = c.pitch || 1;
+    const x = Math.max(B.t[0][0], Math.min(B.t[n - 1][0], this.rpm / pitch));
+    let i = 0; while (i < n - 2 && B.t[i + 1][0] < x) i++;
+    const w = Math.max(0, Math.min(1, (x - B.t[i][0]) / (B.t[i + 1][0] - B.t[i][0])));
+    const L = Math.sqrt(Math.max(0, this.cut > 0 ? 0 : this.load)); // le son s'ouvre dès le premier filet de gaz
+    const act = [];
+    for (let k = 0; k < H.length; k++) {
+      const h = H[k], j = k % n, load = k >= n;
+      const tg = (j === i ? 1 - w : j === i + 1 ? w : 0) * (load ? L : 1 - L);
+      if (tg < 1e-4 && h.g < 1e-4) { h.on = false; h.g = 0; continue; }
+      if (!h.on) { h.on = true; h.c = h.o = Math.floor(rnd() * B.t[k][3]); }
+      h.dg = (tg - h.g) / N; act.push(k);
+    }
+    const kR = 1 - Math.exp(-1 / (sr * (this.rpmT < this.rpm ? 0.035 : 0.05))), kL = 1 - Math.exp(-1 / (sr * (this.cut > 0 ? 0.008 : 0.03)));
+    const kC = 1 - Math.exp(-1 / (sr * 0.004)), df = 1 / (0.006 * sr);
+    const rN = (this.rpm - c.idle) / (c.red - c.idle), lope = c.lope ? 1 + c.lope * Math.sin(TAU * 0.85 * this.t) * Math.max(0, 1 - rN * 3) * (1 - 0.7 * this.load) : 1;
+    // pétarades au lever de pied : dans la seconde qui suit, à haut régime
+    this.lift = this.loadT < 0.1 ? this.lift + N / sr : 0;
+    if (this.lift > 0.06 && this.lift < 1.4 && rN > 0.35 && rnd() < c.crackle * 16 * rN * (1 - this.lift / 1.4) * N / sr) this.pop(0.35 + rnd() * 0.65);
+    for (let s = 0; s < N; s++) {
+      this.rpm += (this.rpmT - this.rpm) * kR; this.load += ((this.cut > 0 ? 0 : this.loadT) - this.load) * kL;
+      if (this.cut > 0) this.cut -= 1 / sr;
+      this.cutG += ((this.cut > 0 ? 0.45 : 1) - this.cutG) * kC;
+      this.ph += this.rpm * lope / (120 * sr); // cycles de 2 tours
+      if (this.ph >= 1) {
+        // à chaque tour de cycle, on peut sauter à un autre cycle enregistré : le moteur ne se répète jamais
+        this.ph -= 1; this.wraps++;
+        const jump = this.wraps * 120 / this.rpm > 0.09; if (jump) this.wraps = 0;
+        for (const k of act) {
+          const h = H[k], K = B.t[k][3]; h.o = h.c + 1;
+          h.c = jump || h.o >= K ? Math.floor(rnd() * K) : h.o;
+        }
+        this.fade = 0;
+      }
+      if (this.fade < 1) this.fade = Math.min(1, this.fade + df);
+      let v = 0;
+      for (const k of act) {
+        const h = H[k], t = B.t[k]; h.g += h.dg;
+        let a = read(d, t[4] + (h.c + this.ph) * t[2]);
+        if (this.fade < 1 && h.o !== h.c && h.o <= t[3]) { const M = t[2], b = read(d, t[4] + Math.min((h.o + this.ph) * M, (t[3] + 1) * M - 3)); a = b + (a - b) * this.fade; }
+        v += a * t[5] * h.g;
+      }
+      v *= BANK_LEVEL * this.cutG;
+      for (let q = this.pops.length - 1; q >= 0; q--) {
+        const p = this.pops[q], pos = p.p * p.v; p.p += 32000 / sr;
+        if (pos >= p.n - 3) this.pops.splice(q, 1); else v += read(d, p.o + pos) * p.a;
+      }
+      if (this.warm < 1) { this.warm = Math.min(1, this.warm + 1 / (0.03 * sr)); v *= this.warm; }
+      y[s] = v;
+    }
+  }
   fire(i) {
     const c = this.cfg, L = this.load, rpmN = (this.rpm - c.idle) / (c.red - c.idle);
     let A = (0.3 + 0.7 * L) * this.cylAmp[i] * (1 + (rnd() - 0.5) * c.rough * 0.5);
@@ -83,24 +161,28 @@ class Engine extends AudioWorkletProcessor {
   process(_in, outs) {
     const out = outs[0][0], N = out.length, c = this.cfg;
     if (!c) { out.fill(0); return true; }
+    if (this.gainT === 0 && this.gain < 1e-4) { out.fill(0); this.rpm = this.rpmT; this.load = this.loadT; this.pops.length = 0; this.popE = 0; return true; } // muet : aucun calcul
+    if (!this.bank && c.bankId && BANKS.has(c.bankId)) this.useBank(BANKS.get(c.bankId));
     const sr = sampleRate, kR = 1 - Math.exp(-1 / (sr * (this.rpmT < this.rpm ? 0.035 : 0.06)));
     const kL = 1 - Math.exp(-1 / (sr * 0.05)), kG = 1 - Math.exp(-1 / (sr * 0.08));
+    const bank = !!this.bank;
     // filtres qui suivent la charge et le régime (mis à jour une fois par bloc)
     const rpmN0 = Math.max(0, Math.min(1.2, (this.rpm - c.idle) / (c.red - c.idle)));
-    const cut = c.cut * (0.45 + 0.85 * this.load) * (0.75 + 0.55 * rpmN0);
-    this.f.lp1.set('lp', cut, 0.6); this.f.lp2.set('lp', cut * 1.6, 0.5);
+    if (!bank) { const cut = c.cut * (0.45 + 0.85 * this.load) * (0.75 + 0.55 * rpmN0); this.f.lp1.set('lp', cut, 0.6); this.f.lp2.set('lp', cut * 1.6, 0.5); }
     // turbo : la pression monte avec la charge et le régime, avec du retard
     const spT = this.load * Math.max(0, Math.min(1, (rpmN0 - 0.1) / 0.55));
     this.spool += (spT - this.spool) * (spT > this.spool ? 0.0045 : 0.012) * (N / 128);
     if (c.turbo && this.prevLoad - this.loadT > 0.35 && this.spool > 0.4) this.bov = Math.min(1, this.spool * 1.2);
     this.prevLoad = this.loadT;
     const elec = !!c.elec, cyc = 720, degPerS = 6; // 360°/tr × 1/60 s
+    if (bank) this.bankBlock(out, N);
     for (let s = 0; s < N; s++) {
-      this.rpm += (this.rpmT - this.rpm) * kR; this.load += (this.loadT - this.load) * kL; this.gain += (this.gainT - this.gain) * kG;
-      if (this.cut > 0) this.cut -= 1 / sr;
+      this.gain += (this.gainT - this.gain) * kG;
+      if (!bank) { this.rpm += (this.rpmT - this.rpm) * kR; this.load += (this.loadT - this.load) * kL; if (this.cut > 0) this.cut -= 1 / sr; }
       const rpmN = (this.rpm - c.idle) / (c.red - c.idle);
       let y = 0;
-      if (!elec) {
+      if (bank) y = out[s];
+      else if (!elec) {
         // vilebrequin : on déclenche chaque cylindre à son angle d'allumage
         // ralenti « galopant » (arbre à cames pointu) : le régime ondule un peu tant qu'on ne charge pas
         const lope = c.lope ? 1 + c.lope * Math.sin(TAU * 0.85 * this.t) * Math.max(0, 1 - rpmN * 3) * (1 - 0.7 * this.load) : 1;
@@ -159,7 +241,7 @@ class Engine extends AudioWorkletProcessor {
         if (this.bov > 0.001) { y += this.f.bov.run(noise()) * this.bov * 0.55 * c.turbo; this.bov *= 0.99985; if (this.bov < 0.02) this.bov = 0; }
       }
       y = this.f.dc.run(y);
-      out[s] = y * this.gain * c.gain;
+      out[s] = y * this.gain * (bank ? c.bankGain : c.gain);
       this.t += 1 / sr;
     }
     return true;

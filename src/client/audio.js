@@ -1,9 +1,10 @@
 // Son du jeu.
-// Moteur : synthétisé cylindre par cylindre (engineWorklet.js, réglages dans engineSounds.js), mêlé à de vraies
-// boucles enregistrées (assets/sfx, CC0 / CC-BY) ; crissements, chocs et tôle à partir d'enregistrements libres ;
+// Moteur : simulé physiquement à l'avance puis relu à la phase du vilebrequin (engineWorklet.js, réglages dans
+// engineSounds.js, banques dans assets/sfx/engines) ; crissements, chocs et tôle à partir d'enregistrements libres ;
 // boost, vent, roulement, ambiances et musique synthétisés ; morceaux libres en fichiers (src/shared/music.js).
 import { MUSIC_FILES, MENU_MUSIC, RACE_MUSIC, MAP_MUSIC, COMPOSED_RACE, radioTracks, availableRadios } from '../shared/music.js';
 import { ENGINE_SOUNDS, engineCfg, realRpm } from './engineSounds.js';
+import { ENGINE_BANKS } from './engineBanks.js';
 let ctx = null, warpLp = null, master, mainBus, musicBus, sfxBus, synBus, engBus;
 let eng = null, skidG, grassG, boostG, boostBus, windG, rollG;
 let noiseBuf;
@@ -12,7 +13,7 @@ const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- Fichiers de sons (assets/sfx) ----------
-const SFX_FILES = ['six_idle', 'six_load', 'v6_idle', 'v6_load', 'v8_idle', 'v8_load', 'skid', 'scrape_grains',
+const SFX_FILES = ['skid', 'scrape_grains',
   ...[0, 1, 2, 3].flatMap((i) => [`crash_heavy${i}`, `crash_med${i}`, `crash_light${i}`])];
 const bufs = {};
 let sfxLoading = null;
@@ -21,8 +22,20 @@ function loadSfx() {
   const base = new URL('../../assets/sfx/', import.meta.url);
   sfxLoading = Promise.all(SFX_FILES.map((n) => fetch(new URL(n + '.wav', base)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n))))
     .then((a) => ctx.decodeAudioData(a)).then((b) => { bufs[n] = b; }).catch(() => { /* son absent : la synthèse prend le relais */ })))
-    .then(() => { startRec(); startSkid(); });
+    .then(startSkid);
   return sfxLoading;
+}
+// Banques de moteurs (~1 Mo chacune) : une à la fois, seulement pour les moteurs entendus. D'ici là, la synthèse directe joue.
+const banks = {}; let bankQueue = Promise.resolve();
+function loadBank(id) {
+  if (!id || banks[id] || !eng?.node) return;
+  banks[id] = true;
+  bankQueue = bankQueue.then(async () => {
+    const r = await fetch(new URL(`../../assets/sfx/engines/${id}.flac`, import.meta.url)); if (!r.ok) throw new Error(r.status);
+    const b = await new OfflineAudioContext(1, 1, 32000).decodeAudioData(await r.arrayBuffer()); // 32 kHz : décodé sans rééchantillonnage
+    const data = b.getChannelData(0).slice();
+    eng.node.port.postMessage({ bank: { id, meta: ENGINE_BANKS[id], data } }, [data.buffer]);
+  }).catch((e) => { console.warn('banque moteur', id, e); setTimeout(() => { banks[id] = false; }, 20000); }); // nouvel essai plus tard
 }
 function loopSrc(buf, dest) {
   const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(dest); s.start(ctx.currentTime, Math.random() * buf.duration); return s;
@@ -49,7 +62,7 @@ export function initAudio(vol) {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-  // Sortie moteur commune (synthèse + enregistrements), légèrement baissée pendant le boost
+  // Sortie moteur, légèrement baissée pendant le boost
   const engOut = ctx.createGain(); engOut.connect(engBus);
   // Moteur de secours (navigateur sans AudioWorklet) : 3 oscillateurs + saturation
   const shaper = ctx.createWaveShaper();
@@ -64,8 +77,7 @@ export function initAudio(vol) {
     return o;
   });
   shaper.connect(lp).connect(g).connect(engOut);
-  eng = { oscs, lp, g, out: engOut, node: null, rec: null, recLp: ctx.createBiquadFilter(), free: 0, lastR: 0, lastBoost: false };
-  eng.recLp.type = 'lowpass'; eng.recLp.frequency.value = 5000; eng.recLp.connect(engOut);
+  eng = { oscs, lp, g, out: engOut, node: null, free: 0, lastR: 0, lastBoost: false };
   if (ctx.audioWorklet && window.AudioWorkletNode) {
     ctx.audioWorklet.addModule(new URL('./engineWorklet.js', import.meta.url)).then(() => {
       const n = new AudioWorkletNode(ctx, 'rf-engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cfg, reset: true } });
@@ -123,17 +135,8 @@ let engId = 'v8', engPitch = 1, cfg = engineCfg('v8');
 export function setEngine(id, pitch = 1) {
   engId = ENGINE_SOUNDS[id] ? id : 'v8'; engPitch = pitch; cfg = engineCfg(engId, pitch);
   if (!eng) return;
-  if (eng.node) eng.node.port.postMessage({ cfg, reset: true });
+  if (eng.node) { eng.node.port.postMessage({ cfg, reset: true }); loadBank(cfg.bankId); }
   else { const L = LEGACY[engId]; eng.oscs.forEach((o, i) => { const [type, mul, gain] = L[2][i]; o.type = type; o.mul = mul; o.og.gain.value = gain; }); }
-  startRec();
-}
-/** Couche enregistrée : une boucle au ralenti et une en charge, accélérées selon le régime. */
-function startRec() {
-  if (!eng) return;
-  if (eng.rec) { const old = eng.rec, t = ctx.currentTime; for (const v of [old.i, old.l]) { v.g.gain.setTargetAtTime(0, t, 0.05); v.s.stop(t + 0.3); } eng.rec = null; }
-  const R = cfg.rec; if (!R || !bufs[R.idle] || !bufs[R.load]) return;
-  const voice = (name) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(eng.recLp); return { g, s: loopSrc(bufs[name], g) }; };
-  eng.rec = { i: voice(R.idle), l: voice(R.load) };
 }
 function startSkid() {
   if (!bufs.skid || skidG.rec) return;
@@ -148,14 +151,6 @@ function driveEngine(rpmR, load, vol, t) {
     for (const o of eng.oscs) o.frequency.setTargetAtTime(f * o.mul, t, 0.03);
     eng.lp.frequency.setTargetAtTime(500 + x * 2400 + load * 900, t, 0.05);
     eng.g.gain.setTargetAtTime(vol * (0.1 + load * 0.09), t, 0.08);
-  }
-  if (eng.rec) {
-    const R = cfg.rec, ri = rpmR / (R.ri * engPitch), rl = rpmR / (R.rl * engPitch);
-    const fade = (r) => clamp(1.4 - 0.42 * r, 0.12, 1); // trop accélérée, la boucle sonne faux : la synthèse prend le dessus
-    eng.rec.i.s.playbackRate.setTargetAtTime(clamp(ri, 0.5, 4), t, 0.03); eng.rec.l.s.playbackRate.setTargetAtTime(clamp(rl, 0.5, 4), t, 0.03);
-    eng.rec.i.g.gain.setTargetAtTime(vol * R.mix * 0.28 * (1 - load) * fade(ri), t, 0.06);
-    eng.rec.l.g.gain.setTargetAtTime(vol * R.mix * 0.5 * load * fade(rl), t, 0.06);
-    eng.recLp.frequency.setTargetAtTime(2200 + load * 3500, t, 0.08);
   }
 }
 let preview = 0;
@@ -253,7 +248,7 @@ export function updateOpponents(list, hx, hz, dt, active) {
     if (!v) {
       v = opp.find((x) => x.key == null) || oppVoice(); if (!v) continue;
       v.key = o.key; v.c = engineCfg(o.eng.id, o.eng.pitch); v.lastSp = o.speed; v.lastD = o.d; v.dop = 1;
-      v.n.port.postMessage({ cfg: v.c, reset: true });
+      v.n.port.postMessage({ cfg: v.c, reset: true }); loadBank(v.c.bankId);
     }
     const d = Math.max(0.5, o.d), ux = o.dx / d, uz = o.dz / d;
     // Doppler : la voiture qui arrive sonne plus aigu, celle qui s'éloigne plus grave

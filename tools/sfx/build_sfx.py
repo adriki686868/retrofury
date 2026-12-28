@@ -32,53 +32,11 @@ def save(name, x):
     x = np.clip(x, -1, 1); wf.write(os.path.join(OUT, name + '.wav'), SR, (x * 32767).astype(np.int16))
     print(f'{name:14s} {len(x)/SR:5.2f}s  rms {20*np.log10(rms(x)):6.1f} dB  peak {20*np.log10(np.abs(x).max()):5.1f} dB')
 
-def track(x, lo, hi, hop=0.01, win=0.06):
-    """Hauteur fondamentale (Hz) toutes les `hop` secondes (autocorrélation sur le signal filtré)."""
-    y = lp(x, hi * 2.5, 4); n, h = int(win * SR), int(hop * SR); f = []
-    for i in range(0, len(y) - n, h):
-        s = y[i:i + n] - y[i:i + n].mean(); ac = np.correlate(s, s, 'full')[n - 1:]
-        a, b = int(SR / hi), int(SR / lo); k = a + np.argmax(ac[a:b])
-        if 1 <= k < len(ac) - 1:  # interpolation parabolique
-            d = (ac[k - 1] - ac[k + 1]) / (2 * (ac[k - 1] - 2 * ac[k] + ac[k + 1]) + 1e-12); k = k + d
-        f.append(SR / k)
-    t = np.arange(len(f)) * hop + win / 2
-    f = ss.medfilt(np.array(f), 7)
-    return t, ss.savgol_filter(f, 15, 2) if len(f) > 15 else f
-def flatten(x, lo, hi, f0=None):
-    """Rend la hauteur constante (lecture à vitesse variable) : une montée en régime devient un régime fixe."""
-    t, f = track(x, lo, hi)
-    if f0 is None: f0 = float(np.median(f))
-    rate = np.interp(np.arange(len(x)) / SR, t, f0 / f)  # vitesse de lecture
-    # on avance dans l'entrée de f/f0 par échantillon de sortie
-    step = 1 / rate; pos = np.cumsum(step); pos = pos[pos < len(x) - 2]
-    out = np.interp(pos, np.arange(len(x)), x)
-    return out, f0, (f.min(), f.max())
 def loopify(x, xf=0.12):
     """Boucle sans clic : la fin se fond dans le début."""
     n = int(xf * SR); a, b = x[:n], x[-n:]; w = np.sin(np.linspace(0, np.pi / 2, n)) ** 2
     y = x[n:].copy(); y[-n:] = b * (1 - w) + a * w
     return y
-
-# ---------- Boucles moteur (couche enregistrée, mêlée à la synthèse) ----------
-etype = load('614700__*')       # Jaguar E-type 6 cylindres en ligne, Dan_AudioFile, CC-BY 4.0
-delo = load('623436__*')        # DeLorean V6 PRV, SkyernAklea, CC-BY 4.0
-v8 = load('651534__*')          # V8, overmedium, CC0
-cobra = load('*cobra engine*')  # AC Cobra (V8), BigSoundBank, CC0
-info = {}
-def mk_loop(name, x, a, b, lo, hi, cyl, db=-17, hpf=28, steady=None):
-    s = hp(seg(x, a, b), hpf)
-    if steady: f0, fa, fb = steady, steady, steady  # régime déjà stable : on ne touche pas à la hauteur
-    else: s, f0, (fa, fb) = flatten(s, lo, hi)
-    s = norm_rms(loopify(s), db)
-    save(name, s); rpm = f0 * 120 / cyl
-    info[name] = round(rpm); print(f'   hauteur {fa:.0f}-{fb:.0f} Hz -> {f0:.1f} Hz = {rpm:.0f} tr/min')
-mk_loop('six_idle', etype, 4.0, 8.2, 24, 50, 6, steady=33.7)
-mk_loop('six_load', etype, 16.4, 18.15, 80, 130, 6)
-mk_loop('v6_idle', delo, 21.0, 24.6, 38, 60, 6, steady=47.7)
-mk_loop('v6_load', delo, 39.3, 41.05, 32, 70, 6)
-mk_loop('v8_load', v8, 3.6, 4.4, 55, 90, 8, steady=72.0)
-mk_loop('v8_idle', cobra, 13.9, 15.6, 55, 85, 8, steady=67.5)
-print('RPM', info)
 
 # ---------- Crissements de pneus (boucle) ----------
 s1 = hp(load('*Screeching tires 1*'), 300); s2 = hp(load('*Screeching tires 2*'), 300)

@@ -1,6 +1,8 @@
-// Rend des extraits des moteurs synthétisés hors navigateur (pour écouter / vérifier les niveaux).
-// node tools/sfx/render_engine.mjs <dossier de sortie> [moteur]
+// Rend des extraits des moteurs du jeu hors navigateur (pour écouter / vérifier les niveaux).
+// node tools/sfx/render_engine.mjs <dossier de sortie> [moteur] [--synthese : sans les banques]
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 const SR = 48000;
 globalThis.sampleRate = SR;
 let Proc = null;
@@ -8,8 +10,14 @@ globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMes
 globalThis.registerProcessor = (_n, c) => { Proc = c; };
 await import('../../src/client/engineWorklet.js');
 const { ENGINE_SOUNDS, engineCfg, realRpm } = await import('../../src/client/engineSounds.js');
-const out = process.argv[2] || '/tmp/eng'; fs.mkdirSync(out, { recursive: true });
-const only = process.argv[3];
+const { ENGINE_BANKS } = await import('../../src/client/engineBanks.js');
+const synth = process.argv.includes('--synthese'), args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+function bank(id) {
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', fileURLToPath(new URL(`../../assets/sfx/engines/${id}.flac`, import.meta.url)), '-f', 'f32le', '-'], { maxBuffer: 1e8 });
+  return { id, meta: ENGINE_BANKS[id], data: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)) };
+}
+const out = args[0] || '/tmp/eng'; fs.mkdirSync(out, { recursive: true });
+const only = args[1];
 function wav(path, f32) {
   const b = Buffer.alloc(44 + f32.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + f32.length * 2, 4); b.write('WAVEfmt ', 8);
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
@@ -30,8 +38,9 @@ function scenario(t) {
 for (const id of Object.keys(ENGINE_SOUNDS)) {
   if (only && id !== only) continue;
   const p = new Proc(); const cfg = engineCfg(id, 1);
+  if (!synth && cfg.bankId) p.msg({ bank: bank(cfg.bankId) });
   p.msg({ cfg, reset: true, gain: 1 });
-  const dur = 11, N = SR * dur, buf = new Float32Array(N), blk = 128; let lastG = null; const trace = [];
+  const dur = 11, N = SR * dur, buf = new Float32Array(N), blk = 128, t0 = performance.now(); let lastG = null; const trace = [];
   for (let i = 0; i < N; i += blk) {
     const t = i / SR, s = scenario(t);
     if (s.g != null && s.g !== lastG) { if (lastG != null) p.msg({ shift: true }); lastG = s.g; }
@@ -40,7 +49,7 @@ for (const id of Object.keys(ENGINE_SOUNDS)) {
   }
   let pk = 0, ss = 0; for (const v of buf) { pk = Math.max(pk, Math.abs(v)); ss += v * v; }
   const rmsFull = Math.sqrt(ss / N);
-  console.log(id.padEnd(11), 'peak', (20 * Math.log10(pk)).toFixed(1), 'dB  rms', (20 * Math.log10(rmsFull)).toFixed(1), 'dB', Number.isFinite(pk) ? '' : 'NaN!');
+  console.log(id.padEnd(11), 'peak', (20 * Math.log10(pk)).toFixed(1), 'dB  rms', (20 * Math.log10(rmsFull)).toFixed(1), 'dB  calcul', ((performance.now() - t0) / dur / 10).toFixed(1) + ' % d’un cœur', Number.isFinite(pk) ? '' : 'NaN!');
   wav(`${out}/${id}.wav`, buf);
-  fs.writeFileSync(`${out}/${id}.json`, JSON.stringify({ blk, trace, rec: cfg.rec || null }));
+  fs.writeFileSync(`${out}/${id}.json`, JSON.stringify({ blk, trace }));
 }
