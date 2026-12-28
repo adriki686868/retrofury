@@ -1,6 +1,7 @@
 // Direction artistique commune (finition « néon rétro ») : route mouillée qui reflète, néons sur les barrières,
 // lampadaires et halos de lumière au sol. Chaque circuit garde son thème, seule la palette change.
 import * as THREE from 'three';
+import { ECO } from './eco.js';
 
 /** Palettes par thème ; un circuit peut surcharger avec def.da = { neon, neon2, lamp, wet } */
 export const PALETTES = {
@@ -45,6 +46,7 @@ export function wetRoadMaterial(pal) {
   });
   // reflet du soleil dans les flaques plafonné (réglable avec l'intensité du soleil) : plus d'éblouissement
   m.onBeforeCompile = (sh) => {
+    if (ECO.on) return; // ultra léger : ni flaques ni traînées de lumière
     sh.uniforms.uGlare = ROAD_GLARE;
     Object.assign(sh.uniforms, ROAD_LIGHTS);
     sh.vertexShader = 'varying vec3 vRfW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRfW = (modelMatrix * vec4(transformed, 1.0)).xyz;');

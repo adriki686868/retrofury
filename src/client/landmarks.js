@@ -2,6 +2,7 @@
 // Chaque monument est construit en mètres, posé sur y = 0, façade vers +Z (tournée vers la route),
 // puis toutes ses pièces sont fusionnées par matériau (quelques appels de dessin seulement).
 import * as THREE from 'three';
+import { ECO, ecoKey } from './eco.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MATS = new Map();
@@ -44,12 +45,13 @@ function M(c, o = {}) {
       emissive: o.e || 0, emissiveIntensity: o.e ? 1.6 : 0, transparent: op < 1, opacity: op, depthWrite: op >= 1, side: o.s ? THREE.DoubleSide : THREE.FrontSide });
     if (kind) {
       m.onBeforeCompile = (sh) => {
+        if (ECO.on) return;
         sh.uniforms.uKind = { value: kind };
         sh.vertexShader = 'varying vec3 vRfP; varying vec3 vRfN; varying float vRfY;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
           { vec4 rfW = modelMatrix * vec4(transformed, 1.0); vRfP = rfW.xyz; vRfN = normalize(mat3(modelMatrix) * objectNormal); vRfY = transformed.y * length(modelMatrix[1].xyz); }`);
         sh.fragmentShader = 'uniform float uKind; varying vec3 vRfP; varying vec3 vRfN; varying float vRfY;\n' + PATTERN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = rfPattern(diffuseColor.rgb, uKind, vRfP, normalize(vRfN), vRfY);');
       };
-      m.customProgramCacheKey = () => 'rfLandmark';
+      m.customProgramCacheKey = () => 'rfLandmark' + ecoKey();
     }
     m.userData.shared = true; MATS.set(k, m);
   }

@@ -136,6 +136,7 @@ export function createTrafficView(scene, maxN = 280) {
 
 /** Monde de l'autoroute, même interface que buildWorld (scene.js) + update(camZ) appelé à chaque image. */
 export function buildHighway(scene, T, quality) {
+  if (quality === 'eco') quality = 'low';
   const ambId = ambOf(T.def), A = AMB[ambId], pal = { ...paletteOf(T.def), wet: A.wet };
   const rand = rng(31), dense = quality !== 'low' && quality !== 'mob';
   const root = new THREE.Group(); scene.add(root);

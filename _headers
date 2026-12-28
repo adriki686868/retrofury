@@ -1,0 +1,22 @@
+# Cloudflare : modèles, sons, images et polices gardés par le navigateur un jour, puis rafraîchis en arrière-plan.
+# Le code (src/, index.html) reste vérifié à chaque visite : jamais deux versions mélangées.
+/assets/cars/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/props/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/landmarks/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/rims/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/thumbs/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/sfx/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/music/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/assets/ads/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000

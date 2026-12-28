@@ -3,6 +3,7 @@
 // puis on construit les pièces le long de ces mesures : elles épousent n'importe quelle voiture (Meshy, Sketchfab…).
 // Aucune texture : peinture couleur carrosserie, carbone ou noir mat, et néons en dégradé additif partagé.
 import * as THREE from 'three';
+import { ecoKey } from './eco.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- Mesure de la carrosserie ----------
@@ -687,7 +688,7 @@ function carbonMat() {
       { vec2 q = (abs(vRfP.y) > 0.9 ? vRfP.xz : vRfP.zy + vRfP.xy) * 38.0; vec2 c = floor(q); float ch = mod(c.x + c.y, 2.0);
         float w = ch > 0.5 ? fract(q.x) : fract(q.y); diffuseColor.rgb *= 0.55 + 0.6 * smoothstep(0.0, 0.5, w) * (1.0 - smoothstep(0.5, 1.0, w)); }`);
   };
-  CARBON.customProgramCacheKey = () => 'rf-carbon'; CARBON.userData.shared = true;
+  CARBON.customProgramCacheKey = () => 'rf-carbon' + ecoKey(); CARBON.userData.shared = true;
   return CARBON;
 }
 

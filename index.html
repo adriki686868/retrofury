@@ -568,7 +568,7 @@ h1.logo{position:relative;white-space:nowrap;font-size:clamp(56px,11vw,124px);}#
 #opts .rng{display:flex;align-items:center;gap:10px}#opts .rng b{min-width:58px;text-align:right}
 #opts .garTabs button{padding:8px 14px}/* onglets Réglages : place pour le coin incliné et l'ombre du dernier onglet (Crédits tronqué, Adrien 15/12) */#opts .garTabs{flex-wrap:wrap;max-width:100%;box-sizing:border-box;padding:0 12px 8px 4px;gap:6px 4px}#opts .card.wide{margin-top:84px}#opts .optSec[data-k=ctl] .scroll{max-height:min(28vh,380px);overflow-y:auto;scrollbar-width:none}#opts .optSec[data-k=ctl] .scroll::-webkit-scrollbar{display:none}
 /* Réglages sobres : plus de cadre autour du panneau ni de traits entre les lignes (on garde les onglets et les boutons) */
-#opts .card{background:none;border:0;box-shadow:none;backdrop-filter:none}#opts .row{border-bottom:0}#opts .bindt td,#opts .bindt th,#opts .bindt tr{border:0!important;box-shadow:none}
+#oSoft[hidden]{display:none}#opts .card{background:none;border:0;box-shadow:none;backdrop-filter:none}#opts .row{border-bottom:0}#opts .bindt td,#opts .bindt th,#opts .bindt tr{border:0!important;box-shadow:none}
 #opts .bindt{font-size:17px}#opts .bindt th{font-size:15px}#opts .bindt button{font-size:16px;min-height:42px}
 .bindWrap{position:relative;padding-right:18px}
 .pinkBar{position:absolute;right:2px;top:0;bottom:0;width:5px;border-radius:5px;background:rgba(255,79,163,.15)}
@@ -900,8 +900,8 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   setTimeout(function () { if (document.getElementById('loading')) show('le chargement prend trop de temps (connexion lente ou navigateur incompatible)'); }, 45000);
 })();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
 <link rel="modulepreload" href="src/client/account.js">
 <link rel="modulepreload" href="src/client/audio.js">
@@ -1318,7 +1318,8 @@ body.drifting #hudTL,body.drifting #liveRank,body.drifting #ttRef,body.drifting 
   </div><canvas id="camPrev" width="480" height="270"></canvas></div>
   </div>
   <div class="optSec" data-k="gfx">
-  <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
+  <div class="row"><span>Qualité graphique</span><select id="oQual"><option value="auto">Auto</option><option value="eco">Ultra légère</option><option value="low">Basse</option><option value="med">Moyenne</option><option value="high">Haute</option></select></div>
+  <div class="row" id="oSoft" hidden><small>L’accélération graphique est coupée dans ton navigateur : le jeu passe en rendu ultra léger. Pour l’image complète, active « Utiliser l’accélération graphique » dans les réglages du navigateur, puis relance-le.</small></div>
   <div class="row"><span>Intensité du soleil et des lumières</span><span class="rng"><input type="range" id="oSun" min="0" max="1" step="0.05"><b class="num" id="vSun"></b></span></div>
   <div class="row"><span>Lueur néon</span><button class="toggle" id="oBloom"></button></div>
   <div class="row" title="Univers miroir de l'Ère dimensionnelle : réduits = pas de négatif des couleurs"><span>Effets de distorsion</span><button class="toggle" id="oFxLow"></button></div>

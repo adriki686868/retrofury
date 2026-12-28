@@ -16,6 +16,8 @@ import { buildRoof } from './sceneRoof.js';
 import { buildSpace } from './sceneSpace.js';
 import { paletteOf, wetRoadMaterial, addNeonDressing, ROAD_GLARE } from './da.js';
 import { weatherFor } from '../shared/weather.js';
+import { ECO } from './eco.js';
+import { splitStatic, splitInstances } from './split.js';
 import { procLandmarksFor } from './landmarks.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.16, -0.82).normalize();
@@ -29,8 +31,10 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { sunDir: { value: SUN_DIR }, sunK: { value: 1 }, fogC: { value: new THREE.Color(1, 1, 1) }, fogK: { value: 0 } },
-    vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vW; uniform vec3 sunDir; uniform float sunK; uniform vec3 fogC; uniform float fogK;
+    vertexShader: 'varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position.z = gl_Position.w * 0.9999999; }',
+    fragmentShader: `#include <rf_eco>
+      varying vec3 vW; uniform vec3 sunDir; uniform float sunK; uniform vec3 fogC; uniform float fogK;
+      float rfP24(float s){ float a = s * s * s; a *= a; a *= a; return a * a; }
       void main(){
         vec3 vP = normalize(vW);
         float h = clamp(vP.y, -0.2, 1.0);
@@ -38,7 +42,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.15, 0.75, h));
         float s = max(dot(vP, sunDir), 0.0);
-        c += (${v3(sunGlow)} * pow(s, 24.0) * 0.42 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
+        c += (${v3(sunGlow)} * rfP24(s) * 0.42 + vec3(1.0, 0.9, 0.7) * smoothstep(0.9975, 0.999, s)) * sunK;
         if (h < 0.0) c = mix(horizon, ${v3(below)}, clamp(-h*5., 0., 1.));
         // au ras de l'horizon et dessous, le ciel prend la couleur du brouillard : le sol lointain (dans le brouillard)
         // se fond dans le ciel. Avant, une bande rose passait entre le sol et l'horizon, et les bords de carte
@@ -47,11 +51,15 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
         // couleurs pensées en sRGB -> linéaire ; plafonné : le ciel ne déclenche jamais la lueur néon
         // plafond doux (un plafond net dessinait une « montagne » à facettes autour du soleil, Adrien 13/12)
         vec3 k = vec3(0.78); c = mix(c, k + 0.14 * (1.0 - exp(-(c - k) / 0.14)), step(k, c));
+        #ifdef RF_ECO
+        gl_FragColor = vec4(c, 1.0); // déjà en sRGB : ni puissance ni racine
+        #else
         gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
         #include <colorspace_fragment>
+        #endif
       }`,
   }));
-  sky.frustumCulled = false;
+  sky.frustumCulled = false; sky.renderOrder = 9; // dessiné après le décor opaque, au plus loin : seulement les pixels où l'on voit le ciel
   // le ciel suit la caméra : centré sur l'origine, une partie du dôme passait au-delà du plan lointain sur les
   // grandes cartes et laissait un trou à facettes (la « montagne » rose à l'horizon, Adrien 13/12)
   const U = sky.material.uniforms;
@@ -65,6 +73,7 @@ export function makeSky(horizon, mid, top, below, sunGlow = [1.0, 0.75, 0.4]) {
 
 /** Construit le décor du circuit dans un groupe (remplaçable quand on change de circuit). */
 export function buildWorld(scene, T, quality) {
+  if (quality === 'eco') quality = 'low';
   const root = new THREE.Group();
   scene.add(root);
   const w = ({ city: buildCity, snow: buildSnow, roof: buildRoof, space: buildSpace }[T.def.theme] || buildCoast)(scene, root, T, quality);
@@ -73,11 +82,14 @@ export function buildWorld(scene, T, quality) {
   w.features = arena ? null : addFeatures(root, T, quality);
   w.decor = arena ? null : buildDecor(root, T, quality); // décor propre au circuit (fiche décor), avant le relief
   w.weather = buildWeather(scene, root, T.def, quality);
+  // ultra léger : brouillard plus proche (le décor s'efface avant d'être retiré, voir cullProps)
+  if (ECO.on && scene.fog && T.def.theme !== 'space') { scene.fog.far = Math.min(scene.fog.far, 860); scene.fog.near = Math.min(scene.fog.near, 140); }
   // Relief : tout le décor est posé sur le profil de hauteur du circuit
   const H = heightField(T); applyRelief(root, H); w.heightAt = H.at; w.groundAt = H.place; // groundAt : sol réel (hors route)
   if (T.roll) rollWorld(root, T); // Ère dimensionnelle : piste en vrille, mur, plafond
   // Lumières qui se reflètent sur la route mouillée (lampadaires, néons) ; plus de reflets sous la pluie
   if (!arena) placeProcLandmarks(root, T, H);
+  if (ECO.on && !T.roll) { splitStatic(root, 980); splitInstances(root); }
   w.roadLights = []; root.traverse((o) => { if (o.userData.roadLights) w.roadLights.push(...o.userData.roadLights); });
   { const wx = weatherFor(T.def), pal = paletteOf(T.def); w.roadWet = wx === 'rain' || wx === 'storm' ? 1 : T.def.theme === 'snow' ? 0.35 : pal.wet; w.roadNight = pal.night || T.def.theme === 'city' ? 1 : 0.4; }
   // Modèles 3D du décor (Meshy) : remplacent les formes simples dès qu'ils sont chargés
@@ -296,7 +308,7 @@ function buildCoast(scene, root, T, quality) {
   // ---------- Mer : vagues low-poly animées dans le shader ----------
   const seaUniforms = { uTime: { value: 0 } };
   {
-    const g = new THREE.PlaneGeometry(2600 * W, 2600 * W, dense ? 110 : 60, dense ? 110 : 60);
+    const g = new THREE.PlaneGeometry(2600 * W, 2600 * W, ECO.on ? 36 : dense ? 110 : 60, ECO.on ? 36 : dense ? 110 : 60);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.MeshStandardMaterial({ color: 0x6a4fa0, roughness: 0.22, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.94 });
     m.onBeforeCompile = (sh) => {

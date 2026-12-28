@@ -38,6 +38,8 @@ import * as inputMod from './input.js';
 import { readInputDev, listPads, devPressed, endDevFrame, endCodeFrame, setLobbyKeys, drainLobbyKeys, KB_HELP } from './input.js';
 import { settings, saveSettings, loadJSON, saveJSON } from './settings.js';
 import { MOBILE } from './device.js';
+import { ECO, setEco } from './eco.js';
+import { GPU, cheapSampling } from './gpu.js';
 import * as touchUI from './touch.js';
 import * as audio from './audio.js';
 import * as prof from './profile.js';
@@ -91,6 +93,12 @@ function makeRenderer() {
     { antialias: false, powerPreference: 'low-power', depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
   ];
   let err;
+  if (GPU.soft) { // sans accélération graphique : pas d'anticrénelage (4 fois plus de travail pour le processeur), textures sans filtrage coûteux
+    try {
+      const o = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }, gl = canvas.getContext('webgl2', o);
+      if (gl) { cheapSampling(gl); const r = new THREE.WebGLRenderer({ canvas, context: gl, ...o }); r.userData = { safe: true }; return r; }
+    } catch (e) { err = e; }
+  }
   for (const o of tries) { try { const r = new THREE.WebGLRenderer({ canvas, ...o }); r.userData = { safe: o !== tries[0] }; return r; } catch (e) { err = e; } }
   throw new Error('WebGL indisponible : active « Utiliser l\'accélération graphique » dans les réglages de Chrome, puis relance Chrome (' + (err?.message || err) + ')');
 }
@@ -103,7 +111,7 @@ wrapShadowPass(renderer); // ombres portées calculées sur les versions allég�
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 4000);
 // décor chargé après coup : shaders compilés en tâche de fond avant son apparition (src/client/assets.js warm)
-import('./assets.js').then((A) => A.setPrewarm((g) => (renderer.compileAsync ? renderer.compileAsync(g, camera, scene) : Promise.resolve()))).catch(() => {});
+import('./assets.js').then((A) => { A.setGpu(renderer); A.setPrewarm((g) => (renderer.compileAsync ? renderer.compileAsync(g, camera, scene) : Promise.resolve())); }).catch(() => {});
 
 // budget : nombre max de pixels rendus (millions). Sur très grand écran (ex. 5120×1440 = 7,4 Mpx),
 // on rend moins de pixels que l'écran et le navigateur agrandit l'image : fluidité d'abord.
@@ -113,6 +121,8 @@ const QUALITY = {
   high: { ratio: 1.5, shadow: 2048, budget: 4.2 },
   // téléphone en qualité auto : ombres moyennes, peu de pixels au départ (la résolution remonte si c'est fluide)
   mob: { ratio: 1.0, shadow: 1024, budget: 1.5 },
+  // ultra léger : shaders simplifiés (eco.js), décor lointain allégé, aucun effet. Choisi seul sans accélération graphique.
+  eco: { ratio: 1.0, shadow: 0, budget: GPU.soft ? 0.5 : 1.3 },
 };
 // Rapport de pixels maximal permis par la qualité, l'écran et le budget de pixels
 let menuSharp = false; // menus sans décor 3D (fond néon, aperçu de voiture) : image ×1,5 (voir frame)
@@ -123,6 +133,7 @@ const ratioCap = () => {
   const top = settings.quality === 'auto' ? Math.max(dpr, q.ratio) : Math.min(dpr, q.ratio);
   // aperçu des voitures (garage, boutique, choix) : image suréchantillonnée ×1,5 pour une voiture bien nette (seule la voiture est dessinée)
   // (plafond ~12 Mpx : écrans très larges)
+  if (menuSharp && GPU.soft) return Math.min(dpr, Math.sqrt(0.7e6 / Math.max(1, innerWidth * innerHeight)));
   if (menuSharp) return Math.max(Math.min(dpr, 1), Math.min(2, dpr * 1.5, Math.sqrt(12e6 / Math.max(1, innerWidth * innerHeight))));
   return Math.min(top, Math.sqrt((q.budget * 1e6) / Math.max(1, innerWidth * innerHeight)));
 };
@@ -134,7 +145,29 @@ function setFov(v) {
   camera.updateProjectionMatrix();
 }
 let pixelRatio = 1;
-const qualityName = () => (settings.quality === 'auto' ? (MOBILE ? 'mob' : 'high') : settings.quality);
+// Qualité « Auto » : paliers du plus beau au plus léger. Un appareil trop lent descend d'un cran (autoQuality) et on s'en
+// souvient ; au bout de 5 jours on retente le palier au-dessus (pilote mis à jour, PC occupé ce jour-là…).
+const LADDER = MOBILE ? ['mob', 'low', 'eco'] : ['high', 'med', 'low', 'eco'];
+let tier = Math.max(0, Math.min(LADDER.length - 1, settings.autoTier | 0)), tierNext = 0;
+if (tier && Date.now() - (settings.autoTierAt || 0) > 5 * 864e5) { settings.autoTier = --tier; settings.autoTierAt = Date.now(); saveSettings(); }
+const qualityName = () => (GPU.soft ? 'eco' : settings.quality === 'auto' ? LADDER[tier] : settings.quality);
+function dropTier(n, now) {
+  const t = Math.min(LADDER.length - 1, Math.max(tier, tierNext) + n); if (t === tier) return;
+  settings.autoTier = t; settings.autoTierAt = Date.now(); saveSettings();
+  if (!now) { tierNext = t; return; }
+  tier = t; tierNext = 0; ratioCeil = Infinity; freezeTag('qualité');
+  syncEco(); applyQuality(); setupPost(); toast('Graphismes allégés pour plus de fluidité');
+}
+/** Passe les shaders en version ultra légère (ou l'inverse) selon la qualité voulue. true si quelque chose a changé. */
+function syncEco() {
+  if (!setEco(qualityName() === 'eco')) return false;
+  const redo = (o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; };
+  scene.traverse(redo); globe?.scene.traverse(redo); spaceMap?.scene.traverse(redo);
+  import('./assets.js').then((A) => A.resetProps());
+  setEnv(); return true;
+}
+setEco(qualityName() === 'eco');
+let worldEco = ECO.on; // version du décor construit : il est refait au départ suivant si elle ne correspond plus
 let world = buildWorld(scene, track, qualityName());
 // Soleil réglable (Paramètres) : halo du ciel et intensité de la lumière du soleil
 function applySun() {
@@ -146,7 +179,8 @@ function applySun() {
 applySun();
 // Reflets : carte d'environnement tirée du ciel du circuit (route mouillée, carrosseries)
 let envRT = null;
-function setEnv() { if (envRT) envRT.dispose(); envRT = skyEnvironment(renderer, world.root); scene.environment = envRT ? envRT.texture : null; }
+function setEnv() { if (envRT) envRT.dispose(); envRT = ECO.on ? null : skyEnvironment(renderer, world.root); // ultra léger : pas de reflets
+  scene.environment = envRT ? envRT.texture : null; }
 setEnv();
 let appliedShadow = null, appliedSun = null;
 function applyQuality() {
@@ -166,7 +200,7 @@ function applyQuality() {
     s.camera.updateProjectionMatrix();
     s.bias = -0.0005; s.normalBias = 0.4; s.radius = 3;
   }
-  if (shadowChanged) scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  if (shadowChanged) scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
   resize();
 }
 function resize() {
@@ -182,7 +216,7 @@ function resize() {
 // Lueur néon (post-traitement) : module chargé seulement quand l'option est active
 let post = null;
 function setupPost() {
-  if (!settings.bloom || qualityName() === 'low' || qualityName() === 'mob') { if (post) { post.dispose(); post = null; } return; }
+  if (!settings.bloom || ['low', 'mob', 'eco'].includes(qualityName()) || (settings.quality === 'auto' && tier > 0)) { if (post) { post.dispose(); post = null; } return; }
   if (post) return;
   import('./post.js').then((m) => { if (!settings.bloom || post) return; post = m.createPost(renderer, scene, camera); resize(); });
 }
@@ -194,7 +228,9 @@ const rollF = { c: new THREE.Vector3(), q: new THREE.Quaternion(), r: 0 }, camFl
 function loadTrack(id, weather) {
   if (!TRACKS[id]) id = 'corniche';
   const want = weather || TRACKS[id].weather || null;
-  if (track.def.id === id && (track.def.weather || null) === want) return;
+  if (tierNext) { tier = tierNext; tierNext = 0; syncEco(); applyQuality(); setupPost(); }
+  if (worldEco === ECO.on && track.def.id === id && (track.def.weather || null) === want) return;
+  worldEco = ECO.on;
   world.dispose();
   pickupFx.dispose();
   track = buildTrack(weather ? { ...TRACKS[id], weather } : TRACKS[id]);
@@ -823,7 +859,7 @@ function syncOpts() {
   $('oRank').textContent = settings.liveRank ? 'Affiché' : 'Masqué'; $('oRank').classList.toggle('sel', !!settings.liveRank);
   $('oBloom').textContent = settings.bloom ? 'Activée' : 'Désactivée'; $('oBloom').classList.toggle('sel', !!settings.bloom);
   $('oFxLow').textContent = settings.fxLow ? 'Réduits' : 'Normaux'; $('oFxLow').classList.toggle('sel', !settings.fxLow);
-  $('oCam').value = settings.camera; $('oQual').value = settings.quality;
+  $('oCam').value = settings.camera; $('oQual').value = GPU.soft ? 'eco' : settings.quality; $('oQual').disabled = GPU.soft; $('oSoft').hidden = !GPU.soft;
   for (const r of document.querySelectorAll('.camCust')) r.hidden = settings.camera !== 4;
   $('oCamD').value = settings.camDist; $('oCamH').value = settings.camHeight; $('oCamF').value = settings.camFov;
   $('vCamD').textContent = (+settings.camDist).toFixed(1) + ' m'; $('vCamH').textContent = (+settings.camHeight).toFixed(1) + ' m'; $('vCamF').textContent = settings.camFov + '°';
@@ -850,7 +886,8 @@ $('oRank').addEventListener('click', () => { settings.liveRank = !settings.liveR
 $('oFps').addEventListener('click', () => { settings.fps = !settings.fps; saveSettings(); syncOpts(); if (!settings.fps) $('fps').textContent = ''; });
 $('oCam').addEventListener('change', (e) => { settings.camera = +e.target.value; saveSettings(); syncOpts(); });
 for (const [id, key] of [['oCamD', 'camDist'], ['oCamH', 'camHeight'], ['oCamF', 'camFov']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); });
-$('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); applyQuality(); setupPost(); });
+$('oQual').addEventListener('change', (e) => { settings.quality = e.target.value; saveSettings(); syncEco(); applyQuality(); setupPost();
+  if (worldEco !== ECO.on) { if (state === 'race' || state === 'paused' || state === 'results') toast('Décor adapté à la prochaine course'); else loadTrack(track.def.id, track.def.weather || undefined); } });
 for (const [id, key] of [['oSteer', 'steerSens'], ['oDrift', 'driftSens'], ['oDz', 'deadzone'], ['oSun', 'sun']]) $(id).addEventListener('input', (e) => { settings[key] = +e.target.value; saveSettings(); syncOpts(); if (key === 'sun') applySun(); });
 // Radio (Adrien 16/12) : Réglages > Son et lecteur en haut au milieu de tous les menus
 const escR = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); // (escapeHtml est défini plus bas)
@@ -1213,6 +1250,7 @@ const thumbQ = []; let thumbBusy = 0;
 function requestThumb(id, plain = false) {
   const key = plain ? id + ':d' : thumbKey(id);
   if (thumbs.has(key)) return thumbs.get(key);
+  if (GPU.soft && THUMB_FILES.has(id)) { const u = `assets/thumbs/${id}${key.endsWith(':l') ? '-l' : ''}.webp`; thumbs.set(key, u); return u; } // rendu logiciel : vignette toute faite, même personnalisée
   thumbs.set(key, null);
   // vignette déjà en cache : lue tout de suite (en parallèle) ; sinon, fabriquée dans la file
   thumbLookup(id, key, plain).then((job) => { if (job) { thumbQ.push(job); pumpThumbs(); } }, () => {});
@@ -1364,7 +1402,7 @@ function makePreview(id, locked, key, hd) {
     previewShown = nm; clearTimeout(previewWaitT); setPreviewLoading(false);
     if (!hd) {
       // version nette seulement si la voiture a un fichier 2048 (pas sur téléphone : mémoire)
-      if (!MOBILE && nm.geoKey && carFileUrl(id)) previewHdT = setTimeout(() => { if (previewModel === nm && previewId === key) makePreview(id, locked, key, true); }, 350);
+      if (!MOBILE && !GPU.soft && nm.geoKey && carFileUrl(id)) previewHdT = setTimeout(() => { if (previewModel === nm && previewId === key) makePreview(id, locked, key, true); }, 350);
       prefetchAround(id);
     }
   });
@@ -2211,7 +2249,7 @@ function fpsMeter(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
   if (fpsT < 1) return;
   const res = Math.round(pixelRatio * 100);
-  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} % (${renderer.domElement.width}×${renderer.domElement.height})` + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + padDiag() + freezeText();
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} img/s · pire ${Math.round(fpsWorst * 1000)} ms · rendu ${res} % (${renderer.domElement.width}×${renderer.domElement.height})` + (GPU.soft ? ' · sans accélération graphique' : '') + (net ? ` · ping ${Math.round(net.rtt * 1000)} ms` : '') + padDiag() + freezeText();
   fpsN = 0; fpsT = 0; fpsWorst = 0;
 }
 
@@ -2598,10 +2636,11 @@ function frame() {
   // Bug NVIDIA + Chrome (13/12 13h45) : la zone figée montrait une ANCIENNE image du canvas 3D alors qu'il était caché
   // → le canvas plein écran passe en « plan matériel » (overlay MPO) qui n'est pas effacé. Hors course : canvas jamais
   // caché et très légèrement transparent (0,999), ce qui l'empêche d'être promu en overlay ; en course, rendu normal.
-  { const op = state === 'race' && !local ? '' : '0.999'; if (canvas.style.opacity !== op) canvas.style.opacity = op; }
+  { const op = GPU.soft || (state === 'race' && !local) ? '' : '0.999'; if (canvas.style.opacity !== op) canvas.style.opacity = op; }
   // Hors course : un voile invisible au-dessus de TOUT change à chaque image, pour que l'écran entier soit
   // recomposé (en course c'est déjà le cas, et le bug n'y apparaît pas).
-  if (state !== 'race') { dmgFlip = !dmgFlip; dmgEl.style.opacity = dmgFlip ? '0.011' : '0.01'; if (dmgEl.style.display !== 'block') dmgEl.style.display = 'block'; }
+  if (GPU.soft) { /* rendu logiciel : pas de bug d'overlay, et recomposer tout l'écran coûte cher */ }
+  else if (state !== 'race') { dmgFlip = !dmgFlip; dmgEl.style.opacity = dmgFlip ? '0.011' : '0.01'; if (dmgEl.style.display !== 'block') dmgEl.style.display = 'block'; }
   else if (dmgEl.style.display !== 'none') dmgEl.style.display = 'none';
   $('confetti').style.display = state === 'results' ? '' : 'none';
   if (canvasDirty) { canvasDirty = false; stillN = 0; }
@@ -2971,13 +3010,13 @@ let propChunks = [], propChunksRoot = null, propChunksT = 0;
 function cullProps(cam) {
   carLod(models, cam); if (fx?.traffic) carLod(fx.traffic, cam);
   const root = world?.root; if (!root) return;
-  const now = performance.now(); if (root !== propChunksRoot || now - propChunksT > 1500) { propChunksRoot = root; propChunksT = now; propChunks = []; root.traverse((o) => { if (o.userData.propLod || (o.userData.propChunk && !o.parent?.isLOD)) propChunks.push(o); }); }
+  const now = performance.now(); if (root !== propChunksRoot || now - propChunksT > 1500) { propChunksRoot = root; propChunksT = now; propChunks = []; root.traverse((o) => { if (o.userData.propLod || o.userData.stripChunk || (o.userData.propChunk && !o.parent?.isLOD)) propChunks.push(o); }); }
   const cp = cam.position;
   for (const o of propChunks) {
     // bloc avec niveau de détail : centre = position du LOD, rayon = celui du bloc détaillé
-    const sp = o.isLOD ? o.levels[0].object.boundingSphere : o.boundingSphere; if (!sp) continue;
-    const cx = o.isLOD ? o.position.x : sp.center.x, cz = o.isLOD ? o.position.z : sp.center.z;
-    o.visible = Math.hypot(cx - cp.x, cz - cp.z) - sp.radius < 720;
+    const sp = o.isLOD ? o.levels[0].object.boundingSphere : o.boundingSphere || o.geometry.boundingSphere; if (!sp) continue;
+    const wc = o.isLOD ? o.position : o.userData.wc || sp.center, cx = wc.x, cz = wc.z;
+    o.visible = Math.hypot(cx - cp.x, cz - cp.z) - sp.radius < (o.userData.stripChunk || (ECO.on ? 520 : 720));
   }
 }
 /** Ère dimensionnelle : peau d'antimatière pendant le mode, sons d'allumage et de faille pour ma voiture. */
@@ -3480,26 +3519,41 @@ function showResults() {
   if (lastOpts?.daily && mode === 'tt') showDefiRank();
 }
 
-// Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon.
-let slowWins = 0, ratioCeil = Infinity;
+// Qualité automatique : baisse la résolution si l'image ralentit, la remonte sinon. Si ça ne suffit pas, passe au palier
+// graphique inférieur (LADDER), gardé pour les prochaines parties sur cet appareil.
+let slowWins = 0, floorWins = 0, ratioCeil = Infinity, frameSum = 0;
 function autoQuality(dt) {
-  if (settings.quality !== 'auto') return;
+  if (settings.quality !== 'auto' && !GPU.soft) return;
   // Hors course, la résolution ne bouge jamais : chaque changement réalloue l'image et faisait clignoter
   // des rectangles sombres sur les menus (vidéos d'Adrien 13/12)
-  if (state !== 'race') { frameTimes = []; return; }
-  frameTimes.push(dt);
-  if (frameTimes.length < 45) return;
+  if (state !== 'race' || raceLoading) { frameTimes = []; frameSum = 0; return; }
+  frameTimes.push(dt); frameSum += dt;
+  // une décision toutes les 45 images, ou après 1,2 s si l'image est très lente (avant : plus de 40 s à 1 img/s)
+  if (frameTimes.length < 45 && (frameSum < 1.2 || frameTimes.length < 8)) return;
   // On regarde les images lentes (pas seulement la moyenne) : ce sont elles qu'on ressent comme des saccades.
   const sorted = frameTimes.slice().sort((a, b) => a - b);
   const p90 = sorted[Math.floor(sorted.length * 0.9)];
-  frameTimes = [];
-  const cap = ratioCap(), floor = 0.45;
+  frameTimes = []; frameSum = 0;
+  const cap = ratioCap(), screen = window.devicePixelRatio || 1;
+  // rendu logiciel : 30 img/s régulières valent mieux qu'une image floue ; plancher ~0,16 Mpx
+  const floor = GPU.soft ? Math.min(cap, Math.sqrt(0.16e6 / Math.max(1, innerWidth * innerHeight))) : Math.min(cap, 0.45);
+  const slow = GPU.soft ? 1 / 27 : 1 / 52, bad = GPU.soft ? 1 / 17 : 1 / 35, fast = GPU.soft ? 1 / 45 : 1 / 62;
+  const mid = sorted[sorted.length >> 1];
+  // palier inférieur : tout de suite si c'est injouable (moins de 22 img/s pendant 3 à 4 s, pas un simple à-coup), sinon au départ suivant (changer les ombres recompile tout = un gel)
+  if (!GPU.soft && tier < LADDER.length - 1) {
+    if (mid > 1 / 22) { if ((floorWins += 1) >= 3) { floorWins = 0; slowWins = 0; dropTier(mid > 1 / 12 ? 2 : 1, true); return; } }
+    else if (p90 > 1 / 45 && pixelRatio <= floor + 0.01) { if ((floorWins += 1) >= 4) { floorWins = 0; dropTier(1, false); } }
+    else floorWins = 0;
+  }
   // une seule fenêtre lente (chargement, compilation) ne suffit pas : il en faut deux d'affilée
   // Chaque changement de résolution réalloue l'image (petit gel) : on ne remonte jamais jusqu'au niveau qui
   // a ralenti pendant la course (sinon, sur écran 144 Hz, ça montait et redescendait sans arrêt = gels réguliers)
-  if (p90 > 1 / 52 && pixelRatio > floor && (slowWins += 1) >= 2) { slowWins = 0; ratioCeil = pixelRatio - 0.05; pixelRatio = Math.max(floor, pixelRatio * (p90 > 1 / 35 ? 0.75 : 0.88)); qualityTimer = 0; }
-  else if (p90 < 1 / 62 && Math.min(cap, ratioCeil) > pixelRatio + 0.05 && (qualityTimer += 1) > 12) { slowWins = 0; pixelRatio = Math.min(cap, ratioCeil, pixelRatio + 0.1); qualityTimer = 0; }
-  else { if (p90 <= 1 / 52) slowWins = 0; return; }
+  const top = Math.min(cap, ratioCeil);
+  // écran 60 Hz : une image ne peut pas durer moins de 16,7 ms, donc « fluide » = 17,5 ms ; on remonte alors au plus à la taille de l'écran
+  const canRise = p90 < fast ? top > pixelRatio + 0.05 : p90 < 1 / 57 && Math.min(top, screen) > pixelRatio + 0.05;
+  if (p90 > slow && pixelRatio > floor + 0.005 && (slowWins += 1) >= 2) { slowWins = 0; ratioCeil = pixelRatio - 0.05 * Math.min(1, cap); pixelRatio = Math.max(floor, pixelRatio * (p90 > bad ? 0.75 : 0.88)); qualityTimer = 0; }
+  else if (canRise && (qualityTimer += 1) > 12) { slowWins = 0; pixelRatio = Math.min(top, pixelRatio + 0.1); qualityTimer = 0; }
+  else { if (p90 <= slow) slowWins = 0; return; }
   freezeTag('résolution');
   renderer.setPixelRatio(pixelRatio); resize();
 }
@@ -3557,7 +3611,7 @@ if (location.hash === '#debug') window.__rf = { makeThumb: async (id, locked) =>
   const blob = await new Promise((done) => thumbReady.push({ key: '__gen', m, gen: true, done }));
   return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
 }, CAR_IDS, carFile: (id) => carFileUrl(id), THREE, revealResults, setState, startRace, prof,
-  splitDebug: (trk) => { localSetup.n = 2; localSetup.track = trk; localSetup.ai = 0; localSlots = [{ dev: 'kb', car: 'solstice', ready: true }, { dev: 0, car: 'tempete', ready: true }]; startLocal(); }, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get track() { return track; }, get pickupFx() { return pickupFx; }, get time() { return time; }, get post() { return post; }, cullProps: (c) => cullProps(c) };
+  splitDebug: (trk) => { localSetup.n = 2; localSetup.track = trk; localSetup.ai = 0; localSlots = [{ dev: 'kb', car: 'solstice', ready: true }, { dev: 0, car: 'tempete', ready: true }]; startLocal(); }, get spaceMap() { return spaceMap; }, get scene() { return scene; }, get previewModel() { return previewModel; }, get previewShown() { return previewShown; }, get garageCar() { return garageCar; }, startChamp, get champ() { return champ; }, get renderer() { return renderer; }, get R() { return R; }, get me() { return me; }, get net() { return net; }, showResults, showOnlineResults, get myId() { return myId; }, showPlace, loadTrack, startRace, brain: (s) => createBrain(s, 0), get world() { return world; }, get models() { return models; }, get cam() { return camera; }, get perf() { return { tier, tierNext, ratio: +pixelRatio.toFixed(2), q: qualityName(), eco: ECO.on, worldEco, gpu: GPU.name, post: !!post }; }, dropTier, get track() { return track; }, get pickupFx() { return pickupFx; }, get time() { return time; }, get post() { return post; }, cullProps: (c) => cullProps(c) };
 
 // ---- Compte : accueil, connexion, création ----
 function welcomeView(v) {
@@ -4420,6 +4474,7 @@ function renderSplit(dt) {
     L.cam.aspect = w / hh; L.cam.fov = 60 + sp * 12 + (md.bk || 0) * 7; L.cam.updateProjectionMatrix();
     renderer.setViewport(x, y, w, hh); renderer.setScissor(x, y, w, hh);
     const tagWas = md.tag ? md.tag.visible : false; if (md.tag) md.tag.visible = false; // pas son propre pseudo dans sa vue
+    L.cam.updateMatrixWorld(); cullProps(L.cam); // décor et voitures : versions selon la distance à CETTE caméra
     renderer.render(scene, L.cam);
     if (md.tag) md.tag.visible = tagWas;
   });

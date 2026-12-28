@@ -1,12 +1,14 @@
 // Chargement des modèles 3D (GLB/glTF) : une seule requête par fichier (cache), copies légères ensuite.
 // Chargé à la demande (import dynamique) pour ne rien coûter tant qu'aucun modèle externe n'est utilisé.
 import { MOBILE } from './device.js';
+import { ECO, ecoKey } from './eco.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { simplifyIndex, lodGeometry, LOD_OF, shadowOnly } from './lod.js';
+import { simplifyIndex, lodGeometry, LOD_OF, shadowOnly, budgetGeometry } from './lod.js';
+import { makeImpostor } from './impostor.js';
 
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
@@ -58,12 +60,12 @@ export function loadGLB(url) {
     // textures plus nettes vues de biais (filtrage anisotrope)
     g.scene.traverse((m) => {
       if (!m.isMesh) return;
-      for (const mt of [].concat(m.material || [])) mt.userData.glb = true; // matériau partagé par toutes les copies (ne pas libérer avec une copie)
+      for (const mt of [].concat(m.material || [])) { mt.userData.glb = true; if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = Math.min(mt.opacity, 0.35); mt.depthWrite = false; } } // verre « à transmission » : un seul suffit pour que toute la scène soit dessinée deux fois ; matériau partagé par toutes les copies (ne pas libérer avec une copie)
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (m.material?.[k]) m.material[k].anisotropy = 8;
       // reflets du soleil plafonnés (jantes chromées, carrosseries) : brillant, sans halo éblouissant
       if (m.material && !m.material.onBeforeCompile.toString().includes('min(')) {
         m.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.2));\n#include <dithering_fragment>'); };
-        m.material.customProgramCacheKey = () => 'rf-cap';
+        m.material.customProgramCacheKey = () => 'rf-cap' + ecoKey();
       }
     });
     return g.scene;
@@ -102,7 +104,7 @@ export function preload(urls) { for (const u of urls) loadGLB(u); }
 // upright : garde seulement la position, le cap et une échelle uniforme (rochers tournés dans tous les sens, etc.).
 // Niveau de détail lointain (src/client/lod.js) : au-delà de LOD_FAR mètres, arbres et objets en version allégée.
 // téléphone : versions allégées plus tôt (processeur graphique et mémoire plus modestes)
-export const LOD_FAR = MOBILE ? 90 : 140, LOD_VFAR = MOBILE ? 260 : 400;
+export const LOD_FAR = MOBILE ? 90 : 140, LOD_VFAR = MOBILE ? 260 : 400, LOD_ECO = 60;
 const geoCache = new Map();
 async function propGeometry(url) {
   if (!geoCache.has(url)) geoCache.set(url, loadGLB(url).then(async (src) => {
@@ -132,6 +134,13 @@ async function propGeometry(url) {
     g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(new THREE.Vector3());
     g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s.y, 1 / s.y, 1 / s.y); // hauteur 1, posé à y = 0
     for (const mt of uniq) mt.userData.shared = true;
+    if (ECO.on) { // ultra léger : arbres en panneaux croisés, bâtiments et objets fortement simplifiés
+      const leafy = /\/arbres\/|sapin|palmier|pin|cypres|bambou|buisson/.test(url) || uniq.some((mt) => mt.alphaTest > 0);
+      const one = uniq.length > 1 ? uniq : uniq[0];
+      if (leafy && gpu) { const im = makeImpostor(gpu, g, one); if (im) { g.dispose(); return { g: im.g, lod: null, lod2: null, mat: im.mat }; } }
+      const big = url.includes('/landmarks/'), near = await budgetGeometry(g, big ? 2500 : 600, big ? (one.map || Array.isArray(one) ? 6 : 2.5) : 0), far = !big && gpu ? makeImpostor(gpu, near, one) : null;
+      return { g: near, lod: null, lod2: null, mat: one, far };
+    }
     const lod = await simplifyIndex(g, 0.22, 0.015, 1000).catch(() => null);
     const lod2 = lod ? await simplifyIndex(g, 0.07, 0.04, 1000).catch(() => null) : null; // très loin (> 400 m)
     return { g, lod, lod2, mat: uniq.length > 1 ? uniq : uniq[0] };
@@ -140,7 +149,11 @@ async function propGeometry(url) {
 }
 // Compilation des shaders AVANT d'afficher un modèle de décor (main.js branche renderer.compileAsync) :
 // sinon la première image qui le montre se fige le temps de compiler (à-coups au départ des courses).
-let prewarm = null;
+let prewarm = null, gpu = null;
+/** Moteur de rendu du jeu (dessin des arbres en images, rendu ultra léger). */
+export function setGpu(r) { gpu = r; }
+/** Oublie les décors préparés : à appeler quand on passe d'un rendu à l'autre (les modèles téléchargés restent en cache). */
+export function resetProps() { geoCache.clear(); for (const p of cache.values()) p.then((sc) => sc?.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; })); }
 export function setPrewarm(fn) { prewarm = fn; }
 async function warm(objs) {
   window.__rfTag?.('décor');
@@ -173,11 +186,12 @@ export async function upgradeProps(root) {
       cells.get(key).push(mats.length);
       mats.push(_m.clone()); cols.push(P.tints ? P.tints[(i * 5 + 3) % P.tints.length] : -1);
     }
-    const lo = got.lod ? lodGeometry(g, got.lod) : null, lo2 = got.lod2 ? lodGeometry(g, got.lod2) : null;
+    const farMat = got.far ? got.far.mat : got.mat;
+    const lo = got.far ? (() => { const f = got.far.g.clone(); f.scale(P.height, P.height, P.height); if (P.yBase) f.translate(0, P.yBase, 0); return f; })() : got.lod ? lodGeometry(g, got.lod) : null, lo2 = got.lod2 ? lodGeometry(g, got.lod2) : null;
     const plain = im.matrixAutoUpdate && im.position.lengthSq() === 0 && im.rotation.x === 0 && im.rotation.y === 0 && im.rotation.z === 0 && im.scale.x === 1 && im.scale.y === 1 && im.scale.z === 1;
     for (const idx of cells.values()) {
       const mk = (geo) => {
-        const nm = new THREE.InstancedMesh(geo, got.mat, idx.length);
+        const nm = new THREE.InstancedMesh(geo, geo === lo ? farMat : got.mat, idx.length);
         idx.forEach((k, j) => { nm.setMatrixAt(j, mats[k]); if (cols[k] >= 0) nm.setColorAt(j, c.setHex(cols[k])); });
         nm.castShadow = im.castShadow; nm.receiveShadow = true; nm.matrix.copy(im.matrix); nm.matrixAutoUpdate = im.matrixAutoUpdate;
         nm.position.copy(im.position); nm.rotation.copy(im.rotation); nm.scale.copy(im.scale);
@@ -191,7 +205,7 @@ export async function upgradeProps(root) {
       const ctr = nm.boundingSphere.center, L = new THREE.LOD();
       L.position.copy(ctr); nm.position.sub(ctr); far.position.sub(ctr); nm.updateMatrix(); far.updateMatrix();
       nm.computeBoundingSphere(); far.computeBoundingSphere();
-      L.addLevel(nm, 0, 0.08); L.addLevel(far, LOD_FAR, 0.08);
+      L.addLevel(nm, 0, 0.08); L.addLevel(far, ECO.on ? LOD_ECO : LOD_FAR, 0.08);
       if (lo2) { const vf = mk(lo2); vf.userData.lodLow = true; vf.castShadow = false; vf.position.sub(ctr); vf.updateMatrix(); vf.computeBoundingSphere(); L.addLevel(vf, LOD_VFAR, 0.08); }
       // ombre portée : toujours calculée sur la version allégée (invisible dans l'image)
       if (nm.castShadow) { const sh = new THREE.InstancedMesh(lo, shadowOnly(got.mat), idx.length); sh.instanceMatrix = far.instanceMatrix; sh.castShadow = true; sh.receiveShadow = false; sh.userData.shadowProxy = true; sh.userData.lodLow = true; sh.position.copy(far.position); sh.updateMatrix(); sh.computeBoundingSphere(); L.add(sh); nm.castShadow = false; }
